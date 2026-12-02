@@ -19,13 +19,18 @@ from dndsim.engine.encounter import ROUND_END, ROUND_START
 from dndsim.engine.healing import HEAL
 from dndsim.engine.saves import SAVE
 from dndsim.engine.turn import DEATH_SAVE, INITIATIVE, TURN_END, TURN_START
+from dndsim.reporting.result import SeedResult
 
 __all__ = ["render_trace"]
 
 
-def render_trace(records: Iterable[Record]) -> str:
-    """Every record in `records`, one line each, in order."""
-    return "".join(_line(record) + "\n" for record in records)
+def render_trace(records: Iterable[Record], result: SeedResult) -> str:
+    """Every record in `records`, one line each, in order, then a line for
+    `result`: its rounds, its damage and its winning side, or that no side
+    won."""
+    lines = "".join(_line(record) + "\n" for record in records)
+    outcome = "no side won" if result.winner is None else f"{result.winner} won"
+    return lines + f"{result.rounds} rounds, {result.damage} damage, {outcome}\n"
 
 
 def _line(record: Record) -> str:

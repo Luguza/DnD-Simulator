@@ -19,6 +19,7 @@ from dndsim.core.log import LogLevel
 from dndsim.creatures.dummy import DummySpec
 from dndsim.engine.attack import ATTACK
 from dndsim.reporting.render_trace import render_trace
+from dndsim.reporting.result import SeedResult
 from dndsim.rules.enums import Ability, DamageType, Outcome, SaveOutcome
 from m1_fixtures import BUILDS, CATALOGUE, fighter
 
@@ -160,7 +161,7 @@ def test_trace_is_byte_identical_for_one_seed() -> None:
     assert first[0] == 0
     assert first == invoke("--seed", "42", "trace", FIGHTER)
     assert first[1].startswith("Fighter (GWM) rolls")
-    assert first[1].endswith(" wins\n")
+    assert first[1].endswith(" party won\n")
 
 
 def test_summary_keeps_no_per_roll_line() -> None:
@@ -183,7 +184,16 @@ def test_render_trace_lines() -> None:
         ("dropped", "A", "B", False),
         ("mystery", 3, Outcome.MISS),
     ]
-    assert render_trace(records).splitlines() == [
+    result = SeedResult(
+        seed=1,
+        rounds=1,
+        winner=None,
+        damage=14,
+        dpr=14.0,
+        actions_per_round=(1,),
+        attacks_per_round=(1,),
+    )
+    assert render_trace(records, result).splitlines() == [
         "Round 1",
         "  A's turn",
         "    A rolls 17 (22) to hit B with advantage",
@@ -193,6 +203,7 @@ def test_render_trace_lines() -> None:
         "    B makes a dexterity save against DC 15: 9, failure",
         "    B drops to 0 hit points (A)",
         "mystery: 3, miss",
+        "1 rounds, 14 damage, no side won",
     ]
 
 

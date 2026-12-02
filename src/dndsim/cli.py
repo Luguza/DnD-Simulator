@@ -183,10 +183,7 @@ def trace(
             settings.seed if seed is None else seed,
             settings.log_level if log_level is None else log_level,
         )
-    sys.stdout.write(render_trace(traced.records))
-    result = traced.result
-    winner = result.winner or "nobody"
-    sys.stdout.write(f"{result.rounds} rounds, {result.damage} damage, {winner} wins\n")
+    sys.stdout.write(render_trace(traced.records, traced.result))
 
 
 @app.command()

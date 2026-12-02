@@ -1,6 +1,6 @@
-"""The public surface: `run_sim`, `SimConfig`, `SimResult`, and what the CLI's
-other commands read — one seed's trace, a loaded build, the benchmark and the
-content fetch (DESIGN.md § Interfaces: library, CLI, and files)."""
+"""The public surface: running, tracing, inspecting and validating a build, the
+benchmark and the content fetch (DESIGN.md § Interfaces: library, CLI, and
+files; `docs/decisions.md` § w2g, § w2h)."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -131,10 +131,9 @@ class Trace(NamedTuple):
 def run_trace(
     config: SimConfig, seed: int, log_level: LogLevel = LogLevel.FULL
 ) -> Trace:
-    """Fight `config`'s scenario once, seeded from `seed` directly — the seed a
-    `SeedResult` reports — keeping its log at `log_level`. `config`'s
-    iterations, seeds and jobs are not read. Raises what `run_sim` raises for
-    the scenario."""
+    """Fight `config`'s scenario once on a generator seeded from `seed`,
+    keeping its log at `log_level`. `config`'s iterations, seeds and jobs are
+    not read. Raises what `run_sim` raises for the scenario."""
     (iteration,) = run(_scenario(config), (seed,), log_level=log_level)
     assert iteration.log is not None, "a run asked for a log keeps one"
     return Trace(iteration.result, iteration.log)
@@ -233,9 +232,9 @@ class Bench(NamedTuple):
 def run_bench(
     catalogue: Catalogue, encounters: int = 1000, repeats: int = 5, seed: int = 0
 ) -> Bench:
-    """Measure the performance spike on the configuration the budget is quoted
-    on, with `catalogue`'s Greatsword and Maul (`tools/spike.py`). Raises
-    `KeyError` when the catalogue holds neither."""
+    """`measure()` with `provoking=False` and `catalogue`'s Greatsword and
+    Maul, checked against `BUDGET_PER_SECOND` (`docs/decisions.md` § w2h).
+    Raises `KeyError` when the catalogue holds neither."""
     rate, resolutions = measure(
         encounters,
         repeats,
