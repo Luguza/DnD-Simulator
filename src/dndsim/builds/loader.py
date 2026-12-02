@@ -131,6 +131,8 @@ def parse_build(text: str) -> BuildSpec:
     """The build file `text`, shape-checked. Raises `BuildError`."""
     try:
         return BuildSpec.model_validate(yaml.safe_load(text))
+    except yaml.YAMLError as error:
+        raise BuildError(f"a build file is not YAML:\n{error}") from None
     except ValidationError as error:
         raise BuildError(f"a build file is not shaped as read:\n{error}") from None
 

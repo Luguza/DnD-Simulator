@@ -84,6 +84,14 @@ def test_validate_exits_non_zero_on_a_misshapen_file(tmp_path: Path) -> None:
     assert "not shaped as read" in err
 
 
+def test_validate_exits_non_zero_on_a_file_that_is_not_yaml(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("abilities: [\n")
+    code, _, err = invoke("validate", str(bad))
+    assert code == 1
+    assert "is not YAML" in err
+
+
 def test_validate_exits_non_zero_on_a_missing_file(tmp_path: Path) -> None:
     code, _, err = invoke("validate", str(tmp_path / "none.yaml"))
     assert code == 1
