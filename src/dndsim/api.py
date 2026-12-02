@@ -1,13 +1,20 @@
-"""The public surface: `run_sim`, `SimConfig`, `SimResult` (DESIGN.md
-§ Interfaces: library, CLI, and files)."""
+"""The public surface: `run_sim`, `SimConfig`, `SimResult`, and what the CLI's
+other commands read — one seed's trace, a loaded build, the benchmark and the
+content fetch (DESIGN.md § Interfaces: library, CLI, and files)."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, NamedTuple
 
 from dndsim import __version__
 from dndsim.apl.apl import Apl
-from dndsim.builds.loader import Catalogue
+from dndsim.builds.loader import Catalogue, load_build, parse_build
 from dndsim.builds.schema import BuildSpec
+from dndsim.content.fetch import fetch
+from dndsim.content.loader import DEFAULT_DATA_DIR, Dataset
+from dndsim.core.geometry import Cell
+from dndsim.core.log import LogLevel, Record
 from dndsim.creatures.dummy import DummySpec
 from dndsim.engine.encounter import DEFAULT_MAX_ROUNDS
 from dndsim.reporting.result import (
@@ -19,8 +26,25 @@ from dndsim.reporting.result import (
 )
 from dndsim.sim.runner import iteration_seeds, run
 from dndsim.sim.scenario import PARTY, Scenario, build_hash, load
+from dndsim.tools.spike import BUDGET_PER_SECOND, measure
 
-__all__ = ["SeedResult", "SimConfig", "SimResult", "run_sim"]
+__all__ = [
+    "Bench",
+    "DummySpec",
+    "LogLevel",
+    "SeedResult",
+    "SimConfig",
+    "SimResult",
+    "Trace",
+    "fetch_content",
+    "inspect_build",
+    "load_catalogue",
+    "read_build",
+    "run_bench",
+    "run_sim",
+    "run_trace",
+    "validate_build",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,14 +78,7 @@ def run_sim(config: SimConfig) -> SimResult:
 
     Raises `ValueError` for fewer than one iteration or an empty seed list,
     and what `Scenario` and the build loader raise for what they refuse."""
-    scenario = Scenario(
-        builds=tuple(config.builds),
-        catalogue=config.catalogue,
-        dummy=config.dummy,
-        apl=tuple((name, apl.entries) for name, apl in config.apl.items()),
-        surprised=frozenset(config.surprised),
-        max_rounds=config.max_rounds,
-    )
+    scenario = _scenario(config)
     if config.seeds is None:
         if config.iterations < 1:
             raise ValueError(
@@ -91,3 +108,140 @@ def run_sim(config: SimConfig) -> SimResult:
     return aggregate(
         provenance, [iteration.result for iteration in iterations], side=PARTY
     )
+
+
+def _scenario(config: SimConfig) -> Scenario:
+    return Scenario(
+        builds=tuple(config.builds),
+        catalogue=config.catalogue,
+        dummy=config.dummy,
+        apl=tuple((name, apl.entries) for name, apl in config.apl.items()),
+        surprised=frozenset(config.surprised),
+        max_rounds=config.max_rounds,
+    )
+
+
+class Trace(NamedTuple):
+    """One fight: its result and every record its log kept."""
+
+    result: SeedResult
+    records: tuple[Record, ...]
+
+
+def run_trace(
+    config: SimConfig, seed: int, log_level: LogLevel = LogLevel.FULL
+) -> Trace:
+    """Fight `config`'s scenario once, seeded from `seed` directly — the seed a
+    `SeedResult` reports — keeping its log at `log_level`. `config`'s
+    iterations, seeds and jobs are not read. Raises what `run_sim` raises for
+    the scenario."""
+    (iteration,) = run(_scenario(config), (seed,), log_level=log_level)
+    assert iteration.log is not None, "a run asked for a log keeps one"
+    return Trace(iteration.result, iteration.log)
+
+
+def load_catalogue(data: Path = DEFAULT_DATA_DIR) -> Catalogue:
+    """Every table imported from the fetched content at `data`. Raises
+    `ContentError` when there is none."""
+    return Catalogue.from_dataset(Dataset(data))
+
+
+def fetch_content(sha: str | None = None, data: Path = DEFAULT_DATA_DIR) -> str:
+    """Fetch the content at commit `sha` (default: upstream HEAD) into `data`
+    and return the SHA. Raises `ContentError` for a SHA that is not one."""
+    return fetch(data, sha)
+
+
+def read_build(path: Path) -> BuildSpec:
+    """The build file at `path`, shape-checked. Raises `BuildError`."""
+    return parse_build(path.read_text(encoding="utf-8"))
+
+
+def validate_build(spec: BuildSpec, catalogue: Catalogue) -> None:
+    """Load `spec` against `catalogue` without simulating it. Raises
+    `BuildError`, or `AplLoadError` for its policy."""
+    load_build(spec, catalogue)
+
+
+def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
+    """The character `spec` builds against `catalogue`, as JSON values: what it
+    is built from, its numbers, what it carries, every source attached and
+    every resource with its recovery, and its policy as parsed. Raises what
+    `validate_build` raises."""
+    build = load_build(spec, catalogue)
+    character = build.character(Cell(0, 0))
+    stats = character.stats
+    return {
+        "name": character.name,
+        "class": character.character_class.name,
+        "subclass": character.subclass,
+        "level": stats.level,
+        "species": character.species.name,
+        "background": character.background.name,
+        "feats": list(character.feats),
+        "abilities": {
+            ability.name.lower(): {
+                "score": score,
+                "modifier": character.modifier(ability),
+            }
+            for ability, score in stats.abilities.items()
+        },
+        "proficiency_bonus": stats.proficiency_bonus,
+        "saving_throws": sorted(a.name.lower() for a in stats.saving_throws),
+        "skills": sorted(stats.skills),
+        "max_hp": character.max_hp,
+        "armour_class": character.armour_class,
+        "speed_ft": character.speed_ft,
+        "size": character.size.value,
+        "armour": character.armour.name,
+        "shield": character.shield,
+        "held": [weapon.name for weapon in character.held],
+        "stowed": {weapon.name: n for weapon, n in character.stowed.items()},
+        "sources": [source.ID for source in character.dispatcher.sources()],
+        "resources": [
+            {
+                "key": pool.key,
+                "label": pool.spec.label,
+                "maximum": pool.maximum,
+                "recovery": [
+                    {"trigger": r.trigger.name.lower(), "amount": r.amount}
+                    for r in pool.spec.recovery
+                ],
+            }
+            for pool in character.resources
+        ],
+        "apl": {
+            "hash": build.apl.canonical_hash,
+            "entries": [entry.to_mapping() for entry in build.apl.entries],
+        },
+    }
+
+
+class Bench(NamedTuple):
+    """One benchmark: the measured rate, the resolutions in one repeat, and
+    the budget it is checked against."""
+
+    rate: float
+    resolutions: int
+    budget: int
+
+    @property
+    def passed(self) -> bool:
+        return self.rate >= self.budget
+
+
+def run_bench(
+    catalogue: Catalogue, encounters: int = 1000, repeats: int = 5, seed: int = 0
+) -> Bench:
+    """Measure the performance spike on the configuration the budget is quoted
+    on, with `catalogue`'s Greatsword and Maul (`tools/spike.py`). Raises
+    `KeyError` when the catalogue holds neither."""
+    rate, resolutions = measure(
+        encounters,
+        repeats,
+        seed,
+        greatsword=catalogue.weapons["Greatsword"],
+        maul=catalogue.weapons["Maul"],
+        provoking=False,
+    )
+    return Bench(rate, resolutions, BUDGET_PER_SECOND)

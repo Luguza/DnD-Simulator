@@ -23,8 +23,8 @@ import (`content/`) and `w2e` the APL and its compiler (`apl/`, and
 loader (`builds/`) and the `Character` Builder (`creatures/character.py`),
 and `w2g` the Monte Carlo runner (`sim/`), `SimResult` and its renderers
 (`reporting/`) and the public API (`api.py`), and `w2g2` the dummy's turn
-routine (`actions/routine.py`) and Regeneration. There is no CLI yet — that is
-`w2h`.
+routine (`actions/routine.py`) and Regeneration, and `w2h` the CLI (`cli.py`)
+over `api.py`.
 
 **W0 and W1 are complete; work is at W2.** The M0 performance budget is **≥22k
 attack resolutions/sec/core** on `w0i`'s hostile configuration, which since
@@ -97,9 +97,9 @@ Hooks call ruff/mypy through `uv run --frozen`, so hook, CI and local runs use
 exactly the lockfile-pinned versions. `uv lock --check` is a hook — a
 `pyproject.toml` dependency edit needs `uv lock` in the same commit.
 
-The `dndsim` CLI described in `DESIGN.md` is not yet implemented: `w2h` builds
-`sim`, `inspect`, `validate`, `trace`, `bench` and `content fetch`; `check` is
-`w3b`'s, `day` `w6a`'s, `compare` `w6b`'s, `fit` `w8f`'s and `derive` `w8k`'s.
+The `dndsim` CLI (`uv run dndsim --help`) has `sim`, `inspect`, `validate`,
+`trace`, `bench` and `content fetch` (`w2h`); `check` is `w3b`'s, `day`
+`w6a`'s, `compare` `w6b`'s, `fit` `w8f`'s and `derive` `w8k`'s.
 
 ## Architecture: the load-bearing decisions
 
@@ -281,6 +281,7 @@ there is local to a module.
 | `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
+| `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review |
 | `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review |
 | the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review |
