@@ -7224,50 +7224,44 @@ that picked enemies at 0 hit points, was fixed before the cap.
 Sources: `ROADMAP.md` `w2g2`, debt #59; § The `w2g` spec correction, § w2d,
 § w1g, § w2e; `docs/questions.md` #34, #35.
 
-## The `w2h` spec correction — the commands whose engine has not landed
+## The `w2h` spec correction — three commands moved to the tasks that build them
 
-`w2h` as it stood named nine commands and was done when "every command in
-DESIGN.md § Verification runs". Read against the code that done-when has to
-reach, three of those commands run something no task has built yet, a fourth
-command the done-when reaches is not in the row at all, and the Produces cell
-named one file where the row needs five.
+`w2h`'s done-when was "every command in DESIGN.md § Verification runs", and
+its scope listed `day`, `compare` and `check`. None of the three can run in W2
+without the cell's other clause failing, that no simulation logic lives in
+`cli.py`: `day` drives rests and encounter chaining, which are `w6a`'s
+`engine/adventuring_day.py`; `compare` and `--sweep` are `w6b`'s harness and
+adaptive stopping; `check` is `w3b`'s linter and no-op detector. A stub command
+that exits zero would pass the done-when while proving nothing, and one that
+exits non-zero would fail it. Each command moves to the row that builds what it
+wraps; `derive` was already `w8k`'s.
 
-### What the row could not do
+The Produces cell named `cli.py` alone. Three more files are needed:
 
-- **`day`** runs an adventuring day: rests, encounter chaining, the stop
-  condition. That is `w6a`'s `engine/adventuring_day.py`, and `api.py` has no
-  `run_day` to adapt.
-- **`compare`** with `--sweep` is `w6b`'s `sim/compare.py` and `sweep.py`.
-- **`check`** is the feature linter and the no-op detector, `w3b`'s
-  `tools/check_features.py` and `noop_report.py`, which read `features/` —
-  a package that does not exist before `w3`.
-- **`derive`**, the fourth, is in § Verification but not in the row; it is
-  `w8k`'s.
-- **`fit`** is in § CLI surface and in neither; it is `w8f`'s.
+- **`api.py`**. `trace` replays one seed with its event log, and `inspect`
+  reports a loaded build. `run_sim()` returns neither — `sim/runner.py` keeps a
+  log only when asked, and `SimConfig` never asks — so a CLI that reached past
+  `api.py` into `sim/` would be the leak DESIGN.md § Interfaces: library, CLI, and files forbids.
+- **`reporting/render_trace.py`**. The log holds records, and `core/log.py`
+  leaves formatting to the reporter (§ w1i); rendering them in `cli.py` would
+  put reporting there.
+- **`pyproject.toml` and `uv.lock`**, for `typer`. `rich` is named beside it in
+  DESIGN.md § Libraries before reimplementing for reports; no report here needs
+  it, so it is not added (YAGNI).
 
-A thin adapter over a function that does not exist is either a stub that exits
-non-zero — a command that "runs" only by the letter of the done-when — or the
-missing engine written into `cli.py`, which the row's other clause forbids. So
-each moves to the task that builds what it runs, as one line in that row's
-Produces cell; `w2h` builds the Typer app they register on
-(`docs/questions.md` #38).
+Two clauses of DESIGN.md § CLI surface describe data the code does not hold,
+and are registered rather than built here: a `trace` line attributed to its
+handler (#82 — the dispatcher stamps the context, and no record carries the
+stamp) and `inspect`'s unreachable APL entries (#83 — nothing decides
+reachability). #82 goes to `w3f`, the batched `core/` and `hooks/` change
+that a stamp reaching a record is; #83 to `w3b`, whose no-op detector is the
+feature-side counterpart of a dead APL entry.
 
-### What the Produces cell omitted
+`bench` reaches `tools/spike.py`'s measurement and its verdict against
+`BUDGET_PER_SECOND` through an `api.py` entry point like every other command,
+so the CLI stays a thin adapter over `api.py` (DESIGN.md § Interfaces: library,
+CLI, and files) with no exception to state.
 
-- **`pyproject.toml` and `uv.lock`.** Typer is not a dependency, and the
-  `uv lock --check` hook refuses one added without the lock.
-- **`api.py`.** `run_sim` keeps no event log and hands back no resolved build,
-  so `trace`, `inspect` and `validate` each need an entry point there, or their
-  logic lands in `cli.py`.
-- **`reporting/`.** `trace` renders one fight's log and `inspect` renders a
-  resolved build; § Interfaces puts every renderer there, beside
-  `render_text` and `render_json`.
-
-### What stays out
-
-`inspect`'s report of unreachable APL entries has nothing to call: nothing in
-`apl/` computes reachability. It is debt #82, owned by `w3b`, the task that
-already does static analysis over authored files.
-
-Sources: `ROADMAP.md` `w2h`, `w3b`, `w6a`, `w6b`, debt #82; DESIGN.md
-§ Verification, § CLI surface, § Interfaces: library, CLI, and files.
+A row that writes `cli.py` depends on `w2h`, which creates it, as `w8k`
+already does: `check`, `day` and `compare` moving add `w2h` to `w3b`'s, `w6a`'s
+and `w6b`'s Depends, and `w8f`, which writes `dndsim fit`, gains it too.
