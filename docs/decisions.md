@@ -7265,3 +7265,77 @@ CLI, and files) with no exception to state.
 A row that writes `cli.py` depends on `w2h`, which creates it, as `w8k`
 already does: `check`, `day` and `compare` moving add `w2h` to `w3b`'s, `w6a`'s
 and `w6b`'s Depends, and `w8f`, which writes `dndsim fit`, gains it too.
+
+## w2h — the CLI
+
+`cli.py` is Typer over `api.py`: each command parses its arguments, makes one
+API call, and prints what a reporter renders. `tests/contract/test_cli.py`
+holds it there by reading `cli.py`'s imports — `dndsim.api`, `dndsim.reporting`
+and `core/errors.py` only — so a command that reached into `sim/` or `engine/`
+fails the suite rather than a review. `DummySpec` and `LogLevel` are re-exported
+from `api.py` for that reason.
+
+### What `api.py` gained
+
+- `run_trace(config, seed, log_level)` fights `config`'s scenario once, seeded
+  from `seed` **directly** — the seed a `SeedResult` reports — so a fight seen
+  in a `sim` result replays by its per-seed seed with no master-seed arithmetic.
+  It is `sim/runner.run()` on one seed with a log asked for, so the trace and
+  the run cannot disagree about a fight; the contract test checks one against
+  the other.
+- `inspect_build()` returns the resolved character as JSON values (built from,
+  numbers, what it carries, attached sources, resources with their recovery,
+  the APL as parsed and its hash). `sources` and `resources` are empty for every
+  build today — no feature attaches either before W4, and the opportunity
+  attack is attached at `arm_character()`, inside a fight — and are reported
+  anyway, so the report does not change shape when W4 lands.
+- `validate_build()`, `read_build()`, `load_catalogue()` and `fetch_content()`
+  are the loader's and `content/fetch.py`'s calls under the API's name, so no
+  command is the exception the `w2h` spec correction ruled out.
+- `run_bench()` is `tools/spike.py`'s `measure()` with `provoking=False` — the
+  configuration `BUDGET_PER_SECOND` is quoted on (§ w2c2) — and the Greatsword
+  and Maul from the catalogue, as the spike's own `main()` takes them. It
+  measures exactly what `python -m dndsim.tools.spike --no-provoking` does; the
+  verdict is the budget compared with the rate, and `bench` exits 1 on a miss.
+
+### Choices the row left open
+
+- **Global options are also per-command.** DESIGN.md § CLI surface calls
+  `--seed`, `--log-level` and `--jobs` global, and § Verification writes
+  `trace BUILD --seed 42`, after the command. Click reads a group's options only
+  before the command, so each command that uses one takes it too, and the
+  command's wins. A command that reads none (`validate`, `inspect`) does not
+  take it.
+- **`--dummy` takes `key=value` for `DummySpec`'s scalar knobs** (`ac`, `hp`,
+  `count`, `speed_ft`, `save_dc`, `legendary_resistances`, `regeneration`,
+  `name`), comma-separated or repeated. The structured knobs — saves, attack
+  entries, damage-type sets, profiles — wait for a scenario file; no row asks
+  for them on a command line.
+- **Exit codes.** A refusal from the API (`DndSimError`, `ValueError`, or an
+  `OSError` such as a missing file) is one line on stderr and exit 1. An
+  argument Click or `--dummy` cannot parse is Click's usage error, exit 2.
+- **`inspect` is rendered as YAML** by `render_inspect()` in
+  `reporting/render_text.py`, beside the run's text renderer, rather than in a
+  new module: it is one `yaml.safe_dump` call, and the build files it reports
+  are YAML.
+- **The trace renderer takes records, not JSON.** `render_text()` reads the JSON
+  document so it cannot report what the JSON does not hold (§ w2g); a trace has
+  no JSON form, and the records are the log itself (§ w1i). A record kind the
+  renderer does not know is printed as `kind: fields` rather than dropped or
+  raised on, so a record a later task adds shows up in a trace before anyone
+  writes its line.
+- **`rich` is not a direct dependency**, as the `w2h` spec correction
+  ruled; `typer` pulls it in transitively, and the CLI does not import it.
+  `pretty_exceptions_enable=False` keeps a traceback plain.
+- **`python -m dndsim` is not added.** DESIGN.md § CLI surface says it is
+  equivalent to the console script; no row names `__main__.py` and no command
+  needs it. `python -m dndsim.cli` works.
+
+### Measured
+
+`bench` on this task's container measured ~16.2k against the 22k budget —
+MISS, exit 1 — and `python -m dndsim.tools.spike --no-provoking` measured
+~16.6k on the same machine in the same session: the command measures what the
+spike does. This task touches no hot-path file, so the absolute number says
+nothing about this diff; whether the budget holds is debt #67, the M1 / W2
+milestone review's.

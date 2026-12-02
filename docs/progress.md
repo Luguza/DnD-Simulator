@@ -58,8 +58,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 26 | w2k — what a build carries 🔒 | done | #90 |
 | 27 | w2g — runner, `SimResult`, the API, the M1 golden | done | #92 |
 | 28 | w2g2 — the dummy's turn routine | done | |
-| 29 | w2h — the CLI | next | |
-| — | ⏸ **M1 / W2 milestone review** | queued | |
+| 29 | w2h — the CLI | done | |
+| — | ⏸ **M1 / W2 milestone review** | next | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
 everything downstream trusts), then the three files W0 left as first cuts, then

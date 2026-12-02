@@ -5,7 +5,9 @@ file, and what is not)."""
 import json
 from typing import Any
 
-__all__ = ["render_text"]
+import yaml
+
+__all__ = ["render_inspect", "render_text"]
 
 
 def render_text(document: str) -> str:
@@ -35,3 +37,8 @@ def _stat(label: str, stat: dict[str, Any]) -> str:
         f"{label:>14}  {stat['mean']:.2f}"
         f"  (95% CI {stat['ci_low']:.2f}-{stat['ci_high']:.2f}, sd {stat['stdev']:.2f})"
     )
+
+
+def render_inspect(report: dict[str, Any]) -> str:
+    """`report`, an `inspect_build()` output, as YAML in the report's order."""
+    return yaml.safe_dump(report, sort_keys=False, allow_unicode=True)
