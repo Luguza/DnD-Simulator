@@ -7412,8 +7412,8 @@ number to ask about, not by this gate.
 - **#76** gets the row it asked for: **`w3m`**, options under one gate id,
   before M2, because an APL key added after the W4 grind is a migration
   across every build file. 👥: `apl/` and `actions/opportunity_attack.py`.
-- **#77** is drafted for the owner as a pull request into `main`, opened
-  after this milestone merges, since the dataset test it runs is not on
+- **#77** is drafted for the owner as a pull request into `main`, PR #99,
+  opened after this milestone merged, since the dataset test it runs is not on
   `main` until then. Drafting it found that nothing pins the content version:
   `content fetch` with no SHA takes upstream HEAD, and the dataset test's
   exact counts pass against `59e39df`, upstream HEAD at this review, only
