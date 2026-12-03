@@ -7474,9 +7474,11 @@ file (#90, #92, #93).
 - **A check for debt rows whose owner's row omits the file.** #79's gap — a
   debt row naming `actions/unarmed.py`, its owner's Produces cell not — is
   mechanical, so `tests/contract/test_roadmap.py` now checks that every file a
-  register row names is in the row of the one task that owns it. It found five
-  more today (#32, #46, #70, #72, #73), each now named in its owner's row; the
-  mutation of taking `content/fetch.py` out of `w3a`'s row fails it. The
+  register row names is in the row of the task that retires it, the first one
+  its owner cell names. It found eleven more today (#21, #23, #31, #32, #39,
+  #40, #46, #70–#73), each now named in its owner's row; taking
+  `content/fetch.py` out of `w3a`'s row, or `actions/opportunity_attack.py`
+  out of `w3m`'s, fails it. The
   other half of #75 and #79 — a task editing a file its own row omits — needs
   the diff, not the repository, and is the reviewer's Spec axis already.
 - **`pre-commit` was not installed** in the sessions that went red:

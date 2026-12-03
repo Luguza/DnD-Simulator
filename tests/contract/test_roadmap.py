@@ -23,9 +23,9 @@ _SOLID = re.compile(r"\b([WM]\d)\s*-->\s*")
 _DASHED = re.compile(r'\b(W\d)\s*-\.->\|"(w\d[a-z]+\d*) only"\|\s*(W\d)\b')
 
 
-def _tasks(text: str) -> dict[str, tuple[str, ...]]:
-    """Every task id in a task table, with the ids its Depends cell names."""
-    tasks: dict[str, tuple[str, ...]] = {}
+def _rows(text: str) -> dict[str, list[str]]:
+    """Every task id in a task table, with its row's cells after the id."""
+    rows: dict[str, list[str]] = {}
     in_table = False
     for line in text.splitlines():
         if line.startswith("| ID | Task | Mode | Depends |"):
@@ -35,10 +35,16 @@ def _tasks(text: str) -> dict[str, tuple[str, ...]]:
             in_table = False
             continue
         cells = [cell.strip() for cell in line.split("|")[1:-1]]
-        if not in_table or len(cells) < 4 or not _TASK_ID.fullmatch(cells[0]):
-            continue
-        tasks[cells[0]] = tuple(_TASK_ID.findall(cells[3]))
-    return tasks
+        if in_table and len(cells) >= 4 and _TASK_ID.fullmatch(cells[0]):
+            rows[cells[0]] = cells[1:]
+    return rows
+
+
+def _tasks(text: str) -> dict[str, tuple[str, ...]]:
+    """Every task id in a task table, with the ids its Depends cell names."""
+    return {
+        task: tuple(_TASK_ID.findall(cells[2])) for task, cells in _rows(text).items()
+    }
 
 
 def _graph(text: str) -> tuple[set[tuple[str, str]], set[tuple[str, str, str]]]:
@@ -117,25 +123,11 @@ def test_every_stated_day_total_is_the_graphs() -> None:
 _PATH = re.compile(r"`([\w./]+\.(?:py|md|ya?ml)|\w+/)`")
 
 
-def _rows(text: str) -> dict[str, str]:
-    """Every task id in any task table, with the text of its row after the id."""
-    rows: dict[str, str] = {}
-    in_table = False
-    for line in text.splitlines():
-        if line.startswith("| ID | Task |"):
-            in_table = True
-            continue
-        if not line.startswith("|"):
-            in_table = False
-            continue
-        cells = [cell.strip() for cell in line.split("|")[1:-1]]
-        if in_table and cells and _TASK_ID.fullmatch(cells[0]):
-            rows[cells[0]] = " ".join(cells[1:])
-    return rows
-
-
 def test_every_debt_rows_files_are_in_its_owners_row() -> None:
-    """A debt row owned by one task names no file that task's row omits.
+    """A debt row names no file the row of the task that retires it omits.
+
+    The retiring task is the first one the owner cell names: "`w3f`, via
+    `w3e`" is retired by `w3f`.
 
     `docs/decisions.md` § The M1 / W2 milestone review, Retro.
     """
@@ -147,11 +139,11 @@ def test_every_debt_rows_files_are_in_its_owners_row() -> None:
         cells = [cell.strip() for cell in line.split("|")[1:-1]]
         if len(cells) < 4 or not cells[0].isdigit():
             continue
-        owner = re.fullmatch(r"`(w\d[a-z]+\d*)`", cells[3])
+        owner = re.match(r"`(w\d[a-z]+\d*)`", cells[3])
         if owner is None:
             continue
         checked += 1
-        row = rows[owner.group(1)]
+        row = " ".join(rows[owner.group(1)])
         for path in _PATH.findall(cells[2]):
             if path not in row:
                 missing.append(f"#{cells[0]}: {path} not in {owner.group(1)}'s row")
