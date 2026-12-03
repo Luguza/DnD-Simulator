@@ -11,19 +11,25 @@ holds the design (`DESIGN.md`), the dependency-ordered build plan
 built: `rules/` (the vocabulary), `core/` (randomness, dice, the clock, the
 grid, the event log, the error hierarchy), `hooks/` (the closed registry of 39
 extension points, their contexts, and the dispatcher), `creatures/`
-(`Creature`, `StatBlock`, `Armour`, the action economy, resources and effects),
-`conditions/` (the 15 conditions) and `engine/` (damage, attack, saving throws,
-dying and healing, and the movement observer). There is no turn loop, APL,
-build loader, runner or CLI yet — those are W2.
+(`Creature`, `StatBlock`, `Armour`, the action economy, resources, effects,
+the target dummy and the `Character` Builder), `conditions/` (the 15
+conditions) and `engine/` (damage, attack, saving throws, dying and healing,
+the encounter and its turn loop, and the opportunity attack). W2 added
+`actions/` (every Command a turn is made of), `content/` (the 5etools import),
+`apl/` (the compiled policy), `builds/` (the build schema and loader), `sim/`
+and `reporting/` (the Monte Carlo runner and `SimResult`), `api.py`, and
+`cli.py` over it. The table below says which record argues each.
 
-**W0 and W1 are complete; work is at W2.** The M0 performance budget is **≥30k
-attack resolutions/sec/core** on `w0i`'s hostile configuration, revised down
-from 50k by the W0 spike (`docs/decisions.md` § w0i). **`w1k` re-measured it
-against the real W1 substrate and it is missed by about a quarter** (~22k
-projected), attributed to three costs, debt #53–#55. The budget is **not**
-revised; `w2i` takes the levers before any other W2 row, and whether the
-budget comes down is `docs/questions.md` #10, the human's. Read
-`docs/decisions.md` § w1k before pricing anything against it.
+**W0–W2 and M1 are complete; work is at W3**, the freeze gate before M2. The M0 performance budget is **≥22k
+attack resolutions/sec/core** on `w0i`'s hostile configuration, which since
+`w2c2` is the spike's `--no-provoking`; its default adds the enemies'
+opportunity attacks and a skirmisher the hero chases, at about 0.56 of that
+rate. The budget was 50k until the
+W0 spike (§ w0i), then 30k until the human accepted the rate `w2i` re-measured
+(`docs/questions.md` #10; § The W2 mid-wave review). Only ratios travel between
+containers: read § w2i and § w2c2 before pricing anything against it. The
+spike is not the runner: the runner resolves about a fifth of the spike's
+rate, unmeasured until § The M1 / W2 milestone review (debt #85, `w3n`).
 
 **`ROADMAP.md` § The W0 debt register** lists every first cut and deferred
 obligation still open, with the task that retires each. Check it for the file
@@ -40,7 +46,7 @@ here:
   a mixed-type hit in proportion (§ w1e).
 - A Critical Hit below 20 still has to hit; a veto is honoured at the
   declaration and raises after it; damage on a miss does not fire
-  `on_damage_roll`; `Weapon` has six members (§ w1f).
+  `on_damage_roll`; `Weapon` has eight members (§ w1f, § w2f2).
 - A queued effect lands only on the event's own participants, and an
   `EffectStore` keeps the clock it was last told (§ w1c).
 - A transaction announces only on the commit; an overdrawn pool raises
@@ -87,9 +93,9 @@ Hooks call ruff/mypy through `uv run --frozen`, so hook, CI and local runs use
 exactly the lockfile-pinned versions. `uv lock --check` is a hook — a
 `pyproject.toml` dependency edit needs `uv lock` in the same commit.
 
-The `dndsim` CLI described in `DESIGN.md` (`sim`, `day`, `compare`, `inspect`,
-`validate`, `trace`, `check`, `bench`, `content fetch`) is planned for W2, not
-yet implemented.
+The `dndsim` CLI (`uv run dndsim --help`) has `sim`, `inspect`, `validate`,
+`trace`, `bench` and `content fetch` (`w2h`); `check` is `w3b`'s, `day`
+`w6a`'s, `compare` `w6b`'s, `fit` `w8f`'s and `derive` `w8k`'s.
 
 ## Architecture: the load-bearing decisions
 
@@ -218,11 +224,11 @@ capping a single estimate in place would put the estimator in deliberate
 disagreement with the damage roll, which is the divergence the test exists to
 catch. It is not optional.
 
-**Performance is a design constraint, not a later concern.** Budget is ≥30k
-attack resolutions/sec/core, revised down from 50k by the W0 spike itself,
-which measured ~31.5k on the hostile configuration (`docs/decisions.md` § w0i)
-and is now measured missed, at ~22k, with W1's substrate wired in (§ w1k) — so the
-budget is the number to hold, and it is not revised a second time by anyone who
+**Performance is a design constraint, not a later concern.** Budget is ≥22k
+attack resolutions/sec/core, revised twice: from 50k by the W0 spike itself
+(`docs/decisions.md` § w0i), and from 30k by the human once `w1k` had
+attributed the shortfall and `w2i` had taken its levers (§ The W2 mid-wave
+review). It is the number to hold, and it is not revised again by anyone who
 cannot attribute the shortfall (DESIGN.md § Biggest risks). Contexts are pooled and mutable
 (engine-owned, hot path); everything a feature stores is frozen (author-owned,
 cold path). **The hot path is measured, not guessed** — `tools/spike.py` is the
@@ -248,26 +254,38 @@ there is local to a module.
 | `pyproject.toml`, CI, tooling | § w0a |
 | `rules/` | § w0b |
 | `core/rng.py`, `core/dice.py` | § w0c |
-| `core/timeline.py` | § w0d |
+| `core/timeline.py` | § w0d, § w2i |
 | `hooks/registry.py`, `hooks/definitions.py` | § w0e |
 | `hooks/contexts.py`, `core/errors.py` | § w0f |
-| `hooks/decorator.py`, `hooks/source.py`, `hooks/dispatch.py` | § w0g |
+| `hooks/decorator.py`, `hooks/source.py`, `hooks/dispatch.py` | § w0g, § w2i |
 | `creatures/`, `core/geometry.py` | § w0g2 |
 | `core/geometry.py`, size, line of sight, templates | § w1d |
 | `engine/damage.py`, the resolution order | § w0g2, § w1e |
-| `engine/attack.py`, the attack sequence | § w1f |
+| `engine/attack.py`, the attack sequence | § w1f, § w2f2, § w2f, § w2k |
+| `Weapon`, the ranged branch, `tests/weapon_fixtures.py` | § w2f2, § w2k |
 | `engine/saves.py`, saving throws, save-for-half | § w1g |
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
-| `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c |
-| `conditions/`, a condition, a declared gap | § w1h |
-| `creatures/resources.py`, pools, slots, `transaction()` | § w1b |
+| `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
+| `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
+| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k |
+| `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |
+| what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
+| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g |
+| `actions/move.py`, the walk, the retreat, a `move:` destination, passing creatures, the drag | § w2c2, § w2e, § w2j2 |
+| `apl/`, a clause, the namespace, the policy, the dummy's policy | § w2e, § w2i2 |
+| `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
+| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy) |
+| `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
+| `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
-| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review |
-| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review |
-| `engine/triggers.py`, `Dispatcher.responsive()` | § w0g3 |
+| `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
+| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
+| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
+| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2 |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
+| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 
 Add a section there when a task lands, rather than growing this file.
@@ -298,7 +316,9 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 79 tasks across waves W0–W8 with explicit dependency edges.
+`ROADMAP.md` has 89 tasks across waves W0–W8 with explicit dependency edges;
+`tests/contract/test_roadmap.py` checks each names a task and each cross-wave
+edge is drawn in its wave graph.
 Three constraints dominate:
 
 - **Nothing in W4 or later may start before M2** (API frozen, authoring skill

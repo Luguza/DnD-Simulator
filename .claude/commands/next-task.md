@@ -5,6 +5,11 @@ description: Take the next task off docs/progress.md and drive it to a merged PR
 Work the queue. One task, one branch, one PR, reviewed until clean.
 `docs/workflow.md` is the procedure; this is the checklist.
 
+**If something stops you, resolve it — do not just report it.** A conflict, a
+missing verdict, a PR whose session died: each is yours to fix, and only a
+`held` row, a workflow edit or a refused permission waits for the human
+(`docs/workflow.md` § When the loop is stuck).
+
 **Read only what you need.** `DESIGN.md`, `ROADMAP.md` and `docs/decisions.md`
 are each well over 100KB — grep them for the claim you need, never read them end
 to end. Budget your reading to: the queue row, the ROADMAP row for your id, the
@@ -20,6 +25,8 @@ touch, and the files themselves.
 - Never stop to ask the user. Where CLAUDE.md says to ask, take the most
   conservative reading, proceed, and record it in `docs/questions.md` in this
   PR (`docs/workflow.md` § Questions for the human).
+- List the open issues titled `Answer #<n>: …` and record the owner's in this
+  PR (`docs/workflow.md` § Answers from the dashboard).
 - `docs/progress.md` on M → the `next` row. A `⏸` row means run `/plan-review`
   instead, in this session. A `held` row means stop and report.
 - `grep -n "^| <id> " ROADMAP.md` → the task row: scope, depends, produces,
@@ -36,19 +43,25 @@ one this check has found most often (`docs/decisions.md` § The W1 late-wave
 review). Then grep `ROADMAP.md` § The W0 debt register for every file in that
 cell: an open row in a file you are changing is a defect your change can meet,
 and `w1j` was held at the round cap on one (`docs/decisions.md` § The M0 / W1
-milestone review). If you find a real one, do **not** guess: open a spec PR per
-`docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
+milestone review). If you find a real one, do **not** guess: open a spec PR on
+`claude/task-<id>-spec` per `docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
 it through steps 5 and 6 like a task PR.
 
 ## 3. Implement
 
-- `git checkout -b claude/task-<id> origin/<M>`
+- `git checkout -b claude/task-<id> origin/<M>`, then `uv sync` and
+  `uv run pre-commit install`: a fresh clone has no hook, and three of W2's
+  seven code PRs went red on their first push on ruff alone
+  (`docs/decisions.md` § The M1 / W2 milestone review).
 - Write the code and the tests. The done-when column is the acceptance test.
 - `uv run pre-commit run --all-files` and `uv run pytest` — both green before
   you push, every time. A push that turns CI red costs a review round.
+- Before marking it ready, read your own docstrings against
+  `CODING_STANDARDS.md` § Citations and comments: one describing another
+  module's code was a finding on five of W2's seven code PRs.
 - Add the `docs/decisions.md` § `<id>` section: the *why*, not the what.
 - Retire the `ROADMAP.md` § The W0 debt register rows this task owns.
-- Flip your queue row to `done` and the row below to `next`.
+- Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).
 
 ## 4. Open the PR
 
@@ -67,6 +80,11 @@ Each wake: read the sticky verdict comment and CI.
 - **PLAUSIBLE** → fix, or reply on the thread saying why it is not a defect.
 - A verdict saying the review did not run or did not finish is not a pass.
 - CI red or a merge conflict is work now, whatever the review says.
+- **After every push, read the PR's mergeable state.** A PR that conflicts
+  with M runs no CI and no review, so no event will ever wake you: merge M
+  into the branch, resolve, validate, push. No verdict and no check runs on
+  your head commit means look for the conflict first (`docs/workflow.md`
+  § The milestone branch).
 - **Fourth non-clean verdict:** stop pushing and comment naming what is
   contested. If CI is green and every CONFIRMED finding is fixed, record the
   contested findings in `ROADMAP.md` § The W0 debt register, owned by the next
@@ -76,7 +94,8 @@ Each wake: read the sticky verdict comment and CI.
 
 ## 6. Merge and hand off
 
-When the verdict is `✅ Looks good`, CI is green and there is no conflict:
+When the verdict **on the head commit** is `✅ Looks good`, CI is green and there
+is no conflict — never while the review of a later push is still running:
 
 - If `human-merge-required` is red, the PR has a base that is `main` by
   mistake — retarget it to M and wait for CI again — or edits
