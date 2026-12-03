@@ -3,8 +3,7 @@
 `DummySpec.from_mapping()` reads the knobs from a parsed YAML document and
 `build_dummies()` turns a spec into `count` creatures. Damage defences,
 Legendary Resistance and the scripted attacks' numbers are attached as hook
-sources; `Regeneration` is a hook source that takes a generator, so a dummy is
-not built with it; every other knob is data on `TargetDummy.spec`
+sources; every other knob is data on `TargetDummy.spec`
 (`docs/decisions.md` § w2d, § w2g2).
 """
 

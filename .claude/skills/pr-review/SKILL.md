@@ -23,12 +23,14 @@ milestone branch for anything the loop opened. An empty diff stops here.
 
 ## 2. Find the spec
 
-The task id is in the branch name, `claude/task-<id>` or
-`claude/task-review-<id>`.
+The task id is in the branch name, `claude/task-<id>`,
+`claude/task-<id>-spec` or `claude/task-review-<id>`.
 
 - A task: `grep -n "^| <id> " ROADMAP.md` — scope, depends, produces,
   done-when — plus the debt-register rows naming `<id>`
   (`ROADMAP.md` § The W0 debt register).
+- A spec PR (`-spec`): the row it corrects is the spec, read as above, and
+  `docs/workflow.md` § When the spec is wrong.
 - A `⏸` gate: `.claude/commands/plan-review.md` is the spec.
 - A spec PR: the gap the PR body states is the spec.
 - Anything else: say "no spec" and review the Standards axis only.

@@ -15,8 +15,8 @@ class StandUp(Action[None]):
     Prone condition. Refused at Speed 0 and with less movement left; never ends
     Unconscious, which is a kind of Prone.
 
-    Paid in feet, so `COST` is `None`, and legal while Incapacitated, as a
-    walk is (`docs/decisions.md` § w2j).
+    Paid in feet, so `COST` is `None`, and legal while Incapacitated
+    (`docs/decisions.md` § w2j).
     """
 
     __slots__ = ()
