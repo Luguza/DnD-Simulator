@@ -43,16 +43,22 @@ one this check has found most often (`docs/decisions.md` § The W1 late-wave
 review). Then grep `ROADMAP.md` § The W0 debt register for every file in that
 cell: an open row in a file you are changing is a defect your change can meet,
 and `w1j` was held at the round cap on one (`docs/decisions.md` § The M0 / W1
-milestone review). If you find a real one, do **not** guess: open a spec PR per
-`docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
+milestone review). If you find a real one, do **not** guess: open a spec PR on
+`claude/task-<id>-spec` per `docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
 it through steps 5 and 6 like a task PR.
 
 ## 3. Implement
 
-- `git checkout -b claude/task-<id> origin/<M>`
+- `git checkout -b claude/task-<id> origin/<M>`, then `uv sync` and
+  `uv run pre-commit install`: a fresh clone has no hook, and three of W2's
+  seven code PRs went red on their first push on ruff alone
+  (`docs/decisions.md` § The M1 / W2 milestone review).
 - Write the code and the tests. The done-when column is the acceptance test.
 - `uv run pre-commit run --all-files` and `uv run pytest` — both green before
   you push, every time. A push that turns CI red costs a review round.
+- Before marking it ready, read your own docstrings against
+  `CODING_STANDARDS.md` § Citations and comments: one describing another
+  module's code was a finding on five of W2's seven code PRs.
 - Add the `docs/decisions.md` § `<id>` section: the *why*, not the what.
 - Retire the `ROADMAP.md` § The W0 debt register rows this task owns.
 - Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).
@@ -88,7 +94,8 @@ Each wake: read the sticky verdict comment and CI.
 
 ## 6. Merge and hand off
 
-When the verdict is `✅ Looks good`, CI is green and there is no conflict:
+When the verdict **on the head commit** is `✅ Looks good`, CI is green and there
+is no conflict — never while the review of a later push is still running:
 
 - If `human-merge-required` is red, the PR has a base that is `main` by
   mistake — retarget it to M and wait for CI again — or edits

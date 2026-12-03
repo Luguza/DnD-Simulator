@@ -4209,7 +4209,7 @@ engine-side levers § w1k names — the slot table, the `refresh()` that rebuild
 what it holds, the ~26 µs apply and remove (whose lever turned out to be in
 `hooks/dispatch.py`, § The `w2i` spec correction), and `TimeKey` comparison through
 `Enum.value` — which depend on nothing W2 builds. Every W2 row that prices itself would
-otherwise price against a baseline already known to be under budget, and the
+otherwise price against a larger deficit than it need be, and the
 levers are cheap and come with a measured upper bound.
 
 Holding W2 until the rate is back over 30k was rejected: removing the three
@@ -4661,7 +4661,7 @@ against the register rather than the row:
 
 - **Files the done-when needs and the cell omitted.** #26 is in
   `engine/attack.py`; #41 in `creatures/economy.py`; #47 in
-  `creatures/creature.py`, with the six Speed-0 conditions and `Dodging` as its
+  `creatures/creature.py`, with the six Speed-changing conditions and `Dodging` as its
   readers; #29 and #30 in `creatures/effects.py`, which #55's sweep of held stores
   also reads; #50's writers in
   `creatures/resources.py`, `engine/saves.py` and `engine/damage.py`; #28, #55
@@ -7339,3 +7339,166 @@ MISS, exit 1 — and `python -m dndsim.tools.spike --no-provoking` measured
 spike does. This task touches no hot-path file, so the absolute number says
 nothing about this diff; whether the budget holds is debt #67, the M1 / W2
 milestone review's.
+
+## The M1 / W2 milestone review
+
+`w2i2`, the `w2j` spec correction and `w2j`, `w2j2`, the `w2k` spec
+correction and `w2k`, the `w2g` spec correction, `w2g` and `w2g2`, and the
+`w2h` spec correction and `w2h` landed since § The W2 late-wave review, and W2
+and M1 with them. This gate owned ten debt rows. **One measurement moved a
+number the plan assumes**: the runner, which nothing had measured, resolves
+about a fifth of the attacks a second the spike does.
+
+### The spike: where `w2i2` left it (#67)
+
+The milestone branch at `3e1afe9` against `3804f05`, by `w2i2`'s protocol: the
+spike's own `main()`, sibling worktrees, a fresh interpreter per arm, the order
+reversed every other pair. Pairs 3–5 shared the container with a profile run,
+so they are noisier than the rest.
+
+| Configuration | Pairs | Ratios | Median |
+|---|---|---|---|
+| `--no-provoking` | 8 | 0.938, 0.926, 0.892, 0.907, 0.935, 0.911, 0.984, 1.039 | **0.931** |
+| provoking | 8 | 0.862, 0.936, 0.945, 0.949, 0.813, 0.955, 0.815, 0.926 | **0.931** |
+
+`--no-provoking` is where `w2i2` left it (0.937): `w2j` to `w2h` added
+nothing the budget's configuration sees, as each of their records measured.
+Carried onto the ~23.5k of § The W2 mid-wave review it is **~21.9k**, at the
+22k floor and not above it. #67's residue is unchanged — reads inside
+`resolve_attack()` and a namespace that reads live state (§ w2i2, Where the
+rest is) — and the owner has not answered `docs/questions.md` #27, so #67 goes
+to the M2 / W3 milestone review, re-measured there.
+
+Provoking moved from `w2i2`'s 0.951 to 0.931. `w2j` (1.026), `w2j2` (0.956)
+and `w2k` (0.962) each priced itself inside the ±6% the tree spreads against
+itself and called the difference nothing; `w2j2`'s 4% was on the same side in
+most pairs. Not the budget's configuration, so no row is filed; the lesson is
+the retro's below.
+
+### The runner (#85)
+
+`api.run_sim()` on `builds/fighter_gwm_l5.yaml` against the default dummy,
+2,000 iterations, one process, after a 50-iteration warm-up: **~405
+encounters and ~3.5k hero attack resolutions a second**, where the spike on
+the same container gives ~19.5k on `--no-provoking`. A profile of the same run
+(cumulative, of 13.7 s):
+
+| Part | Share | What it is |
+|---|---|---|
+| `engine/turn.py`'s `offers()` | ~39% | asked before every Command; builds every Unarmed Strike option (`unarmed_options()`) and asks `is_legal()` of each candidate, 51,368 calls for 33,867 turns |
+| `resolve_attack()` | ~12% | the attack itself |
+| `arm_dummy()` → `dummy_apl()` | ~7% | the dummy's policy compiled from text again for every encounter (8,008 `compile()` calls for 2,000 encounters) |
+| the rest of `take_turn()` | the remainder | the policy's `choose()`, announcements, `Move`'s legality |
+
+§ w2j and § w2k each said `offers()`' cost "lands on `w2g`'s runner and is its
+to measure"; § w2g did not, and `w2h`'s `bench` runs the spike. So a deferred
+obligation with no owner, which is debt #85, and DESIGN.md § Performance's
+"about three minutes a core for one comparison" is the spike's number, not the
+runner's: that section now says so. The spike was built to be pessimistic
+about an attack (DESIGN.md § The spike must be pessimistic) and it is; it is
+optimistic about the turn around the attack, which it offers from a fixed
+table. **`w3n`** is the new 🔒 row, first in W3, by the precedent `w2i` set:
+the levers above, priced paired with a witness, every fight identical, and
+`bench` reporting the runner's rate beside the spike's. Whether the runner
+gets a floor of its own is the owner's, asked by that row once there is a
+number to ask about, not by this gate.
+
+### The rows this gate owned
+
+- **#53 and #54, the configuration halves**, are decided: the spike keeps its
+  three smites a turn and its `raging()` scan. Making the hostile fight do
+  less work revises the measurement rather than the engine, and would sever
+  every ratio since `w0i` from the next one (`docs/questions.md` #39).
+- **#76** gets the row it asked for: **`w3m`**, options under one gate id,
+  before M2, because an APL key added after the W4 grind is a migration
+  across every build file. 👥: `apl/` and `actions/opportunity_attack.py`.
+- **#77** is drafted for the owner as a pull request into `main`, opened
+  after this milestone merges, since the dataset test it runs is not on
+  `main` until then. Drafting it found that nothing pins the content version:
+  `content fetch` with no SHA takes upstream HEAD, and the dataset test's
+  exact counts pass against `59e39df`, upstream HEAD at this review, only
+  because upstream has not changed what they count. The draft names that SHA in the workflow; the pin in the
+  repository is **debt #84**, `w3a`'s, whose goldens are the first exact
+  numbers that depend on content.
+- **#56, #58, #64, #75, #79 and #81** are the wording fixes they describe,
+  made: `w2i`'s "engine-side" levers and its reason in four places, "the six
+  Speed-changing conditions", the `w2a` row's Weapon fields, `content/feats.py`
+  in `w2f`'s cell, `actions/unarmed.py` in `w2j2`'s, and the two docstring
+  sentences `w2g2` added. #56's third part, `docs/questions.md` #13's
+  alternative, is moot: the owner answered #13.
+
+### Upcoming rows
+
+- **`w3i`'s Produces cell said "CI config"**, and a CI job is a
+  `.github/workflows/` edit, which the loop never commits (`docs/workflow.md`
+  § Merge authority). The row now names its runner under `tests/bench/` and
+  says the job itself is drafted for the owner, as #77 was.
+- **The W3 queue** is in `docs/progress.md`: `w3n`, `w3m`, then the leaves
+  (`w3a`, `w3c`, `w3d`), a gate, the paper pass and the freeze (`w3h`, `w3i`,
+  `w3k`, `w3e`, `w3f`), a gate, then `w3g`, `w3b`, `w3l`, the canary `w3j`
+  and the M2 / W3 milestone review. The milestone branch is
+  `milestone/m2-w3`.
+- **No W8 seam is uncut.** `best_scored` is reserved and is `DEFAULT_APL`;
+  `api.py` takes a seed list and a per-creature APL override and returns
+  per-seed results (§ w2g); `Perturbation` is still `w3f`'s. `w3m`'s option
+  vocabulary is a new surface the scorer will offer over, and its row says
+  each option is its own offer.
+- **DESIGN.md** contradicted what landed in one place, the comparison time
+  above, now corrected. Nothing else.
+
+### Retro
+
+Twelve PRs merged since the last gate: #85 (`w2i2`, 1 commit, clean first
+time), #86 (the `w2j` spec correction, 11, held ten days until the owner
+delegated holds), #87 (`w2j`, 6), #88 (`w2j2`, 7, at the cap), #89 (the `w2k`
+spec correction, 3), #90 (`w2k`, 8, at the cap and held), #91 (the `w2g` spec
+correction, 7, held and cleared), #92 (`w2g`, 5), #93 (`w2g2`, 6, at the cap),
+#94 and #95 (the `w2h` spec correction twice, 4 and 6), and #97 (`w2h`, 3).
+Three code PRs went red on their first push, every time on ruff in a new test
+file (#90, #92, #93).
+
+- **Findings that reached no one.** #88 merged two minutes before the review
+  of its last push finished, and that review's two PLAUSIBLE findings are now
+  debt #86, owned by `w3n`; #87's two contested docstrings were promised to
+  the register and never written, and are cut here. `docs/workflow.md`
+  § The review loop and `/next-task` step 6 now say a verdict counts only for
+  the commit it reviewed. Making the review a required check is a
+  branch-protection setting, so it is proposed in `docs/questions.md` #40.
+- **A spec PR the watchdog could not see.** #95, on `claude/spec-w2h`, was
+  opened 31 s after #94 for the same correction and sat in conflict for five
+  days: the watchdog looks only at `claude/task-*` heads. A spec PR's branch
+  is now `claude/task-<id>-spec` (`docs/workflow.md` § When the spec is wrong,
+  `/next-task` step 2).
+- **The hold delegation** the owner gave on 2026-11-18 was recorded only in a
+  comment on #86; it is now in `docs/workflow.md` § The review loop.
+- **A check for debt rows whose owner's row omits the file.** #79's gap — a
+  debt row naming `actions/unarmed.py`, its owner's Produces cell not — is
+  mechanical, so `tests/contract/test_roadmap.py` now checks that every file a
+  register row names is in the row of the one task that owns it. It found five
+  more today (#32, #46, #70, #72, #73), each now named in its owner's row; the
+  mutation of taking `content/fetch.py` out of `w3a`'s row fails it. The
+  other half of #75 and #79 — a task editing a file its own row omits — needs
+  the diff, not the repository, and is the reviewer's Spec axis already.
+- **`pre-commit` was not installed** in the sessions that went red:
+  `/next-task` step 3 now installs it after branching.
+- **Docstrings describing other code** were a finding on five of seven code
+  PRs (#87, #88, #92, #93, #97). A judgement rule, so `/next-task` step 3 asks
+  the author to read their own against `CODING_STANDARDS.md` § Citations and
+  comments before marking the PR ready.
+- **Pricing inside the noise.** Three rows each called a provoking cost of up
+  to 4% nothing, and the three together moved provoking two points. No check
+  is proposed: the gate's re-measure is what catches a sum, and it did.
+- **CLAUDE.md** § Project state still said "work is at W2" and had grown a
+  clause per task; it now names the packages and the state. The navigation
+  table gains § w2j's files and § w2i2 and this section on the APL and the
+  hot path.
+- **Proposed, not made** (`docs/questions.md` #40): the reviewer gives
+  documentation findings no CONFIRMED/PLAUSIBLE tag, so none can be contested
+  and every spec PR in this stretch ran to its cap or past it. A
+  `.github/workflows/claude-code-review.yml` edit.
+
+Sources: § w2i2, § The `w2j` spec correction, § w2j, § w2j2, § The `w2k` spec
+correction, § w2k, § The `w2g` spec correction, § w2g, § w2g2, § The `w2h`
+spec correction, § w2h; `ROADMAP.md` § The W0 debt register #53, #54, #56,
+#58, #64, #67, #75–#77, #79, #81, #84–#86, W3; DESIGN.md § Performance;
+`docs/questions.md` #27, #39, #40; PRs #85–#95, #97.

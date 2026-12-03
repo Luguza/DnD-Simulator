@@ -96,6 +96,17 @@ every finding **CONFIRMED** or **PLAUSIBLE**. It reviews on two axes
   verdict takes the branch above with no further round: it merges, or the
   row stays `held` for the human to merge or close. #42 ran far past its cap
   because each session that cleared a hold started counting from one.
+- **The owner has delegated clearing a hold to the watchdog** (2026-11-18,
+  recorded on PR #86): it decides the hold's open findings as a contested
+  finding is decided above, records any it rejects in `docs/questions.md`, and
+  pushes those fixes in one commit; the hold does not return. The watchdog's
+  stored prompt carries the full procedure (`docs/decisions.md` § The M1 / W2
+  milestone review).
+- **A verdict counts only for the commit it reviewed.** A PR merges on the
+  verdict for its head commit, never while the review of a later push is still
+  running — a push that only records a register row included. #88 merged two
+  minutes before its last review finished, and that review's two findings
+  reached no one until the M1 / W2 milestone review (debt #86).
 
 A verdict that says *the review did not run* or *did not finish* is not a pass
 and never merges.
@@ -206,8 +217,10 @@ records each one in the run's own PR:
 ## When the spec is wrong
 
 A session that finds a real gap in the task spec does not guess. It opens a
-**spec PR** describing the gap and its resolution, leaves the queue row at
-`next`, and drives the PR through § The review loop like any other. On merge it
+**spec PR** on branch `claude/task-<id>-spec` — the watchdog sees only
+`claude/task-*` heads, and #95, on `claude/spec-w2h`, ran beside #94 for the
+same correction for five days — describing the gap and its resolution, leaves
+the queue row at `next`, and drives the PR through § The review loop like any other. On merge it
 starts a fresh `/next-task` session, which re-reads the corrected row. The W0 debt
 register is what this project gets when specs are read critically; an
 implementer that can only ever implement is worse than one that can stop.

@@ -2124,6 +2124,15 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > run-to-run spread taken off (`docs/decisions.md` § The W2 mid-wave review).
 > A third revision is held to the same rule as the second: only after the
 > shortfall is attributed, and only by the human.
+>
+> **The runner is not the spike.** The M1 / W2 milestone review measured the
+> real runner — a build, a dummy, `offers()` before every Command — at about a
+> fifth of the spike's rate per attack in the same container, so the minutes
+> above are the spike's and a comparison through the runner costs several
+> times more. The spike is pessimistic about an attack and optimistic about
+> the turn around it. `w3n` takes the runner's levers and gives `bench` the
+> runner's own measurement (`docs/decisions.md` § The M1 / W2 milestone review,
+> debt #85).
 
 ### The spike must be pessimistic, or M0 proves nothing
 
@@ -2571,7 +2580,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-87 tasks, their dependency edges, delegation modes and the task-packet template.
+89 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
@@ -2737,7 +2746,7 @@ more dangerous failure than a check that fails.
    with a confidence column, human triage of the low-confidence and gap rows
    only, and the additive-vs-structural split that makes the hook-gap budget
    honest.
-6. **Review capacity, not agent throughput, is the constraint.** Roughly 179
+6. **Review capacity, not agent throughput, is the constraint.** Roughly 182
    nominal agent-days funnel through one person; every parallelism gain lands on
    the same desk. *Mitigated by:* designing artefacts to be reviewable in minutes
    — disposition tables, quoted citations, arithmetic in goldens, the file-size

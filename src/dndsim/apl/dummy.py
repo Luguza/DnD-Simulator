@@ -18,7 +18,7 @@ def dummy_apl(spec: DummySpec) -> Apl:
     attack. The routine's and the attack's `move:`, and the attack's `target:`,
     are its `movement_profile` and `threat_profile` — `static` holds,
     `closes_to_melee` closes on its threat, `kites_at(r)` backs away from the
-    nearest enemy to `r` feet. The routine picks its own targets."""
+    nearest enemy to `r` feet."""
     threat = spec.threat_profile.value
     profile = spec.movement_profile
     if profile.kind is Movement.STATIC:

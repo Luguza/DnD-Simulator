@@ -112,3 +112,48 @@ def test_every_stated_day_total_is_the_graphs() -> None:
         )
     ]
     assert stated == [total] * len(_TOTALS)
+
+
+_PATH = re.compile(r"`([\w./]+\.(?:py|md|ya?ml)|\w+/)`")
+
+
+def _rows(text: str) -> dict[str, str]:
+    """Every task id in any task table, with the text of its row after the id."""
+    rows: dict[str, str] = {}
+    in_table = False
+    for line in text.splitlines():
+        if line.startswith("| ID | Task |"):
+            in_table = True
+            continue
+        if not line.startswith("|"):
+            in_table = False
+            continue
+        cells = [cell.strip() for cell in line.split("|")[1:-1]]
+        if in_table and cells and _TASK_ID.fullmatch(cells[0]):
+            rows[cells[0]] = " ".join(cells[1:])
+    return rows
+
+
+def test_every_debt_rows_files_are_in_its_owners_row() -> None:
+    """A debt row owned by one task names no file that task's row omits.
+
+    `docs/decisions.md` § The M1 / W2 milestone review, Retro.
+    """
+    text = ROADMAP.read_text(encoding="utf-8")
+    rows = _rows(text)
+    register = text.split("## The W0 debt register", 1)[1].split("\n## ", 1)[0]
+    checked, missing = 0, []
+    for line in register.splitlines():
+        cells = [cell.strip() for cell in line.split("|")[1:-1]]
+        if len(cells) < 4 or not cells[0].isdigit():
+            continue
+        owner = re.fullmatch(r"`(w\d[a-z]+\d*)`", cells[3])
+        if owner is None:
+            continue
+        checked += 1
+        row = rows[owner.group(1)]
+        for path in _PATH.findall(cells[2]):
+            if path not in row:
+                missing.append(f"#{cells[0]}: {path} not in {owner.group(1)}'s row")
+    assert checked > 5
+    assert not missing

@@ -1,6 +1,6 @@
 # Task queue
 
-Milestone branch: `milestone/m1-w2`
+Milestone branch: `milestone/m2-w3`
 
 The serial work queue. **Exactly one row is `next`.** A task's own pull request
 flips its row to `done` and the first row below it that is not `done` to
@@ -59,15 +59,32 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 27 | w2g — runner, `SimResult`, the API, the M1 golden | done | #92 |
 | 28 | w2g2 — the dummy's turn routine | done | |
 | 29 | w2h — the CLI | done | |
-| — | ⏸ **M1 / W2 milestone review** | next | |
+| — | ⏸ **M1 / W2 milestone review** | done | |
+| 30 | w3n — the runner's levers 🔒 | next | |
+| 31 | w3m — options under one gate id | queued | |
+| 32 | w3a — golden harness, `scripted_rng`, the content pin | queued | |
+| 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | queued | |
+| 34 | w3d — reference exemplars 🔒 | queued | |
+| — | ⏸ plan review | queued | |
+| 35 | w3h — interaction matrix v1 🔒 | queued | |
+| 36 | w3i — CI benchmark gate | queued | |
+| 37 | w3k — reviewer-pass harness | queued | |
+| 38 | w3e — paper pass 🚀 → 🔒 | queued | |
+| 39 | w3f — hook gap resolution, the `Perturbation` vocabulary 🔒 | queued | |
+| — | ⏸ plan review | queued | |
+| 40 | w3g — the feature-authoring skill 🔒 | queued | |
+| 41 | w3b — feature linter, no-op detector, `check` | queued | |
+| 42 | w3l — statistical harness | queued | |
+| 43 | w3j — the canary batch 🚀 | queued | |
+| — | ⏸ **M2 / W3 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
 everything downstream trusts), then the three files W0 left as first cuts, then
 the leaves. `w1k` depends on `w1a`–`w1g`, `w1i` and `w1j`, which is why it is
 last: every row that prices itself has to have landed before the totalling.
 
-Order within W2 is `w2i` first — the levers `w1k`'s shortfall names, so no W2
-row prices itself against a baseline already known to be under budget — then
+Order within W2 is `w2i` first — the engine-side levers `w1k`'s shortfall
+names, so no W2 row prices itself against a larger deficit than it need be — then
 the critical path (`w2b → w2c → w2c2 → w2e`, the turn loop and the APL everything
 after them runs on), then the leaves, with `w2g`, `w2g2` and `w2h` last because they
 depend on nearly everything else. `w2g` carries the M1 golden
@@ -80,3 +97,11 @@ the content a build is checked against (`docs/decisions.md` § The `w2f` spec
 correction). `w2j`'s spec correction split the walk off it as `w2j2`, ahead of
 `w2g`, whose golden would otherwise move under it (`docs/decisions.md` § The
 `w2j` spec correction).
+
+Order within W3 is `w3n` first — the runner's levers, so the rows after it that
+run fights run them on a measured runner — then `w3m`, the APL key that must
+exist before any build file outside `builds/` does, then the leaves `w3a`,
+`w3c` and `w3d`, then the paper pass and the registry freeze it feeds (`w3e →
+w3f`), with a gate between the exemplars and the paper pass and another before
+the skill, then `w3g`, `w3b`, `w3l` and the canary `w3j`, which measures M2
+(`docs/decisions.md` § The M1 / W2 milestone review).
