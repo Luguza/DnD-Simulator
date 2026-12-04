@@ -203,7 +203,6 @@ def walk_provoking(
     *,
     provokes: bool = True,
     charge: bool = True,
-    step_ft: int = CELL_SIZE_FT,
     costs: Sequence[int] | None = None,
     towing: Sequence[Creature] = (),
     holding: Callable[[Creature], bool] | None = None,
@@ -218,7 +217,7 @@ def walk_provoking(
     Each offer is made while the mover is still on the square it is leaving,
     and the position moves afterwards (`docs/decisions.md` § w0g3). With
     `charge` the walk is the mover's own: each step walked spends its cost —
-    `costs[i]` for the `i`th, else `step_ft` — and it raises `EconomyError`
+    `costs[i]` for the `i`th, else `CELL_SIZE_FT` — and it raises `EconomyError`
     before anything moves when the route costs more than the mover has left,
     or when it is at Speed 0. Without it nothing is spent and Speed is not
     asked (`docs/decisions.md` § w2c2).
@@ -229,7 +228,7 @@ def walk_provoking(
     """
     economy = mover.economy
     if costs is None:
-        total = step_ft * len(route)
+        total = CELL_SIZE_FT * len(route)
     elif len(costs) != len(route):
         raise ValueError(f"{len(costs)} step costs for a route of {len(route)} squares")
     else:
@@ -271,7 +270,7 @@ def walk_provoking(
                 break
             _tow(mover, square, towing)
         if charge:
-            economy.move(step_ft if costs is None else costs[index])
+            economy.move(CELL_SIZE_FT if costs is None else costs[index])
         mover.position = square
         walked.append(square)
     return tuple(walked)

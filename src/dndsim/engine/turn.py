@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any, Final, Protocol
 
 from dndsim.actions.attack import Attack, LightAttack
-from dndsim.actions.base import Action
+from dndsim.actions.base import Action, legal
 from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage
 from dndsim.actions.dodge import Dodge
@@ -168,10 +168,10 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     candidates.extend(endings(world, actor))
     candidates.append(StandUp(actor))
     candidates.extend(Move(actor, enemy, world=world) for enemy in enemies)
-    offered = [command for command in candidates[:attacks] if command.is_legal()]
+    offered = legal(actor, candidates[:attacks])
     # Already asked: `unarmed_options()` returns only the legal ones.
     offered.extend(unarmed_options(world, actor, enemies))
-    offered.extend(command for command in candidates[attacks:] if command.is_legal())
+    offered.extend(legal(actor, candidates[attacks:]))
     return offered
 
 
