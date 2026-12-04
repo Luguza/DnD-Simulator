@@ -244,6 +244,17 @@ def test_run_bench_measures_against_the_budget() -> None:
     assert bench.resolutions > 0
     assert bench.budget == 22_000
     assert bench.passed is (bench.rate >= bench.budget)
+    assert bench.runner is None
+
+
+def test_run_bench_measures_the_runner_on_a_build() -> None:
+    bench = api.run_bench(
+        CATALOGUE, encounters=2, repeats=1, build=api.read_build(Path(FIGHTER))
+    )
+    assert bench.runner is not None
+    assert bench.runner.resolutions > 0
+    assert bench.runner.rate > 0
+    assert bench.runner.encounters > 0
 
 
 @pytest.mark.parametrize(("rate", "code"), [(30_000.0, 0), (10_000.0, 1)])
@@ -254,9 +265,27 @@ def test_bench_exits_non_zero_on_a_missed_budget(
         return api.Bench(rate, 100, 22_000)
 
     monkeypatch.setattr(api, "run_bench", measured)
-    exit_code, out, _ = invoke("bench")
+    exit_code, out, _ = invoke("bench", "--no-runner")
     assert exit_code == code
     assert out.endswith("PASS\n" if code == 0 else "MISS\n")
+
+
+def test_bench_reports_the_runner_beside_the_spike(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[object] = []
+
+    def measured(*args: object, **kwargs: object) -> api.Bench:
+        asked.append(args[-1])
+        return api.Bench(30_000.0, 100, 22_000, api.RunnerBench(6_000.0, 700.0, 50))
+
+    monkeypatch.setattr(api, "run_bench", measured)
+    exit_code, out, _ = invoke("bench", "--build", FIGHTER)
+    assert exit_code == 0
+    assert out.startswith(
+        "runner: 6,000 attack resolutions/sec/core, 700 encounters/sec/core\n"
+    )
+    assert asked == [api.read_build(Path(FIGHTER))]
 
 
 def test_content_fetch_refuses_what_is_not_a_commit() -> None:
