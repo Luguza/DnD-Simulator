@@ -7590,3 +7590,39 @@ the per-function diff is, and it shows only the lazy `stands()` above.
 
 Sources: § The M1 / W2 milestone review, § w2j, § w2j2, § w2e; `ROADMAP.md`
 § The W0 debt register #85, #86; `docs/questions.md` #41.
+
+## The `w3m` spec correction — the reaction asks the policy, and a shove ends the walk
+
+The row named `apl/apl.py`, `apl/schema.py`, `actions/opportunity_attack.py`
+and `engine/triggers.py` "if the offer carries the option". Reading the
+done-when against the code found two gaps and one file it does not need.
+
+- **The reaction cannot reach the policy.** The dispatcher asks the gate a
+  yes or a no (`hooks/dispatch.py`'s `Gate`), so `allows()` cannot say which
+  option, and which option is first in the list depends on which are legal now
+  — a Grapple with no hand free falls through to the next entry — which only
+  the handler knows. The handler builds each legal option as its own Command
+  and asks the bound `Apl` for the first entry that takes one: that is also
+  the row's `w8` seam, each option its own offer. `OpportunityAttacks` is
+  constructed in `builds/loader.py`'s `arm_character()` and `apl/dummy.py`'s
+  `arm_dummy()`, which already hold the bound policy and must hand it over;
+  carrying it on the offer instead would edit `hooks/contexts.py`, whose
+  changes are batched into `w3f` (CLAUDE.md, The registry is frozen). Without a policy — the spike's enemies — the
+  reaction is the Damage option, as today.
+- **A push or a Prone mid-walk was never possible.** `walk_provoking()` plans
+  the route and each step's cost before the first offer (§ w2j2), and stops
+  only for a mover dropped or at Speed 0 (§ w2c2). A Grapple reaches Speed 0
+  and stops it already; a Shove that pushes would have the walk carry on from
+  a square the mover no longer stands on, and one that knocks it Prone would
+  charge the rest at a walking creature's cost. The walk ends where the mover
+  stands after either, and the mover's policy plans the rest of its movement
+  afresh, which prices the crawl through `Walk`'s own costs. Asked only when an
+  offer is made, so a move nobody reacts to pays nothing, and no damage-only
+  reaction can meet it, which keeps every per-seed result as it was.
+- **`apl/schema.py` is not needed.** An option is a name, written as
+  `with: option: grapple`, validated at load like `with: weapon:` (§ w2k), not
+  a namespace path a clause reads.
+
+Sources: `ROADMAP.md` `w3m`, § The W0 debt register #76; § w2c2, § w2j,
+§ w2j2, § w2k, § The M1 / W2 milestone review; XPHB "Opportunity Attacks",
+"Unarmed Strike".
