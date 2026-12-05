@@ -24,7 +24,7 @@ from dndsim.actions.opportunity_attack import (
     OpportunityAttack,
     OpportunityAttacks,
 )
-from dndsim.apl.apl import COMMAND_IDS, Apl
+from dndsim.apl.apl import COMMAND_IDS, OPPORTUNITY_OPTIONS, Apl
 from dndsim.apl.expr import AplLoadError
 from dndsim.conditions.grappled import Grappled
 from dndsim.conditions.prone import Prone
@@ -50,7 +50,7 @@ FAILS: Final = 5
 SAVES: Final = 15
 HIT: Final = 15
 
-GRAPPLE: Final = "- {action: opportunity_attack.grapple}"
+GRAPPLE: Final = "- {action: opportunity_attack, with: {option: grapple}}"
 
 
 def creature(name: str, cell: Cell, weapon: Weapon | None) -> Creature:
@@ -125,7 +125,7 @@ def test_a_shove_to_prone_ends_the_route_it_was_planned_for() -> None:
     """The route was costed walking; a Prone mover crawls, so the walk stops
     rather than finishing the old route at the old price."""
     world, guard, runner, quarry, rng = chase(
-        "- {action: opportunity_attack.shove_prone}", [FAILS]
+        "- {action: opportunity_attack, with: {option: shove_prone}}", [FAILS]
     )
 
     Move(runner, quarry, world=world).execute(rng=rng)
@@ -140,7 +140,7 @@ def test_a_push_ends_the_walk_where_it_leaves_the_mover() -> None:
     """The push is 5 feet directly away from the guard, east to (2, 0); the
     walk does not carry on from the square it was pushed off."""
     world, guard, runner, quarry, rng = chase(
-        "- {action: opportunity_attack.shove_push}", [FAILS]
+        "- {action: opportunity_attack, with: {option: shove_push}}", [FAILS]
     )
 
     Move(runner, quarry, world=world).execute(rng=rng)
@@ -181,7 +181,9 @@ def test_the_first_entry_whose_if_passes_is_the_option_taken() -> None:
     """The runner is at full hit points, so the Shove's `if:` fails and the
     bare entry, the Damage option, strikes unarmed: 15 + 5 hits, for 4."""
     world, guard, runner, quarry, rng = chase(
-        '- {action: opportunity_attack.shove_prone, if: "target.hp_pct < 0.5"}\n'
+        "- action: opportunity_attack\n"
+        "  with: {option: shove_prone}\n"
+        '  if: "target.hp_pct < 0.5"\n'
         "- {action: opportunity_attack}",
         [HIT],
     )
@@ -196,26 +198,34 @@ def test_the_first_entry_whose_if_passes_is_the_option_taken() -> None:
 
 
 def test_the_option_vocabulary_is_closed_and_suggests() -> None:
-    with pytest.raises(AplLoadError, match="'opportunity_attack.grapple'"):
-        Apl.from_yaml("- {action: opportunity_attack.grapel}")
+    with pytest.raises(AplLoadError, match="did you mean 'grapple'"):
+        Apl.from_yaml("- {action: opportunity_attack, with: {option: grapel}}")
+
+
+def test_only_the_opportunity_attack_takes_an_option() -> None:
+    with pytest.raises(AplLoadError, match="names an option"):
+        Apl.from_yaml("- {action: attack, with: {option: grapple}}")
 
 
 def test_each_option_is_its_own_offer_under_the_one_gate() -> None:
-    """The seam `best_scored` offers over: one id per option, every one a
-    Command id, each answered under `opportunity_attack`."""
-    ids = {option.ID for option in OPTIONS}
-    assert ids == {
-        OpportunityAttack.ID,
-        "opportunity_attack.grapple",
-        "opportunity_attack.shove_prone",
-        "opportunity_attack.shove_push",
-    }
-    assert ids <= COMMAND_IDS
+    """The seam `best_scored` offers over: one Command per option, each with
+    the one id and gate `opportunity_attack`, named by its own option."""
+    assert {option.OPTION for option in OPTIONS} == set(OPPORTUNITY_OPTIONS)
+    assert OPPORTUNITY_OPTIONS == ("damage", "grapple", "shove_prone", "shove_push")
+    assert {option.ID for option in OPTIONS} == {OpportunityAttack.ID}
+    assert OpportunityAttack.ID in COMMAND_IDS
     apl = Apl.from_yaml(
-        GRAPPLE + "\n- {action: opportunity_attack.shove_push}\n- {action: dodge}"
+        GRAPPLE
+        + "\n- {action: opportunity_attack, with: {option: shove_push}}"
+        + "\n- {action: dodge}"
     )
-    assert apl.named(OpportunityAttack.ID) == {
-        "opportunity_attack.grapple",
-        "opportunity_attack.shove_push",
-    }
-    assert {entry.gate for entry in apl.compiled[:2]} == {OpportunityAttack.ID}
+    assert apl.named(OpportunityAttack.ID) == {"grapple", "shove_push"}
+    assert apl.named(OpportunityAttack.ID + "x") == frozenset()
+    assert Apl.from_yaml(apl.to_yaml()) == apl
+
+
+def test_the_bare_entry_and_the_named_damage_option_are_one_option() -> None:
+    bare = Apl.from_yaml("- {action: opportunity_attack}")
+    named = Apl.from_yaml("- {action: opportunity_attack, with: {option: damage}}")
+    assert bare.named(OpportunityAttack.ID) == named.named(OpportunityAttack.ID)
+    assert bare.named(OpportunityAttack.ID) == {"damage"}

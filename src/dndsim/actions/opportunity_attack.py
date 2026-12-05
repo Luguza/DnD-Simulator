@@ -8,7 +8,7 @@ carries, which the movement audience offers it (`engine/triggers.py`) and its
 policy answers. `docs/decisions.md` § w2c2, § w3m.
 """
 
-from typing import Any, ClassVar, Protocol
+from typing import ClassVar, Protocol
 
 from dndsim.actions.attack import Attack
 from dndsim.actions.base import Action
@@ -57,6 +57,8 @@ class OpportunityAttack(Attack):
     __slots__ = ()
 
     ID: ClassVar[str] = "opportunity_attack"
+    OPTION: ClassVar[str] = "damage"
+    """The option's name, as `with: option:` writes it."""
     COST: ClassVar[ActionCost | None] = ActionCost.REACTION
 
     def __init__(
@@ -125,6 +127,8 @@ class _Reacting(Action[SaveOutcome | None]):
 
     __slots__ = ()
 
+    ID: ClassVar[str] = OpportunityAttack.ID
+    OPTION: ClassVar[str]
     COST: ClassVar[ActionCost | None] = ActionCost.REACTION
 
     target: Creature
@@ -157,7 +161,7 @@ class OpportunityGrapple(_Reacting, Grapple):
 
     __slots__ = ()
 
-    ID: ClassVar[str] = "opportunity_attack.grapple"
+    OPTION: ClassVar[str] = "grapple"
 
 
 class OpportunityShoveDown(_Reacting, ShoveDown):
@@ -165,7 +169,7 @@ class OpportunityShoveDown(_Reacting, ShoveDown):
 
     __slots__ = ()
 
-    ID: ClassVar[str] = "opportunity_attack.shove_prone"
+    OPTION: ClassVar[str] = "shove_prone"
 
 
 class OpportunityShovePush(_Reacting, ShovePush):
@@ -173,17 +177,17 @@ class OpportunityShovePush(_Reacting, ShovePush):
 
     __slots__ = ()
 
-    ID: ClassVar[str] = "opportunity_attack.shove_push"
+    OPTION: ClassVar[str] = "shove_push"
 
 
-OPTIONS: tuple[type[Action[Any]], ...] = (
+OPTIONS: tuple[type[OpportunityAttack | _Reacting], ...] = (
     OpportunityAttack,
     OpportunityGrapple,
     OpportunityShoveDown,
     OpportunityShovePush,
 )
-"""Every option of an opportunity attack, each its own id under the one gate
-`OpportunityAttack.ID`, the Damage option first."""
+"""Every option of an opportunity attack, each its own Command under the one
+id and gate `OpportunityAttack.ID`, the Damage option first."""
 
 _UNARMED: tuple[type[_Reacting], ...] = (
     OpportunityGrapple,
@@ -196,7 +200,7 @@ class Options(Protocol):
     """The policy, asked which option of a gated reaction to take."""
 
     def named(self, gate_id: str) -> frozenset[str]:
-        """The option ids any entry under `gate_id` names."""
+        """The options any entry under `gate_id` names."""
         ...
 
     def option(self, gate_id: str, offered: frozenset[str]) -> str | None:
@@ -246,7 +250,7 @@ class OpportunityAttacks(HookSource):
         self.trigger = trigger
         self.policy = policy
         named = frozenset() if policy is None else policy.named(OpportunityAttack.ID)
-        self._unarmed = tuple(option for option in _UNARMED if option.ID in named)
+        self._unarmed = tuple(option for option in _UNARMED if option.OPTION in named)
 
     @hook(
         "on_leave_reach",
@@ -279,7 +283,7 @@ class OpportunityAttacks(HookSource):
             option(self._creature, mover, world=world)  # type: ignore[call-arg]
             for option in self._unarmed
         )
-        legal = {offer.ID: offer for offer in offers if offer.is_legal()}
+        legal = {offer.OPTION: offer for offer in offers if offer.is_legal()}
         chosen = policy.option(OpportunityAttack.ID, frozenset(legal))
         if chosen is None:
             return R.SKIPPED

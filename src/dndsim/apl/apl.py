@@ -90,12 +90,9 @@ COMMAND_IDS: Final = frozenset(
         ReleaseGrapple,
         StandUp,
     )
-) | frozenset(option.ID for option in OPTIONS)
+)
 """The ids of the Commands in `actions/`, which no feature has to provide."""
 
-_OPTION_GATES: Final = {option.ID: OpportunityAttack.ID for option in OPTIONS}
-"""Each option of an opportunity attack, answered under its one gate id
-(`docs/decisions.md` § w3m)."""
 
 DEFAULT_MOVE: Final = "toward nearest of enemies until in_reach"
 """What a list with no `move:` clause anywhere does when nothing else is
@@ -108,6 +105,13 @@ WEAPON_PARAM: Final = "weapon"
 the XPHB prints; a name, not an expression (`docs/decisions.md` § w2k)."""
 
 _ARMED: Final = frozenset({Attack.ID, LightAttack.ID})
+
+OPTION_PARAM: Final = "option"
+"""The `with:` parameter naming which option of an opportunity attack an
+entry takes; a name, not an expression (`docs/decisions.md` § w3m)."""
+
+OPPORTUNITY_OPTIONS: Final = tuple(option.OPTION for option in OPTIONS)
+"""The closed vocabulary of `with: option:`, the Damage option first."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +182,9 @@ class CompiledEntry:
     params: tuple[tuple[str, Compiled], ...] = ()
     reads_target: bool = False
     weapon: str | None = None
+    option: str | None = None
+    """The `with: option:` named; `None` on an `opportunity_attack` entry is
+    the Damage option."""
 
 
 def _always(ns: Namespace) -> bool:
@@ -219,7 +226,7 @@ class Apl:
         self._entries = tuple(entries)
         self._schema = NamespaceSchema() if schema is None else schema
         vocabulary = COMMAND_IDS | {BEST_SCORED} | frozenset(actions)
-        gates = {**_OPTION_GATES, **({} if gates is None else gates)}
+        gates = {} if gates is None else gates
         self._compiled = tuple(
             _compile_entry(entry, self._schema, vocabulary, gates)
             for entry in self._entries
@@ -453,18 +460,26 @@ class Apl:
         return bool(condition(namespace))
 
     def named(self, gate_id: str) -> frozenset[str]:
-        """The action ids of the entries answered under `gate_id`."""
-        return frozenset(entry.action for entry in self._under_gate.get(gate_id, ()))
+        """The options the entries answered under `gate_id` name, the Damage
+        option for an entry that names none."""
+        return frozenset(
+            _option_of(entry) for entry in self._under_gate.get(gate_id, ())
+        )
 
     def option(self, gate_id: str, offered: frozenset[str]) -> str | None:
         """Which of `offered` a gated handler that `allows()` has just let act
-        takes: the action of the first entry under `gate_id` that is offered
+        takes: the option of the first entry under `gate_id` that is offered
         and whose `if:` passes, over the roots `allows()` bound."""
         namespace = self.namespace
         for entry in self._under_gate.get(gate_id, ()):
-            if entry.action in offered and entry.condition(namespace):
-                return entry.action
+            option = _option_of(entry)
+            if option in offered and entry.condition(namespace):
+                return option
         return None
+
+
+def _option_of(entry: CompiledEntry) -> str:
+    return OPPORTUNITY_OPTIONS[0] if entry.option is None else entry.option
 
 
 def _face(
@@ -523,10 +538,21 @@ def _compile_entry(
         raise AplLoadError(
             f"APL entry {action!r} names a weapon; only {sorted(_ARMED)} take one"
         )
+    option = dict(entry.with_).get(OPTION_PARAM)
+    if option is not None:
+        if action != OpportunityAttack.ID:
+            raise AplLoadError(
+                f"APL entry {action!r} names an option; only "
+                f"{OpportunityAttack.ID!r} takes one"
+            )
+        if option not in OPPORTUNITY_OPTIONS:
+            close = difflib.get_close_matches(option, OPPORTUNITY_OPTIONS, n=1)
+            hint = f"; did you mean {close[0]!r}?" if close else ""
+            raise AplLoadError(f"unknown opportunity attack option {option!r}{hint}")
     params = tuple(
         (name, compile_param(text, schema))
         for name, text in entry.with_
-        if name != WEAPON_PARAM
+        if name not in (WEAPON_PARAM, OPTION_PARAM)
     )
     return CompiledEntry(
         action=action,
@@ -539,6 +565,7 @@ def _compile_entry(
         reads_target=condition is not None
         and any(path.startswith("target.") for path in condition.reads),
         weapon=weapon,
+        option=option,
     )
 
 
