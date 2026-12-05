@@ -284,7 +284,11 @@ def walk_provoking(
 
 def _crawls(creature: Creature) -> bool:
     """Whether an effect `creature` holds makes each square cost it more."""
-    return any(effect.CRAWLS for effect in creature.effects)
+    # A loop, not `any()`: asked twice per offer (`docs/decisions.md` § w3m).
+    for effect in creature.effects:  # noqa: SIM110
+        if effect.CRAWLS:
+            return True
+    return False
 
 
 def _tow(mover: Creature, square: Cell, towing: Sequence[Creature]) -> None:
