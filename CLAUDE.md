@@ -29,7 +29,7 @@ W0 spike (§ w0i), then 30k until the human accepted the rate `w2i` re-measured
 (`docs/questions.md` #10; § The W2 mid-wave review). Only ratios travel between
 containers: read § w2i and § w2c2 before pricing anything against it. The
 spike is not the runner: the runner resolves about a fifth of the spike's
-rate, unmeasured until § The M1 / W2 milestone review (debt #85, `w3n`).
+rate, and `dndsim bench` reports it beside the spike's (§ w3n).
 
 **`ROADMAP.md` § The W0 debt register** lists every first cut and deferred
 obligation still open, with the task that retires each. Check it for the file
@@ -267,10 +267,10 @@ there is local to a module.
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
 | `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
-| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k |
+| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |
 | `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |
 | what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
-| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g |
+| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g, § w3n |
 | `actions/move.py`, the walk, the retreat, a `move:` destination, passing creatures, the drag | § w2c2, § w2e, § w2j2 |
 | `apl/`, a clause, the namespace, the policy, the dummy's policy | § w2e, § w2i2 |
 | `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
@@ -279,10 +279,10 @@ there is local to a module.
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
-| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review |
+| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
 | `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
 | the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
-| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2 |
+| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
 | `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f |

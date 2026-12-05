@@ -2130,9 +2130,10 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > fifth of the spike's rate per attack in the same container, so the minutes
 > above are the spike's and a comparison through the runner costs several
 > times more. The spike is pessimistic about an attack and optimistic about
-> the turn around it. `w3n` takes the runner's levers and gives `bench` the
-> runner's own measurement (`docs/decisions.md` § The M1 / W2 milestone review,
-> debt #85).
+> the turn around it. `w3n` took the levers that keep every fight identical,
+> about a tenth, and `dndsim bench` reports the runner's rate beside the
+> spike's; it is still about a fifth (`docs/decisions.md` § w3n), and whether it
+> gets a floor of its own is `docs/questions.md` #41.
 
 ### The spike must be pessimistic, or M0 proves nothing
 

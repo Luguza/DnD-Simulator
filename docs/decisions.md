@@ -7412,8 +7412,8 @@ number to ask about, not by this gate.
 - **#76** gets the row it asked for: **`w3m`**, options under one gate id,
   before M2, because an APL key added after the W4 grind is a migration
   across every build file. 👥: `apl/` and `actions/opportunity_attack.py`.
-- **#77** is drafted for the owner as a pull request into `main`, opened
-  after this milestone merges, since the dataset test it runs is not on
+- **#77** is drafted for the owner as a pull request into `main`, PR #99,
+  opened after this milestone merged, since the dataset test it runs is not on
   `main` until then. Drafting it found that nothing pins the content version:
   `content fetch` with no SHA takes upstream HEAD, and the dataset test's
   exact counts pass against `59e39df`, upstream HEAD at this review, only
@@ -7504,3 +7504,195 @@ correction, § w2k, § The `w2g` spec correction, § w2g, § w2g2, § The `w2h`
 spec correction, § w2h; `ROADMAP.md` § The W0 debt register #53, #54, #56,
 #58, #64, #67, #75–#77, #79, #81, #84–#86, W3; DESIGN.md § Performance;
 `docs/questions.md` #27, #39, #40; PRs #85–#95, #97.
+
+## w3n — the runner's levers
+
+Debt #85 (the runner at about a fifth of the spike's rate, unmeasured) and #86
+(two second copies `w2j2` left). Every lever keeps every fight: the per-seed
+`SimResult` JSON of 300 seeds × 12 scenarios — the fighter, the rogue and the
+two together, each against the default dummy, two hostile dummies that close
+in, a dummy that kites at 30 feet, and a static one that attacks three times a
+round — is byte-identical to the milestone branch at `8318c0e`.
+
+### The levers
+
+- **`offers()` asks the actor once.** `actions/base.py`'s `legal()` filters a
+  list of one actor's Commands as `is_legal()` would, asking the actor's half
+  (dead, down, Incapacitated) once and each cost's affordability once, and
+  `_permits()` per Command. A Command that overrides `is_legal()` — `Move` and
+  `StandUp`, which are legal while Incapacitated — is asked its own. It is the
+  move `unarmed_options()` already made (§ w2j), and the same trap: a copy of
+  `is_legal()`'s first half, held equal by `test_legal_is_exactly_is_legal`
+  over seven actor states.
+- **A dummy's policy is compiled once per scenario.** `sim/scenario.py`'s
+  `load()` puts `dummy_apl()` of each dummy's spec beside the overrides, so
+  `fight()` binds a compiled list rather than compiling one per encounter
+  (8,008 `compile()` calls for 2,000 encounters before). Binding already
+  shares the compiled clauses (§ w2e), as a build's list always has.
+
+`unarmed_options()` was already asking its own half once, so the row's
+`actions/unarmed.py` needed nothing; what is left in it is `ShovePush`'s
+square, which is the option's own question.
+
+### What it bought
+
+`api.run_sim()` of `builds/fighter_gwm_l5.yaml` against the default dummy,
+2,000 seeds, one process, after a warm-up, the two trees alternating which runs
+first, eight pairs on one container:
+
+| Pair | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| base (enc/s) | 397 | 396 | 374 | 382 | 390 | 388 | 401 | 384 |
+| `w3n` (enc/s) | 409 | 455 | 400 | 427 | 431 | 406 | 435 | 465 |
+| ratio | 1.030 | 1.149 | 1.070 | 1.118 | 1.105 | 1.046 | 1.085 | 1.211 |
+
+Median **1.10**. The witness: a profiled run of 1,000 seeds makes 11,848,724
+Python calls at `8318c0e` and 10,980,401 here (−7.3%). `dndsim bench` on the
+same container then read the runner at **~3.7k attack resolutions and ~430
+encounters a second** beside a spike of ~17.5k — still about a fifth. The
+fifth is not one lever: `offers()` builds and asks about a dozen Commands
+before every choice, the policy aims each entry, and `take_turn()` announces
+both boundaries, each a small share of a flat profile. Taking more would mean
+offering less or caching legality across a Command, and either changes what
+the policy is offered, which this row was told not to do.
+
+### `bench`
+
+`run_bench()` takes an optional build and measures `run_sim()` of it against
+the default dummy on seeds `seed` to `seed + encounters − 1`, the spike's
+encounter and repeat counts, median of the repeats; the rate counts the
+party's resolved attacks (`SeedResult.attacks_per_round`). The CLI measures
+`builds/fighter_gwm_l5.yaml` unless given `--build`, `--no-runner` skips it,
+and the exit code is still the spike's budget alone: whether the runner gets a
+floor is the owner's (`docs/questions.md` #41).
+
+### #86
+
+- `walk_provoking()` lost `step_ft`. Every step it charges is `costs[i]`, or
+  `CELL_SIZE_FT` when `costs` is `None`; the three tests that walked
+  ten-foot steps pass `costs` instead.
+- `core/geometry.py`'s clearance is public as `clearance(size, …)`, a wrapper
+  over the private width-taking `_clearance()` that `route()` and
+  `routes_within()` still call, so their hot path pays no second size lookup.
+  `_Terrain.stands()` asks `clearance()` with `crowded` as both the walker's
+  and the tow's obstacles, built on first use: the spike's provoking
+  configuration builds a `_Terrain` for every walk and never asks it, and an
+  eager build added 3,300 calls to 200 of its encounters.
+
+The spike, paired as above on `--no-provoking` (it does not reach `offers()`
+or `_Terrain`; only `walk_provoking()`'s constant): ratios 0.954, 0.933,
+1.007, 1.005, 0.919, 1.015, median **0.98**; provoking: 1.074, 1.005, 1.077,
+1.029, 1.113, 0.855, median **1.05**. Both inside the ±6% the tree spreads
+against itself (§ The M1 / W2 milestone review). The spike's call counts
+under cProfile moved by up to ±0.1% when only `walk_provoking()`'s default
+changed, which cannot change a call, so on this diff they are not a witness;
+the per-function diff is, and it shows only the lazy `stands()` above.
+
+Sources: § The M1 / W2 milestone review, § w2j, § w2j2, § w2e; `ROADMAP.md`
+§ The W0 debt register #85, #86; `docs/questions.md` #41.
+
+## The `w3m` spec correction — the reaction asks the policy, and a shove ends the walk
+
+The row named `apl/apl.py`, `apl/schema.py`, `actions/opportunity_attack.py`
+and `engine/triggers.py` "if the offer carries the option". Reading the
+done-when against the code found two gaps and one file it does not need.
+
+- **The reaction cannot reach the policy.** The dispatcher asks the gate a
+  yes or a no (`hooks/dispatch.py`'s `Gate`), so `allows()` cannot say which
+  option, and which option is first in the list depends on which are legal now
+  — a Grapple with no hand free falls through to the next entry — which only
+  the handler knows. The handler builds each legal option as its own Command
+  and asks the bound `Apl` for the first entry that takes one: that is also
+  the row's `w8` seam, each option its own offer. `OpportunityAttacks` is
+  constructed in `builds/loader.py`'s `arm_character()` and `apl/dummy.py`'s
+  `arm_dummy()`, which already hold the bound policy and must hand it over;
+  carrying it on the offer instead would edit `hooks/contexts.py`, whose
+  changes are batched into `w3f` (CLAUDE.md, The registry is frozen). Without a policy — the spike's enemies — the
+  reaction is the Damage option, as today.
+- **A push or a Prone mid-walk was never possible.** `walk_provoking()` plans
+  the route and each step's cost before the first offer (§ w2j2), and stops
+  only for a mover dropped or at Speed 0 (§ w2c2) or one that has let go of a
+  creature it drags (§ w2j2); a push or a Prone is added as a fourth. A Grapple reaches Speed 0
+  and stops it already; a Shove that pushes would have the walk carry on from
+  a square the mover no longer stands on, and one that knocks it Prone would
+  charge the rest at a walking creature's cost. The walk ends where the mover
+  stands after either, and the mover's policy plans the rest of its movement
+  afresh, which prices the crawl through `Walk`'s own costs. Asked only when an
+  offer is made, so a move nobody reacts to pays nothing, and no damage-only
+  reaction can meet it, which keeps every per-seed result as it was.
+- **`apl/schema.py` is not needed.** An option is a name, written as
+  `with: option: grapple`, validated at load like `with: weapon:` (§ w2k), not
+  a namespace path a clause reads.
+
+Sources: `ROADMAP.md` `w3m`, § The W0 debt register #76; § w2c2, § w2j,
+§ w2j2, § w2k, § The M1 / W2 milestone review; XPHB "Opportunity Attacks",
+"Unarmed Strike".
+
+## w3m — options under one gate id
+
+Debt #76 retires. An opportunity attack is any of four options, written as
+`with: option:` on an `opportunity_attack` entry, as § The `w3m` spec
+correction ruled. The row is the contract; this is why the code is shaped as
+it is.
+
+### An option is a name, and the bare entry is the Damage option
+
+`damage`, `grapple`, `shove_prone` and `shove_push` are the closed
+vocabulary, `OPPORTUNITY_OPTIONS`, read off the four Commands' `OPTION` so
+the list and the classes cannot drift. An entry that names none is `damage`,
+which is what every file in `builds/` and every dummy already writes, so the
+per-seed results are unchanged; `with: option: damage` says the same thing
+out loud. The option is validated at load like `with: weapon:` (§ w2k): only
+`opportunity_attack` takes one, and an unknown one is refused with the
+closest name.
+
+### The gate is asked once, then the option
+
+`allows()` is unchanged: every option's entry answers under the one gate id,
+so it is true when any of them passes. The handler then builds each option
+the policy names as its own Command, keeps the legal ones, and asks
+`Apl.option()` for the first entry, in list order, whose option is legal and
+whose `if:` passes, over the roots `allows()` has just bound. Legality goes
+first because a Grapple needs a free hand and a push a clear square: an entry
+whose option is not legal falls through to the next, as `choose()` falls
+through on a turn. The policy reaches the handler through the `Options`
+protocol, since `actions/` cannot import `apl/`.
+
+A policy that names only the Damage option, every build and dummy here, takes
+the old path: one `OpportunityAttack`, no second evaluation, `named()` read
+once when the rule is attached.
+
+### The options are Commands that cost the Reaction
+
+`OpportunityGrapple`, `OpportunityShoveDown` and `OpportunityShovePush`
+subclass `w2j`'s Commands with the `opportunity_attack` id, `COST` the
+Reaction, the enemy-side check `OpportunityAttack` makes, and a `resolve()`
+that does not spend, for the dispatcher that spends on `APPLIED`. Subclassing
+keeps the save, the DC, the hand count and the push square in one place
+(§ w2j), and gives `best_scored` one offer per option, the row's W8 seam.
+
+### The walk
+
+`MovementWatch.leaving()` reports whether an offer moved the mover or gave it
+an effect that `CRAWLS`, and `walk_provoking()` stops there, as the spec
+correction ruled; the D&D side of it is `docs/questions.md` #42. The two
+questions are asked only around an offer. `_crawls()` is a plain loop rather
+than `any()` over a generator: the generator's calls were half of the
+provoking configuration's added work.
+
+### The price
+
+Witness, the fixed 200-encounter profiled run at seed 0, milestone branch →
+this task: **1,841,381 → 1,840,581** calls on `--no-provoking` and
+**3,195,357 → 3,204,168** (+0.28%) on provoking, 6,000 resolutions and the
+same next draw in every arm — the same fights. The provoking increase is the
+two crawl checks per offer; the spike's enemies are armed without a policy, so
+their handler is unchanged. Paired rates, base → task, three pairs each: default 10,918 → 10,878,
+11,088 → 10,481, 10,445 → 10,603 (median ratio 0.996); `--no-provoking`
+19,304 → 20,876, 19,712 → 20,888, 18,629 → 22,348 (median 1.08, on a
+configuration whose calls did not change — the container's noise, which is
+why the witness carries the claim).
+
+Sources: § The `w3m` spec correction, § w2c2, § w2e, § w2j, § w2k;
+`ROADMAP.md` `w3m`, § The W0 debt register #76; XPHB "Opportunity Attacks",
+"Unarmed Strike", "Grappling"; `docs/questions.md` #42.
