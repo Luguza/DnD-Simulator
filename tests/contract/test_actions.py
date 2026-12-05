@@ -28,7 +28,12 @@ from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage, disengaged
 from dndsim.actions.dodge import Dodge, Dodging
 from dndsim.actions.move import Move, Retreat, Walk
-from dndsim.actions.opportunity_attack import OpportunityAttack
+from dndsim.actions.opportunity_attack import (
+    OpportunityAttack,
+    OpportunityGrapple,
+    OpportunityShoveDown,
+    OpportunityShovePush,
+)
 from dndsim.actions.pick_up import PickUpWeapon
 from dndsim.actions.routine import Routine
 from dndsim.actions.stabilize import Stabilize
@@ -774,6 +779,26 @@ def _option(
     return cls(actor, target, world=_in_world(actor, target, *others))
 
 
+def _reacting(
+    cls: type[OpportunityGrapple | OpportunityShoveDown | OpportunityShovePush],
+    actor: Creature,
+    target: Creature,
+    *,
+    sides: tuple[str, str] = ("heroes", "monsters"),
+) -> OpportunityGrapple | OpportunityShoveDown | OpportunityShovePush:
+    """An Unarmed Strike option made as an opportunity attack, in a world
+    seating `actor` and `target` on `sides`."""
+    seated = World()
+    for subject, side in zip((actor, target), sides, strict=True):
+        seated.seat(subject, side)
+    return cls(actor, target, world=seated)
+
+
+def _acted(subject: Creature) -> Creature:
+    subject.economy.spend(ActionCost.ACTION)
+    return subject
+
+
 def _sized(size: Size, cell: Cell = EAST) -> Creature:
     return Creature(
         name="big",
@@ -1176,6 +1201,79 @@ SCENARIOS: Final[dict[type[Action[Any]], tuple[tuple[str, Build, bool], ...]]] =
             False,
         ),
         ("no-action", lambda: _option(ShovePush, fighter(), goblin()), False),
+    ),
+    OpportunityGrapple: (
+        # The Reaction pays, so a creature whose Action is spent still may.
+        (
+            "legal",
+            lambda: _reacting(
+                OpportunityGrapple, _acted(ready(fighter(weapon=None))), goblin()
+            ),
+            True,
+        ),
+        (
+            "ally",
+            lambda: _reacting(
+                OpportunityGrapple,
+                fighter(weapon=None),
+                goblin(),
+                sides=("heroes", "heroes"),
+            ),
+            False,
+        ),
+        (
+            "reaction-spent",
+            lambda: _reacting(
+                OpportunityGrapple, _reacted(fighter(weapon=None)), goblin()
+            ),
+            False,
+        ),
+        (
+            "ten-feet",
+            lambda: _reacting(
+                OpportunityGrapple, fighter(weapon=None), goblin(TWO_EAST)
+            ),
+            False,
+        ),
+    ),
+    OpportunityShoveDown: (
+        (
+            "legal",
+            lambda: _reacting(OpportunityShoveDown, _acted(ready(fighter())), goblin()),
+            True,
+        ),
+        (
+            "reaction-spent",
+            lambda: _reacting(OpportunityShoveDown, _reacted(fighter()), goblin()),
+            False,
+        ),
+        (
+            "huge",
+            lambda: _reacting(OpportunityShoveDown, fighter(), _sized(Size.HUGE)),
+            False,
+        ),
+    ),
+    OpportunityShovePush: (
+        (
+            "legal",
+            lambda: _reacting(OpportunityShovePush, _acted(ready(fighter())), goblin()),
+            True,
+        ),
+        (
+            "ally",
+            lambda: _reacting(
+                OpportunityShovePush,
+                fighter(),
+                goblin(),
+                sides=("heroes", "heroes"),
+            ),
+            False,
+        ),
+        (
+            "reaction-spent",
+            lambda: _reacting(OpportunityShovePush, _reacted(fighter()), goblin()),
+            False,
+        ),
     ),
     EscapeGrapple: (
         (

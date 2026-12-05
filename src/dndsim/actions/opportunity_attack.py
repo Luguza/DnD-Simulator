@@ -1,14 +1,18 @@
 """The Opportunity Attack: one melee attack, made with the Reaction, against a
 creature leaving your reach (XPHB, "Combat" -> Opportunity Attacks).
 
-`OpportunityAttack` is the Command; `OpportunityAttacks` is the rule a creature
+`OpportunityAttack` is the Command, the Damage option; `OpportunityGrapple`,
+`OpportunityShoveDown` and `OpportunityShovePush` are the Unarmed Strike's
+other options made as one. `OpportunityAttacks` is the rule a creature
 carries, which the movement audience offers it (`engine/triggers.py`) and its
-policy answers. `docs/decisions.md` § w2c2.
+policy answers. `docs/decisions.md` § w2c2, § w3m.
 """
 
-from typing import ClassVar
+from typing import Any, ClassVar, Protocol
 
 from dndsim.actions.attack import Attack
+from dndsim.actions.base import Action
+from dndsim.actions.unarmed import Grapple, ShoveDown, ShovePush
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
@@ -24,9 +28,17 @@ from dndsim.engine.world import World
 from dndsim.hooks.contexts import LeaveReachContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
-from dndsim.rules.enums import ActionCost
+from dndsim.rules.enums import ActionCost, SaveOutcome
 
-__all__ = ["OpportunityAttack", "OpportunityAttacks"]
+__all__ = [
+    "OPTIONS",
+    "OpportunityAttack",
+    "OpportunityAttacks",
+    "OpportunityGrapple",
+    "OpportunityShoveDown",
+    "OpportunityShovePush",
+    "Options",
+]
 
 
 class OpportunityAttack(Attack):
@@ -36,9 +48,8 @@ class OpportunityAttack(Attack):
 
     Refused against a creature on `actor`'s own side of `world`. It is a melee
     attack, so a Thrown melee weapon is swung and a Ranged weapon's wielder
-    strikes unarmed. A Grapple or Shove is not offered as one; it is
-    declared here and owned by `ROADMAP.md` § The W0 debt register #76
-    (`docs/decisions.md` § w2j).
+    strikes unarmed. This is the Damage option; the other three are
+    `OPTIONS`' remaining classes.
     `resolve()` carries it out without spending the Reaction, for the
     dispatcher that spends it (`docs/decisions.md` § w2c2, § w2f2).
     """
@@ -107,16 +118,113 @@ def _swung(actor: Creature, target: Creature) -> Weapon:
     return off
 
 
+class _Reacting(Action[SaveOutcome | None]):
+    """An Unarmed Strike option made as an opportunity attack: the Reaction's,
+    against an enemy in `world`; `resolve()` carries it out without spending
+    the Reaction, for the dispatcher that spends it."""
+
+    __slots__ = ()
+
+    COST: ClassVar[ActionCost | None] = ActionCost.REACTION
+
+    target: Creature
+    world: World
+
+    def _permits(self) -> bool:
+        world, actor, target = self.world, self.actor, self.target
+        return (
+            target in world
+            and actor in world
+            and world.side_of(target) != world.side_of(actor)
+            and super()._permits()  # type: ignore[safe-super]
+        )
+
+    def resolve(self, *, rng: Rng) -> SaveOutcome | None:
+        """Make the option with its Reaction already accounted for.
+
+        Raises `ValueError` when `is_legal()` would have said no.
+        """
+        if not self.is_legal():
+            raise ValueError(
+                f"{self.actor.name} cannot take {self.ID} against "
+                f"{self.target.name} now; is_legal() answers first"
+            )
+        return self._perform(rng)
+
+
+class OpportunityGrapple(_Reacting, Grapple):
+    """`Grapple`, made as an opportunity attack."""
+
+    __slots__ = ()
+
+    ID: ClassVar[str] = "opportunity_attack.grapple"
+
+
+class OpportunityShoveDown(_Reacting, ShoveDown):
+    """`ShoveDown`, made as an opportunity attack."""
+
+    __slots__ = ()
+
+    ID: ClassVar[str] = "opportunity_attack.shove_prone"
+
+
+class OpportunityShovePush(_Reacting, ShovePush):
+    """`ShovePush`, made as an opportunity attack."""
+
+    __slots__ = ()
+
+    ID: ClassVar[str] = "opportunity_attack.shove_push"
+
+
+OPTIONS: tuple[type[Action[Any]], ...] = (
+    OpportunityAttack,
+    OpportunityGrapple,
+    OpportunityShoveDown,
+    OpportunityShovePush,
+)
+"""Every option of an opportunity attack, each its own id under the one gate
+`OpportunityAttack.ID`, the Damage option first."""
+
+_UNARMED: tuple[type[_Reacting], ...] = (
+    OpportunityGrapple,
+    OpportunityShoveDown,
+    OpportunityShovePush,
+)
+
+
+class Options(Protocol):
+    """The policy, asked which option of a gated reaction to take."""
+
+    def named(self, gate_id: str) -> frozenset[str]:
+        """The option ids any entry under `gate_id` names."""
+        ...
+
+    def option(self, gate_id: str, offered: frozenset[str]) -> str | None:
+        """The first of `offered` an entry under `gate_id` names and whose
+        `if:` passes, or `None`."""
+        ...
+
+
 class OpportunityAttacks(HookSource):
-    """Offers its owner an `OpportunityAttack` against each creature that
+    """Offers its owner an opportunity attack against each creature that
     leaves its reach, gated on the owner's policy under `OpportunityAttack.ID`.
 
-    `contexts` is the reaction's own attack pool, never the one the owner's
-    turn uses (`docs/decisions.md` § w1f, § w2c2); `trigger` is handed to
-    `resolve_attack()`. The attack is written to `world`'s log.
+    With no `policy` it is the Damage option; with one, it is whichever legal
+    option `policy` names first. `contexts` is the reaction's own attack pool,
+    never the one the owner's turn uses (`docs/decisions.md` § w1f, § w2c2);
+    `trigger` is handed to `resolve_attack()`. What it does is written to
+    `world`'s log.
     """
 
-    __slots__ = ("_creature", "contexts", "rng", "trigger", "world")
+    __slots__ = (
+        "_creature",
+        "_unarmed",
+        "contexts",
+        "policy",
+        "rng",
+        "trigger",
+        "world",
+    )
 
     ID: ClassVar[str] = "opportunity_attack"
 
@@ -128,6 +236,7 @@ class OpportunityAttacks(HookSource):
         rng: Rng,
         contexts: AttackContexts = FRESH,
         trigger: Trigger | None = None,
+        policy: Options | None = None,
     ) -> None:
         super().__init__(owner)
         self._creature = owner
@@ -135,6 +244,9 @@ class OpportunityAttacks(HookSource):
         self.rng = rng
         self.contexts = contexts
         self.trigger = trigger
+        self.policy = policy
+        named = frozenset() if policy is None else policy.named(OpportunityAttack.ID)
+        self._unarmed = tuple(option for option in _UNARMED if option.ID in named)
 
     @hook(
         "on_leave_reach",
@@ -142,19 +254,34 @@ class OpportunityAttacks(HookSource):
         gate=OpportunityAttack.ID,
     )
     def swing(self, ctx: LeaveReachContext) -> R:
-        """Attacks the mover; the dispatcher spends the Reaction on `APPLIED`."""
-        mover = self.world.holder(ctx.mover)
+        """Takes an option against the mover; the dispatcher spends the
+        Reaction on `APPLIED`."""
+        world = self.world
+        mover = world.holder(ctx.mover)
         if mover is None:
             return R.SKIPPED
         attack = OpportunityAttack(
             self._creature,
             mover,
-            world=self.world,
+            world=world,
             contexts=self.contexts,
             trigger=self.trigger,
-            log=self.world.log,
+            log=world.log,
         )
-        if not attack.is_legal():
+        policy = self.policy
+        if policy is None or not self._unarmed:
+            if not attack.is_legal():
+                return R.SKIPPED
+            attack.resolve(rng=self.rng)
+            return R.APPLIED
+        offers: list[OpportunityAttack | _Reacting] = [attack]
+        offers += (
+            option(self._creature, mover, world=world)  # type: ignore[call-arg]
+            for option in self._unarmed
+        )
+        legal = {offer.ID: offer for offer in offers if offer.is_legal()}
+        chosen = policy.option(OpportunityAttack.ID, frozenset(legal))
+        if chosen is None:
             return R.SKIPPED
-        attack.resolve(rng=self.rng)
+        legal[chosen].resolve(rng=self.rng)
         return R.APPLIED

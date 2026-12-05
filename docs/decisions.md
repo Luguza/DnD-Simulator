@@ -7590,3 +7590,69 @@ the per-function diff is, and it shows only the lazy `stands()` above.
 
 Sources: § The M1 / W2 milestone review, § w2j, § w2j2, § w2e; `ROADMAP.md`
 § The W0 debt register #85, #86; `docs/questions.md` #41.
+
+## w3m — options under one gate id
+
+Debt #76 retires. An opportunity attack is now any of four options, each its
+own APL action id, all answered under the one gate `opportunity_attack`.
+
+### An option is a dotted id, not a `with:` parameter
+
+`opportunity_attack.grapple`, `opportunity_attack.shove_prone` and
+`opportunity_attack.shove_push` join the bare `opportunity_attack`, which is
+the Damage option it always was, so every file in `builds/` means what it
+meant and the per-seed results are unchanged (the whole suite, the M1 golden
+included, passes untouched). An id rather than a `with: option:` parameter
+because the row asks for three things an id already has and a parameter
+would have to be taught: a closed vocabulary validated at load with a
+suggestion (`unknown APL action ... did you mean`), an `if:` per option in the
+list's own order, and — the W8 seam — one offer per option, which is what
+`best_scored` scores over. `with:` stays the place for a value an action
+takes, not for which action it is.
+
+### The gate is asked once, then the option
+
+The dispatcher asks `Gate.allows()` once per gated handler, before it runs,
+and `hooks/` is frozen, so the option cannot ride that question. `Apl`
+already maps an action id to the gate it answers under (`gates`); the
+options are mapped to `opportunity_attack` by default, so `allows()` is true
+when any of their entries passes. The handler then asks `Apl.option()` which
+of the options that are *legal right now* to take: the first entry, in list
+order, whose action is offered and whose `if:` passes, over the roots
+`allows()` has just bound. Legality is asked first because a Grapple needs a
+free hand and a push a clear square; an entry whose option is not legal
+falls through to the next, exactly as `choose()` falls through an untaken
+entry on a turn. `actions/` cannot import `apl/`, so the handler sees the
+policy through the `Options` protocol.
+
+A policy whose entries under the gate are all the bare id (every build and
+dummy in the repository) takes the old path: one `OpportunityAttack`, no
+second evaluation. `named()` is read once, when the rule is attached.
+
+### The options are Commands that cost the Reaction
+
+`OpportunityGrapple`, `OpportunityShoveDown` and `OpportunityShovePush`
+subclass `w2j`'s Commands with `COST` the Reaction, the enemy-side check
+`OpportunityAttack` makes, and a `resolve()` that does not spend, for the
+dispatcher that spends on `APPLIED`. Subclassing keeps the save, the DC, the
+hand count and the push square in one place (§ w2j).
+
+### A reaction that moves the mover or sets it crawling ends the walk
+
+The Produces cell named `engine/triggers.py` "if the offer carries the
+option"; it does not, but a shove made mid-walk needs the walk to stop, and
+that is the file. `walk_provoking()` planned its route and its step costs
+before the first step: a push leaves the mover on a square the route does
+not start from, and Prone makes each remaining step cost five feet more than
+it was charged. So `MovementWatch.leaving()` reports whether an offer moved
+the mover or gave it an effect that `CRAWLS`, and the walk stops there, as it
+already did for a mover dropped or brought to Speed 0 (which is the grapple's
+case). The mover may move again with what is left. That is a D&D choice and
+is `docs/questions.md` #42. The two checks run only when an offer is made, so
+a walk nobody reacts to pays one boolean per step; the paired spike runs
+(three each, default configuration) were 8,946 / 9,047 / 10,215 before and
+8,820 / 9,347 / 9,943 after, inside the container's noise.
+
+Sources: `ROADMAP.md` `w3m`, § The W0 debt register #76; § w2c2, § w2e, § w2j,
+§ The `w2j` spec correction, § The M1 / W2 milestone review; XPHB "Opportunity
+Attacks", "Unarmed Strike", "Grappling"; `docs/questions.md` #42.

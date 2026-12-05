@@ -23,7 +23,7 @@ from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage
 from dndsim.actions.dodge import Dodge
 from dndsim.actions.move import Move, Retreat, Walk
-from dndsim.actions.opportunity_attack import OpportunityAttack
+from dndsim.actions.opportunity_attack import OPTIONS, OpportunityAttack
 from dndsim.actions.pick_up import PickUpWeapon
 from dndsim.actions.routine import Routine
 from dndsim.actions.stabilize import Stabilize
@@ -90,8 +90,12 @@ COMMAND_IDS: Final = frozenset(
         ReleaseGrapple,
         StandUp,
     )
-)
+) | frozenset(option.ID for option in OPTIONS)
 """The ids of the Commands in `actions/`, which no feature has to provide."""
+
+_OPTION_GATES: Final = {option.ID: OpportunityAttack.ID for option in OPTIONS}
+"""Each option of an opportunity attack, answered under its one gate id
+(`docs/decisions.md` § w3m)."""
 
 DEFAULT_MOVE: Final = "toward nearest of enemies until in_reach"
 """What a list with no `move:` clause anywhere does when nothing else is
@@ -196,6 +200,7 @@ class Apl:
     __slots__ = (
         "_by_gate",
         "_compiled",
+        "_under_gate",
         "_default_move",
         "_entries",
         "_namespace",
@@ -214,7 +219,7 @@ class Apl:
         self._entries = tuple(entries)
         self._schema = NamespaceSchema() if schema is None else schema
         vocabulary = COMMAND_IDS | {BEST_SCORED} | frozenset(actions)
-        gates = {} if gates is None else gates
+        gates = {**_OPTION_GATES, **({} if gates is None else gates)}
         self._compiled = tuple(
             _compile_entry(entry, self._schema, vocabulary, gates)
             for entry in self._entries
@@ -223,6 +228,7 @@ class Apl:
         for compiled in self._compiled:
             by_gate.setdefault(compiled.gate, []).append(compiled)
         self._by_gate = {gate: _any_of(found) for gate, found in by_gate.items()}
+        self._under_gate = {gate: tuple(found) for gate, found in by_gate.items()}
         self._default_move = (
             None
             if any(entry.move for entry in self._entries)
@@ -311,6 +317,7 @@ class Apl:
         bound._schema = self._schema
         bound._compiled = self._compiled
         bound._by_gate = self._by_gate
+        bound._under_gate = self._under_gate
         bound._default_move = self._default_move
         bound._namespace = build_namespace(self._schema, owner, world)
         bound._owner = owner
@@ -444,6 +451,20 @@ class Apl:
                 namespace.trigger.offer_movement(mover, ctx.origin, ctx.destination)
                 namespace.target.bind(mover)
         return bool(condition(namespace))
+
+    def named(self, gate_id: str) -> frozenset[str]:
+        """The action ids of the entries answered under `gate_id`."""
+        return frozenset(entry.action for entry in self._under_gate.get(gate_id, ()))
+
+    def option(self, gate_id: str, offered: frozenset[str]) -> str | None:
+        """Which of `offered` a gated handler that `allows()` has just let act
+        takes: the action of the first entry under `gate_id` that is offered
+        and whose `if:` passes, over the roots `allows()` bound."""
+        namespace = self.namespace
+        for entry in self._under_gate.get(gate_id, ()):
+            if entry.action in offered and entry.condition(namespace):
+                return entry.action
+        return None
 
 
 def _face(

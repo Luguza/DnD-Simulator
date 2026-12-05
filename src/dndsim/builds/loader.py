@@ -243,7 +243,11 @@ def arm_character(character: Character, apl: Apl, world: World, *, rng: Rng) -> 
     character.dispatcher.bind(gate=bound)
     character.attach(
         OpportunityAttacks(
-            character, world=world, rng=rng, trigger=bound.namespace.trigger
+            character,
+            world=world,
+            rng=rng,
+            trigger=bound.namespace.trigger,
+            policy=bound,
         )
     )
     return bound
