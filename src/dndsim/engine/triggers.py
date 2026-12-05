@@ -100,8 +100,8 @@ class MovementWatch:
                     not crawling and _crawls(mover)
                 )
                 if displaced or mover.is_down or (self._halts and mover.speed_ft == 0):
-                    # A dropped or halted mover never leaves; later watchers
-                    # get no offer.
+                    # A dropped, halted, moved or crawling mover never takes
+                    # this step; later watchers get no offer.
                     break
             else:
                 watcher.threatening = now
