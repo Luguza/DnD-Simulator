@@ -47,7 +47,9 @@ def arm_dummy(
     apl = (dummy_apl(dummy.spec) if apl is None else apl).bind(dummy, world)
     dummy.dispatcher.bind(gate=apl)
     dummy.attach(
-        OpportunityAttacks(dummy, world=world, rng=rng, trigger=apl.namespace.trigger)
+        OpportunityAttacks(
+            dummy, world=world, rng=rng, trigger=apl.namespace.trigger, policy=apl
+        )
     )
     if dummy.spec.regeneration:
         dummy.attach(Regeneration(dummy, amount=dummy.spec.regeneration, rng=rng))

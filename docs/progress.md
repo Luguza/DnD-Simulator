@@ -61,8 +61,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 29 | w2h — the CLI | done | |
 | — | ⏸ **M1 / W2 milestone review** | done | |
 | 30 | w3n — the runner's levers 🔒 | done | |
-| 31 | w3m — options under one gate id | next | |
-| 32 | w3a — golden harness, `scripted_rng`, the content pin | queued | |
+| 31 | w3m — options under one gate id | done | |
+| 32 | w3a — golden harness, `scripted_rng`, the content pin | next | |
 | 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | queued | |
 | 34 | w3d — reference exemplars 🔒 | queued | |
 | — | ⏸ plan review | queued | |
