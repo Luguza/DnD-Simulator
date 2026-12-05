@@ -7611,7 +7611,8 @@ done-when against the code found two gaps and one file it does not need.
   reaction is the Damage option, as today.
 - **A push or a Prone mid-walk was never possible.** `walk_provoking()` plans
   the route and each step's cost before the first offer (§ w2j2), and stops
-  only for a mover dropped or at Speed 0 (§ w2c2). A Grapple reaches Speed 0
+  only for a mover dropped or at Speed 0 (§ w2c2) or one that has let go of a
+  creature it drags (§ w2j2); a push or a Prone is added as a fourth. A Grapple reaches Speed 0
   and stops it already; a Shove that pushes would have the walk carry on from
   a square the mover no longer stands on, and one that knocks it Prone would
   charge the rest at a walking creature's cost. The walk ends where the mover
