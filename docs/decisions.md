@@ -7696,3 +7696,63 @@ why the witness carries the claim).
 Sources: § The `w3m` spec correction, § w2c2, § w2e, § w2j, § w2k;
 `ROADMAP.md` `w3m`, § The W0 debt register #76; XPHB "Opportunity Attacks",
 "Unarmed Strike", "Grappling"; `docs/questions.md` #42.
+
+## w3a — the golden harness and the content pin
+
+Debt #84 retires. The row is the contract; this is why the harness is shaped
+as it is.
+
+### The unit of work is fixed by the script, not by a sample
+
+`w0i`'s counts held on the seed they were written on and not on 3 in 60
+(§ w0i). A golden cannot have that failure if nothing it runs draws a die
+the test did not write down, and if every die the test wrote down is drawn.
+So `scripted_rng` hands out `ScriptedRng`s only, and fails the test at
+teardown if any of them has a face left over; `ScriptedRng` already raises on
+the face after the last. Between the two, a golden whose script and engine
+disagree about how much work there is fails loudly in either direction,
+whatever the dice. `test_no_golden_draws_seeded_dice` keeps `MersenneRng` out
+of `tests/golden/`. `strike` resolves exactly one attack, the unit a feature
+golden is about (DESIGN.md § Failing loudly — layered); an encounter-level golden such as
+M1's takes `scripted_rng` alone.
+
+### `parts_by_source` without touching the engine
+
+`AttackResult` is a two-field `NamedTuple` on the hot path, and nothing in
+the engine totals damage per source after `roll_damage()` has summed it per
+type. Per-part provenance already exists — each `DamagePart` carries the
+source its frame stamped (§ w0f) — so the harness needs only what each part
+rolled. `resolve_attack()` takes its contexts from a caller (`contexts=`),
+and the harness passes `FreshContexts` whose `bag()` returns a `DamageBag`
+whose dice add what they roll to their source's tally. The crit doubling,
+the roll order and the dice/flat split are therefore the engine's own,
+unmodified; the harness only listens. Flat is added per part afterwards,
+because every part in a bag is rolled: a hit rolls its bag whole, a miss
+only when it holds a part (§ w1f). The tallying `Dice` compares equal to a
+plain `Dice` of the same pool, so a feature reading its part's dice sees
+nothing different. The figure is the damage rolled, before any defence,
+which is the number a rules text states; `damage_dealt` is the defender's
+side.
+
+The engine's own weapon part is stamped `engine.attack`, so a golden names
+it by that string.
+
+The types live in `tests/golden_harness.py` rather than in the conftest, so a
+golden can annotate its fixtures under mypy strict; the conftest holds the
+fixtures.
+
+### The pin
+
+`content/fetch.py`'s `PINNED` is the commit a fetch with no SHA takes:
+`59e39df`, the one the dataset test's counts were written against
+(§ The M1 / W2 milestone review), now asserted by that test. The default was
+upstream HEAD by `git ls-remote` (§ w2a), which is removed with
+`upstream_head()`: moving the pin is a reviewed diff of one line and a
+re-run of `pytest -m content`, and the person moving it looks up the new SHA
+by hand. Verified here by fetching at the pin and running `-m content`: 45
+passed. PR #99's workflow step names the SHA itself; once this merges it
+could call the fetch with none, which is the owner's edit to make.
+
+Sources: `ROADMAP.md` `w3a`, § Sequencing principles, § The W0 debt register
+#84; DESIGN.md § Failing loudly — layered; § w0i, § w1f, § w2a, § The M1 / W2 milestone
+review.

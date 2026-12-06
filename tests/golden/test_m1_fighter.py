@@ -26,7 +26,6 @@ Command and one attack in each round.
 """
 
 from dndsim.core.log import EventLog, LogLevel
-from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.dummy import DummySpec
 from dndsim.engine.attack import ATTACK
 from dndsim.engine.dying import DROPPED
@@ -34,6 +33,7 @@ from dndsim.engine.turn import INITIATIVE
 from dndsim.rules.enums import Outcome
 from dndsim.sim.scenario import PARTY, Scenario, fight, load
 from dndsim.sim.scenario import Outcome as FightOutcome
+from golden_harness import ScriptedRngFactory
 from m1_fixtures import CATALOGUE, fighter
 
 FACES = [
@@ -46,14 +46,14 @@ FACES = [
 ]  # fmt: skip
 
 
-def test_the_m1_fighter_kills_the_dummy() -> None:
+def test_the_m1_fighter_kills_the_dummy(scripted_rng: ScriptedRngFactory) -> None:
     scenario = Scenario(
         builds=(fighter(),),
         catalogue=CATALOGUE,
         dummy=DummySpec(ac=15, hp=30),
     )
     log = EventLog(LogLevel.SUMMARY)
-    rng = ScriptedRng(FACES)
+    rng = scripted_rng(FACES)
 
     outcome = fight(load(scenario), rng=rng, log=log)
 
@@ -64,7 +64,6 @@ def test_the_m1_fighter_kills_the_dummy() -> None:
         actions_per_round=(1, 1, 1, 1),
         attacks_per_round=(1, 1, 1, 1),
     )
-    assert rng.exhausted
     name, dummy, sword = "Fighter (GWM)", "Target Dummy", "Greatsword"
     assert [r for r in log if r[0] == INITIATIVE] == [
         (INITIATIVE, name, 15, 16, 0.0),
