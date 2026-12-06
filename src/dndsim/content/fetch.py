@@ -24,8 +24,7 @@ __all__ = ["FILES", "PINNED", "fetch", "main"]
 RAW: Final = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src"
 
 PINNED: Final = "59e39dfbedd660ddaa044eed05972fe52c1b1f0c"
-"""The commit a fetch with no SHA takes: the one the dataset test's counts were
-written against. Moving it is a reviewed diff (`docs/decisions.md` § w3a)."""
+"""The commit a fetch with no SHA takes (`docs/decisions.md` § w3a)."""
 
 FILES: Final = (
     "items-base.json",

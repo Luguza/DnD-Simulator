@@ -112,11 +112,8 @@ class TallyContexts(FreshContexts):
         return bag
 
     def parts_by_source(self) -> dict[str, int]:
-        """Dice rolled plus flat added, per source, over every bag kept.
-
-        Every part in a bag is rolled: a hit rolls its bag whole, and a miss
-        rolls its bag only when it holds a part.
-        """
+        """Dice rolled plus flat added, per source, over every bag kept
+        (`docs/decisions.md` § w3a)."""
         totals = defaultdict(int, self.tally)
         for bag in self.bags:
             for part in bag:
