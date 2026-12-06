@@ -276,6 +276,7 @@ there is local to a module.
 | `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
 | `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy) |
 | `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
+| `tests/golden/`, `tests/golden_harness.py`, the golden harness, `content fetch`'s pin | § w3a |
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |

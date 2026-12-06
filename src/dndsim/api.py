@@ -149,7 +149,7 @@ def load_catalogue(data: Path = DEFAULT_DATA_DIR) -> Catalogue:
 
 
 def fetch_content(sha: str | None = None, data: Path = DEFAULT_DATA_DIR) -> str:
-    """Fetch the content at commit `sha` (default: upstream HEAD) into `data`
+    """Fetch the content at commit `sha` (default: the pinned one) into `data`
     and return the SHA. Raises `ContentError` for a SHA that is not one."""
     return fetch(data, sha)
 
