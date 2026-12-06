@@ -25,6 +25,8 @@ counted whole, as `resolve_damage()` reports it), 32 / 4 = 8 per round, one
 Command and one attack in each round.
 """
 
+from collections.abc import Callable, Iterable
+
 from dndsim.core.log import EventLog, LogLevel
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.dummy import DummySpec
@@ -46,14 +48,17 @@ FACES = [
 ]  # fmt: skip
 
 
-def test_the_m1_fighter_kills_the_dummy() -> None:
+def test_the_m1_fighter_kills_the_dummy(
+    scripted_rng: Callable[[Iterable[int]], ScriptedRng],
+    parts_by_source: list[dict[str, int]],
+) -> None:
     scenario = Scenario(
         builds=(fighter(),),
         catalogue=CATALOGUE,
         dummy=DummySpec(ac=15, hp=30),
     )
     log = EventLog(LogLevel.SUMMARY)
-    rng = ScriptedRng(FACES)
+    rng = scripted_rng(FACES)
 
     outcome = fight(load(scenario), rng=rng, log=log)
 
@@ -64,7 +69,6 @@ def test_the_m1_fighter_kills_the_dummy() -> None:
         actions_per_round=(1, 1, 1, 1),
         attacks_per_round=(1, 1, 1, 1),
     )
-    assert rng.exhausted
     name, dummy, sword = "Fighter (GWM)", "Target Dummy", "Greatsword"
     assert [r for r in log if r[0] == INITIATIVE] == [
         (INITIATIVE, name, 15, 16, 0.0),
@@ -76,4 +80,9 @@ def test_the_m1_fighter_kills_the_dummy() -> None:
         (ATTACK, name, dummy, sword, Outcome.CRITICAL_HIT, 13),
         (DROPPED, name, dummy, True),
         (ATTACK, name, dummy, sword, Outcome.HIT, 5),
+    ]
+    assert parts_by_source == [
+        {"engine.attack": 14},
+        {"engine.attack": 13},
+        {"engine.attack": 5},
     ]

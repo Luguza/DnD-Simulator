@@ -1035,3 +1035,11 @@ def test_fetch_refuses_anything_but_a_commit_sha(tmp_path: Path, ref: str) -> No
     with pytest.raises(ContentError, match="commit SHA"):
         fetch_module.fetch(tmp_path / "5etools", ref, _upstream(UPSTREAM, seen))
     assert seen == []
+
+
+def test_fetch_with_no_sha_reads_the_pinned_commit(tmp_path: Path) -> None:
+    seen: list[str] = []
+    dest = tmp_path / "5etools"
+    pinned = fetch_module.PINNED
+    assert fetch_module.fetch(dest, download=_upstream(UPSTREAM, seen)) == pinned
+    assert all(f"/{pinned}/data/" in url for url in seen)

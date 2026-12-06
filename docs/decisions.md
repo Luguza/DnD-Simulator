@@ -7696,3 +7696,45 @@ why the witness carries the claim).
 Sources: § The `w3m` spec correction, § w2c2, § w2e, § w2j, § w2k;
 `ROADMAP.md` `w3m`, § The W0 debt register #76; XPHB "Opportunity Attacks",
 "Unarmed Strike", "Grappling"; `docs/questions.md` #42.
+
+## w3a — the golden harness and the content pin
+
+### The unit of work
+
+`w0i`'s exact counts were facts about a seed (§ w0i), and the row asks for an
+invariant rather than a larger sample. On scripted dice the run is a function
+of the script, so the invariant is that **the run reads exactly the faces the
+golden wrote**: `ScriptedRng` already raises on an overdraw, and the
+`scripted_rng` fixture fails the test at teardown on an underdraw — a golden
+whose script describes a third attack that never happened is wrong, not
+lucky. The `M1` golden's hand-written `assert rng.exhausted` was the same
+check, owed by every author; the fixture makes it the harness's, as § w0i's
+second lesson asks. The second half is an autouse refusal of `MersenneRng`
+anywhere under `tests/golden/`: `sim/runner.py` builds one from a seed, and a
+golden that reaches it has dice no script fixes.
+
+### `parts_by_source` without touching the engine
+
+DESIGN.md § Failing loudly — layered asserts on `result.parts_by_source`, which nothing
+returns: `roll_damage()` sums by type, and `AttackResult` is two fields. The
+row's Produces cell is the conftest alone, and putting provenance on the result
+would change `engine/attack.py` and `engine/damage.py`, the hot path, for a
+reader that exists only in tests. So the `parts_by_source` fixture rebinds
+`roll_damage` in every imported `dndsim` module that holds it to a recorder
+that rolls each `DamagePart` alone, in order, through the real function: the
+same faces in the same order, the same dice/flat split, and the per-type sum
+unchanged, which `test_the_recorder_rolls_what_the_engine_rolls` pins. It
+records what each source *rolled*, before any defence, as the DESIGN example
+does. If the engine ever inlines the roll, the fixture's guard (nothing holds
+`roll_damage`) or the M1 golden's empty record goes red.
+
+### The pin (debt #84)
+
+`content fetch` with no SHA fetches `PINNED`, `59e39df`, the commit the
+dataset test's counts were written against, and `test_dataset.py` now asserts
+the data *is* that commit rather than any 40-hex SHA. Moving the pin is an edit
+to one constant, so it is a reviewed diff with the dataset test beside it.
+`upstream_head()` had no other caller and went with the default.
+
+Sources: § w0i, § w2a, § The M1 / W2 milestone review; `ROADMAP.md` `w3a`,
+§ The W0 debt register #84; DESIGN.md § Failing loudly — layered.

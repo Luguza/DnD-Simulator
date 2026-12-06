@@ -14,6 +14,7 @@ from dndsim.builds.loader import Catalogue, load_party
 from dndsim.content.backgrounds import Background, backgrounds
 from dndsim.content.classes import CharacterClass, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
+from dndsim.content.fetch import PINNED
 from dndsim.content.loader import Dataset
 from dndsim.content.refs import class_features, subclass_features
 from dndsim.content.species import Species, species
@@ -85,9 +86,8 @@ def data() -> Dataset:
     return Dataset()
 
 
-def test_the_dataset_is_pinned_to_a_commit(data: Dataset) -> None:
-    assert len(data.version) == 40
-    int(data.version, 16)
+def test_the_data_is_the_pinned_commit(data: Dataset) -> None:
+    assert data.version == PINNED
 
 
 def test_all_38_xphb_weapons_are_imported_or_declared(data: Dataset) -> None:

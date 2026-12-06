@@ -255,7 +255,7 @@ def bench(
 def fetch(
     sha: Annotated[
         str | None,
-        typer.Argument(help="The upstream commit; default its HEAD."),
+        typer.Argument(help="The upstream commit; default the pinned one."),
     ] = None,
 ) -> None:
     """Download the 5etools data at one pinned commit into data/."""
