@@ -33,6 +33,7 @@ from dndsim.creatures.creature import Creature
 __all__ = [
     "AplLoadError",
     "Compiled",
+    "MOVE_FORMS",
     "MoveClause",
     "MoveMode",
     "compile_condition",
@@ -447,6 +448,14 @@ def compile_selector(source: str, schema: NamespaceSchema) -> Compiled:
     return Compiled(source, compiled.kind, compiled.reads, compiled.fn)
 
 
+MOVE_FORMS: Final = (
+    "toward <selector> until in_reach",
+    "away_from <selector> to_max_range",
+    "away_from <selector> to <n> ft",
+    "hold",
+)
+"""The four shapes of a `move:` clause, as written."""
+
 _TOWARD: Final = re.compile(r"toward\s+(?P<selector>.+?)\s+until\s+in_reach")
 _AWAY: Final = re.compile(
     r"away_from\s+(?P<selector>.+?)\s+(?:to_max_range|to\s+(?P<feet>\d+)\s+ft)"
@@ -454,9 +463,7 @@ _AWAY: Final = re.compile(
 
 
 def compile_move(source: str, schema: NamespaceSchema) -> MoveClause:
-    """A `move:` clause: `toward <selector> until in_reach`,
-    `away_from <selector> to_max_range`, `away_from <selector> to <n> ft` or
-    `hold`. Raises `AplLoadError`."""
+    """A `move:` clause in one of `MOVE_FORMS`. Raises `AplLoadError`."""
     text = source.strip()
     if text == "hold":
         return MoveClause(source, MoveMode.HOLD)
@@ -472,8 +479,5 @@ def compile_move(source: str, schema: NamespaceSchema) -> MoveClause:
         if keep is not None and keep < 5:
             raise AplLoadError(f"{source!r}: a retreat keeps 5 ft or more")
         return MoveClause(source, MoveMode.AWAY_FROM, selector, keep)
-    raise AplLoadError(
-        f"{source!r}: a move: is `toward <selector> until in_reach`, "
-        "`away_from <selector> to_max_range`, `away_from <selector> to <n> ft` "
-        "or `hold`"
-    )
+    forms = ", ".join(f"`{form}`" for form in MOVE_FORMS)
+    raise AplLoadError(f"{source!r}: a move: is one of {forms}")

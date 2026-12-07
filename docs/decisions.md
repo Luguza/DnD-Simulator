@@ -7756,3 +7756,43 @@ could call the fetch with none, which is the owner's edit to make.
 Sources: `ROADMAP.md` `w3a`, § Sequencing principles, § The W0 debt register
 #84; DESIGN.md § Failing loudly — layered; § w0i, § w1f, § w2a, § The M1 / W2 milestone
 review.
+
+## w3c — the generated docs
+
+No debt row is this task's. The row is the contract; this is why the gate and
+the generator are shaped as they are.
+
+### The gate is a contract test, not a CI step
+
+§ w0a said each later gate "joins this workflow"; a new step in
+`.github/workflows/ci.yml` is the owner's to merge (`docs/workflow.md`
+§ Merge authority), and CI already runs `pytest`. So
+`tests/contract/test_gen_docs.py::test_committed_docs_are_not_stale` is the
+gate: a stale copy fails CI on the next push with no workflow edit, and it
+fails locally under `uv run pytest` too. The `gen-docs` pre-commit hook
+regenerates both files when a source they read is staged, so a stale copy is
+caught before the push rather than by it.
+
+### What the generator reads, and what it does not
+
+Everything in the two files comes from an object the code already holds: a
+`HookSpec`, a context class's dataclass fields, type hints and docstrings, the
+bag classes those fields name, and the APL's constants. Where the vocabulary
+was private or only in an error message it was made public rather than
+copied: `ENTRY_KEYS` (was `_KEYS`), `COMMANDS` (the classes `COMMAND_IDS` was
+built from, so a row can carry its Command's summary) and `MOVE_FORMS` (the
+four shapes `compile_move()`'s error spelled out, which now reads them). The
+generator adds no rules prose of its own beyond a heading line per section;
+a docstring that reads badly in the generated file is fixed in the code.
+
+Members only the engine calls — `Context`'s dispatcher side and a bag's
+`clear()` — are left out; a feature author never calls them. A `|` in a table
+cell is escaped even inside a code span, which GitHub otherwise reads as a
+column break (`Combatant | None`).
+
+Rendering uses `typing.get_type_hints`, so a type's spelling is the running
+Python's; CI and the hook both run the lockfile's interpreter. `w8b2` adds
+`docs/score.md` as a third entry in `DOCS`.
+
+Sources: `ROADMAP.md` `w3c`, `w8b2`; DESIGN.md § Module layout; § w0a, § w0e,
+§ w2e.
