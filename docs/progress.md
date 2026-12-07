@@ -63,7 +63,7 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 30 | w3n — the runner's levers 🔒 | done | |
 | 31 | w3m — options under one gate id | done | |
 | 32 | w3a — golden harness, `scripted_rng`, the content pin | done | |
-| 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | done | |
+| 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | done | #106 |
 | 34 | w3d — reference exemplars 🔒 | next | |
 | — | ⏸ plan review | queued | |
 | 35 | w3h — interaction matrix v1 🔒 | queued | |
