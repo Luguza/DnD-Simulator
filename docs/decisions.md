@@ -34,14 +34,14 @@ re-litigated by the next agent through the area.
   installed metadata, so the version lives in `pyproject.toml` only.
 - `tests/` mirrors `DESIGN.md` § Module layout: `contract/ golden/ interaction/
   statistical/ bench/`, pytest rooted at `tests`.
-- `.github/workflows/ci.yml` runs the five checks the pre-commit hook began
-  with (`uv lock --check`, ruff check, ruff format, mypy, pytest) through
-  `uv run --frozen`, each guarded by `if: ${{ !cancelled() }}` so one push
+- `.github/workflows/ci.yml` runs the pre-commit hook's `uv lock --check`,
+  ruff check, ruff format and mypy, and pytest, which the hook does not run,
+  through `uv run --frozen`, each guarded by `if: ${{ !cancelled() }}` so one push
   reports every failure rather than the first. Later gates — the feature linter
   (`w3b`), the benchmark regression gate (`w3i`) and the frozen-registry diff
   (`w3f`, after the paper pass has added what it proves missing) — join this
   workflow as their tasks land. Stale generated docs (`w3c`) did not: that
-  gate is a contract test the pytest step already runs, with a sixth
+  gate is a contract test the pytest step already runs, beside a `gen-docs`
   pre-commit hook that CI has no step for (§ w3c).
 - Ruff excludes `*.md` and `.claude/skills`, so `ruff format` never rewrites
   `DESIGN.md`'s code samples or vendored skills; the hook only sees `.py`/`.pyi`,
