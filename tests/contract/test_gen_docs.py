@@ -54,6 +54,12 @@ def test_every_command_id_is_documented(action: str) -> None:
 
 def test_the_reserved_id_and_every_move_form_are_documented() -> None:
     text = render_apl()
-    assert f"`{BEST_SCORED}` is reserved" in text
+    assert f"- `{BEST_SCORED}` — Reserved" in text
     for form in MOVE_FORMS:
         assert f"- `{form}`" in text
+
+
+def test_a_context_keeps_every_paragraph_of_its_docstring() -> None:
+    assert "the engine doubles the dice of every part on a critical hit" in (
+        render_hooks()
+    )

@@ -3,7 +3,9 @@
 
 # Hooks
 
-The closed registry: 39 hooks. A feature subscribes with `@hook("<name>")`; a reaction no hook here can carry is a `NEEDS_HOOK`.
+The 39 hooks: the closed list every feature plugs into.
+
+Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`); feature authors write the name (`@hook("on_hit")`). A reaction with no hook here is a `NEEDS_HOOK` (ROADMAP § Standing rules). The scope of each hook, and the four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; the list itself is DESIGN.md § The closed hook list.
 
 ## Timeline
 
@@ -90,9 +92,11 @@ The closed registry: 39 hooks. A feature subscribes with `@hook("<name>")`; a re
 
 What every hook hands its handlers: the lifecycle every mutator is checked against, the veto, and the queue of effects.
 
+**Effects are queued, not applied.** `ctx.apply_effect(...)` appends; the engine drains the queue after the dispatch, so an effect applied during a hook never runs in that hook — the snapshot rule (`docs/decisions.md` § w0g, § w1c).
+
 - `apply_effect(target: Combatant, effect: Effect) -> None` — Queue an effect to be applied to `target` once this event is over.
 - `pending_effects: tuple[tuple[Combatant, Effect], ...]` — The effects queued during this event, for the engine to apply.
-- `veto(reason: str) -> None` — Halt the chain: this event does not happen.
+- `veto(reason: str) -> None` — Halt the chain: this event does not happen. Raises `PhaseError` from any band but `EARLY` or `FINAL` (DESIGN.md § Ordering).
 - `veto_reason: str | None` — Who vetoed and why, or `None`.
 - `vetoed: bool` — True once a handler has halted the chain.
 
@@ -143,6 +147,8 @@ Handed to `on_round_start`, `on_round_end`.
 
 `on_turn_start` / `on_turn_end` — SELF: the owner's turn.
 
+`Reset.OWN_TURN` budgets are already back when `on_turn_start` runs (`core/timeline.py`).
+
 Handed to `on_turn_start`, `on_turn_end`.
 
 | Field | Type |
@@ -165,6 +171,8 @@ Handed to `on_short_rest`, `on_long_rest`.
 
 `on_declare_attack` (SELF) and `on_incoming_attack_declared` (TARGET) — one attack, before the roll, seen from each end.
 
+`bonus` is added to the attack roll; `ac_bonus` to the defender's AC.
+
 Handed to `on_declare_attack`, `on_incoming_attack_declared`.
 A D20 Test: it also has every member of `D20TestContext`.
 
@@ -180,6 +188,8 @@ A D20 Test: it also has every member of `D20TestContext`.
 ### `AttackRollContext`
 
 `on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
+
+Read-only. `crit_threshold` is the attacker's derived stat and has no mutator (`docs/decisions.md` § w1a).
 
 Handed to `on_attack_rolled`.
 
@@ -200,6 +210,8 @@ Handed to `on_attack_rolled`.
 
 `on_hit` (SELF) and `on_hit_taken` (TARGET) — the attack landed.
 
+`damage` is the attack's own bag, handed in; a rider added here is rolled with the rest of the attack's damage.
+
 Handed to `on_hit`, `on_hit_taken`.
 
 | Field | Type |
@@ -215,6 +227,8 @@ Handed to `on_hit`, `on_hit_taken`.
 ### `MissContext`
 
 `on_miss` — SELF: the attack did not land.
+
+`damage` is the attack's own bag, handed in, for damage dealt on a miss (`docs/decisions.md` § w1f).
 
 Handed to `on_miss`.
 
@@ -244,6 +258,8 @@ Handed to `on_attack_resolved`.
 
 `on_damage_roll` — SELF: the attacker builds the damage.
 
+`is_critical` is for reading only: the engine doubles the dice of every part on a critical hit.
+
 Handed to `on_damage_roll`.
 
 | Field | Type |
@@ -257,6 +273,8 @@ Handed to `on_damage_roll`.
 ### `IncomingDamageContext`
 
 `on_incoming_damage` — TARGET: the victim's one chance to change it.
+
+`amounts` is the damage already rolled, per type. Everything a handler does here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f, § w1e).
 
 Handed to `on_incoming_damage`.
 
@@ -290,6 +308,8 @@ Handed to `on_damage_taken`.
 ### `ReducedToZeroContext`
 
 `on_reduced_to_zero` — TARGET: the owner drops to 0 hit points.
+
+`overflow` is the damage left over past 0.
 
 Handed to `on_reduced_to_zero`.
 
@@ -330,6 +350,8 @@ Handed to `on_heal`.
 
 `on_temp_hp_gained` — TARGET: the owner gains temporary hit points.
 
+Observational: `amount` is already decided, and `replaced` is the pool it displaced.
+
 Handed to `on_temp_hp_gained`.
 
 | Field | Type |
@@ -363,6 +385,8 @@ Handed to `on_stabilize`.
 ### `AbilityCheckContext`
 
 `on_ability_check` — SELF: the owner makes an ability check.
+
+`skill` is the skill's name or `None` for a bare ability check; `dc` is `None` for a contested check, which has no fixed number to beat.
 
 Handed to `on_ability_check`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -439,6 +463,8 @@ Handed to `on_cast_spell`.
 
 `on_concentration_start` — SELF: the owner begins concentrating.
 
+`replaced` is what it was concentrating on until now, or `None`.
+
 Handed to `on_concentration_start`.
 
 | Field | Type |
@@ -450,6 +476,8 @@ Handed to `on_concentration_start`.
 ### `ConcentrationCheckContext`
 
 `on_concentration_check` — SELF: the owner rolls to keep concentrating.
+
+`damage_taken` is what set the DC.
 
 Handed to `on_concentration_check`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -464,6 +492,8 @@ A D20 Test: it also has every member of `D20TestContext`.
 ### `ConditionContext`
 
 `on_condition_gained` / `on_condition_lost` — SELF: the owner's condition.
+
+`condition` is `rules.enums.Condition`, the condition's **name**, not the `HookSource` that implements it. Neither hook is vetoable.
 
 Handed to `on_condition_gained`, `on_condition_lost`.
 
@@ -491,6 +521,8 @@ Handed to `on_effect_applied`, `on_effect_expired`.
 
 `on_move` — SELF: the owner moves along a route the engine resolved.
 
+`route` is the whole path, not just the destination.
+
 Handed to `on_move`.
 
 | Field | Type |
@@ -502,6 +534,8 @@ Handed to `on_move`.
 ### `LeaveReachContext`
 
 `on_leave_reach` — OBSERVER: somebody is leaving the owner's reach.
+
+**One five-foot step, not a whole move.** `origin` is the square the mover is standing on *now*, and still stands on while the reaction resolves; `destination` is the adjacent square it is about to step into (`docs/decisions.md` § w0g3).
 
 Handed to `on_leave_reach`.
 
@@ -516,6 +550,8 @@ Handed to `on_leave_reach`.
 
 `on_resource_spent` — SELF: the owner spent a slot, a rage, a die.
 
+`resource` is the pool's id (`slot:3`, `rage`, `superiority_die`).
+
 Handed to `on_resource_spent`.
 
 | Field | Type |
@@ -526,18 +562,20 @@ Handed to `on_resource_spent`.
 
 ## Bags
 
-What a handler changes an event through.
-
 ### `DamageBag`
 
 The damage an event has accumulated so far. `ctx.damage.add(...)`.
 
-- `add(*, dice: str | Dice | None = None, flat: int = 0, damage_type: DamageType | None = None) -> DamagePart` — Contribute damage. `dice` doubles on a crit; `flat` never does.
+Append-only: a feature contributes a part and can read the whole. Nothing here rolls or totals the dice.
+
+- `add(*, dice: str | Dice | None = None, flat: int = 0, damage_type: DamageType | None = None) -> DamagePart` — Contribute damage. `dice` doubles on a crit; `flat` never does. `damage_type=None` inherits the type of the attack this rides on. Raises `ValueError` when both `dice` and `flat` are empty.
 - `parts: tuple[DamagePart, ...]` — Every contribution, in the order it was made.
 
 ### `ModifierBag`
 
 Contributions whose dice do not double: `ctx.bonus.add(flat=2)`.
+
+The same append-only shape as `DamageBag`, over `Modifier`.
 
 - `add(*, dice: str | Dice | None = None, flat: int = 0) -> Modifier` — Contribute a modifier.
 - `flat_total: int` — The flat contributions summed. The dice are the engine's to roll.

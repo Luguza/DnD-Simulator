@@ -5,6 +5,7 @@ vocabulary, or, with `--check`, report which of them is stale.
 """
 
 import argparse
+import ast
 import dataclasses
 import inspect
 import sys
@@ -14,7 +15,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
-import dndsim.hooks.definitions  # noqa: F401 — defining the hooks fills REGISTRY
+from dndsim.apl import apl, expr, schema
 from dndsim.apl.apl import (
     BEST_SCORED,
     COMMANDS,
@@ -24,9 +25,9 @@ from dndsim.apl.apl import (
     OPTION_PARAM,
     WEAPON_PARAM,
 )
-from dndsim.apl.expr import MOVE_FORMS
-from dndsim.apl.schema import PICKERS, ROOTS, Field, Kind
-from dndsim.hooks import contexts
+from dndsim.apl.expr import MOVE_FORMS, compile_selector
+from dndsim.apl.schema import PICKERS, ROOTS, Field, Kind, NamespaceSchema
+from dndsim.hooks import contexts, definitions
 from dndsim.hooks.registry import HookGroup, all_hooks
 
 __all__ = ["DOCS", "main", "render_apl", "render_hooks", "stale"]
@@ -40,10 +41,47 @@ _ENGINE_SIDE: Final = frozenset({"stamp", "stamped", "close", "reopen", "clear"}
 """Members only the engine calls, left out of the docs."""
 
 
+def _paragraphs(doc: str | None) -> list[str]:
+    """`doc`'s paragraphs, each reflowed onto one line."""
+    text = inspect.cleandoc(doc or "")
+    return [" ".join(p.split()) for p in text.split("\n\n") if p.strip()]
+
+
 def _summary(obj: object) -> str:
-    """The first paragraph of `obj`'s docstring, on one line."""
-    doc = inspect.getdoc(obj) or ""
-    return " ".join(doc.split("\n\n", 1)[0].split())
+    """`obj`'s whole docstring on one line, for a table cell or a list item."""
+    return " ".join(_paragraphs(inspect.getdoc(obj)))
+
+
+def _block(doc: str | None) -> list[str]:
+    """`doc` as Markdown paragraphs, each followed by a blank line."""
+    lines: list[str] = []
+    for paragraph in _paragraphs(doc):
+        lines += [paragraph, ""]
+    return lines
+
+
+def _attribute_doc(module: types.ModuleType, name: str) -> str:
+    """The string literal written under the module-level assignment to `name`.
+    Raises `LookupError` when there is none, so a dropped docstring fails the
+    generator rather than leaving a hole in the docs."""
+    body = ast.parse(inspect.getsource(module)).body
+    for node, after in zip(body, body[1:], strict=False):
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        else:
+            continue
+        if not any(isinstance(t, ast.Name) and t.id == name for t in targets):
+            continue
+        if (
+            isinstance(after, ast.Expr)
+            and isinstance(after.value, ast.Constant)
+            and isinstance(after.value.value, str)
+        ):
+            return " ".join(_paragraphs(after.value.value))
+        break
+    raise LookupError(f"{module.__name__}.{name} has no docstring to document")
 
 
 def _row(*cells: str) -> str:
@@ -119,7 +157,7 @@ def _member_rows(rows: Iterator[tuple[str, str, str]]) -> list[str]:
 
 def _context_section(cls: type, hooks: Sequence[str]) -> list[str]:
     hints = typing.get_type_hints(cls)
-    lines = [f"### `{cls.__name__}`", "", _summary(cls), ""]
+    lines = [f"### `{cls.__name__}`", "", *_block(inspect.getdoc(cls))]
     lines.append("Handed to " + ", ".join(f"`{hook}`" for hook in hooks) + ".")
     if issubclass(cls, contexts.D20TestContext):
         lines.append("A D20 Test: it also has every member of `D20TestContext`.")
@@ -143,9 +181,7 @@ def render_hooks() -> str:
         _BANNER.format(source="`hooks/definitions.py` and `hooks/contexts.py`"),
         "# Hooks",
         "",
-        f"The closed registry: {len(hooks)} hooks. A feature subscribes with "
-        '`@hook("<name>")`; a reaction no hook here can carry is a `NEEDS_HOOK`.',
-        "",
+        *_block(definitions.__doc__),
     ]
     for group in HookGroup:
         members = [spec for spec in hooks if spec.group is group]
@@ -167,9 +203,10 @@ def render_hooks() -> str:
     for spec in hooks:
         by_context.setdefault(spec.context, []).append(spec.name)
 
-    lines += ["## Contexts", "", "### `Context`", "", _summary(contexts.Context), ""]
+    lines += ["## Contexts", "", "### `Context`", "", *_block(contexts.Context.__doc__)]
     lines += _member_rows(_members(contexts.Context, ()))
-    lines += ["", "### `D20TestContext`", "", _summary(contexts.D20TestContext), ""]
+    lines += ["", "### `D20TestContext`", ""]
+    lines += _block(contexts.D20TestContext.__doc__)
     lines += _member_rows(_members(contexts.D20TestContext, (contexts.Context,)))
     lines.append("")
     bags: dict[str, type] = {}
@@ -184,9 +221,9 @@ def render_hooks() -> str:
             if isinstance(hint, type) and issubclass(hint, contexts._Bag):
                 bags[hint.__name__] = hint
 
-    lines += ["## Bags", "", "What a handler changes an event through.", ""]
+    lines += ["## Bags", ""]
     for name in sorted(bags):
-        lines += [f"### `{name}`", "", _summary(bags[name]), ""]
+        lines += [f"### `{name}`", "", *_block(bags[name].__doc__)]
         lines += _member_rows(_members(bags[name], ()))
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
@@ -208,13 +245,16 @@ def render_apl() -> str:
         _BANNER.format(source="`apl/apl.py`, `apl/expr.py` and `apl/schema.py`"),
         "# APL vocabulary",
         "",
+        *_block(apl.__doc__),
         "## Entry keys",
+        "",
+        _attribute_doc(apl, "ENTRY_KEYS"),
         "",
         ", ".join(f"`{key}`" for key in ENTRY_KEYS),
         "",
         "## Actions",
         "",
-        "The Commands every creature has. A build adds the ids its features provide.",
+        _attribute_doc(apl, "COMMANDS"),
         "",
         "| Id | Command |",
         "|---|---|",
@@ -225,27 +265,30 @@ def render_apl() -> str:
         )
     lines += [
         "",
-        f"`{BEST_SCORED}` is reserved: the highest-scoring offered action.",
+        f"- `{BEST_SCORED}` — {_attribute_doc(apl, 'BEST_SCORED')}",
         "",
         "## `with:`",
         "",
-        f"- `{WEAPON_PARAM}`: the weapon an attack is made with, by name.",
-        f"- `{OPTION_PARAM}`: one of "
-        + ", ".join(f"`{option}`" for option in OPPORTUNITY_OPTIONS)
-        + ".",
+        f"- `{WEAPON_PARAM}` — {_attribute_doc(apl, 'WEAPON_PARAM')}",
+        f"- `{OPTION_PARAM}` — {_attribute_doc(apl, 'OPTION_PARAM')}",
         "",
-        "Any other parameter is an expression over the namespace below.",
+        _attribute_doc(apl, "OPPORTUNITY_OPTIONS"),
+        "",
+        ", ".join(f"`{option}`" for option in OPPORTUNITY_OPTIONS),
         "",
         "## `move:`",
         "",
-    ]
-    lines += [f"- `{form}`" for form in MOVE_FORMS]
-    lines += ["", f"With no `move:` anywhere in the list: `{DEFAULT_MOVE}`.", ""]
-    lines += [
+        _attribute_doc(expr, "MOVE_FORMS"),
+        "",
+        *(f"- `{form}`" for form in MOVE_FORMS),
+        "",
+        f"`{DEFAULT_MOVE}` — {_attribute_doc(apl, 'DEFAULT_MOVE')}",
+        "",
         "## Namespace",
         "",
-        "A build widens `self` with the paths its features declare.",
+        _attribute_doc(schema, "ROOTS"),
         "",
+        *_block(NamespaceSchema.__doc__),
         "| Path | Kind |",
         "|---|---|",
     ]
@@ -259,9 +302,11 @@ def render_apl() -> str:
         "",
         "## Selectors",
         "",
-        "`<picker> of <group>` or `<picker>(<group>)`, where `<picker>` is one of "
-        + ", ".join(f"`{picker}`" for picker in sorted(PICKERS))
-        + ".",
+        _summary(compile_selector),
+        "",
+        _attribute_doc(schema, "PICKERS"),
+        "",
+        ", ".join(f"`{picker}`" for picker in sorted(PICKERS)),
     ]
     return "\n".join(lines).rstrip() + "\n"
 

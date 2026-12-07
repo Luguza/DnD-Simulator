@@ -7784,8 +7784,14 @@ was private or only in an error message it was made public rather than
 copied: `ENTRY_KEYS` (was `_KEYS`), `COMMANDS` (the classes `COMMAND_IDS` was
 built from, so a row can carry its Command's summary) and `MOVE_FORMS` (the
 four shapes `compile_move()`'s error spelled out, which now reads them). The
-generator adds no rules prose of its own beyond a heading line per section;
-a docstring that reads badly in the generated file is fixed in the code.
+generator writes no prose of its own beyond headings: every sentence is a
+docstring, taken whole — a context's later paragraphs carry author-facing
+rules (the crit dice on `DamageRollContext`, the restored `Reset.OWN_TURN`
+budgets on `TurnContext`), so a first-paragraph summary would drop exactly
+those. A module constant's docstring is read from the source by `ast`, and a
+constant the docs need with none raises, so the generator fails rather than
+leaving a hole. A docstring that reads badly in the generated file is fixed
+in the code.
 
 Members only the engine calls — `Context`'s dispatcher side and a bag's
 `clear()` — are left out; a feature author never calls them. A `|` in a table
