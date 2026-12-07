@@ -83,6 +83,7 @@ uv run pytest                        # tests (wall-clock benchmarks deselected)
 uv run pytest -m bench               # the M0 budget, asked deliberately
 uv run pytest tests/path/test_x.py::test_name   # single test
 uv run python -m dndsim.tools.spike --startup   # the spike, with worker cost
+uv run python -m dndsim.tools.gen_docs          # regenerate docs/hooks.md, docs/apl.md
 uv run pre-commit run --all-files    # every hook over the whole repo
 uv run --frozen ruff check --fix     # lint (same invocation the hook uses)
 uv run --frozen ruff format
@@ -280,6 +281,7 @@ there is local to a module.
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
+| `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
 | `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
 | the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |

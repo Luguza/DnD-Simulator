@@ -34,13 +34,15 @@ re-litigated by the next agent through the area.
   installed metadata, so the version lives in `pyproject.toml` only.
 - `tests/` mirrors `DESIGN.md` § Module layout: `contract/ golden/ interaction/
   statistical/ bench/`, pytest rooted at `tests`.
-- `.github/workflows/ci.yml` runs the same five checks as the pre-commit hook
-  (`uv lock --check`, ruff check, ruff format, mypy, pytest) through
-  `uv run --frozen`, each guarded by `if: ${{ !cancelled() }}` so one push
+- `.github/workflows/ci.yml` runs the pre-commit hook's `uv lock --check`,
+  ruff check, ruff format and mypy, and pytest, which the hook does not run,
+  through `uv run --frozen`, each guarded by `if: ${{ !cancelled() }}` so one push
   reports every failure rather than the first. Later gates — the feature linter
-  (`w3b`), stale generated docs (`w3c`), the benchmark regression gate (`w3i`)
-  and the frozen-registry diff (`w3f`, after the paper pass has added what it
-  proves missing) — join this workflow as their tasks land.
+  (`w3b`), the benchmark regression gate (`w3i`) and the frozen-registry diff
+  (`w3f`, after the paper pass has added what it proves missing) — join this
+  workflow as their tasks land. Stale generated docs (`w3c`) did not: that
+  gate is a contract test the pytest step already runs, beside a `gen-docs`
+  pre-commit hook that CI has no step for (§ w3c).
 - Ruff excludes `*.md` and `.claude/skills`, so `ruff format` never rewrites
   `DESIGN.md`'s code samples or vendored skills; the hook only sees `.py`/`.pyi`,
   so this keeps hook and CI in agreement.
@@ -7756,3 +7758,51 @@ could call the fetch with none, which is the owner's edit to make.
 Sources: `ROADMAP.md` `w3a`, § Sequencing principles, § The W0 debt register
 #84; DESIGN.md § Failing loudly — layered; § w0i, § w1f, § w2a, § The M1 / W2 milestone
 review.
+
+## w3c — the generated docs
+
+No debt row is this task's. The row is the contract; this is why the gate and
+the generator are shaped as they are.
+
+### The gate is a contract test, not a CI step
+
+§ w0a said each later gate "joins this workflow"; a new step in
+`.github/workflows/ci.yml` is the owner's to merge (`docs/workflow.md`
+§ Merge authority), and CI already runs `pytest`. So
+`tests/contract/test_gen_docs.py::test_committed_docs_are_not_stale` is the
+gate: a stale copy fails CI on the next push with no workflow edit, and it
+fails locally under `uv run pytest` too. The `gen-docs` pre-commit hook
+regenerates both files whenever any module under `src/dndsim/` is staged —
+not only `hooks/` and `apl/`, because the files also print type names other
+modules own (`TimeKey`, `Outcome`, `Ability`) — so a stale copy is caught
+before the push rather than by it. A run costs about a second.
+
+### What the generator reads, and what it does not
+
+Everything in the two files comes from an object the code already holds: a
+`HookSpec`, a context class's dataclass fields, type hints and docstrings, the
+bag classes those fields name, and the APL's constants. Where the vocabulary
+was private or only in an error message it was made public rather than
+copied: `ENTRY_KEYS` (was `_KEYS`), `COMMANDS` (the classes `COMMAND_IDS` was
+built from, so a row can carry its Command's summary) and `MOVE_FORMS` (the
+four shapes `compile_move()`'s error spelled out, which now reads them). The
+generator writes no prose of its own beyond headings: every sentence is a
+docstring, taken whole — a context's later paragraphs carry author-facing
+rules (the crit dice on `DamageRollContext`, the restored `Reset.OWN_TURN`
+budgets on `TurnContext`), so a first-paragraph summary would drop exactly
+those. A module constant's docstring is read from the source by `ast`, and a
+constant the docs need with none raises, so the generator fails rather than
+leaving a hole. A docstring that reads badly in the generated file is fixed
+in the code.
+
+Members only the engine calls — `Context`'s dispatcher side and a bag's
+`clear()` — are left out; a feature author never calls them. A `|` in a table
+cell is escaped even inside a code span, which GitHub otherwise reads as a
+column break (`Combatant | None`).
+
+Rendering uses `typing.get_type_hints`, so a type's spelling is the running
+Python's; CI and the hook both run the lockfile's interpreter. `w8b2` adds
+`docs/score.md` as a third entry in `DOCS`.
+
+Sources: `ROADMAP.md` `w3c`, `w8b2`; DESIGN.md § Module layout; § w0a, § w0e,
+§ w2e.
