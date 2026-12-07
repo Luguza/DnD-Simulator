@@ -43,7 +43,7 @@ repos:
         name: generated docs are current
         entry: uv run --frozen python -m dndsim.tools.gen_docs
         language: system
-        files: ^(src/dndsim/(hooks|apl|actions|tools/gen_docs)|docs/(hooks|apl)\.md)
+        files: ^(src/dndsim/.*\.py|docs/(hooks|apl)\.md)$
         pass_filenames: false
 
       - id: mypy

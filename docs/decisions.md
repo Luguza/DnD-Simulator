@@ -7770,8 +7770,10 @@ the generator are shaped as they are.
 `tests/contract/test_gen_docs.py::test_committed_docs_are_not_stale` is the
 gate: a stale copy fails CI on the next push with no workflow edit, and it
 fails locally under `uv run pytest` too. The `gen-docs` pre-commit hook
-regenerates both files when a source they read is staged, so a stale copy is
-caught before the push rather than by it.
+regenerates both files whenever any module under `src/dndsim/` is staged —
+not only `hooks/` and `apl/`, because the files also print type names other
+modules own (`TimeKey`, `Outcome`, `Ability`) — so a stale copy is caught
+before the push rather than by it. A run costs about a second.
 
 ### What the generator reads, and what it does not
 
