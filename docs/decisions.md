@@ -7756,3 +7756,30 @@ could call the fetch with none, which is the owner's edit to make.
 Sources: `ROADMAP.md` `w3a`, § Sequencing principles, § The W0 debt register
 #84; DESIGN.md § Failing loudly — layered; § w0i, § w1f, § w2a, § The M1 / W2 milestone
 review.
+
+## w3c — the generated docs
+
+- **The stale-doc gate is a contract test, not a CI step.**
+  `tests/contract/test_gen_docs.py` compares the committed `docs/hooks.md`
+  and `docs/apl.md` with what `tools/gen_docs.py` renders, and CI already
+  runs `pytest`. A workflow step would have made this PR one only the owner
+  can merge (`docs/workflow.md` § Merge authority) for no gain;
+  `python -m dndsim.tools.gen_docs --check` is the same comparison for a
+  shell.
+- **Everything rendered is read off the code**: the hook table off the
+  registry, each context's fields off its dataclass fields, each member off
+  its signature and the first paragraph of its docstring, the namespace off
+  `apl/schema.py`'s `ROOTS`, the action table off `COMMANDS`. A docstring is
+  therefore published text: its first paragraph is the row a feature author
+  reads (`DESIGN.md` § The feature-authoring skill, 2). The one sentence
+  written in the generator is `best_scored`'s, which has no class to carry it.
+- **A context section lists only what that context adds**; the members every
+  context inherits from `Context` are listed once. The dispatcher's side
+  (`stamp`, `stamped`, `close`, `reopen`) is left out: features never call it.
+- `apl/apl.py`'s Command list became the public `COMMANDS`, with
+  `COMMAND_IDS` derived from it, so the doc can name each id's class; and
+  `_KEYS` became `ENTRY_KEYS`, since the doc reads it.
+- `docs/score.md` joins `DOCS` in `w8b2`; the test covers every entry there.
+
+Sources: `ROADMAP.md` `w3c`, `w8b2`; DESIGN.md § The feature-authoring skill;
+§ w0e, § w2e.

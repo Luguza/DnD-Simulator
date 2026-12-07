@@ -57,8 +57,13 @@ from dndsim.hooks.source import HookSource
 
 __all__ = [
     "BEST_SCORED",
+    "COMMANDS",
     "COMMAND_IDS",
     "DEFAULT_MOVE",
+    "ENTRY_KEYS",
+    "OPPORTUNITY_OPTIONS",
+    "OPTION_PARAM",
+    "WEAPON_PARAM",
     "Apl",
     "CompiledEntry",
     "Entry",
@@ -69,36 +74,37 @@ BEST_SCORED: Final = "best_scored"
 """Reserved: take the highest-scoring offered action (DESIGN.md
 § `best_scored`; `docs/decisions.md` § w2e)."""
 
-COMMAND_IDS: Final = frozenset(
-    command.ID
-    for command in (
-        Attack,
-        LightAttack,
-        Dash,
-        Disengage,
-        Dodge,
-        PickUpWeapon,
-        Routine,
-        Stabilize,
-        OpportunityAttack,
-        Walk,
-        UnarmedStrike,
-        Grapple,
-        ShoveDown,
-        ShovePush,
-        EscapeGrapple,
-        ReleaseGrapple,
-        StandUp,
-    )
+COMMANDS: Final[tuple[type[Action[Any]], ...]] = (
+    Attack,
+    LightAttack,
+    Dash,
+    Disengage,
+    Dodge,
+    PickUpWeapon,
+    Routine,
+    Stabilize,
+    OpportunityAttack,
+    Walk,
+    UnarmedStrike,
+    Grapple,
+    ShoveDown,
+    ShovePush,
+    EscapeGrapple,
+    ReleaseGrapple,
+    StandUp,
 )
-"""The ids of the Commands in `actions/`, which no feature has to provide."""
+"""The Commands in `actions/`, which no feature has to provide."""
+
+COMMAND_IDS: Final = frozenset(command.ID for command in COMMANDS)
+"""Their ids."""
 
 
 DEFAULT_MOVE: Final = "toward nearest of enemies until in_reach"
 """What a list with no `move:` clause anywhere does when nothing else is
 taken (DESIGN.md § APL)."""
 
-_KEYS: Final = ("action", "if", "target", "move", "with")
+ENTRY_KEYS: Final = ("action", "if", "target", "move", "with")
+"""The keys an entry may write, in the order it serialises them."""
 
 WEAPON_PARAM: Final = "weapon"
 """The `with:` parameter naming the weapon an attack is made with, by the name
@@ -130,8 +136,8 @@ class Entry:
         """Read a row of a parsed `apl:` list. Raises `AplLoadError` for an
         unknown key, with a suggestion, or a value that is not text."""
         for key in row:
-            if key not in _KEYS:
-                close = difflib.get_close_matches(str(key), _KEYS, n=1)
+            if key not in ENTRY_KEYS:
+                close = difflib.get_close_matches(str(key), ENTRY_KEYS, n=1)
                 hint = f"; did you mean {close[0]!r}?" if close else ""
                 raise AplLoadError(f"unknown APL entry key {key!r}{hint}")
         if "action" not in row:
@@ -150,7 +156,9 @@ class Entry:
     def to_mapping(self) -> dict[str, Any]:
         """The row as written, without the clauses it leaves out."""
         values = (self.action, self.if_, self.target, self.move, dict(self.with_))
-        return {key: value for key, value in zip(_KEYS, values, strict=True) if value}
+        return {
+            key: value for key, value in zip(ENTRY_KEYS, values, strict=True) if value
+        }
 
 
 def _params(written: Any) -> tuple[tuple[str, str], ...]:
