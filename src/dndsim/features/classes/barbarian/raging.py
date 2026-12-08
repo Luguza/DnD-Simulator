@@ -24,15 +24,32 @@ _STR = Ability.STRENGTH
 
 
 class Raging(Effect):
-    """Rage while it is active; it ends on its deadline, or as the owner gains
-    a condition that Incapacitates it."""
+    """Rage while it is active, each handler one heading of `SOURCE_REF`; it
+    ends on its deadline, or as the owner gains a condition that
+    Incapacitates it."""
 
     __slots__ = ("bonus", "creature", "strength")
 
     ID = "barbarian.raging"
+    SOURCE_REF: ClassVar[tuple[str, str]] = (
+        "XPHB 51",
+        "Damage Resistance. You have Resistance to Bludgeoning, Piercing, and "
+        "Slashing damage. Rage Damage. When you make an attack using "
+        "Strength—with either a weapon or an Unarmed Strike—and deal damage to "
+        "the target, you gain a bonus to the damage that increases as you gain "
+        "levels as a Barbarian, as shown in the Rage Damage column of the "
+        "Barbarian Features table. Strength Advantage. You have Advantage on "
+        "Strength checks and Strength saving throws. Duration. The Rage lasts "
+        "until the end of your next turn, and it ends early if you don Heavy "
+        "armor or have the Incapacitated condition. If your Rage is still "
+        "active on your next turn, you can extend the Rage for another round "
+        "by doing one of the following: Make an attack roll against an enemy. "
+        "Force an enemy to make a saving throw. Take a Bonus Action to extend "
+        "your Rage.",
+    )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "Concentration and spellcasting are not forbidden: nothing casts "
-        "until W5 (ROADMAP.md § The W0 debt register #46)",
+        "No Concentration or Spells is not enforced: nothing casts until W5 "
+        "(ROADMAP.md § The W0 debt register #46)",
         "an attack roll or a forced save against an ally extends it too, as "
         "a handler cannot ask whose side a creature is on (#90)",
     )
@@ -45,49 +62,38 @@ class Raging(Effect):
         # because the damage roll does not carry it (#89).
         self.strength = False
 
-    def _ended(self) -> bool:
-        """Ends the Rage if the owner is Incapacitated, and says whether it has."""
-        if not self.creature.incapacitated:
-            return False
-        self.creature.effects.remove(self)
-        return True
-
     @hook("on_condition_gained")
     def incapacitated(self, ctx: ConditionContext) -> R:
-        """ "it ends early if you ... have the Incapacitated condition"."""
-        return R.APPLIED if self._ended() else R.SKIPPED
+        """Duration: ends the Rage if the owner is now Incapacitated."""
+        if not self.creature.incapacitated:
+            return R.SKIPPED
+        self.creature.effects.remove(self)
+        return R.APPLIED
 
     @hook("on_declare_attack")
     def extend_on_attack(self, ctx: AttackDeclaredContext) -> R:
-        """ "Make an attack roll against an enemy" extends the Rage."""
-        if self._ended():
-            return R.SKIPPED
+        """Duration: an attack roll extends it; notes the attack's ability."""
         self.strength = ctx.ability is _STR
         self.refresh()
         return R.APPLIED
 
     @hook("on_forced_save")
     def extend_on_save(self, ctx: ForcedSaveContext) -> R:
-        """ "Force an enemy to make a saving throw" extends the Rage."""
-        if self._ended():
-            return R.SKIPPED
+        """Duration: forcing a saving throw extends it."""
         self.refresh()
         return R.APPLIED
 
     @hook("on_damage_roll")
     def rage_damage(self, ctx: DamageRollContext) -> R:
-        """ "When you make an attack using Strength ... you gain a bonus to
-        the damage"."""
-        if not self.strength or self._ended():
+        """Rage Damage: the bonus, to a Strength attack's damage."""
+        if not self.strength:
             return R.SKIPPED
         ctx.damage.add(flat=self.bonus)
         return R.APPLIED
 
     @hook("on_incoming_damage")
     def resistance(self, ctx: IncomingDamageContext) -> R:
-        """ "You have Resistance to Bludgeoning, Piercing, and Slashing damage."""
-        if self._ended():
-            return R.SKIPPED
+        """Damage Resistance."""
         ctx.add_resistance(DamageType.BLUDGEONING)
         ctx.add_resistance(DamageType.PIERCING)
         ctx.add_resistance(DamageType.SLASHING)
@@ -95,16 +101,16 @@ class Raging(Effect):
 
     @hook("on_ability_check")
     def strength_checks(self, ctx: AbilityCheckContext) -> R:
-        """ "You have Advantage on Strength checks"."""
-        if ctx.ability is not _STR or self._ended():
+        """Strength Advantage, on a check."""
+        if ctx.ability is not _STR:
             return R.SKIPPED
         ctx.grant_advantage(self.name)
         return R.APPLIED
 
     @hook("on_saving_throw")
     def strength_saves(self, ctx: SavingThrowContext) -> R:
-        """ "... and Strength saving throws."""
-        if ctx.ability is not _STR or self._ended():
+        """Strength Advantage, on a save."""
+        if ctx.ability is not _STR:
             return R.SKIPPED
         ctx.grant_advantage(self.name)
         return R.APPLIED

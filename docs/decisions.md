@@ -7871,11 +7871,10 @@ guessed here.
   Rage damage is `flat`, added at `on_damage_roll`, which a miss never fires
   (§ w1f); whether a Graze takes it is `docs/questions.md` #44. It ends at
   `on_condition_gained` when the condition gained leaves the owner
-  Incapacitated — the store holds the condition before it announces it — and
-  every other handler asks again, for an Incapacitating effect that is not a
-  condition. The first golden of the separate agent found the gap the second
-  alone left: a Stun that lapses before the Rage's next handler runs left the
-  Rage standing.
+  Incapacitated — the store holds the condition before it announces it, and
+  only a condition Incapacitates. The separate agent's goldens found that the
+  first cut, which asked on the Rage's next handler instead, left a Rage
+  standing after a Stun that lapsed before then.
 - **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
   type, so the crit doubling is the engine's.
 - **Uncanny Dodge** is the gated reaction: `gate=` its own id and
@@ -7902,12 +7901,16 @@ declined to dodge would leave the attacker remembered, and a later
 save-for-half from the same attacker could be dodged. `w3f` widening the
 contexts removes all three fields.
 
-**Rage is over sixty lines**: 81 and 110 lines, against the standing rules'
-sixty. It has six clauses where Sneak Attack has one. Splitting `Raging`
-across files would mean a mixin per clause, which makes the exemplar harder
-to copy. How `w3b`'s linter counts — docstrings and the import block
-included or not — is `w3b`'s to settle, with this file as the case to settle
-it on. Sneak Attack and Uncanny Dodge are 57 and 55 lines.
+**Rage is over sixty lines on disk**, 81 and 116, against the standing rules'
+sixty; counted as code — no imports, docstrings, quoted rules text or
+comments — the four exemplar files are 40, 53, 26 and 26. Most of the
+difference is `SOURCE_REF`: Rage has six clauses, and each is quoted whole so
+that `w3k` can re-derive every handler from the quote. A rule that counted
+the quote would make the longest rules the hardest to cite, which is the
+wrong pressure; so the sixty is read as code lines, and `w3b`'s linter is
+where that count is written down. `Raging` declares its own `SOURCE_REF`,
+the "While active" text, because it is the class whose handlers that text
+governs; `Rage`'s quotes the entry and the uses.
 
 **No `expectation` and no `Perturbation` profile.** `w3l` produces the
 `expectation` declaration and `w3f` the profile vocabulary (that row's own
