@@ -7806,3 +7806,135 @@ Python's; CI and the hook both run the lockfile's interpreter. `w8b2` adds
 
 Sources: `ROADMAP.md` `w3c`, `w8b2`; DESIGN.md § Module layout; § w0a, § w0e,
 § w2e.
+
+## w3d — the reference exemplars
+
+`features/base.py`, `params.py`, `TEMPLATE.py`, Rage, Sneak Attack and Uncanny
+Dodge. Five debt rows open (#88–#92); none retires. The row is the contract;
+this is why the exemplars are shaped as they are.
+
+### What `params.py` holds
+
+The row names `params.py` without saying what it is, and DESIGN.md uses the
+word twice: the `with:` params an APL entry hands a gated handler, checked at
+load against the feature's declared `params` (§ Failing loudly), and the
+scaling numbers a feature reads through `table_value()` (§ The
+feature-authoring skill, item 7). None of the three exemplars takes a `with:`
+param — the first is Divine Smite's `slot_level`, in W5 — so declaring that
+shape now is a vocabulary with no reader. Every exemplar but Uncanny Dodge reads
+a column. So `params.py` is what a feature is **built from**: `FeatureParams`,
+the class level and the imported tables, and `Scaling`, the column a number
+comes from. A feature reads its number once, at construction, into a slot of its
+own; `FeatureParams.number()` and `.dice()` refuse the wrong kind of column, so
+a Sneak Attack built against a numbers column fails at load rather than adding
+`int` dice. The `with:` declaration lands with the first feature that takes one.
+
+### What `Feature` checks, and what it leaves to later rows
+
+`__init_subclass__` refuses a class without its **own** `source_ref` —
+`(citation, quotation)`, the citation a book and a page — because DESIGN.md
+§ Failing loudly puts a missing citation at import time, and an inherited one
+quotes the base's rules. Whether the quotation is a whole sentence, and every
+other lint, is `w3b`'s. Three things are deliberately absent:
+
+- **`expectation`** is `w3l`'s declaration; adding a field here that nothing
+  reads would fix its shape before the harness that consumes it.
+- **A registry of features.** The duplicate-id check DESIGN.md names and the
+  golden-coverage collection test both want one, and both are `w3b`'s; a
+  registry here would hold `TEMPLATE.py`'s placeholder the moment anything
+  imported it.
+- **The `Perturbation` profile**, which `w3f` closes (the row says so).
+
+`owner` is narrowed to `Creature`: a feature reads pools, effects and armour,
+which the `Combatant` protocol does not carry, and the spike's fixtures already
+kept the owner as a `Creature` for the same reason (§ w0i). `NEEDS_HOOK` and
+`APPROXIMATED` are plain tuples, not accumulated down the hierarchy as a
+`Condition`'s are (§ w1h): no feature inherits from another.
+
+### Rage is a feature and an effect
+
+DESIGN.md § Durations writes Rage as the State pattern: `Raging` is attached
+while the Rage lasts and carries every benefit — the three resistances, Rage
+Damage, Strength Advantage — so nothing anywhere asks "is this creature
+raging". It keeps itself up the way the table there says, `refresh()` from an
+attack roll or a forced save, which recomputes "until the end of your next
+turn" against the clock and so slides it forward; and it ends itself when its
+creature becomes Incapacitated. That last reads `Creature.incapacitated` rather
+than the condition gained, because a Stunned or Paralyzed creature is
+announced as Stunned or Paralyzed, never as Incapacitated (§ w1h).
+
+`Rage`, the feature, owns the uses and the two Bonus Action choices. It enters
+the Rage from `on_turn_start` behind the gate `barbarian.rage`, and extends a
+held one behind `barbarian.extend_rage`: a Bonus Action is paid only by a
+handler that applies, so a refused entry costs nothing, and an APL that never
+names the second gate never spends a Bonus Action keeping up a Rage its attacks
+already extend. Entering on the turn's start is a timing the tactics are
+offered, not a rule lost — `docs/questions.md` #43 asks the owner about it. The
+two handlers can share the hook because the first only queues its effect: the
+second, running in the same dispatch, still finds no `Raging` and skips.
+
+Heavy armour is read as the armour with no ability modifier, which is the shape
+`Armour.heavy()` gives (§ w1a) and the one `creatures/character.py` already
+reads to decide training. Donning armour mid-fight has no Command, so the
+early end that clause also names is unreachable rather than approximated.
+
+The ten-minute limit is `APPROXIMATED`: no encounter lasts a hundred rounds,
+and keeping it would mean counting rounds on an effect for a case nothing
+reaches. The spell clause is `NEEDS_HOOK` (#88), because nothing casts a spell
+before `w5a` and a veto on a hook with no caller cannot be tested.
+
+### Three bridges, and why they are allowed
+
+Three exemplars need a fact at a later hook that only an earlier hook of the
+same attack holds: Sneak Attack needs the roll's Advantage at `on_hit` (only
+`on_attack_rolled` has it, final), Rage Damage the attack's ability at
+`on_hit` (only `on_declare_attack` has it), and Uncanny Dodge whether the
+damage it is offered at `on_incoming_damage` is an attack roll's hit's (only
+`on_hit_taken` knows). Each keeps the fact in a slot of its own between the two
+handlers. `CODING_STANDARDS.md` § Structural correctness flags "storing mutable
+state"; the hazard it names is aliasing a pooled context, and these are a bool
+and a creature reference, never a context. They are exact because the two
+hooks of one attack run in a fixed order with nothing of the same creature's in
+between, and because each value is rewritten by the next attack before it is
+read again.
+
+Uncanny Dodge's is the delicate one. A miss's damage (a Graze) and a save's
+reach `on_incoming_damage` with an attacker too, so the halving must not fire
+on the attacker alone. Its mark is cleared by a second, ungated handler on the
+same hook at `order=1`, after the gated one: clearing it in the gated handler
+would leave a stale mark whenever the APL answered no, and the next non-hit
+damage from that attacker would be halved.
+
+All three are structural gaps — fields the contexts do not carry — and #90
+files them for `w3f` via the paper pass, so the pattern is retired before
+~400 features copy it. Sneak Attack's ally clause is the same kind of gap with
+no bridge available, since no context holds the world: `NEEDS_HOOK` (#89), and
+the feature needs Advantage every time until it lands.
+
+Rage Damage is added at `on_hit`, flat, so a Critical Hit never doubles it;
+Sneak Attack's dice are added at `on_hit` with the weapon's damage type, so a
+Critical Hit doubles them (DESIGN.md § Structural prevention). Neither feature
+touches the crit path.
+
+### The line cap
+
+`CODING_STANDARDS.md` holds a feature file under 60 lines. Rage's quotation is
+over twenty of them, and the feature and its effect are 86 and 73 lines after
+splitting them into two files — the State pattern's natural seam. Cutting the
+quotation would cost the reviewer the side-by-side read the quotation exists
+for; splitting further would put one feature's handlers in three files. The
+linter that enforces the cap is `w3b`'s, and it decides what it counts (#91);
+Sneak Attack and Uncanny Dodge are under it either way.
+
+### `TEMPLATE.py`
+
+A working feature with every slot an author fills marked `<...>`, imported by
+a contract test so that an API change which breaks it breaks a test, not the
+first batch agent that copies it.
+
+### No build can use them yet
+
+Nothing in `builds/` attaches a feature, and an APL names a feature's gate only
+when its caller adds the id to the vocabulary; DESIGN.md § Failing loudly's
+load-time checks for both have no row (#92, placed by the next plan review).
+The goldens drive the exemplars by hand, which is what the row asks of them.
