@@ -7869,9 +7869,13 @@ guessed here.
   forced save — refresh from `on_declare_attack` and `on_forced_save`, which
   re-resolves "until the end of your next turn" against the clock (§ w1c).
   Rage damage is `flat`, added at `on_damage_roll`, which a miss never fires
-  (§ w1f); whether a Graze takes it is `docs/questions.md` #44. It ends on the owner's next handler once the owner is
-  Incapacitated — removed there, so a creature that recovers does not find
-  its Rage again.
+  (§ w1f); whether a Graze takes it is `docs/questions.md` #44. It ends at
+  `on_condition_gained` when the condition gained leaves the owner
+  Incapacitated — the store holds the condition before it announces it — and
+  every other handler asks again, for an Incapacitating effect that is not a
+  condition. The first golden of the separate agent found the gap the second
+  alone left: a Stun that lapses before the Rage's next handler runs left the
+  Rage standing.
 - **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
   type, so the crit doubling is the engine's.
 - **Uncanny Dodge** is the gated reaction: `gate=` its own id and
@@ -7898,7 +7902,7 @@ declined to dodge would leave the attacker remembered, and a later
 save-for-half from the same attacker could be dodged. `w3f` widening the
 contexts removes all three fields.
 
-**Rage is over sixty lines**: 81 and 104 lines, against the standing rules'
+**Rage is over sixty lines**: 81 and 110 lines, against the standing rules'
 sixty. It has six clauses where Sneak Attack has one. Splitting `Raging`
 across files would mean a mixin per clause, which makes the exemplar harder
 to copy. How `w3b`'s linter counts — docstrings and the import block

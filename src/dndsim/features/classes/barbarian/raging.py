@@ -9,6 +9,7 @@ from dndsim.creatures.effects import Effect
 from dndsim.hooks.contexts import (
     AbilityCheckContext,
     AttackDeclaredContext,
+    ConditionContext,
     DamageRollContext,
     ForcedSaveContext,
     IncomingDamageContext,
@@ -23,8 +24,8 @@ _STR = Ability.STRENGTH
 
 
 class Raging(Effect):
-    """Rage while it is active; it ends on its deadline, or on the owner's
-    next handler once the owner is Incapacitated."""
+    """Rage while it is active; it ends on its deadline, or as the owner gains
+    a condition that Incapacitates it."""
 
     __slots__ = ("bonus", "creature", "strength")
 
@@ -50,6 +51,11 @@ class Raging(Effect):
             return False
         self.creature.effects.remove(self)
         return True
+
+    @hook("on_condition_gained")
+    def incapacitated(self, ctx: ConditionContext) -> R:
+        """ "it ends early if you ... have the Incapacitated condition"."""
+        return R.APPLIED if self._ended() else R.SKIPPED
 
     @hook("on_declare_attack")
     def extend_on_attack(self, ctx: AttackDeclaredContext) -> R:
