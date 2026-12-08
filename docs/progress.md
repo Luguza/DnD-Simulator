@@ -64,8 +64,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 31 | w3m — options under one gate id | done | |
 | 32 | w3a — golden harness, `scripted_rng`, the content pin | done | |
 | 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | done | #106 |
-| 34 | w3d — reference exemplars 🔒 | next | |
-| — | ⏸ plan review | queued | |
+| 34 | w3d — reference exemplars 🔒 | done | |
+| — | ⏸ plan review | next | |
 | 35 | w3h — interaction matrix v1 🔒 | queued | |
 | 36 | w3i — CI benchmark gate | queued | |
 | 37 | w3k — reviewer-pass harness | queued | |

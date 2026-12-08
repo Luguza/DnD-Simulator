@@ -1,0 +1,132 @@
+"""`Feature`, the base class of every class, subclass, feat and species
+feature, and `FEATURE_REGISTRY`, every one of them by id.
+
+A subclass is checked and registered as its class is created
+(`docs/decisions.md` § w3d).
+"""
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Any, ClassVar, Final, TypeAlias
+
+from dndsim.content.tables import ClassTable, TableValue, table_value
+from dndsim.core.dice import Dice
+from dndsim.core.errors import FeatureDeclarationError
+from dndsim.creatures.creature import Creature
+from dndsim.features.params import Param
+from dndsim.hooks.source import HookSource
+
+__all__ = [
+    "FEATURE_REGISTRY",
+    "NO_TABLES",
+    "Feature",
+    "SourceRef",
+    "Tables",
+]
+
+SourceRef: TypeAlias = tuple[str, str]
+"""`(citation, quoted rules text)`, as in `("XPHB 51", "You have ...")`."""
+
+Tables: TypeAlias = Mapping[tuple[str, str | None], ClassTable]
+"""What `content.tables.class_tables()` returns: each class's and subclass's
+table, by `(class, subclass)`."""
+
+NO_TABLES: Final[Tables] = MappingProxyType({})
+
+FEATURE_REGISTRY: Final[dict[str, type["Feature"]]] = {}
+"""Every `Feature` subclass imported so far, by its `ID`."""
+
+
+class Feature(HookSource):
+    """A rules feature attached to the creature that has it.
+
+    `creature` is the owner as a `Creature`; `tables` are what
+    `table_value()` reads this feature's scaling numbers from.
+
+    A subclass must declare `SOURCE_REF`, and an `ID` no other feature has;
+    `FeatureDeclarationError` is raised at class creation otherwise.
+    """
+
+    __slots__ = ("creature", "tables")
+
+    SOURCE_REF: ClassVar[SourceRef]
+    """Where the rule is written, and the rules text itself, quoted."""
+
+    CLASS: ClassVar[str | None] = None
+    """The class whose table `table_value()` reads, as the XPHB names it."""
+
+    SUBCLASS: ClassVar[str | None] = None
+    """The subclass whose table `table_value()` reads, or `None` for the
+    class's own."""
+
+    PARAMS: ClassVar[tuple[Param, ...]] = ()
+    """The `with:` parameters this feature's APL entry may pass."""
+
+    NEEDS_HOOK: ClassVar[tuple[str, ...]] = ()
+    """Clauses that cannot be expressed at all, as `<what is missing>:
+    <clause>`, each naming the debt row that owns it."""
+
+    APPROXIMATED: ClassVar[tuple[str, ...]] = ()
+    """Clauses expressed lossily, as `<what is lost>`."""
+
+    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+        super().__init__(owner)
+        self.creature = owner
+        self.tables = tables
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        _check_source_ref(cls)
+        registered = FEATURE_REGISTRY.setdefault(cls.ID, cls)
+        if registered is not cls:
+            raise FeatureDeclarationError(
+                f"{cls.__qualname__}.ID = {cls.ID!r} is already "
+                f"{registered.__module__}.{registered.__qualname__}'s. A "
+                "feature id names one feature: the damage breakdown, the APL "
+                "and the no-op report all find it by that string."
+            )
+
+    def table_value(self, column: str) -> TableValue:
+        """`column` of `CLASS`'s table (or `SUBCLASS`'s) at the owner's level.
+
+        Raises `FeatureDeclarationError` when `CLASS` is not declared, and
+        `table_value()`'s `KeyError` for a table or column `tables` lacks.
+        """
+        class_name = self.CLASS
+        if class_name is None:
+            raise FeatureDeclarationError(
+                f"{type(self).__qualname__} reads {column!r} from a table but "
+                "declares no CLASS to read it from"
+            )
+        level = self.creature.stats.level
+        return table_value(self.tables, class_name, column, level, self.SUBCLASS)
+
+    def table_int(self, column: str) -> int:
+        """`table_value(column)`, which must be a number; `TypeError` if not."""
+        value = self.table_value(column)
+        if not isinstance(value, int):
+            raise TypeError(f"{column!r} holds dice ({value}), not a number")
+        return value
+
+    def table_dice(self, column: str) -> Dice:
+        """`table_value(column)`, which must be dice; `TypeError` if not."""
+        value = self.table_value(column)
+        if not isinstance(value, Dice):
+            raise TypeError(f"{column!r} holds a number ({value}), not dice")
+        return value
+
+
+def _check_source_ref(cls: type[Feature]) -> None:
+    """Refuse a `SOURCE_REF` that is missing, or is not a citation and a quote."""
+    declared = getattr(cls, "SOURCE_REF", None)
+    if (
+        not isinstance(declared, tuple)
+        or len(declared) != 2
+        or not all(isinstance(part, str) and part.strip() for part in declared)
+    ):
+        raise FeatureDeclarationError(
+            f"{cls.__qualname__}.SOURCE_REF is {declared!r}; a feature declares "
+            "SOURCE_REF = (citation, quoted rules text), as in ('XPHB 51', "
+            "'You have Resistance to Bludgeoning, Piercing, and Slashing "
+            "damage.'). The quote is what the code is reviewed against."
+        )

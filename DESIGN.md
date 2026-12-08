@@ -2077,7 +2077,7 @@ agent-authored content from drifting:
 | `dndsim` imports inside an analytic expectation | Stops the oracle from becoming a tautology |
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
-| A feature file over **60 lines** | A feature needing more is a design smell; it goes back to the architect |
+| A feature file over **60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d) | A feature needing more is a design smell; it goes back to the architect |
 | A batch PR touching `hooks/`, `engine/`, `core/`, or any file outside its packet's allowlist | The freeze is structural or it is nothing |
 | A new third-party dependency in a content batch | — |
 
