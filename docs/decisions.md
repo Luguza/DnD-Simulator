@@ -7806,3 +7806,116 @@ Python's; CI and the hook both run the lockfile's interpreter. `w8b2` adds
 
 Sources: `ROADMAP.md` `w3c`, `w8b2`; DESIGN.md § Module layout; § w0a, § w0e,
 § w2e.
+
+## w3d — the reference exemplars
+
+The row is the contract: `features/base.py`, `params.py`, `TEMPLATE.py`, and
+Rage, Sneak Attack and Uncanny Dodge, each with goldens. This is why they are
+shaped as they are.
+
+### `Feature`
+
+`Feature` is a `HookSource` with four declarations on the class and two
+fields on the instance. `SOURCE_REF` is `(citation, quote)` and is refused at
+class creation when it is missing or either half is empty — the earliest place
+the rule (`DESIGN.md` § Failing loudly — layered) can bite, and the same
+moment `HookSource` already refuses a malformed handler. Whether the quote is
+the governing sentence is the reviewer's and `w3k`'s, not a check's.
+`FEATURE_REGISTRY` fills as each subclass is created and refuses a second
+class under an id already taken; it is the set `w3b`'s golden-coverage test
+diffs, so it holds only what has been imported, and importing every feature
+module is that test's job.
+
+`NEEDS_HOOK` and `APPROXIMATED` are tuples of entries, as `conditions/base.py`
+declares them (§ w1h), not the single string DESIGN.md's skill outline
+writes: a feature can lose two clauses for two reasons, and one shape across
+conditions and features is one thing for `w3b` to collect.
+
+The owner is kept a second time as `creature`, typed `Creature`: a handler's
+`self.owner` is the `Combatant` view, which has no resources, effects or
+stat block, and a feature needs all three. `actions/dodge.py`'s `Dodging`
+already does the same.
+
+Scaling numbers come through `table_value()` on the instance, which reads
+`CLASS` (or `SUBCLASS`) at the owner's level from the `Tables` the feature
+was constructed with — `content.tables.table_value()` underneath, so the
+standing rule (`ROADMAP.md` § Standing rules, 3) is the only way the base
+offers. `table_int()` and `table_dice()` narrow the `int | Dice` a column
+holds, so a feature never writes the `isinstance` the standing rules forbid
+it; a column of the wrong kind raises. Tables arrive by constructor because
+`data/` is not in CI: a golden passes a hand-typed table, a simulation the
+imported one, and the feature cannot tell. A number that does not change in
+a fight is read once, at construction, not per hit.
+
+### `Param`
+
+`params.py` is DESIGN.md § Failing loudly's load-time check — "`with:` params
+not matching the feature's declared `params`" — and nothing more: a `Param`
+is a name and what it sets, and `check_with()` raises `AplLoadError` with a
+suggestion, as `apl/` does for an action id. None of the three exemplars
+takes a parameter; Divine Smite's `slot_level` (DESIGN.md § APL) is the first
+that will, and how a gated handler reads the value is left to it rather than
+guessed here.
+
+### The exemplars
+
+- **Rage** is two files, because it is two things: `Rage`, the feature,
+  owns the pool (read off the Rages column, recovering one on a Short Rest
+  and all on a Long Rest, both written out — debt #32) and `EnterRage`, the
+  Bonus Action; `Raging`, an `Effect`, is the state (DESIGN.md § Durations).
+  The Bonus Action that extends a Rage is the same Command: while a Rage is
+  active it refreshes it and spends no use, so one APL id is both the entry
+  and the third way of extending. The other two ways — an attack roll and a
+  forced save — refresh from `on_declare_attack` and `on_forced_save`, which
+  re-resolves "until the end of your next turn" against the clock (§ w1c).
+  Rage damage is `flat`, added at `on_damage_roll`, which a miss never fires
+  (§ w1f); whether a Graze takes it is `docs/questions.md` #44. It ends on the owner's next handler once the owner is
+  Incapacitated — removed there, so a creature that recovers does not find
+  its Rage again.
+- **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
+  type, so the crit doubling is the engine's.
+- **Uncanny Dodge** is the gated reaction: `gate=` its own id and
+  `costs=ActionCost.REACTION` on `on_incoming_damage`, so the policy is asked
+  with `trigger.damage_estimate` bound (§ w2e) — the damage known before the
+  choice, `docs/questions.md` #43 — and the reaction is spent only when it
+  halves.
+
+Each declares what it cannot do. The Rage files and the Sneak Attack file
+cite debts filed by this task: **#88**, nothing attaches a feature from a
+build and `offers()` never offers a feature's Command; **#89**, the contexts
+do not carry the attack's ability, its Advantage, or that damage is a hit's;
+**#90**, a handler cannot ask who stands near a creature or on which side.
+
+**#89 is why three handlers remember.** Rage needs the attack's ability at
+the damage roll, Sneak Attack the roll's Advantage at the hit, Uncanny Dodge
+the fact of a hit at the damage. Each reads it from an earlier hook of the
+same attack into its own field. Nothing nests between the two hooks of one
+attack, so the field is the attack's own. Uncanny Dodge's is the one that
+could leak: it is set by any hit, and a refused gate never runs the handler
+that would read it. So a second handler, `order=1` on the same hook and
+ungated, clears it after every damage event. Without that a hit the policy
+declined to dodge would leave the attacker remembered, and a later
+save-for-half from the same attacker could be dodged. `w3f` widening the
+contexts removes all three fields.
+
+**Rage is over sixty lines**: 81 and 104 lines, against the standing rules'
+sixty. It has six clauses where Sneak Attack has one. Splitting `Raging`
+across files would mean a mixin per clause, which makes the exemplar harder
+to copy. How `w3b`'s linter counts — docstrings and the import block
+included or not — is `w3b`'s to settle, with this file as the case to settle
+it on. Sneak Attack and Uncanny Dodge are 57 and 55 lines.
+
+**No `expectation` and no `Perturbation` profile.** `w3l` produces the
+`expectation` declaration and `w3f` the profile vocabulary (that row's own
+text). Declaring either here would be against a shape that does not exist
+yet.
+
+**The goldens were written by a separate agent**, given the quoted rules
+text and the API, not the implementation's arithmetic (CLAUDE.md § Working
+rules). The table columns they need are hand-typed from the XPHB tables,
+because `data/` is not in CI.
+
+Sources: `ROADMAP.md` `w3d`, `w3b`, `w3f`, `w3l`, § Standing rules, § The W0
+debt register #32, #39, #46, #88, #89, #90; DESIGN.md § Durations, § The
+feature-authoring skill, § Failing loudly — layered; XPHB 51, 128, 129;
+§ w1c, § w1f, § w1h, § w2e.
