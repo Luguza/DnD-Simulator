@@ -7875,6 +7875,8 @@ guessed here.
   only a condition Incapacitates. The separate agent's goldens found that the
   first cut, which asked on the Rage's next handler instead, left a Rage
   standing after a Stun that lapsed before then.
+  The 10-minute cap is declared, not enforced: a fight that ran a hundred
+  rounds would be one nothing else in the simulator is built for.
 - **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
   type, so the crit doubling is the engine's.
 - **Uncanny Dodge** is the gated reaction: `gate=` its own id and
@@ -7896,7 +7898,9 @@ same attack into its own field. Nothing nests between the two hooks of one
 attack, so the field is the attack's own. Uncanny Dodge's is the one that
 could leak: it is set by any hit, and a refused gate never runs the handler
 that would read it. So a second handler, `order=1` on the same hook and
-ungated, clears it after every damage event. Without that a hit the policy
+ungated, clears it after every damage event that no `EARLY` handler vetoes;
+a veto stops the dispatch before it, leaving the field set — unreachable
+while nothing in the tree vetoes `on_incoming_damage`, and gone with #89. Without that a hit the policy
 declined to dodge would leave the attacker remembered, and a later
 save-for-half from the same attacker could be dodged. `w3f` widening the
 contexts removes all three fields.

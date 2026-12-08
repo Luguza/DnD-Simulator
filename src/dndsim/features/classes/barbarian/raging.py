@@ -45,13 +45,16 @@ class Raging(Effect):
         "active on your next turn, you can extend the Rage for another round "
         "by doing one of the following: Make an attack roll against an enemy. "
         "Force an enemy to make a saving throw. Take a Bonus Action to extend "
-        "your Rage.",
+        "your Rage. Each time the Rage is extended, it lasts until the end of "
+        "your next turn. You can maintain a Rage for up to 10 minutes.",
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "No Concentration or Spells is not enforced: nothing casts until W5 "
         "(ROADMAP.md § The W0 debt register #46)",
         "an attack roll or a forced save against an ally extends it too, as "
         "a handler cannot ask whose side a creature is on (#90)",
+        "the 10-minute limit is not enforced: an extended Rage lasts as long as "
+        "the fight",
     )
 
     def __init__(self, owner: Creature, *, duration: Duration, bonus: int) -> None:
