@@ -7911,8 +7911,9 @@ comments — the four exemplar files are 40, 53, 26 and 26. Most of the
 difference is `SOURCE_REF`: Rage has six clauses, and each is quoted whole so
 that `w3k` can re-derive every handler from the quote. A rule that counted
 the quote would make the longest rules the hardest to cite, which is the
-wrong pressure; so the sixty is read as code lines, and `w3b`'s linter is
-where that count is written down. `Raging` declares its own `SOURCE_REF`,
+wrong pressure; so the sixty is read as code lines — written so in `CODING_STANDARDS.md`,
+DESIGN.md § Failing loudly's linter table, and `ROADMAP.md`'s packet,
+standing rules and `w3b` row, which builds the count. `Raging` declares its own `SOURCE_REF`,
 the "While active" text, because it is the class whose handlers that text
 governs; `Rage`'s quotes the entry and the uses.
 

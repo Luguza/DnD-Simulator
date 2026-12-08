@@ -141,7 +141,7 @@ lands. `/retro` applies that split.
 - **The author did not write the tests.** One agent producing both the feature
   and its golden only proves the feature does what the author thought — say so
   and ask for an independent test.
-- Feature files stay **under 60 lines**; no `try`/`except`, no `hasattr`, no
+- Feature files stay **under 60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d); no `try`/`except`, no `hasattr`, no
   private access in `features/`.
 
 ## Repo hygiene
