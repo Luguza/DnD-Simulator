@@ -7905,9 +7905,9 @@ declined to dodge would leave the attacker remembered, and a later
 save-for-half from the same attacker could be dodged. `w3f` widening the
 contexts removes all three fields.
 
-**Rage is over sixty lines on disk**, 81 and 116, against the standing rules'
+**Rage is over sixty lines on disk**, both files, against the standing rules'
 sixty; counted as code — no imports, docstrings, quoted rules text or
-comments — the four exemplar files are 40, 53, 26 and 26. Most of the
+comments — every exemplar file is under it. Most of the
 difference is `SOURCE_REF`: Rage has six clauses, and each is quoted whole so
 that `w3k` can re-derive every handler from the quote. A rule that counted
 the quote would make the longest rules the hardest to cite, which is the
