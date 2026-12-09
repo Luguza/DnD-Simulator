@@ -2522,7 +2522,7 @@ documented harder.
    marker is a failure: **blocked-and-visible beats improvised-and-wrong, and
    lossy-and-declared beats lossy-and-silent.**
 10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
-    citation. `source_ref = ("XPHB 51", "If you're able to make an Attack roll
+    citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
     review a side-by-side read rather than 630 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
