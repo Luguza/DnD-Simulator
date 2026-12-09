@@ -29,7 +29,8 @@ W0 spike (§ w0i), then 30k until the human accepted the rate `w2i` re-measured
 (`docs/questions.md` #10; § The W2 mid-wave review). Only ratios travel between
 containers: read § w2i and § w2c2 before pricing anything against it. The
 spike is not the runner: the runner resolves about a fifth of the spike's
-rate, and `dndsim bench` reports it beside the spike's (§ w3n).
+rate, and `dndsim bench` reports it beside the spike's (§ w3n); whether it
+gets a floor of its own is `docs/questions.md` #41.
 
 **`ROADMAP.md` § The W0 debt register** lists every first cut and deferred
 obligation still open, with the task that retires each. Check it for the file
@@ -112,8 +113,8 @@ all four.
 
 **The registry is frozen and CI-guarded.** Content work must never touch
 `hooks/`, `engine/` or `core/`. A feature that cannot be expressed declares
-`NEEDS_HOOK = ("on_X: <description>",)` and returns `SKIPPED`; a collection test
-lists them, and hook additions are batched into a deliberate core change.
+`NEEDS_HOOK = ("on_X: <description>",)` — a tuple, one entry per clause
+(`docs/decisions.md` § w3d) — and returns `SKIPPED`; a collection test lists them, and hook additions are batched into a deliberate core change.
 Blocked-and-visible beats improvised-and-wrong.
 
 **Correctness is structural, not tested-for.** The data model is shaped so
@@ -273,7 +274,7 @@ there is local to a module.
 | what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
 | `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g, § w3n |
 | `actions/move.py`, the walk, the retreat, a `move:` destination, passing creatures, the drag | § w2c2, § w2e, § w2j2 |
-| `apl/`, a clause, the namespace, the policy, the dummy's policy | § w2e, § w2i2 |
+| `apl/`, a clause, the namespace, the policy, the dummy's policy, `with: option:` | § w2e, § w2i2, § w3m |
 | `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
 | `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy) |
 | `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
@@ -284,7 +285,7 @@ there is local to a module.
 | `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d |
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The W3 early-wave review |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d |
 | the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
 | `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |

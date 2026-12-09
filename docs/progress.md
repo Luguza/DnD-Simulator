@@ -66,7 +66,7 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | done | #106 |
 | 34 | w3d — reference exemplars 🔒 | done | |
 | — | ⏸ plan review | done | |
-| 35 | w3o — features from a build 🔒 | next | |
+| 35 | w3o — a build's features reach the fight | next | |
 | 36 | w3h — interaction matrix v1 🔒 | queued | |
 | 37 | w3i — CI benchmark gate | queued | |
 | 38 | w3k — reviewer-pass harness | queued | |
@@ -105,7 +105,6 @@ exist before any build file outside `builds/` does, then the leaves `w3a`,
 `w3c` and `w3d`, then the paper pass and the registry freeze it feeds (`w3e →
 w3f`), with a gate between the exemplars and the paper pass and another before
 the skill, then `w3g`, `w3b`, `w3l` and the canary `w3j`, which measures M2
-(`docs/decisions.md` § The M1 / W2 milestone review).
-`w3o`, added by the gate after the exemplars, goes first after it: it touches
-`engine/turn.py`, which the freeze closes to content work, and `w3l` and `w3j`
-need what it attaches (`docs/decisions.md` § The W3 early-wave review).
+(`docs/decisions.md` § The M1 / W2 milestone review). The plan review after `w3d` put
+`w3o` first after it: the build that attaches a feature, which `w3l` and
+`w3g` are written against (`docs/decisions.md` § The plan review after w3d).
