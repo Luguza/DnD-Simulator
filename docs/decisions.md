@@ -7931,3 +7931,55 @@ Sources: `ROADMAP.md` `w3d`, `w3b`, `w3f`, `w3l`, § Standing rules, § The W0
 debt register #32, #39, #46, #88, #89, #90; DESIGN.md § Durations, § The
 feature-authoring skill, § Failing loudly — layered; XPHB 51, 128, 129;
 § w1c, § w1f, § w1h, § w2e.
+
+## The plan review after w3d
+
+Over `w3n`, `w3m`, `w3a`, `w3c` and `w3d` (PRs #102–#107). The five
+questions, then the retro.
+
+### What the plan assumed and what landed
+
+- **No number moved.** `w3n` measured the runner it was written to price:
+  its levers took a median 1.10, and the runner still resolves about a fifth
+  of the spike's rate (§ w3n). CLAUDE.md already said so; it now also names
+  `docs/questions.md` #41, the owner's question of whether the runner gets a
+  floor. `w3m` and `w3d` priced themselves inside the tree's own spread.
+- **Debt #88 had no owner but this gate**, and it blocks two rows. `w3d`
+  built three features nothing can attach from a build, and filed the gap
+  for this review to place. `w3l` measures a feature's DPR "with and without
+  the feature attached", which needs a build that can attach one, and `w3g`'s
+  skill teaches an author how a feature reaches a fight, which today it does
+  not. So the gap is its own row, **`w3o`**, queued first: it depends on
+  nothing W3 has left (`w2e`, `w2f`, `w3d`), and `w3l` and `w3g` now depend
+  on it. Not folded into `w3f`, which is already the widest row in the plan
+  and freezes the registry, while this one touches the build loader and
+  `offers()`, neither of them registry.
+- **`w3f`'s Produces cell omitted the exemplar files** its own text changes:
+  it gives Rage and Uncanny Dodge their profiles, and § w3d says widening the
+  contexts (#89) removes the three fields the exemplars remember. Both edit
+  `features/classes/`, now named in the cell.
+- **DESIGN.md, CLAUDE.md, `CODING_STANDARDS.md` and the task packet wrote
+  `NEEDS_HOOK` as one string**; `w3d` made it a tuple, one entry per clause,
+  matching `conditions/` (§ w1h, § w3d). The code is right and the four
+  texts were not: an author following the packet would have written a string
+  the base class annotates as a tuple. All four now write the tuple.
+- **No seam is uncut.** The `Perturbation` vocabulary is still `w3f`'s and
+  `w3g`'s; `w3o` is what lets `w3l` validate a profile against a running
+  fight rather than a golden.
+
+The open rows the round cap left — #87 and #91 — stay with the M2 / W3
+milestone review, which owns them.
+
+### Retro
+
+- **A quoted clause neither implemented nor declared cost two of PR #107's
+  four rounds**: the 10-minute limit (fixed) and the Heavy armour ending
+  (debt #91). It is a judgement rule — which handler a sentence maps to is
+  not mechanical — so it is a line in `CODING_STANDARDS.md` § Evidence a
+  feature PR must carry, not a check; `w3k`'s reviewer pass is the agent that
+  reads quotes clause by clause.
+- **The `NEEDS_HOOK` shape** above is the retro's too: the steering texts
+  disagreed with the base class, which is a no-op instruction at best.
+- Nothing else. PR #105's docstring round and PR #106's comment rounds were
+  the existing rules applied, and the navigation table already carried every
+  module these tasks added; it gains § w3m on the `apl/` row.

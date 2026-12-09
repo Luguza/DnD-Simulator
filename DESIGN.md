@@ -2506,9 +2506,11 @@ documented harder.
 8. How to resolve `refSubclassFeature` / `refOptionalfeature` indirection in the
    source data.
 9. **The two escape valves.** A feature that cannot be expressed at all
-   declares `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED`. A
+   declares `NEEDS_HOOK = ("on_X: <description>",)` and returns `SKIPPED`. A
    feature that *can* be expressed but only approximately declares
-   `APPROXIMATED = "<what is lost, and why>"` and implements the approximation.
+   `APPROXIMATED = ("<what is lost, and why>",)` and implements the
+   approximation. Both are tuples, one entry per clause (`docs/decisions.md`
+   § w3d).
    A collection test fails listing both sets. Hook additions are batched into a
    deliberate core change.
 
@@ -2581,7 +2583,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-89 tasks, their dependency edges, delegation modes and the task-packet template.
+90 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 

@@ -33,7 +33,8 @@ lands. `/retro` applies that split.
 - **Content never touches the engine.** A change under `features/`, `spells/`,
   `conditions/` or `content/` that also edits `hooks/`, `engine/` or `core/` is
   wrong by construction — the feature declares
-  `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED` instead.
+  `NEEDS_HOOK = ("on_X: <description>",)`, one entry per clause
+  (`docs/decisions.md` § w3d), and returns `SKIPPED` instead.
 - **The hook registry is frozen.** A new `define_hook()` belongs to a batched
   core change (`w3f`), never to a feature PR.
 - **Damage resolution order lives only in `engine/damage.py`.** A resistance
@@ -136,6 +137,10 @@ lands. `/retro` applies that split.
 
 - An **XPHB `source_ref` with the quoted rules sentence** — not just a page
   reference. The quote is what the code is checked against.
+- **Every clause the quote holds is implemented or declared.** A sentence in
+  `SOURCE_REF` that no handler implements and no `NEEDS_HOOK` or
+  `APPROXIMATED` entry names is a silent gap, found by reading the quote clause
+  by clause against the handlers (PR #107: two of its four rounds).
 - **One golden test with exact-integer assertions**, its arithmetic written out
   in a comment. Distributions prove nothing; a hand-computed number does.
 - **The author did not write the tests.** One agent producing both the feature
