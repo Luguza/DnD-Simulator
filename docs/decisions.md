@@ -7931,3 +7931,95 @@ Sources: `ROADMAP.md` `w3d`, `w3b`, `w3f`, `w3l`, § Standing rules, § The W0
 debt register #32, #39, #46, #88, #89, #90; DESIGN.md § Durations, § The
 feature-authoring skill, § Failing loudly — layered; XPHB 51, 128, 129;
 § w1c, § w1f, § w1h, § w2e.
+
+## The W3 early-wave review
+
+`w3n`, the `w3m` spec correction and `w3m`, `w3a`, `w3c` and `w3d` landed
+since § The M1 / W2 milestone review. **No measurement moved a number the plan
+assumes**: `w3n` took the runner from about 390 to about 430 encounters a
+second and left it at about a fifth of the spike, which is the owner's
+`docs/questions.md` #41 and not a revision; `w3m` priced itself at +0.28% of
+calls on provoking and nothing on `--no-provoking`; the others touch no hot
+path. #67 is still the M2 / W3 milestone review's.
+
+### Debt #88: `w3o`
+
+`w3d` filed #88 — no build attaches a feature, and `offers()` never offers a
+feature's Command — and handed its placement to this gate. It is placed as a
+new 🔒 row, **`w3o`**, first after the gate:
+
+- **`w3l` and `w3j` need it.** `w3l` measures each feature with and without
+  it attached, through the runner; `w3j`'s canary is a Rogue batch whose
+  numbers come from the same place. Neither row carried the attaching, so
+  both now depend on `w3o`.
+- **It touches `engine/turn.py`**, which content work may never touch once
+  the registry is frozen (CLAUDE.md, The registry is frozen), so it belongs
+  before the grind and is cheapest before `w3f` closes the vocabulary around
+  it.
+- **The level comes from the import.** `content/classes.py` already reads
+  the level each class feature is listed at, to find the subclass, Fighting
+  Style and Weapon Mastery levels (§ w2f); a feature that wrote its own level
+  would be a hand-typed copy of a number the import holds, which `ROADMAP.md`
+  § Standing rules, 3 forbids for a scaling number.
+- **A granted feature nothing implements is listed, not refused**, so a
+  build loads before its class's W4 batch lands; DESIGN.md § Failing loudly's
+  load-time check refuses the other direction, an APL id no attached feature
+  provides.
+- 🔒 and priced on the runner, because `offers()` is the runner's largest
+  share (§ w3n).
+
+### Debt #92: a gate's parameters
+
+`w3d` built `Param` and left how a gated handler reads one to the first
+feature that takes one (§ w3d, `Param`). That feature is in W4, after the
+freeze, and reaching the value is a `hooks/dispatch.py` question: `Gate`
+answers yes or no. `w3m` met the same question for the opportunity attack and
+answered it by asking the policy from the handler (§ w3m). A deferred
+obligation with no owner, so it is **#92**, `w3f`'s via `w3e`, whose pass
+decides which of the two patterns is general.
+
+### Upcoming rows
+
+- **`w3l`'s Produces cell** named `tests/statistical/` only, and its
+  done-when adds a declaration to every feature: `features/base.py` and the
+  three exemplars, which gain an `expectation` there as `w3f` gives them a
+  profile, are now named.
+- **No W8 seam is uncut.** `Perturbation` is still `w3f`'s, and its row
+  already gives the exemplars their profiles; `w3m`'s options are each their
+  own offer.
+- **DESIGN.md** § The feature-authoring skill wrote `NEEDS_HOOK` and
+  `APPROXIMATED` as single strings and `source_ref` in lower case; `w3d`
+  landed tuples of entries and `SOURCE_REF`, for the reason § w3d gives, so
+  the outline and CLAUDE.md now say what the code declares.
+- #87 and #91 stay the M2 / W3 milestone review's.
+
+### Retro
+
+Seven PRs merged since the last gate: #100 (the milestone review's
+follow-up, 1 commit), #102 (`w3n`, 1, clean first time), #103 (the `w3m` spec
+correction, 4), #104 (`w3m`, 6), #105 (`w3a`, 2), #106 (`w3c`, 6, at the cap)
+and #107 (`w3d`, 6, at the cap). **No CI run went red on any commit of
+them** — the first stretch without one since the hook install moved into
+`/next-task` step 3.
+
+- **A quoted clause neither implemented nor declared.** Two of #107's four
+  rounds were `Raging` quoting text it did not do: the 10-minute limit, then
+  the Heavy armour clause, which reached the cap as #91. `CODING_STANDARDS.md`
+  § Evidence a feature PR must carry now says every quoted clause is
+  implemented or declared. A judgement rule, since what counts as a clause is
+  read from prose; `w3k`'s re-derivation is where it is checked
+  independently.
+- **A rule re-read inside a task PR.** #107 rewrote the sixty-line rule in
+  three plan documents in its own diff, and the reviewer contested it to the
+  cap (#91). `/next-task` step 3 now says a rule the code needs changed is a
+  late spec gap, taken through step 2's spec PR.
+- **#106's rounds** were the generator's scope and two claims a record made
+  about another task's configuration (§ w0a). Covered by the existing rule
+  that a docstring and a record cover their own code; nothing added.
+- Nothing else; no workflow edit is proposed.
+
+Sources: § w3n, § The `w3m` spec correction, § w3m, § w3a, § w3c, § w3d,
+§ w2f, § The M1 / W2 milestone review; `ROADMAP.md` `w3j`, `w3l`, `w3o`,
+`w3f`, § The W0 debt register #67, #87, #88, #91, #92; DESIGN.md § Failing
+loudly — layered, § The feature-authoring skill; `docs/questions.md` #41;
+PRs #100, #102–#107.

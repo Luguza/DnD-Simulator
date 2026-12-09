@@ -59,6 +59,10 @@ it through steps 5 and 6 like a task PR.
 - Before marking it ready, read your own docstrings against
   `CODING_STANDARDS.md` § Citations and comments: one describing another
   module's code was a finding on five of W2's seven code PRs.
+- A rule in `DESIGN.md`, `ROADMAP.md` or `CODING_STANDARDS.md` the code turns
+  out to need changed is a spec gap found late: stop and take it through step
+  2's spec PR, not this one. #107 re-read the sixty-line rule in its own diff
+  and the reviewer contested it to the round cap (debt #91).
 - Add the `docs/decisions.md` § `<id>` section: the *why*, not the what.
 - Retire the `ROADMAP.md` § The W0 debt register rows this task owns.
 - Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).

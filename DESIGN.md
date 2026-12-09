@@ -2506,9 +2506,11 @@ documented harder.
 8. How to resolve `refSubclassFeature` / `refOptionalfeature` indirection in the
    source data.
 9. **The two escape valves.** A feature that cannot be expressed at all
-   declares `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED`. A
-   feature that *can* be expressed but only approximately declares
-   `APPROXIMATED = "<what is lost, and why>"` and implements the approximation.
+   declares a `NEEDS_HOOK` entry (`"on_X: <description>"`) and returns
+   `SKIPPED`. A feature that *can* be expressed but only approximately declares
+   an `APPROXIMATED` entry (`"<what is lost, and why>"`) and implements the
+   approximation. Both are tuples, one entry per clause, the shape
+   `conditions/` already declares (`docs/decisions.md` § w3d).
    A collection test fails listing both sets. Hook additions are batched into a
    deliberate core change.
 
@@ -2519,8 +2521,8 @@ documented harder.
    lands as "implemented", passes its golden, and is quietly wrong. Neither
    marker is a failure: **blocked-and-visible beats improvised-and-wrong, and
    lossy-and-declared beats lossy-and-silent.**
-10. **`source_ref` carries the quoted rules sentence**, not just a page
-    citation. `source_ref = ("XPHB 51", "If you're able to make an Attack roll
+10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
+    citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
     review a side-by-side read rather than 630 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
@@ -2581,7 +2583,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-89 tasks, their dependency edges, delegation modes and the task-packet template.
+90 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
@@ -2747,7 +2749,7 @@ more dangerous failure than a check that fails.
    with a confidence column, human triage of the low-confidence and gap rows
    only, and the additive-vs-structural split that makes the hook-gap budget
    honest.
-6. **Review capacity, not agent throughput, is the constraint.** Roughly 182
+6. **Review capacity, not agent throughput, is the constraint.** Roughly 183
    nominal agent-days funnel through one person; every parallelism gain lands on
    the same desk. *Mitigated by:* designing artefacts to be reviewable in minutes
    — disposition tables, quoted citations, arithmetic in goldens, the file-size

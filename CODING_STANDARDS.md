@@ -136,6 +136,11 @@ lands. `/retro` applies that split.
 
 - An **XPHB `source_ref` with the quoted rules sentence** — not just a page
   reference. The quote is what the code is checked against.
+- **Every clause the quote holds is implemented, or declared** in
+  `NEEDS_HOOK` or `APPROXIMATED`. A quoted clause that is neither is silently
+  unimplemented, which is the failure the two markers exist to prevent; two of
+  #107's four rounds were this (Rage's 10-minute limit, then its Heavy armour
+  clause, debt #91).
 - **One golden test with exact-integer assertions**, its arithmetic written out
   in a comment. Distributions prove nothing; a hand-computed number does.
 - **The author did not write the tests.** One agent producing both the feature
