@@ -33,7 +33,7 @@ lands. `/retro` applies that split.
 - **Content never touches the engine.** A change under `features/`, `spells/`,
   `conditions/` or `content/` that also edits `hooks/`, `engine/` or `core/` is
   wrong by construction — the feature declares
-  `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED` instead.
+  `NEEDS_HOOK = ("on_X: <description>",)` and returns `SKIPPED` instead.
 - **The hook registry is frozen.** A new `define_hook()` belongs to a batched
   core change (`w3f`), never to a feature PR.
 - **Damage resolution order lives only in `engine/damage.py`.** A resistance
@@ -134,7 +134,7 @@ lands. `/retro` applies that split.
 
 ## Evidence a feature PR must carry
 
-- An **XPHB `source_ref` with the quoted rules sentence** — not just a page
+- An **XPHB `SOURCE_REF` with the quoted rules sentence** — not just a page
   reference. The quote is what the code is checked against.
 - **Every clause the quote holds is implemented, or declared** in
   `NEEDS_HOOK` or `APPROXIMATED`. A quoted clause that is neither is silently

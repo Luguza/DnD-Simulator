@@ -688,7 +688,7 @@ from a build (`docs/decisions.md` § The W3 early-wave review).
 | ID | Task | Mode | Depends | Produces | Done when |
 |---|---|---|---|---|---|
 | w3a | Golden harness, `scripted_rng` fixture, `parts_by_source` assertions | 👥 | w2c | `tests/golden/conftest.py`; `content/fetch.py` for #84 | exact-integer assertions, no distributions — and the fixture fixes the *unit of work*, not just the dice: `w0i` wrote exact counts against a benchmark whose encounters resolved 30 attacks on the seed it was written on and something else on 3 seeds in 60. **A harness whose unit of work depends on the dice cannot carry exact-integer assertions**, and the fix is an invariant the fixture guarantees, not a larger sample — **Debt #84**: `content fetch` with no SHA fetches one pinned in the repository, the SHA the dataset test's counts were written against, and moving it is a reviewed diff |
-| w3b | Feature linter + no-op detector + golden-coverage collection test, wired to `dndsim check` and to **every batch PR** | 👥 | w3a, w3f, w2h | `tools/check_features.py`, `noop_report.py`; `cli.py`'s `check` command, moved here from `w2h` (`docs/decisions.md` § The `w2h` spec correction); the reachability check in `apl/` and its report in `api.py`'s `inspect`, for #83 | catches missing `# PHASE:`, private access, stray `import random`, `try`/`except` or `hasattr` in `features/`, a feature file over 60 lines of code (imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d), a `source_ref` without a quoted rules sentence, a `dndsim` import inside an analytic expectation, a `BUFF_PROFILE`/`DEBUFF_PROFILE` using a key outside the closed perturbation vocabulary (the offensive and defensive keys — never the structural fields `targets`, `max_targets`, `duration`, `concentration`, `save`, `repeat`, `ends_on_damage`, which every profile may set), a `DEBUFF_PROFILE` with no `save=` where the rules text has one, or a `repeat=` that disagrees with which end of the turn the quoted sentence names, and any write outside a packet's file allowlist. **#83**: `dndsim inspect` reports which APL entries can never fire, the APL's counterpart of the no-op detector (`docs/decisions.md` § The `w2h` spec correction) |
+| w3b | Feature linter + no-op detector + golden-coverage collection test, wired to `dndsim check` and to **every batch PR** | 👥 | w3a, w3f, w2h | `tools/check_features.py`, `noop_report.py`; `cli.py`'s `check` command, moved here from `w2h` (`docs/decisions.md` § The `w2h` spec correction); the reachability check in `apl/` and its report in `api.py`'s `inspect`, for #83 | catches missing `# PHASE:`, private access, stray `import random`, `try`/`except` or `hasattr` in `features/`, a feature file over 60 lines of code (imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d), a `SOURCE_REF` without a quoted rules sentence, a `dndsim` import inside an analytic expectation, a `BUFF_PROFILE`/`DEBUFF_PROFILE` using a key outside the closed perturbation vocabulary (the offensive and defensive keys — never the structural fields `targets`, `max_targets`, `duration`, `concentration`, `save`, `repeat`, `ends_on_damage`, which every profile may set), a `DEBUFF_PROFILE` with no `save=` where the rules text has one, or a `repeat=` that disagrees with which end of the turn the quoted sentence names, and any write outside a packet's file allowlist. **#83**: `dndsim inspect` reports which APL entries can never fire, the APL's counterpart of the no-op detector (`docs/decisions.md` § The `w2h` spec correction) |
 | w3c | Generate `docs/hooks.md` and `docs/apl.md` from the registries (`docs/score.md` joins them in `w8b2`, same generator) | 👥 | w0e, w2e | `tools/gen_docs.py` | CI fails if generated docs are stale |
 | w3d | **Reference exemplars**: Rage, Sneak Attack, Uncanny Dodge, hand-built | 🔒 | w2e | `features/base.py`, `params.py`, `TEMPLATE.py`, the three exemplars | all three pass goldens; they become the skill's examples. They are built before `w3f` closes the `Perturbation` vocabulary, so Rage's and Uncanny Dodge's profiles are added there rather than here — the one part of an exemplar that is deliberately unfinished when this row lands |
 | w3e | **Paper pass**: classify all ~400 combat-relevant features to a hook. **Batched against a fixed row schema**, then human-triaged | 🚀 → 🔒 | w3d | `docs/feature-hook-map.md` | every feature has a row: `feature_id \| hook \| scope \| phase \| resource \| once_per \| confidence \| gap_kind`. Gaps are classified **additive** (a new hook) or **structural** (a missing context field, or a hook firing at the wrong pipeline point). **The pass also confirms the shape of what a hook hands out** — the `Combatant` and `Weapon` protocols `w1a`/`w1f` widened, and the context fields — because a field ~400 features need and cannot reach is a structural gap found at the cheapest moment there is |
@@ -884,21 +884,22 @@ Multiclassing and magic items are out of v1 scope entirely.
 
 ### When a feature does not fit
 Two markers, both of which are successes:
-- NEEDS_HOOK = "on_X: <description>"    cannot be expressed at all
-- APPROXIMATED = "<what is lost, why>"  expressible only approximately
+- NEEDS_HOOK = ("on_X: <description>",)    cannot be expressed at all
+- APPROXIMATED = ("<what is lost, why>",)  expressible only approximately
+  (tuples, one entry per clause — `docs/decisions.md` § w3d)
 
 In a batch of 20, expect 2-5 of these. **A batch reporting zero will be
 spot-audited**, because the failure mode this project is most exposed to is a
 feature that is expressible-but-lossy landing silently as "implemented".
 
 ### Definition of done
-- [ ] every feature registered with a `source_ref` carrying the QUOTED rules
+- [ ] every feature registered with a `SOURCE_REF` carrying the QUOTED rules
       sentence, not just a page citation
 - [ ] scaling numbers read via `table_value()`, never hardcoded
 - [ ] one golden test per feature, with the expected number written out as
       arithmetic in a comment, derived from the rules text and not from your
       implementation. You write it; the reviewer pass re-derives the number from
-      your quoted `source_ref` alone, so a figure back-read from your own code is
+      your quoted `SOURCE_REF` alone, so a figure back-read from your own code is
       caught there
 - [ ] an `expectation` declared per feature as a literal or a closed-form
       expression of declared inputs (AC, ability modifier, proficiency bonus,
@@ -934,9 +935,9 @@ whether the batch is honest.
 4. **Never skip a golden test, and write the arithmetic out.** The collection
    test fails the build anyway; the comment is what makes the number reviewable
    without re-deriving it. You write the golden and a separate read-only agent
-   re-derives its number from your quoted `source_ref` (`w3k`) — which only works
+   re-derives its number from your quoted `SOURCE_REF` (`w3k`) — which only works
    if the arithmetic is there to disagree with.
-5. **`source_ref` quotes the rules sentence.** A page citation alone is a linter
+5. **`SOURCE_REF` quotes the rules sentence.** A page citation alone is a linter
    error. It is what lets a reviewer check the feature without opening the book.
 6. **`dice` doubles on crits, `flat` does not.** `Reset.TURN` is any turn
    boundary; `Reset.OWN_TURN` is yours. These two are the likeliest subtle bugs in

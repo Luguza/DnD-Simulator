@@ -7990,7 +7990,8 @@ decides which of the two patterns is general.
 - **DESIGN.md** § The feature-authoring skill wrote `NEEDS_HOOK` and
   `APPROXIMATED` as single strings and `source_ref` in lower case; `w3d`
   landed tuples of entries and `SOURCE_REF`, for the reason § w3d gives, so
-  the outline and CLAUDE.md now say what the code declares.
+  DESIGN.md, CLAUDE.md, `CODING_STANDARDS.md` and `ROADMAP.md`'s task packet
+  now say what the code declares.
 - #87 and #91 stay the M2 / W3 milestone review's.
 
 ### Retro
