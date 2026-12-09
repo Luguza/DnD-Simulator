@@ -7983,3 +7983,27 @@ milestone review, which owns them.
 - Nothing else. PR #105's docstring round and PR #106's comment rounds were
   the existing rules applied, and the navigation table already carried every
   module these tasks added; it gains § w3m on the `apl/` row.
+
+### Follow-up (PR #108)
+
+Two watchdog firings ran this gate at once; #109 merged first, and #108
+carries only what it found that #109 did not.
+
+- **Debt #92**: a gated handler cannot read its entry's `with:` parameters.
+  `w3d` built `Param` and left how a gated handler reads one to the first
+  feature that takes one (§ w3d, `Param`); that feature is in W4, after the
+  freeze, and reaching the value is a `hooks/dispatch.py` question, since
+  `Gate` answers yes or no. `w3m` met the same question for the opportunity
+  attack and asked the policy from the handler (§ w3m). Owned by `w3f`, via
+  `w3e`, whose pass decides which pattern is general.
+- **`w3l`'s Produces cell** named `tests/statistical/` only; its done-when
+  adds the `expectation` declaration to `features/base.py` and to the three
+  exemplars, now named.
+- **The register's tally** had not counted `w3d`'s four rows; it now does,
+  with #92.
+- **`SOURCE_REF`** is written in the case the code declares in DESIGN.md,
+  CLAUDE.md, `CODING_STANDARDS.md` and `ROADMAP.md`.
+- **Retro:** #107 re-read the sixty-line rule in three plan documents inside
+  its own diff, and the reviewer contested it to the cap (#91). `/next-task`
+  step 3 now says a rule the code turns out to need changed is a late spec
+  gap, taken through step 2's spec PR.

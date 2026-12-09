@@ -135,7 +135,7 @@ lands. `/retro` applies that split.
 
 ## Evidence a feature PR must carry
 
-- An **XPHB `source_ref` with the quoted rules sentence** — not just a page
+- An **XPHB `SOURCE_REF` with the quoted rules sentence** — not just a page
   reference. The quote is what the code is checked against.
 - **Every clause the quote holds is implemented or declared.** A sentence in
   `SOURCE_REF` that no handler implements and no `NEEDS_HOOK` or

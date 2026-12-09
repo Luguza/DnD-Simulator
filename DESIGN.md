@@ -1982,7 +1982,7 @@ information exists to check it. `FeatureContractError` is named for exactly that
 stops rather than absorbing it.
 
 **Import time:** unknown hook name; bad handler signature or context annotation;
-missing return annotation; duplicate/malformed feature id; missing `source_ref`
+missing return annotation; duplicate/malformed feature id; missing `SOURCE_REF`
 rulebook citation.
 
 **Load time:** unknown feature id (with suggestions); APL action id no attached
@@ -2030,7 +2030,7 @@ into a real check, and all three are enforced rather than encouraged:
    from the rules text and not from the implementation — as above. An author who
    cannot produce that line does not understand the feature, and the comment is
    what makes review a five-second read instead of a re-derivation.
-2. **`source_ref` carries the quoted rules sentence**, not just a citation (see
+2. **`SOURCE_REF` carries the quoted rules sentence**, not just a citation (see
    § The feature-authoring skill). A reviewer compares the quote to the
    assertion with no book open.
 3. **A read-only reviewer pass per batch** — an agent that sees the quoted rules
@@ -2073,7 +2073,7 @@ agent-authored content from drifting:
 | `LATE`/`FINAL` without a `# PHASE:` comment | Keeps the order-sensitive set enumerable by `rg` |
 | Access to `_`-prefixed attributes | The attribute lock is worthless if features reach around it |
 | `import random` outside `core/rng.py` | Determinism is structural |
-| Missing `source_ref`, or one without a quoted rules sentence | Makes review mechanical |
+| Missing `SOURCE_REF`, or one without a quoted rules sentence | Makes review mechanical |
 | `dndsim` imports inside an analytic expectation | Stops the oracle from becoming a tautology |
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
@@ -2521,8 +2521,8 @@ documented harder.
    lands as "implemented", passes its golden, and is quietly wrong. Neither
    marker is a failure: **blocked-and-visible beats improvised-and-wrong, and
    lossy-and-declared beats lossy-and-silent.**
-10. **`source_ref` carries the quoted rules sentence**, not just a page
-    citation. `source_ref = ("XPHB 51", "If you're able to make an Attack roll
+10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
+    citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
     review a side-by-side read rather than 630 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
@@ -2532,7 +2532,7 @@ documented harder.
     proficiency bonus, level). It is the one oracle in the project an author
     cannot fake, and it stays that way only because importing `dndsim` inside one
     is a linter error rather than a review comment.
-12. Checklist: quoted `source_ref`, declared `expectation`, golden test with the
+12. Checklist: quoted `SOURCE_REF`, declared `expectation`, golden test with the
     arithmetic written out, `dndsim check`, disposition row.
 
 The skill deliberately teaches **the five shapes, not the pattern names** — an
@@ -2690,7 +2690,7 @@ more dangerous failure than a check that fails.
    unattributed shortfall is the argument that lowers it.
 2. **Goldens grade their own homework.** The agent that writes the feature writes
    its test; a green suite is evidence of self-consistency, not of correctness.
-   *Mitigated by:* hand-computed arithmetic in the golden, quoted `source_ref`, a
+   *Mitigated by:* hand-computed arithmetic in the golden, quoted `SOURCE_REF`, a
    read-only reviewer pass per batch, and — the only oracle an author cannot fake
    — the statistical harness, with expectations the linter forbids computing from
    engine code.

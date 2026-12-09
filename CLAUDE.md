@@ -355,7 +355,7 @@ end of `ROADMAP.md` is what a delegated agent receives.
 - mypy strict across the whole tree.
 - `LATE`/`FINAL` phase handlers require a `# PHASE:` justification comment
   (linter-enforced); `rg "PHASE:"` should stay under ~30 hits.
-- Every feature needs an XPHB `source_ref` carrying the quoted rules sentence,
+- Every feature needs an XPHB `SOURCE_REF` carrying the quoted rules sentence,
   one golden test with exact-integer assertions, and a declared analytic
   `expectation` that never imports `dndsim`. The citation rule in § Working
   rules governs what may be written around that sentence.
@@ -369,7 +369,7 @@ end of `ROADMAP.md` is what a delegated agent receives.
   specifically apply.
 - The agent that writes a feature writes its golden, but is never the only party
   that has computed the number: a separate read-only agent re-derives it from
-  the quoted `source_ref` alone before the batch is accepted (`w3k`).
+  the quoted `SOURCE_REF` alone before the batch is accepted (`w3k`).
 - Never let the agent that writes the feature write the tests.
 - Critically review every task specification before implementing it — the task
   packets in `ROADMAP.md`, the contracts in `DESIGN.md`, and any task given in
