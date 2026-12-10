@@ -1,13 +1,15 @@
 """Rage (XPHB 51): its uses, and the Bonus Action that enters or extends it.
 `docs/decisions.md` § w3d."""
 
-from typing import ClassVar, Final
+from collections.abc import Iterable
+from typing import Any, ClassVar, Final
 
 from dndsim.actions.base import Action
 from dndsim.core.rng import Rng
 from dndsim.core.timeline import Duration
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.resources import ALL, Recovery, ResourceSpec
+from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.rules.enums import ActionCost, RecoveryTrigger
@@ -49,6 +51,10 @@ class Rage(Feature):
     def enter(self) -> "EnterRage":
         """The Bonus Action, offered to the owner."""
         return EnterRage(self.creature, self)
+
+    def commands(self, world: World) -> Iterable[Action[Any]]:
+        """`enter()`."""
+        return (self.enter(),)
 
 
 class EnterRage(Action[None]):

@@ -6,17 +6,23 @@ skills and ability names — and an unknown one fails with suggestions
 (DESIGN.md § Failing loudly). `docs/decisions.md` § w2f.
 """
 
+import copyreg
 import difflib
+import importlib
+import pkgutil
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, TypeVar
 
 import yaml
 from pydantic import ValidationError
 
+from dndsim import features
 from dndsim.actions.opportunity_attack import OpportunityAttacks
-from dndsim.apl.apl import BEST_SCORED, Apl, Entry
+from dndsim.apl.apl import BEST_SCORED, Apl, Entry, unprovided
 from dndsim.apl.expr import AplLoadError, Compiled, compile_condition
 from dndsim.apl.schema import NamespaceSchema
 from dndsim.builds.schema import BuildSpec, PartySpec
@@ -25,12 +31,14 @@ from dndsim.content.classes import SKILLS, CharacterClass, classes
 from dndsim.content.feats import Feat, feats
 from dndsim.content.loader import Dataset
 from dndsim.content.species import Species, species
+from dndsim.content.tables import class_tables
 from dndsim.content.weapons import ammunition, armour, weapons
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import Rng
 from dndsim.creatures.character import BuildError, Character, CharacterBuilder
 from dndsim.creatures.stats import Armour, Weapon
 from dndsim.engine.world import World
+from dndsim.features.base import FEATURE_REGISTRY, NO_TABLES, Feature, Tables
 from dndsim.rules.enums import Ability, Size
 
 __all__ = [
@@ -50,6 +58,19 @@ DEFAULT_APL = Apl((Entry(BEST_SCORED),))
 _T = TypeVar("_T")
 
 
+def _proxy(items: dict[Any, Any]) -> MappingProxyType[Any, Any]:
+    return MappingProxyType(items)
+
+
+def _reduce_proxy(proxy: MappingProxyType[Any, Any]) -> tuple[Any, ...]:
+    return _proxy, (dict(proxy),)
+
+
+# A `Catalogue` crosses to the runner's workers by pickle, and the tables it
+# carries are read-only views, which do not pickle (`docs/decisions.md` § w3o).
+copyreg.pickle(MappingProxyType, _reduce_proxy)
+
+
 @dataclass(frozen=True, slots=True)
 class Catalogue:
     """The imported content a build is checked against, each table by the
@@ -62,6 +83,9 @@ class Catalogue:
     weapons: Mapping[str, Weapon]
     armour: Mapping[str, Armour]
     ammunition: frozenset[str] = frozenset()
+    tables: Tables = field(default_factory=lambda: NO_TABLES)
+    """Each class's and subclass's table, which a feature reads its scaling
+    numbers from."""
     version: str | None = None
     """The content version: the upstream commit SHA the tables were imported
     at, `None` for tables not imported from a dataset."""
@@ -77,29 +101,46 @@ class Catalogue:
             weapons=weapons(data),
             armour=armour(data),
             ammunition=ammunition(data),
+            tables=class_tables(data),
             version=data.version,
         )
 
 
 @dataclass(frozen=True, slots=True)
 class Build:
-    """A loaded build: its spec, its compiled policy, and the builder its
-    characters come from."""
+    """A loaded build: its spec, its compiled policy, the builder its
+    characters come from, and the features each has, in attachment order,
+    with the tables they read."""
 
     spec: BuildSpec
     apl: Apl
     _builder: CharacterBuilder
+    features: tuple[type[Feature], ...] = ()
+    tables: Tables = field(default_factory=lambda: NO_TABLES)
+
+    @property
+    def provides(self) -> frozenset[str]:
+        """The action ids this build's features add to the APL's vocabulary."""
+        return frozenset(feature.ID for feature in self.features)
 
     def character(self, position: Cell) -> Character:
-        """A fresh character of this build at `position`."""
-        return self._builder.build(position)
+        """A fresh character of this build at `position`, its features
+        attached in order."""
+        character = self._builder.build(position)
+        for feature in self.features:
+            attached = feature(character, tables=self.tables)
+            character.attach(attached)
+            character.command_sources.append(attached)
+        return character
 
     def with_apl(self, apl: Apl) -> "Build":
         """This build with `apl` in place of its own. Raises `AplLoadError`
         for an entry attacking with a weapon the build neither holds nor
-        carries."""
+        carries, or taking an action no Command and no feature of the build
+        provides."""
+        _check_actions(self.spec.name, apl, self.provides)
         _check_weapons(self.spec.name, apl, self.character(Cell(0, 0)))
-        return Build(self.spec, apl, self._builder)
+        return Build(self.spec, apl, self._builder, self.features, self.tables)
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,15 +233,61 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         else _lookup(catalogue.armour, kit.armour, "armour"),
         shield=kit.shield,
     )
-    # Built once here so that a choice its level owes fails at load.
-    character = builder.build(Cell(0, 0))
+    attached = _features(spec, cls)
+    provided = frozenset(feature.ID for feature in attached)
     apl = (
         DEFAULT_APL
         if spec.apl is None
-        else Apl(Entry.from_mapping(row) for row in spec.apl)
+        else Apl((Entry.from_mapping(row) for row in spec.apl), actions=provided)
     )
-    _check_weapons(spec.name, apl, character)
-    return Build(spec, apl, builder)
+    build = Build(spec, apl, builder, attached, catalogue.tables)
+    # Built once here so that a choice its level owes fails at load.
+    _check_weapons(spec.name, apl, build.character(Cell(0, 0)))
+    return build
+
+
+@cache
+def _registry() -> Mapping[str, type[Feature]]:
+    """`FEATURE_REGISTRY`, once every feature module is imported; the
+    template, which is not a feature, is not."""
+    template = f"{features.__name__}.TEMPLATE"
+    for module in pkgutil.walk_packages(features.__path__, f"{features.__name__}."):
+        if module.name != template:
+            importlib.import_module(module.name)
+    return FEATURE_REGISTRY
+
+
+def _features(spec: BuildSpec, cls: CharacterClass) -> tuple[type[Feature], ...]:
+    """The features `spec` names, in order. Raises `BuildError` for an unknown
+    id, one named twice, or one of another class or subclass."""
+    found: list[type[Feature]] = []
+    for name in spec.features:
+        feature: type[Feature] = _lookup(_registry(), name, "feature")
+        if feature in found:
+            raise BuildError(f"{spec.name} names feature {name!r} twice")
+        owner = feature.CLASS
+        if owner is not None and owner != cls.name:
+            raise BuildError(
+                f"{name!r} is a {owner} feature, and {spec.name} is a {cls.name}"
+            )
+        subclass = feature.SUBCLASS
+        if subclass is not None and subclass != spec.subclass:
+            raise BuildError(
+                f"{name!r} is a {subclass} feature, and {spec.name}'s subclass "
+                f"is {spec.subclass}"
+            )
+        found.append(feature)
+    return tuple(found)
+
+
+def _check_actions(name: str, apl: Apl, provided: frozenset[str]) -> None:
+    for action in sorted(unprovided(apl, provided)):
+        close = difflib.get_close_matches(action, sorted(provided), n=1)
+        hint = f"; did you mean {close[0]!r}?" if close else ""
+        raise AplLoadError(
+            f"an APL entry takes {action!r}, which no Command and no feature of "
+            f"{name} provides; its features provide {sorted(provided)}{hint}"
+        )
 
 
 def _check_weapons(name: str, apl: Apl, character: Character) -> None:

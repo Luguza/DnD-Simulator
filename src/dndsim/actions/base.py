@@ -6,13 +6,14 @@ and does it. `docs/decisions.md` § w2b; DESIGN.md § The APL.
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-from typing import Any, ClassVar, Generic, TypeVar
+from typing import Any, ClassVar, Generic, Protocol, TypeVar
 
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
+from dndsim.engine.world import World
 from dndsim.rules.enums import ActionCost
 
-__all__ = ["Action", "legal"]
+__all__ = ["Action", "CommandSource", "legal"]
 
 _Result = TypeVar("_Result")
 
@@ -75,6 +76,14 @@ class Action(ABC, Generic[_Result]):
 
     def __repr__(self) -> str:
         return f"<{self.ID} by {self.actor.name}>"
+
+
+class CommandSource(Protocol):
+    """What offers a creature Commands beside those in `actions/`."""
+
+    def commands(self, world: World) -> Iterable["Action[Any]"]:
+        """The Commands on offer now in `world`, legal or not."""
+        ...
 
 
 def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from dndsim.builds.loader import Catalogue, load_party
+from dndsim.builds.loader import Catalogue, load_build, load_party, parse_build
 from dndsim.content.backgrounds import Background, backgrounds
 from dndsim.content.classes import CharacterClass, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
@@ -23,9 +23,11 @@ from dndsim.content.weapons import NOT_IMPORTED, armour, masteries, weapons
 from dndsim.core.dice import Dice
 from dndsim.core.geometry import Cell
 from dndsim.creatures.stats import Armour, Weapon
+from dndsim.features.classes.barbarian.rage import Rage
 from dndsim.rules.enums import Mastery
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    BARBARIAN,
     BLESSED_WARRIOR,
     FIGHTER,
     GOLIATH,
@@ -239,6 +241,7 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
 @pytest.mark.parametrize(
     "fixture",
     [
+        BARBARIAN,
         FIGHTER,
         ROGUE,
         SOLDIER,
@@ -281,3 +284,17 @@ def test_the_example_builds_load_against_the_import(data: Dataset) -> None:
     fighter, rogue = (build.character(Cell(0, 0)) for build in party.members)
     assert (fighter.armour_class, fighter.max_hp, fighter.speed_ft) == (16, 44, 30)
     assert (rogue.armour_class, rogue.max_hp) == (14, 24)
+
+
+def test_the_barbarian_build_rages_from_the_imported_table(data: Dataset) -> None:
+    """Level 2: two Rages and Rage Damage +2 (XPHB Barbarian Features table);
+    Hide Armor 12 + Dexterity 13's +1."""
+    builds = Path(__file__).parents[2] / "builds"
+    spec = parse_build((builds / "barbarian_l2.yaml").read_text())
+    build = load_build(spec, Catalogue.from_dataset(data))
+    barbarian = build.character(Cell(0, 0))
+    assert barbarian.armour_class == 13
+    assert barbarian.resources.can_spend("barbarian.rage", 2)
+    assert not barbarian.resources.can_spend("barbarian.rage", 3)
+    (rage,) = barbarian.command_sources
+    assert isinstance(rage, Rage) and rage.bonus == 2

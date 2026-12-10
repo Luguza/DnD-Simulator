@@ -5,14 +5,16 @@ A subclass is checked and registered as its class is created
 (`docs/decisions.md` § w3d).
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import Any, ClassVar, Final, TypeAlias
 
+from dndsim.actions.base import Action
 from dndsim.content.tables import ClassTable, TableValue, table_value
 from dndsim.core.dice import Dice
 from dndsim.core.errors import FeatureDeclarationError
 from dndsim.creatures.creature import Creature
+from dndsim.engine.world import World
 from dndsim.features.params import Param
 from dndsim.hooks.source import HookSource
 
@@ -85,6 +87,11 @@ class Feature(HookSource):
                 "feature id names one feature: the damage breakdown, the APL "
                 "and the no-op report all find it by that string."
             )
+
+    def commands(self, world: World) -> Iterable[Action[Any]]:
+        """The Commands this feature offers its owner now, each under this
+        feature's `ID`; none unless overridden."""
+        return ()
 
     def table_value(self, column: str) -> TableValue:
         """`column` of `CLASS`'s table (or `SUBCLASS`'s) at the owner's level.

@@ -530,7 +530,10 @@ def _compile_entry(
     if action not in vocabulary:
         close = difflib.get_close_matches(action, sorted(vocabulary), n=1)
         hint = f"; did you mean {close[0]!r}?" if close else ""
-        raise AplLoadError(f"unknown APL action {action!r}{hint}")
+        raise AplLoadError(
+            f"unknown APL action {action!r}: neither a Command nor a feature "
+            f"attached provides it{hint}"
+        )
     condition = None if entry.if_ is None else compile_condition(entry.if_, schema)
     target = None if entry.target is None else compile_selector(entry.target, schema)
     move = None if entry.move is None else compile_move(entry.move, schema)

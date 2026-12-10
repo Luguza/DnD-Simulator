@@ -112,8 +112,12 @@ class Scenario:
 
 def build_hash(spec: BuildSpec) -> str:
     """SHA-256 of `spec` in a canonical JSON form."""
+    written = spec.model_dump(mode="json", by_alias=True)
+    if not written["features"]:
+        # A build with no features hashes as it did before builds had any.
+        del written["features"]
     canonical = json.dumps(
-        spec.model_dump(mode="json", by_alias=True),
+        written,
         sort_keys=True,
         separators=(",", ":"),
     )
@@ -139,7 +143,9 @@ def load(scenario: Scenario) -> Loaded:
     for spec in scenario.builds:
         build = load_build(spec, scenario.catalogue)
         entries = overrides.pop(spec.name, None)
-        builds.append(build if entries is None else build.with_apl(Apl(entries)))
+        if entries is not None:
+            build = build.with_apl(Apl(entries, actions=build.provides))
+        builds.append(build)
     dummies = {name: Apl(entries) for name, entries in overrides.items()}
     for dummy in build_dummies(scenario.dummy):
         if dummy.name not in dummies:

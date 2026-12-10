@@ -8007,3 +8007,95 @@ carries only what it found that #109 did not.
   its own diff, and the reviewer contested it to the cap (#91). `/next-task`
   step 3 now says a rule the code turns out to need changed is a late spec
   gap, taken through step 2's spec PR.
+
+## w3o — a build's features reach the fight
+
+Debt #88: nothing attached a `Feature` from a build file, and `offers()` built
+its list from `actions/` alone. This is why the seam is cut where it is.
+
+### A build names its features
+
+`features:` is a list of feature ids, attached in the order written — the
+attachment sequence DESIGN.md § Ordering makes the last dispatch tiebreak.
+The build names them rather than the loader deriving them from the class and
+level, for two reasons. Three features exist and some four hundred do not, so
+a derived list would be wrong for every class today; and the done-when's "every
+build file already in `builds/` fights identically" holds only if an existing
+build gains nothing it did not name — a derived list would hand
+`rogue_l3.yaml` Sneak Attack and change every one of its fights. `w3l`'s
+with-and-without measurement is then one line of the build file.
+
+An id is looked up in `FEATURE_REGISTRY` once every module under `features/`
+is imported, `TEMPLATE.py` excepted: the registry fills on import (§ w3d),
+and a loader that imported only what some other code had imported would
+refuse a real feature on one path and accept it on another. An unknown id
+is refused with the closest name, an id named twice is refused, and so is a
+feature whose `CLASS` or `SUBCLASS` is not the build's — those declare whose
+table the feature reads, and a Rogue holding Rage would read the Barbarian
+table at its Rogue level. **The level a feature is gained at is not
+checked**: no feature declares one, and declaring it is `w3b`'s or `w3g`'s
+to decide with the authoring shape, not this row's.
+
+Each character gets features of its own, constructed with the
+`Catalogue`'s `tables` — the imported class tables, or a hand-typed one in a
+contract test, which the feature cannot tell apart (§ w3d, `Feature`).
+
+### A feature's Command is offered
+
+`Feature.commands(world)` returns what the feature offers its owner now,
+empty unless overridden; Rage returns its `enter()`. Every attached feature is
+in the creature's `command_sources`, and `offers()` adds what each returns
+before its legality filter, so a feature's Command is asked `is_legal()`
+like any other and needs no branch in the turn loop. The list lives on
+`Creature` rather than `Character` because `offers()` takes a `Creature`, and
+the protocol it is typed by, `CommandSource`, lives in `actions/base.py` with
+the `Action` it returns, which `creatures/` may name only under
+`TYPE_CHECKING`. A Command a feature offers carries the feature's own `ID`
+(as `EnterRage` does), so the APL entry, the offer and the feature are one
+string.
+
+### The APL's vocabulary
+
+A build's policy is compiled with its features' ids added to the vocabulary
+(`Apl(..., actions=)`, which `w2e` built for this), so an entry naming an id
+no Command and no attached feature provides is refused at load; the reserved
+`best_scored` is exempt as it always was. An override reaching a build
+through `with_apl()` is checked again with `unprovided()`, since it may have
+been compiled against a wider vocabulary; `sim/scenario.py` compiles one
+against the build's ids, which the Produces cell did not name and an override
+naming a feature's id needs.
+
+### What stayed the same
+
+`build_hash()` drops `features` when it is empty, so a build written before
+this row hashes as it did. Two builds in `builds/` × two dummies × 300 seeds
+were run on the milestone branch and here: the `SimResult` JSON is identical,
+provenance included.
+
+The `Catalogue` crosses to the runner's workers by pickle, and class tables
+are `MappingProxyType`s, which do not pickle; the loader registers a
+`copyreg` reducer that rebuilds the view from a dict. Without it any run with
+`jobs > 1` failed as soon as the catalogue carried tables — the default
+`NO_TABLES` included.
+
+### What it cost
+
+`offers()` gained one loop over an empty list for a build with no features,
+which makes no Python call. The witness: `api.run_sim()` of
+`builds/fighter_gwm_l5.yaml`, 1,000 seeds, profiled, calls `offers()` 25,964
+times on both trees; the whole run is 11,207,490 calls on the milestone branch
+and 11,189,802 here, and the whole difference is the generated `__init__`s
+cProfile keys together at `<string>:1` (§ w1g), not code this diff touches.
+The paired runner rate, 2,000 seeds, alternating order, six pairs: 0.965,
+0.832, 1.043, 1.005, 0.951, 1.004, median **0.985**, inside its own spread.
+The spike never calls `offers()`; three alternating pairs read 0.98, 1.01 and
+0.92 against a container baseline of 18.4k–20.1k.
+
+`builds/barbarian_l2.yaml` is the build the done-when names: Rage and a
+Greataxe, raging before it attacks. Against `ac=15,hp=60`, 300 seeds, it
+deals 7.37 DPR at two Commands a round, and 6.03 at one with `features:`
+removed.
+
+Sources: `ROADMAP.md` `w3o`, § The W0 debt register #88; DESIGN.md
+§ Ordering, § Failing loudly — layered; § w2e, § w2f, § w3d, § w1g, § The
+plan review after w3d.

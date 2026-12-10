@@ -1,0 +1,18 @@
+# A level 2 Barbarian with a Greataxe, who rages before attacking.
+name: Barbarian
+class: Barbarian
+level: 2
+species: Human
+size: medium
+background: Soldier
+abilities: {strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10}
+background_increases: {strength: 2, constitution: 1}
+skills: [perception, survival]
+weapon_mastery: [Greataxe, Handaxe]
+features: [barbarian.rage]
+equipment:
+  weapon: Greataxe
+  armour: Hide Armor
+apl:
+  - {action: barbarian.rage}
+  - {action: attack, target: "lowest_hp of enemies.in_reach"}

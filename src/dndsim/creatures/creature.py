@@ -10,7 +10,7 @@ are plain attributes with no damage arithmetic here (`docs/decisions.md`
 """
 
 from collections.abc import Mapping
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from dndsim.core.geometry import Cell, in_reach
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
@@ -29,6 +29,9 @@ from dndsim.rules.constants import (
     SHIELD_AC_BONUS,
 )
 from dndsim.rules.enums import Ability, Condition, Size, WeaponProperty
+
+if TYPE_CHECKING:
+    from dndsim.actions.base import CommandSource
 
 __all__ = ["HANDS", "UNSEATED", "Creature", "hands_for"]
 
@@ -82,6 +85,7 @@ class Creature:
         "_death_save_successes",
         "_stable",
         "_unconscious",
+        "command_sources",
         "dispatcher",
         "economy",
         "effects",
@@ -160,6 +164,8 @@ class Creature:
         self.effects = EffectStore(self, now=TimeKey(1, UNSEATED, TurnPhase.START))
         # Empty until the build or a feature adds pools.
         self.resources = Resources(self, stats)
+        # Whatever offers this creature Commands of its own: its features.
+        self.command_sources: list[CommandSource] = []
 
     # -- what the stat block already knows ------------------------------------
 

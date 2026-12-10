@@ -23,6 +23,40 @@ from dndsim.rules.enums import Ability, Size, WeaponProperty
 
 _SIMPLE: Final = WeaponTraining(martial=False)
 
+BARBARIAN: Final = CharacterClass(
+    name="Barbarian",
+    hit_die=Dice(1, 12),
+    saving_throws=frozenset({Ability.STRENGTH, Ability.CONSTITUTION}),
+    weapon_training=(_SIMPLE, WeaponTraining(martial=True)),
+    armour_training=frozenset(
+        {ArmourTraining.LIGHT, ArmourTraining.MEDIUM, ArmourTraining.SHIELD}
+    ),
+    skills=SkillChoice(
+        2,
+        frozenset(
+            {
+                "animal handling",
+                "athletics",
+                "intimidation",
+                "nature",
+                "perception",
+                "survival",
+            }
+        ),
+    ),
+    ability_score_improvement_levels=(4, 8, 12, 16),
+    subclass_level=3,
+    fighting_style_level=None,
+    weapon_mastery_level=1,
+    subclasses=frozenset(
+        {
+            "Path of the Berserker",
+            "Path of the Wild Heart",
+            "Path of the World Tree",
+            "Path of the Zealot",
+        }
+    ),
+)
 FIGHTER: Final = CharacterClass(
     name="Fighter",
     hit_die=Dice(1, 10),
