@@ -26,6 +26,8 @@ from dndsim.creatures.stats import Armour, Weapon
 from dndsim.rules.enums import Mastery
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    BARBARIAN,
+    BARBARIAN_TABLE,
     BLESSED_WARRIOR,
     FIGHTER,
     GOLIATH,
@@ -160,6 +162,10 @@ def test_the_eight_masteries_match(data: Dataset) -> None:
     assert masteries(data) == frozenset(Mastery)
 
 
+def test_the_barbarian_table_fixture_is_its_imported_table(data: Dataset) -> None:
+    assert class_tables(data)[("Barbarian", None)] == BARBARIAN_TABLE
+
+
 def test_every_class_table_imports_and_its_slots_agree(data: Dataset) -> None:
     tables = class_tables(data)
     assert {cls for cls, sub in tables if sub is None} == set(CLASSES)
@@ -239,6 +245,7 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
 @pytest.mark.parametrize(
     "fixture",
     [
+        BARBARIAN,
         FIGHTER,
         ROGUE,
         SOLDIER,

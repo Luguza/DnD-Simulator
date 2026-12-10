@@ -7,6 +7,7 @@ fixture carries no traits: the loader reads none, and the test compares the
 rest.
 """
 
+from types import MappingProxyType
 from typing import Final
 
 from dndsim.content.backgrounds import Background
@@ -18,6 +19,7 @@ from dndsim.content.classes import (
 )
 from dndsim.content.feats import Feat, FeatCategory, Prerequisite
 from dndsim.content.species import Species
+from dndsim.content.tables import ClassTable
 from dndsim.core.dice import Dice
 from dndsim.rules.enums import Ability, Size, WeaponProperty
 
@@ -52,6 +54,51 @@ FIGHTER: Final = CharacterClass(
     subclasses=frozenset(
         {"Battle Master", "Champion", "Eldritch Knight", "Psi Warrior"}
     ),
+)
+BARBARIAN: Final = CharacterClass(
+    name="Barbarian",
+    hit_die=Dice(1, 12),
+    saving_throws=frozenset({Ability.STRENGTH, Ability.CONSTITUTION}),
+    weapon_training=(_SIMPLE, WeaponTraining(martial=True)),
+    armour_training=frozenset(
+        {ArmourTraining.LIGHT, ArmourTraining.MEDIUM, ArmourTraining.SHIELD}
+    ),
+    skills=SkillChoice(
+        2,
+        frozenset(
+            {
+                "animal handling",
+                "athletics",
+                "intimidation",
+                "nature",
+                "perception",
+                "survival",
+            }
+        ),
+    ),
+    ability_score_improvement_levels=(4, 8, 12, 16),
+    subclass_level=3,
+    fighting_style_level=None,
+    weapon_mastery_level=1,
+    subclasses=frozenset(
+        {
+            "Path of the Berserker",
+            "Path of the Wild Heart",
+            "Path of the World Tree",
+            "Path of the Zealot",
+        }
+    ),
+)
+BARBARIAN_TABLE: Final = ClassTable(
+    "Barbarian",
+    MappingProxyType(
+        {
+            "Rages": (2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6),
+            "Rage Damage": (2,) * 8 + (3,) * 7 + (4,) * 5,
+            "Weapon Mastery": (2, 2, 2) + (3,) * 6 + (4,) * 11,
+        }
+    ),
+    None,
 )
 ROGUE: Final = CharacterClass(
     name="Rogue",

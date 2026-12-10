@@ -139,7 +139,11 @@ def load(scenario: Scenario) -> Loaded:
     for spec in scenario.builds:
         build = load_build(spec, scenario.catalogue)
         entries = overrides.pop(spec.name, None)
-        builds.append(build if entries is None else build.with_apl(Apl(entries)))
+        builds.append(
+            build
+            if entries is None
+            else build.with_apl(Apl(entries, actions=build.provides))
+        )
     dummies = {name: Apl(entries) for name, entries in overrides.items()}
     for dummy in build_dummies(scenario.dummy):
         if dummy.name not in dummies:

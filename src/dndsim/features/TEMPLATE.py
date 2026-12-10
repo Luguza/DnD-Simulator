@@ -25,6 +25,7 @@ class Template(Feature):
 
     ID = "template.feature"  # "<class>.<feature>", lowercase
     CLASS = "<Class>"  # whose table `table_value()` reads; delete if none
+    LEVEL = 1  # the class level that grants it
     SOURCE_REF = ("XPHB <page>", "<the rules sentence, quoted whole>")
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = ()  # "<what is missing>: <clause> (#n)"
     APPROXIMATED: ClassVar[tuple[str, ...]] = ()  # "<what is lost, and why> (#n)"

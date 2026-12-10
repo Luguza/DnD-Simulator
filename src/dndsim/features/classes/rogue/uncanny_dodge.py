@@ -18,6 +18,7 @@ class UncannyDodge(Feature):
 
     ID = "rogue.uncanny_dodge"
     CLASS = "Rogue"
+    LEVEL = 5
     SOURCE_REF = (
         "XPHB 129",
         "When an attacker that you can see hits you with an attack roll, you can "
