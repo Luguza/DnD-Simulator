@@ -37,6 +37,7 @@ from dndsim.engine.dying import death_save, dying
 from dndsim.engine.query import allies_of, enemies_of
 from dndsim.engine.saves import saving_throw
 from dndsim.engine.world import World
+from dndsim.features.base import Feature
 from dndsim.hooks.contexts import InitiativeContext, TurnContext
 from dndsim.hooks.definitions import (
     ON_INITIATIVE_ROLL,
@@ -139,8 +140,9 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     and a Light attack against each enemy with each weapon held or carried,
     the Unarmed Strike's options against each enemy, an escape from each
     grapple `actor` is held in and a release of each it holds, a pick-up of
-    each weapon dropped, and a target dummy's scripted `Routine` — then
-    filtered by `is_legal()`. Spends nothing.
+    each weapon dropped, and a target dummy's scripted `Routine` — and from
+    the `commands()` of each `Feature` attached to `actor`, in attachment
+    order; then filtered by `is_legal()`. Spends nothing.
     """
     log = world.log
     enemies = enemies_of(world, actor)
@@ -160,6 +162,9 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     attacks = len(candidates)
     if isinstance(actor, TargetDummy) and actor.spec.damage_per_round:
         candidates.append(Routine(actor, world=world, log=log))
+    for source in actor.dispatcher.sources():
+        if isinstance(source, Feature):
+            candidates.extend(source.commands(world))
     candidates.extend(Stabilize(actor, ally) for ally in allies_of(world, actor))
     candidates.extend((Dodge(actor), Disengage(actor), Dash(actor)))
     candidates.extend(

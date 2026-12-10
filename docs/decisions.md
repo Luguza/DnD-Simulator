@@ -8007,3 +8007,66 @@ carries only what it found that #109 did not.
   its own diff, and the reviewer contested it to the cap (#91). `/next-task`
   step 3 now says a rule the code turns out to need changed is a late spec
   gap, taken through step 2's spec PR.
+
+## w3o — a build's features reach the fight
+
+Debt #88, placed by the plan review after `w3d`. The row is the contract;
+this is why it is shaped as it is.
+
+### Named in the file, not derived from the class
+
+A build lists its features by id under `features:`, attached in the order
+written, which is what DESIGN.md § Ordering makes the last tiebreak of
+dispatch. Deriving them from the class and level was rejected: three
+features exist, so a derived list would be a different list on every W4
+merge, and `rogue_l3.yaml` would have gained Sneak Attack and changed every
+number it reports — the row's done-when asks the opposite. `w3l`'s with-and-
+without measurement needs the list to be the build's to change, too: it
+attaches and detaches a feature by writing `features:` (and the APL entry
+that takes it) on the spec it loads, as the paired test does.
+
+An id is checked at load against `FEATURE_REGISTRY` once
+`import_features()` has imported every module under `features/`
+(`TEMPLATE` excepted, as its id is a placeholder): unknown with the closest
+name, named twice, written for another class or subclass, or above the
+build's level. That last needed `LEVEL` on `Feature`; Uncanny Dodge is the
+one exemplar not had at level 1.
+
+### What a feature provides
+
+`Feature.provides()` is the set of APL ids a feature gives a build: its
+`COMMANDS` and the gate of each handler. The build's union is the `actions`
+its APL is compiled with, so an entry no attached feature provides fails at
+load as an unknown action, with the closest id — the reserved `best_scored`
+is exempt because `Apl` always knows it. An override reaches a build through
+`with_apl()`, whose list was compiled elsewhere against some vocabulary, so
+it is checked again with `unprovided()`.
+
+`COMMANDS` is declared beside `commands()` rather than read off it: the
+vocabulary is needed at load, before there is a creature to construct a
+Command for.
+
+### `offers()`
+
+The Commands of each `Feature` attached to the actor, in attachment order,
+join the candidates after the dummy's `Routine` and are filtered by
+`is_legal()` like the rest. Found through `dispatcher.sources()`, so a
+feature attached any other way is offered the same; a creature with none
+pays one walk over its sources per offer. Priced on the spike and `bench`'s
+runner, alternating with the milestone branch three times each in one
+container: the runner's ratios were 0.99, 1.12 and 1.00, the spike's 0.96,
+1.01 and 1.24 — inside the container's spread. With no `features:`
+nothing else moves: `fighter_gwm_l5.yaml`, `rogue_l3.yaml` and the two
+together gave byte-identical per-seed results to the milestone branch over
+500 seeds each.
+
+### The tables travel with the catalogue
+
+A feature reads its scaling numbers from the tables it is constructed with
+(§ w3d), so `Catalogue` carries `class_tables()` and `Build` hands them on.
+The runner pickles the catalogue to its workers, and a `ClassTable`'s
+columns are a mapping proxy, which does not pickle; `ClassTable.__reduce__`
+sends them as a dict, as `DummySpec` does its saves (§ w2g).
+
+Sources: `ROADMAP.md` `w3o`, `w3l`, § The W0 debt register #88; DESIGN.md
+§ Ordering, § Failing loudly — layered; § w2e, § w2f, § w2g, § w3d.

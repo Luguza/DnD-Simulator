@@ -1,0 +1,214 @@
+"""A build's features: named in its file, attached to its characters, offered
+to its policy (ROADMAP `w3o`; `docs/decisions.md` § w3o)."""
+
+from dataclasses import replace
+from pathlib import Path
+from typing import Any, ClassVar, Final
+
+import pytest
+import yaml
+
+from dndsim.actions.base import Action
+from dndsim.api import SimConfig, run_sim, run_trace
+from dndsim.apl.apl import Apl, Entry
+from dndsim.apl.expr import AplLoadError
+from dndsim.builds.loader import Build, Catalogue, load_build, parse_build
+from dndsim.core.geometry import Cell
+from dndsim.core.rng import Rng
+from dndsim.creatures.character import BuildError
+from dndsim.creatures.creature import Creature
+from dndsim.creatures.dummy import DummySpec
+from dndsim.engine.attack import DAMAGE_ROLL
+from dndsim.engine.turn import offers
+from dndsim.engine.world import World
+from dndsim.features.base import Feature
+from dndsim.features.classes.barbarian.rage import EnterRage, Rage
+from dndsim.features.classes.barbarian.raging import Raging
+from dndsim.features.classes.rogue.sneak_attack import SneakAttack
+from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
+from dndsim.rules.enums import ActionCost
+from origin_fixtures import BARBARIAN, BARBARIAN_TABLE, FIGHTER, HUMAN, SOLDIER
+from weapon_fixtures import BREASTPLATE, CHAIN_MAIL, GREATSWORD, HANDAXE
+
+BUILDS: Final = Path(__file__).parents[2] / "builds"
+WRITTEN: Final[dict[str, Any]] = yaml.safe_load(
+    (BUILDS / "barbarian_l2.yaml").read_text()
+)
+CATALOGUE: Final = Catalogue(
+    classes={c.name: c for c in (BARBARIAN, FIGHTER)},
+    species={HUMAN.name: HUMAN},
+    backgrounds={SOLDIER.name: SOLDIER},
+    feats={},
+    weapons={w.name: w for w in (GREATSWORD, HANDAXE)},
+    armour={a.name: a for a in (BREASTPLATE, CHAIN_MAIL)},
+    tables={("Barbarian", None): BARBARIAN_TABLE},
+)
+DUMMY: Final = DummySpec(ac=12, hp=60)
+
+
+def load(**changes: Any) -> Build:
+    written = {**WRITTEN, **changes}
+    return load_build(parse_build(yaml.safe_dump(written)), CATALOGUE)
+
+
+class _First(Feature):
+    ID = "test.builds_first"
+    SOURCE_REF = ("test", "The first of two.")
+
+
+class _Second(Feature):
+    ID = "test.builds_second"
+    SOURCE_REF = ("test", "The second of two.")
+
+
+class _Later(Feature):
+    ID = "test.builds_later"
+    SOURCE_REF = ("test", "At level 3, you gain this.")
+    LEVEL = 3
+
+
+class _Wait(Action[None]):
+    ID: ClassVar[str] = "test.builds_wait"
+    COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+
+    def _permits(self) -> bool:
+        return True
+
+    def _perform(self, rng: Rng) -> None:
+        return None
+
+
+class _Waits(Feature):
+    ID = "test.builds_waits"
+    SOURCE_REF = ("test", "You can wait as an action.")
+    COMMANDS: ClassVar[tuple[str, ...]] = (_Wait.ID,)
+
+    def commands(self, world: World) -> tuple[Action[Any], ...]:
+        return (_Wait(self.creature),)
+
+
+# -- loading ----------------------------------------------------------------
+
+
+def test_the_barbarian_falls_out_of_its_choices_and_has_its_rage() -> None:
+    """Strength 15 + 2 = 17; Constitution 14 + 1 = 15, +2. Hit points 12 + 2,
+    then (7 + 2) = 23. AC: Breastplate 14 + Dexterity 13's +1 = 15. Rages at
+    level 2: 2 (XPHB Barbarian Features table)."""
+    build = load()
+    character = build.character(Cell(0, 0))
+    assert (character.max_hp, character.armour_class) == (23, 15)
+    assert build.features == (Rage,)
+    assert build.provides == {Rage.ID}
+    (rage,) = [s for s in character.dispatcher.sources() if isinstance(s, Rage)]
+    assert rage.creature is character
+    assert character.resources.can_spend(Rage.ID)
+
+
+def test_features_attach_in_the_order_written() -> None:
+    names = ["test.builds_second", "barbarian.rage", "test.builds_first"]
+    character = load(features=names).character(Cell(0, 0))
+    attached = [s.ID for s in character.dispatcher.sources()]
+    assert [i for i in attached if i in names] == names
+
+
+def test_an_unknown_feature_is_refused_with_the_closest_name() -> None:
+    with pytest.raises(BuildError, match="did you mean 'barbarian.rage'"):
+        load(features=["barbarian.rag"])
+
+
+def test_a_feature_named_twice_is_refused() -> None:
+    with pytest.raises(BuildError, match="twice"):
+        load(features=["barbarian.rage", "barbarian.rage"])
+
+
+def test_a_feature_of_another_class_is_refused() -> None:
+    with pytest.raises(BuildError, match="'rogue.sneak_attack' is a Rogue feature"):
+        load(features=["rogue.sneak_attack"])
+
+
+def test_a_feature_above_the_build_s_level_is_refused() -> None:
+    with pytest.raises(BuildError, match="from level 3, and Barbarian is level 2"):
+        load(features=["test.builds_later"])
+
+
+def test_an_apl_entry_no_attached_feature_provides_is_refused() -> None:
+    with pytest.raises(AplLoadError, match="unknown APL action 'barbarian.rage'"):
+        load(features=[])
+
+
+def test_an_override_naming_an_unprovided_feature_is_refused() -> None:
+    build = load(features=[], apl=[{"action": "attack"}])
+    override = Apl([Entry("barbarian.rage")], actions=[Rage.ID])
+    with pytest.raises(AplLoadError, match="'barbarian.rage', which neither"):
+        build.with_apl(override)
+    assert load().with_apl(override).apl == override
+
+
+def test_what_a_feature_provides_is_its_commands_and_its_gates() -> None:
+    assert Rage.provides() == {"barbarian.rage"}
+    assert UncannyDodge.provides() == {"rogue.uncanny_dodge"}
+    assert SneakAttack.provides() == frozenset()
+
+
+# -- offering ---------------------------------------------------------------
+
+
+def _seated(build: Build) -> tuple[World, Creature]:
+    world = World()
+    character = build.character(Cell(0, 0))
+    world.seat(character, "party")
+    return world, character
+
+
+def test_offers_hold_each_feature_s_commands_while_legal() -> None:
+    world, character = _seated(load(features=["barbarian.rage", "test.builds_waits"]))
+    character.economy.turn_started(character.speed_ft)
+    offered = [type(offer) for offer in offers(world, character)]
+    assert EnterRage in offered
+    assert _Wait in offered
+    character.economy.spend(ActionCost.BONUS_ACTION)
+    assert EnterRage not in [type(offer) for offer in offers(world, character)]
+
+
+def test_a_creature_with_no_features_is_offered_none() -> None:
+    world, character = _seated(load(features=[], apl=[{"action": "attack"}]))
+    character.economy.turn_started(character.speed_ft)
+    assert all(
+        offer.ID not in {Rage.ID, _Wait.ID} for offer in offers(world, character)
+    )
+
+
+# -- fighting ---------------------------------------------------------------
+
+
+def _config(**changes: Any) -> SimConfig:
+    spec = parse_build(yaml.safe_dump({**WRITTEN, **changes}))
+    return SimConfig(builds=[spec], catalogue=CATALOGUE, dummy=DUMMY)
+
+
+def _first_damage(config: SimConfig, seed: int) -> int:
+    trace = run_trace(config, seed)
+    rolls = [r for r in trace.records if r[0] == DAMAGE_ROLL and r[1] == "Barbarian"]
+    parts = rolls[0][4]
+    assert isinstance(parts, tuple)
+    return sum(amount for _, amount in parts)
+
+
+def test_a_build_with_rage_rages_through_its_apl_and_hits_for_the_bonus() -> None:
+    """The same seed with the feature attached and detached through the build:
+    nothing Rage does draws on the generator, so the first hit's roll differs
+    by the Rage Damage column at level 2, +2, and the Rage is on the log."""
+    raging = _config()
+    calm = _config(features=[], apl=[{"action": "attack"}])
+    for seed in range(5):
+        assert _first_damage(raging, seed) == _first_damage(calm, seed) + 2
+    records = run_trace(raging, 0).records
+    assert any(Raging.ID in repr(record) for record in records)
+
+
+def test_a_build_with_rage_runs_per_seed_in_any_number_of_workers() -> None:
+    """Its tables travel to the workers with the catalogue."""
+    alone = run_sim(replace(_config(), seeds=(1, 2, 3)))
+    pooled = run_sim(replace(_config(), seeds=(1, 2, 3), jobs=2))
+    assert [seed.seed for seed in alone.per_seed] == [1, 2, 3]
+    assert pooled.per_seed == alone.per_seed

@@ -276,13 +276,13 @@ there is local to a module.
 | `actions/move.py`, the walk, the retreat, a `move:` destination, passing creatures, the drag | § w2c2, § w2e, § w2j2 |
 | `apl/`, a clause, the namespace, the policy, the dummy's policy, `with: option:` | § w2e, § w2i2, § w3m |
 | `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
-| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy) |
+| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy), § w3o (a feature's Commands) |
 | `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
 | `tests/golden/`, `tests/golden_harness.py`, the golden harness, `content fetch`'s pin | § w3a |
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
-| `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d |
+| `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
 | `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d |
@@ -290,7 +290,7 @@ there is local to a module.
 | `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
-| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f |
+| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 
 Add a section there when a task lands, rather than growing this file.

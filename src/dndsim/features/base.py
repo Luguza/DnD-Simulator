@@ -5,9 +5,11 @@ A subclass is checked and registered as its class is created
 (`docs/decisions.md` § w3d).
 """
 
-from collections.abc import Mapping
+import importlib
+import pkgutil
+from collections.abc import Mapping, Sequence
 from types import MappingProxyType
-from typing import Any, ClassVar, Final, TypeAlias
+from typing import TYPE_CHECKING, Any, ClassVar, Final, TypeAlias
 
 from dndsim.content.tables import ClassTable, TableValue, table_value
 from dndsim.core.dice import Dice
@@ -16,12 +18,17 @@ from dndsim.creatures.creature import Creature
 from dndsim.features.params import Param
 from dndsim.hooks.source import HookSource
 
+if TYPE_CHECKING:
+    from dndsim.actions.base import Action
+    from dndsim.engine.world import World
+
 __all__ = [
     "FEATURE_REGISTRY",
     "NO_TABLES",
     "Feature",
     "SourceRef",
     "Tables",
+    "import_features",
 ]
 
 SourceRef: TypeAlias = tuple[str, str]
@@ -59,6 +66,9 @@ class Feature(HookSource):
     """The subclass whose table `table_value()` reads, or `None` for the
     class's own."""
 
+    LEVEL: ClassVar[int] = 1
+    """The level of `CLASS` (or `SUBCLASS`) at which a character has it."""
+
     PARAMS: ClassVar[tuple[Param, ...]] = ()
     """The `with:` parameters this feature's APL entry may pass."""
 
@@ -68,6 +78,9 @@ class Feature(HookSource):
 
     APPROXIMATED: ClassVar[tuple[str, ...]] = ()
     """Clauses expressed lossily, as `<what is lost>`."""
+
+    COMMANDS: ClassVar[tuple[str, ...]] = ()
+    """The action ids of the Commands `commands()` offers."""
 
     def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
         super().__init__(owner)
@@ -85,6 +98,18 @@ class Feature(HookSource):
                 "feature id names one feature: the damage breakdown, the APL "
                 "and the no-op report all find it by that string."
             )
+
+    @classmethod
+    def provides(cls) -> frozenset[str]:
+        """The APL action ids this feature gives a build: its `COMMANDS` and
+        the gate of each of its handlers."""
+        gates = (handler.gate for handler in cls.HANDLERS)
+        return frozenset(cls.COMMANDS).union(g for g in gates if g is not None)
+
+    def commands(self, world: "World") -> Sequence["Action[Any]"]:
+        """The Commands this feature offers its owner now in `world`, legal or
+        not; each one's `ID` is in `COMMANDS`."""
+        return ()
 
     def table_value(self, column: str) -> TableValue:
         """`column` of `CLASS`'s table (or `SUBCLASS`'s) at the owner's level.
@@ -130,3 +155,13 @@ def _check_source_ref(cls: type[Feature]) -> None:
             "'You have Resistance to Bludgeoning, Piercing, and Slashing "
             "damage.'). The quote is what the code is reviewed against."
         )
+
+
+def import_features() -> Mapping[str, type[Feature]]:
+    """`FEATURE_REGISTRY` once every module under `dndsim.features` is
+    imported, `TEMPLATE` excepted."""
+    package = importlib.import_module("dndsim.features")
+    for module in pkgutil.walk_packages(package.__path__, "dndsim.features."):
+        if module.name != "dndsim.features.TEMPLATE":
+            importlib.import_module(module.name)
+    return MappingProxyType(FEATURE_REGISTRY)
