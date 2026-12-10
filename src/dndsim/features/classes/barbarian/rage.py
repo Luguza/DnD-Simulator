@@ -39,8 +39,8 @@ class Rage(Feature):
         "expended uses when you finish a Long Rest.",
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "Heavy armor is not asked about: armour's shape does not tell it from "
-        "natural armour, and a Barbarian has no Heavy armor training",
+        "Heavy armor is read off the armour's shape, which natural armour "
+        "shares, so a creature in natural armour cannot enter it either",
     )
 
     def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
@@ -75,7 +75,11 @@ class EnterRage(Action[None]):
         return next((e for e in self.actor.effects if type(e) is Raging), None)
 
     def _permits(self) -> bool:
-        return self._active() is not None or self.actor.resources.can_spend(Rage.ID)
+        if self._active() is not None:
+            return True
+        actor = self.actor
+        # Heavy armour is the shape with no ability added (`Armour.heavy()`).
+        return bool(actor.armour.abilities) and actor.resources.can_spend(Rage.ID)
 
     def _perform(self, rng: Rng) -> None:
         active = self._active()

@@ -8032,6 +8032,12 @@ name, named twice, written for another class or subclass, or above the
 build's level. That last needed `LEVEL` on `Feature`; Uncanny Dodge is the
 one exemplar not had at level 1.
 
+**Attaching Rage from a build falsified one of its declarations.** § w3d
+left Heavy armor unasked because a Barbarian has no Heavy armor training;
+a build can give it one (Heavily Armored), so `EnterRage` now refuses to
+enter a Rage in armour of the heavy shape, which natural armour shares — the
+declared loss. Donning it mid-Rage stays debt #91's.
+
 ### What a feature provides
 
 `Feature.provides()` is the set of APL ids a feature gives a build: its

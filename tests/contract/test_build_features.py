@@ -170,6 +170,17 @@ def test_offers_hold_each_feature_s_commands_while_legal() -> None:
     assert EnterRage not in [type(offer) for offer in offers(world, character)]
 
 
+def test_rage_is_not_entered_in_heavy_armour() -> None:
+    """XPHB 51: "You can enter it as a Bonus Action if you aren't wearing
+    Heavy armor." Heavily Armored gives a Barbarian the training."""
+    world, character = _seated(load())
+    character.armour = CHAIN_MAIL
+    character.economy.turn_started(character.speed_ft)
+    assert EnterRage not in [type(offer) for offer in offers(world, character)]
+    character.armour = BREASTPLATE
+    assert EnterRage in [type(offer) for offer in offers(world, character)]
+
+
 def test_a_creature_with_no_features_is_offered_none() -> None:
     world, character = _seated(load(features=[], apl=[{"action": "attack"}]))
     character.economy.turn_started(character.speed_ft)
