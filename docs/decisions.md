@@ -8013,6 +8013,16 @@ carries only what it found that #109 did not.
 Debt #88, placed by the plan review after `w3d`. The row is the contract;
 this is why it is shaped as it is.
 
+**The row's Produces cell omits `features/`, and its done-when needs it.**
+"A build that has Rage enters it through its APL entry" needs a feature to
+say which Commands it offers and which ids it gives an APL (`Feature.COMMANDS`,
+`commands()`, `provides()` in `features/base.py`) and Rage to say it
+(`rage.py`); "refused at load" for a level needs `Feature.LEVEL`. This is an
+architect task over the feature interface, not a content batch, so
+`CODING_STANDARDS.md` § Boundaries' "content never touches the engine" —
+which stops a feature reaching into `engine/` instead of declaring
+`NEEDS_HOOK` — is not what an edit to both here is.
+
 ### Named in the file, not derived from the class
 
 A build lists its features by id under `features:`, attached in the order
