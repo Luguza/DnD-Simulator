@@ -113,7 +113,7 @@ def test_a_miss_with_nothing_added_attributes_nothing(strike: Strike) -> None:
 
 
 def test_a_face_left_over_fails_the_test(pytester: pytest.Pytester) -> None:
-    pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
+    pytester.makeconftest((Path(__file__).parents[1] / "conftest.py").read_text())
     pytester.makepyfile(
         """
         def test_leftover(scripted_rng):
@@ -127,5 +127,6 @@ def test_a_face_left_over_fails_the_test(pytester: pytest.Pytester) -> None:
 
 def test_no_golden_draws_seeded_dice() -> None:
     seeded = "Mersenne" + "Rng"
-    here = Path(__file__).parent
-    assert [p.name for p in here.glob("*.py") if seeded in p.read_text()] == []
+    tests = Path(__file__).parents[1]
+    scripted = [*tests.glob("golden/*.py"), *tests.glob("interaction/*.py")]
+    assert [p.name for p in scripted if seeded in p.read_text()] == []

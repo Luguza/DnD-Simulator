@@ -1,4 +1,5 @@
-"""The golden harness: scripted dice, one attack, damage by source.
+"""The golden harness: scripted dice, one attack, damage by source, for
+`tests/golden/` and `tests/interaction/`.
 
 A golden asserts exact integers, so its unit of work is fixed by its script:
 every generator `scripted_rng` hands out must be consumed to the last face by
