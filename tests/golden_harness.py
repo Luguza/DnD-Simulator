@@ -1,20 +1,33 @@
-"""The golden harness's parts: what `strike` returns, and the bag that
-attributes rolled damage to its source (`docs/decisions.md` § w3a).
+"""The golden harness: what `strike` returns, the bag that attributes rolled
+damage to its source, and the two fixtures (`docs/decisions.md` § w3a).
 
-`tests/golden/conftest.py` turns them into fixtures.
+A golden asserts exact integers, so its unit of work is fixed by its script:
+every generator `scripted_rng` hands out must be consumed to the last face by
+the end of the test, and `strike` resolves exactly one attack. A directory's
+`conftest.py` imports the fixtures to use them (`docs/decisions.md` § w3h).
 """
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping
-from typing import NamedTuple
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from typing import Any, NamedTuple
+
+import pytest
 
 from dndsim.core.dice import Dice
 from dndsim.core.rng import Rng, ScriptedRng
-from dndsim.engine.attack import FreshContexts
+from dndsim.creatures.creature import Creature
+from dndsim.engine.attack import FreshContexts, resolve_attack
 from dndsim.hooks.contexts import DamageBag, DamagePart
 from dndsim.rules.enums import DamageType, Outcome
 
-__all__ = ["ScriptedRngFactory", "Strike", "Struck", "TallyContexts"]
+__all__ = [
+    "ScriptedRngFactory",
+    "Strike",
+    "Struck",
+    "TallyContexts",
+    "scripted_rng",
+    "strike",
+]
 
 
 class Struck(NamedTuple):
@@ -123,3 +136,39 @@ class TallyContexts(FreshContexts):
 
 ScriptedRngFactory = Callable[[Iterable[int]], ScriptedRng]
 Strike = Callable[..., Struck]
+
+
+@pytest.fixture
+def scripted_rng() -> Iterator[ScriptedRngFactory]:
+    """Hands out `ScriptedRng`s, and fails the test if any face is left over."""
+    made: list[ScriptedRng] = []
+
+    def make(faces: Iterable[int]) -> ScriptedRng:
+        rng = ScriptedRng(faces)
+        made.append(rng)
+        return rng
+
+    yield make
+    for index, rng in enumerate(made):
+        if not rng.exhausted:
+            pytest.fail(
+                f"scripted generator {index} has {rng.remaining} faces left over: "
+                "the script and the unit of work disagree"
+            )
+
+
+@pytest.fixture
+def strike(scripted_rng: ScriptedRngFactory) -> Strike:
+    """`strike(attacker, defender, faces, **resolve_attack_kwargs)`: resolve one
+    attack on `faces` and return what it did, damage attributed by source."""
+
+    def resolve(
+        attacker: Creature, defender: Creature, faces: Iterable[int], **kwargs: Any
+    ) -> Struck:
+        contexts = TallyContexts()
+        result = resolve_attack(
+            attacker, defender, rng=scripted_rng(faces), contexts=contexts, **kwargs
+        )
+        return Struck(result.outcome, result.damage_dealt, contexts.parts_by_source())
+
+    return resolve

@@ -113,7 +113,7 @@ def test_a_miss_with_nothing_added_attributes_nothing(strike: Strike) -> None:
 
 
 def test_a_face_left_over_fails_the_test(pytester: pytest.Pytester) -> None:
-    pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
+    pytester.makeconftest((Path(__file__).parents[1] / "conftest.py").read_text())
     pytester.makepyfile(
         """
         def test_leftover(scripted_rng):

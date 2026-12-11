@@ -8086,3 +8086,57 @@ sends them as a dict, as `DummySpec` does its saves (§ w2g).
 
 Sources: `ROADMAP.md` `w3o`, `w3l`, § The W0 debt register #88; DESIGN.md
 § Ordering, § Failing loudly — layered; § w2e, § w2f, § w2g, § w3d.
+
+## w3h — the interaction matrix, v1
+
+The row is the contract (`ROADMAP.md` `w3h`; DESIGN.md § Failing loudly —
+layered, "Interaction matrix"). This is what v1 covers and why it is shaped
+as it is.
+
+### What v1 can combine
+
+DESIGN.md's examples — Sneak Attack with Great Weapon Master, Cleave with
+Vex, Smite on a crit — name features and masteries that do not exist until
+W4. What exists is the engine, the fifteen conditions and the three `w3d`
+exemplars, so v1 combines those, and where a combination needs a feature
+that is not built it uses a **stand-in**: a `HookSource` in
+`tests/interaction_fixtures.py` that does one thing a real feature does, on
+the hook that feature would use (a 1d6 Fire rider on `on_hit`, a flat bonus
+on `on_damage_roll`, a 3-point reduction on `on_incoming_damage`, Bless's
+1d4 on `on_declare_attack`). A stand-in tests the *combination*, which is the
+matrix's job; the real feature's own golden tests the feature. The W4 batch
+that lands a named feature adds its rows here against the real thing.
+
+Sixty cases across the done-when's three axes: crit with riders, flat
+bonuses, Advantage, crit range and the exemplars
+(`test_crit_and_rider_combos.py`); resistance, vulnerability and immunity
+with reductions, halvings and temporary hit points, on a hit
+(`test_mitigation_combos.py`) and on a save for half
+(`test_save_for_half_combos.py`); and chained attacks, where one attack
+leaves the state the next reads — Sneak Attack's once per turn, one
+Reaction, a temporary hit point pool, a Rage ended by dropping to 0 and the
+death saves after it (`test_chained_attack_combos.py`). Each expected
+number was computed by hand from the cited rules and § w1e's order before
+the test was run; none was read off the engine.
+
+A case that would assert a clause declared `NEEDS_HOOK` is left out rather
+than written against the gap: Paralyzed's automatic Critical Hit (#40) is
+the one the matrix meets, and `test_a_paralyzed_target_gives_sneak_attack`
+asserts only the Advantage half. Stunned stands in for an Incapacitated
+defender losing its Reaction for the same reason.
+
+### The fixtures moved to `tests/conftest.py`
+
+A second directory needs `scripted_rng` and `strike`, and a second
+`conftest.py` beside `tests/golden/conftest.py` is a duplicate module to
+mypy, which checks `tests/` without packages. The fixtures are now defined
+in `tests/golden_harness.py` beside the types they return, and
+`tests/conftest.py` imports them for every test directory — § w3a's
+"the conftest holds the fixtures" in one conftest instead of one per
+directory. Test files under `tests/interaction/` end in `_combos` for the
+same reason: `test_saves.py` already exists in `tests/contract/`.
+`test_no_interaction_test_draws_seeded_dice` keeps `MersenneRng` out, as
+§ w3a's guard does for `tests/golden/`.
+
+Sources: `ROADMAP.md` `w3h`, § The W0 debt register #40; DESIGN.md § Failing
+loudly — layered; § w1e, § w1g, § w1j, § w3a, § w3d.
