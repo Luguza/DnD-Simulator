@@ -281,6 +281,7 @@ there is local to a module.
 | `tests/golden/`, `tests/golden_harness.py`, the golden harness, `content fetch`'s pin | § w3a |
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
+| `tests/interaction/`, the interaction matrix, `tests/conftest.py` | § w3a, § w3h |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
 | `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |

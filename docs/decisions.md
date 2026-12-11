@@ -8086,3 +8086,56 @@ sends them as a dict, as `DummySpec` does its saves (§ w2g).
 
 Sources: `ROADMAP.md` `w3o`, `w3l`, § The W0 debt register #88; DESIGN.md
 § Ordering, § Failing loudly — layered; § w2e, § w2f, § w2g, § w3d.
+
+## w3h — the interaction matrix, v1
+
+The row is the contract; this is why the matrix is shaped as it is.
+
+### What v1 can combine
+
+DESIGN.md § Failing loudly — layered names its combos from features that do
+not exist yet (GWM, Cleave, Vex, Divine Smite) and no weapon mastery is in
+the engine. v1 combines what does: Rage, Sneak Attack and Uncanny Dodge
+(§ w3d), the conditions (§ w1h), the resolution order (§ w1e), save-for-half
+(§ w1g) and dying (§ w1j). The shapes the missing features would take are
+stood in for by test-local sources in `tests/interaction_fixtures.py`, one
+per shape a contribution can have — a dice rider on `on_hit` (`Flaming`), a
+flat rider on `on_damage_roll` (`Searing`), damage on a miss (`Graze`), and
+each defence — so the matrix pins the engine's arithmetic over every shape
+now, and a W4 batch adds its real combos beside them. The Brute reads the
+Barbarian and Rogue columns both at level 5, which no real multiclass does,
+so that Rage Damage and Sneak Attack can meet on one hit; the matrix asserts
+how contributions combine, not what a level grants.
+
+### Who keeps it
+
+DESIGN.md says a human, not batch agents. The human reviews at the end, so the
+loop writes it outside any feature batch and no feature author edits it
+(`docs/questions.md` #45). Each expected number is worked by hand in the
+comment above its assertion, from the rules text the file's docstring cites;
+none was read off the engine. All but one matched on the first run. The
+exception was the author's: 11 damage at 0 hit points on a 10-hit-point
+character kills it outright (XPHB "Damage at 0 Hit Points"), which the engine
+had right, and it is now a case of its own.
+
+### Clauses the engine cannot write are strict xfails
+
+Paralyzed's automatic Critical Hit and Prone's Disadvantage at range are
+debt #40. A matrix that asserted today's numbers would pin the
+approximation; one that left them out would let #40's fix land unexamined.
+They are `xfail(strict=True, raises=AssertionError)`: they fail on the
+assertion today, and go red the moment the fix makes them pass, which is when
+they become plain cases. They draw from a bare `ScriptedRng`, not
+`scripted_rng`, because the approximation leaves faces unspent and the
+fixture would turn that into a teardown error instead of the expected
+failure.
+
+### The fixtures moved to `tests/conftest.py`
+
+`scripted_rng` and `strike` (§ w3a) serve both directories. A second
+`conftest.py` under `tests/interaction/` would be a second module named
+`conftest` to `mypy .`, which refuses duplicates, so the one conftest moved up
+a level and `test_no_golden_draws_seeded_dice` now covers both directories.
+
+Sources: `ROADMAP.md` `w3h`, § The W0 debt register #40; DESIGN.md § Failing
+loudly — layered; § w1e, § w1f, § w1g, § w1h, § w1j, § w3a, § w3d.
