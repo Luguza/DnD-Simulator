@@ -45,6 +45,8 @@ from interaction_fixtures import (
     dummy,
     fighter,
     rage,
+    rager,
+    rogue,
     sneak,
 )
 from weapon_fixtures import GREATSWORD, LONGBOW, RAPIER
@@ -52,14 +54,6 @@ from weapon_fixtures import GREATSWORD, LONGBOW, RAPIER
 FLAMING: Final = Flaming.ID
 SEARING: Final = Searing.ID
 GRAZE: Final = Graze.ID
-
-
-def rogue(*, advantage: bool = True) -> Creature:
-    attacker = creature("Rogue", dexterity=16, weapon=RAPIER)
-    sneak(attacker)
-    if advantage:
-        attacker.attach(Unseen(attacker))
-    return attacker
 
 
 def brute() -> Creature:
@@ -159,8 +153,7 @@ def test_a_critical_rage_hit_on_a_slashing_resistant_target(strike: Strike) -> N
 
 
 def test_a_critical_hit_into_uncanny_dodge_and_rage(strike: Strike) -> None:
-    target = creature("Rager", cell=1, strength=16, ac=None)
-    rage(target)
+    target = rager()
     dodge(target, Policy())
     # 4d6 of 3s + 4 = 16; halved 8; resisted 4.
     struck = strike(fighter(), target, [20, 3, 3, 3, 3])
@@ -230,9 +223,8 @@ def test_damage_on_a_miss_takes_no_damage_roll_rider(strike: Strike) -> None:
 
 
 def test_damage_on_a_miss_is_resisted_by_rage(strike: Strike) -> None:
-    attacker, target = fighter(), creature("Rager", cell=1, strength=16, ac=None)
+    attacker, target = fighter(), rager()
     attacker.attach(Graze(attacker))
-    rage(target)
     # 2 + 7 = 9 misses; Graze's 3 takes the weapon's Slashing: resisted to 1.
     struck = strike(attacker, target, [2])
     assert struck.damage_dealt == 1

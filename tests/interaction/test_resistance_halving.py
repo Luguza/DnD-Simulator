@@ -21,6 +21,8 @@ from dndsim.engine.saves import save_for_half, saving_throw
 from dndsim.rules.enums import Ability, ActionCost, DamageType, SaveOutcome
 from golden_harness import Strike
 from interaction_fixtures import (
+    HIT,
+    STR_CON,
     Flaming,
     Halves,
     Immune,
@@ -33,20 +35,11 @@ from interaction_fixtures import (
     dodge,
     dummy,
     fighter,
-    rage,
+    rager,
 )
 
-HIT: Final = [10, 3, 4]
 SLASHING: Final = DamageType.SLASHING
 FIRE: Final = DamageType.FIRE
-_STR_CON: Final = frozenset({Ability.STRENGTH, Ability.CONSTITUTION})
-
-
-def rager(*, temp_hp: int = 0) -> Creature:
-    target = creature("Rager", cell=1, strength=16, ac=None, saves=_STR_CON)
-    rage(target)
-    target.temp_hp = temp_hp
-    return target
 
 
 def dodger(target: Creature | None = None) -> Creature:
@@ -186,7 +179,7 @@ def test_rages_strength_save_advantage_feeds_save_for_half(
     target = (
         rager()
         if raging
-        else creature("Barbarian", cell=1, strength=16, ac=None, saves=_STR_CON)
+        else creature("Barbarian", cell=1, strength=16, ac=None, saves=STR_CON)
     )
     # Strength save +3 +3 = +6 against DC 15. Raging: Advantage, max(4, 9) + 6 =
     # 15 succeeds, 13 Slashing halved 6, resisted 3. Not raging: 4 + 6 = 10

@@ -29,12 +29,15 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost, DamageType
-from weapon_fixtures import GREATSWORD
+from weapon_fixtures import GREATSWORD, RAPIER
 
 WEAPON: Final = "engine.attack"
 RAGING: Final = Raging.ID
 SNEAK: Final = SneakAttack.ID
 DODGE: Final = UncannyDodge.ID
+HIT: Final = (10, 3, 4)
+"""The Fighter's faces for 17 to hit and 3 + 4 + 4 = 11 Slashing."""
+STR_CON: Final = frozenset({Ability.STRENGTH, Ability.CONSTITUTION})
 
 TABLES: Final[Tables] = MappingProxyType(
     {
@@ -61,14 +64,12 @@ TABLES: Final[Tables] = MappingProxyType(
 
 
 class Policy:
-    """Answers every gate the same way, and counts what it was asked."""
+    """Answers every gate the same way."""
 
     def __init__(self, *, allows: bool = True) -> None:
         self.answer = allows
-        self.asked = 0
 
     def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
-        self.asked += 1
         return self.answer
 
 
@@ -290,3 +291,22 @@ def rage(owner: Creature) -> Rage:
 def raging(owner: Creature) -> bool:
     """Whether `owner` is in a Rage."""
     return any(isinstance(effect, Raging) for effect in owner.effects)
+
+
+def rogue(*, advantage: bool = True) -> Creature:
+    """Dexterity 16 (+3), proficiency +3: a rapier at +6 for 1d8 + 3 Piercing,
+    Sneak Attack 3d6, and Advantage unless told otherwise."""
+    attacker = creature("Rogue", dexterity=16, weapon=RAPIER)
+    sneak(attacker)
+    if advantage:
+        attacker.attach(Unseen(attacker))
+    return attacker
+
+
+def rager(*, temp_hp: int = 0) -> Creature:
+    """Strength 16, proficient in Strength and Constitution saves, unarmoured,
+    60 hit points, in a Rage, one cell east of the attacker."""
+    target = creature("Rager", cell=1, strength=16, ac=None, saves=STR_CON)
+    rage(target)
+    target.temp_hp = temp_hp
+    return target

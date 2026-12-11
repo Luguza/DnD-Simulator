@@ -10,8 +10,6 @@ greatsword at +7 for 2d6 + 4 Slashing; on `HIT` (10, then 3 and 4) it hits AC
 15 or less for 11. Targets have 60 hit points unless they say otherwise.
 """
 
-from typing import Final
-
 import pytest
 
 from dndsim.conditions.poisoned import Poisoned
@@ -24,38 +22,22 @@ from dndsim.engine.damage import resolve_damage
 from dndsim.rules.enums import ActionCost, DamageType, Outcome
 from golden_harness import Strike
 from interaction_fixtures import (
+    HIT,
     RAGING,
     SNEAK,
     WEAPON,
     Graze,
     Policy,
-    Unseen,
     creature,
     dodge,
     dummy,
     fighter,
     rage,
+    rager,
     raging,
-    sneak,
+    rogue,
 )
-from weapon_fixtures import DAGGER, GREATSWORD, RAPIER
-
-HIT: Final = [10, 3, 4]
-
-
-def rogue(*, advantage: bool = True) -> Creature:
-    attacker = creature("Rogue", dexterity=16, weapon=RAPIER)
-    sneak(attacker)
-    if advantage:
-        attacker.attach(Unseen(attacker))
-    return attacker
-
-
-def rager(*, temp_hp: int = 0) -> Creature:
-    target = creature("Rager", cell=1, strength=16, ac=None)
-    rage(target)
-    target.temp_hp = temp_hp
-    return target
+from weapon_fixtures import DAGGER, GREATSWORD
 
 
 def test_a_miss_leaves_sneak_attack_for_the_next_hit(strike: Strike) -> None:
