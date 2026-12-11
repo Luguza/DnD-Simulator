@@ -8,7 +8,7 @@ skills and ability names — and an unknown one fails with suggestions
 
 import difflib
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -16,7 +16,7 @@ import yaml
 from pydantic import ValidationError
 
 from dndsim.actions.opportunity_attack import OpportunityAttacks
-from dndsim.apl.apl import BEST_SCORED, Apl, Entry
+from dndsim.apl.apl import BEST_SCORED, Apl, Entry, unprovided
 from dndsim.apl.expr import AplLoadError, Compiled, compile_condition
 from dndsim.apl.schema import NamespaceSchema
 from dndsim.builds.schema import BuildSpec, PartySpec
@@ -25,12 +25,14 @@ from dndsim.content.classes import SKILLS, CharacterClass, classes
 from dndsim.content.feats import Feat, feats
 from dndsim.content.loader import Dataset
 from dndsim.content.species import Species, species
+from dndsim.content.tables import class_tables
 from dndsim.content.weapons import ammunition, armour, weapons
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import Rng
 from dndsim.creatures.character import BuildError, Character, CharacterBuilder
 from dndsim.creatures.stats import Armour, Weapon
 from dndsim.engine.world import World
+from dndsim.features.base import Feature, Tables, import_features
 from dndsim.rules.enums import Ability, Size
 
 __all__ = [
@@ -62,6 +64,9 @@ class Catalogue:
     weapons: Mapping[str, Weapon]
     armour: Mapping[str, Armour]
     ammunition: frozenset[str] = frozenset()
+    tables: Tables = field(default_factory=dict)
+    """Each class's and subclass's table, which a feature reads its scaling
+    numbers from."""
     version: str | None = None
     """The content version: the upstream commit SHA the tables were imported
     at, `None` for tables not imported from a dataset."""
@@ -77,29 +82,43 @@ class Catalogue:
             weapons=weapons(data),
             armour=armour(data),
             ammunition=ammunition(data),
+            tables=dict(class_tables(data)),
             version=data.version,
         )
 
 
 @dataclass(frozen=True, slots=True)
 class Build:
-    """A loaded build: its spec, its compiled policy, and the builder its
-    characters come from."""
+    """A loaded build: its spec, its compiled policy, the builder its
+    characters come from, and the features each is given."""
 
     spec: BuildSpec
     apl: Apl
     _builder: CharacterBuilder
+    features: tuple[type[Feature], ...] = ()
+    tables: Tables = field(default_factory=dict)
+
+    @property
+    def provides(self) -> frozenset[str]:
+        """The APL action ids this build's features give it."""
+        return frozenset().union(*(feature.provides() for feature in self.features))
 
     def character(self, position: Cell) -> Character:
-        """A fresh character of this build at `position`."""
-        return self._builder.build(position)
+        """A fresh character of this build at `position`, its features
+        attached in the order the build names them."""
+        character = self._builder.build(position)
+        for feature in self.features:
+            character.attach(feature(character, tables=self.tables))
+        return character
 
     def with_apl(self, apl: Apl) -> "Build":
         """This build with `apl` in place of its own. Raises `AplLoadError`
-        for an entry attacking with a weapon the build neither holds nor
-        carries."""
+        for an entry whose action no Command and none of this build's
+        features provides, or attacking with a weapon the build neither
+        holds nor carries."""
+        _check_actions(self.spec.name, apl, self.provides)
         _check_weapons(self.spec.name, apl, self.character(Cell(0, 0)))
-        return Build(self.spec, apl, self._builder)
+        return Build(self.spec, apl, self._builder, self.features, self.tables)
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,15 +211,57 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         else _lookup(catalogue.armour, kit.armour, "armour"),
         shield=kit.shield,
     )
-    # Built once here so that a choice its level owes fails at load.
-    character = builder.build(Cell(0, 0))
+    features = _features(spec)
+    provided = frozenset().union(*(feature.provides() for feature in features))
     apl = (
         DEFAULT_APL
         if spec.apl is None
-        else Apl(Entry.from_mapping(row) for row in spec.apl)
+        else Apl((Entry.from_mapping(row) for row in spec.apl), actions=provided)
     )
-    _check_weapons(spec.name, apl, character)
-    return Build(spec, apl, builder)
+    build = Build(spec, apl, builder, features, catalogue.tables)
+    # Built once here so that a choice its level owes, or a table a feature
+    # reads, fails at load.
+    _check_weapons(spec.name, apl, build.character(Cell(0, 0)))
+    return build
+
+
+def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
+    """The feature classes `spec` names, each checked against the class and
+    subclass it is written for."""
+    registry = import_features()
+    found: list[type[Feature]] = []
+    for name in spec.features:
+        feature: type[Feature] = _lookup(registry, name, "feature")
+        if feature in found:
+            raise BuildError(f"{spec.name} names the feature {name!r} twice")
+        if feature.CLASS not in (None, spec.class_) or feature.SUBCLASS not in (
+            None,
+            spec.subclass,
+        ):
+            raise BuildError(
+                f"{name!r} is a {_written(feature.SUBCLASS, feature.CLASS)} "
+                f"feature, and {spec.name} is a "
+                f"{_written(spec.subclass, spec.class_)}"
+            )
+        if spec.level < feature.LEVEL:
+            raise BuildError(
+                f"{name!r} is had from level {feature.LEVEL}, and {spec.name} "
+                f"is level {spec.level}"
+            )
+        found.append(feature)
+    return tuple(found)
+
+
+def _written(*names: str | None) -> str:
+    return " ".join(name for name in names if name)
+
+
+def _check_actions(name: str, apl: Apl, provided: frozenset[str]) -> None:
+    for action in sorted(unprovided(apl, provided)):
+        raise AplLoadError(
+            f"an APL entry takes {action!r}, which neither a Command nor any "
+            f"feature of {name} provides; its features provide {sorted(provided)}"
+        )
 
 
 def _check_weapons(name: str, apl: Apl, character: Character) -> None:
@@ -243,7 +304,11 @@ def arm_character(character: Character, apl: Apl, world: World, *, rng: Rng) -> 
     character.dispatcher.bind(gate=bound)
     character.attach(
         OpportunityAttacks(
-            character, world=world, rng=rng, trigger=bound.namespace.trigger
+            character,
+            world=world,
+            rng=rng,
+            trigger=bound.namespace.trigger,
+            policy=bound,
         )
     )
     return bound

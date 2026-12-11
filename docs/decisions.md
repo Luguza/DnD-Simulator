@@ -34,13 +34,15 @@ re-litigated by the next agent through the area.
   installed metadata, so the version lives in `pyproject.toml` only.
 - `tests/` mirrors `DESIGN.md` § Module layout: `contract/ golden/ interaction/
   statistical/ bench/`, pytest rooted at `tests`.
-- `.github/workflows/ci.yml` runs the same five checks as the pre-commit hook
-  (`uv lock --check`, ruff check, ruff format, mypy, pytest) through
-  `uv run --frozen`, each guarded by `if: ${{ !cancelled() }}` so one push
+- `.github/workflows/ci.yml` runs the pre-commit hook's `uv lock --check`,
+  ruff check, ruff format and mypy, and pytest, which the hook does not run,
+  through `uv run --frozen`, each guarded by `if: ${{ !cancelled() }}` so one push
   reports every failure rather than the first. Later gates — the feature linter
-  (`w3b`), stale generated docs (`w3c`), the benchmark regression gate (`w3i`)
-  and the frozen-registry diff (`w3f`, after the paper pass has added what it
-  proves missing) — join this workflow as their tasks land.
+  (`w3b`), the benchmark regression gate (`w3i`) and the frozen-registry diff
+  (`w3f`, after the paper pass has added what it proves missing) — join this
+  workflow as their tasks land. Stale generated docs (`w3c`) did not: that
+  gate is a contract test the pytest step already runs, beside a `gen-docs`
+  pre-commit hook that CI has no step for (§ w3c).
 - Ruff excludes `*.md` and `.claude/skills`, so `ruff format` never rewrites
   `DESIGN.md`'s code samples or vendored skills; the hook only sees `.py`/`.pyi`,
   so this keeps hook and CI in agreement.
@@ -7412,8 +7414,8 @@ number to ask about, not by this gate.
 - **#76** gets the row it asked for: **`w3m`**, options under one gate id,
   before M2, because an APL key added after the W4 grind is a migration
   across every build file. 👥: `apl/` and `actions/opportunity_attack.py`.
-- **#77** is drafted for the owner as a pull request into `main`, opened
-  after this milestone merges, since the dataset test it runs is not on
+- **#77** is drafted for the owner as a pull request into `main`, PR #99,
+  opened after this milestone merged, since the dataset test it runs is not on
   `main` until then. Drafting it found that nothing pins the content version:
   `content fetch` with no SHA takes upstream HEAD, and the dataset test's
   exact counts pass against `59e39df`, upstream HEAD at this review, only
@@ -7504,3 +7506,639 @@ correction, § w2k, § The `w2g` spec correction, § w2g, § w2g2, § The `w2h`
 spec correction, § w2h; `ROADMAP.md` § The W0 debt register #53, #54, #56,
 #58, #64, #67, #75–#77, #79, #81, #84–#86, W3; DESIGN.md § Performance;
 `docs/questions.md` #27, #39, #40; PRs #85–#95, #97.
+
+## w3n — the runner's levers
+
+Debt #85 (the runner at about a fifth of the spike's rate, unmeasured) and #86
+(two second copies `w2j2` left). Every lever keeps every fight: the per-seed
+`SimResult` JSON of 300 seeds × 12 scenarios — the fighter, the rogue and the
+two together, each against the default dummy, two hostile dummies that close
+in, a dummy that kites at 30 feet, and a static one that attacks three times a
+round — is byte-identical to the milestone branch at `8318c0e`.
+
+### The levers
+
+- **`offers()` asks the actor once.** `actions/base.py`'s `legal()` filters a
+  list of one actor's Commands as `is_legal()` would, asking the actor's half
+  (dead, down, Incapacitated) once and each cost's affordability once, and
+  `_permits()` per Command. A Command that overrides `is_legal()` — `Move` and
+  `StandUp`, which are legal while Incapacitated — is asked its own. It is the
+  move `unarmed_options()` already made (§ w2j), and the same trap: a copy of
+  `is_legal()`'s first half, held equal by `test_legal_is_exactly_is_legal`
+  over seven actor states.
+- **A dummy's policy is compiled once per scenario.** `sim/scenario.py`'s
+  `load()` puts `dummy_apl()` of each dummy's spec beside the overrides, so
+  `fight()` binds a compiled list rather than compiling one per encounter
+  (8,008 `compile()` calls for 2,000 encounters before). Binding already
+  shares the compiled clauses (§ w2e), as a build's list always has.
+
+`unarmed_options()` was already asking its own half once, so the row's
+`actions/unarmed.py` needed nothing; what is left in it is `ShovePush`'s
+square, which is the option's own question.
+
+### What it bought
+
+`api.run_sim()` of `builds/fighter_gwm_l5.yaml` against the default dummy,
+2,000 seeds, one process, after a warm-up, the two trees alternating which runs
+first, eight pairs on one container:
+
+| Pair | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| base (enc/s) | 397 | 396 | 374 | 382 | 390 | 388 | 401 | 384 |
+| `w3n` (enc/s) | 409 | 455 | 400 | 427 | 431 | 406 | 435 | 465 |
+| ratio | 1.030 | 1.149 | 1.070 | 1.118 | 1.105 | 1.046 | 1.085 | 1.211 |
+
+Median **1.10**. The witness: a profiled run of 1,000 seeds makes 11,848,724
+Python calls at `8318c0e` and 10,980,401 here (−7.3%). `dndsim bench` on the
+same container then read the runner at **~3.7k attack resolutions and ~430
+encounters a second** beside a spike of ~17.5k — still about a fifth. The
+fifth is not one lever: `offers()` builds and asks about a dozen Commands
+before every choice, the policy aims each entry, and `take_turn()` announces
+both boundaries, each a small share of a flat profile. Taking more would mean
+offering less or caching legality across a Command, and either changes what
+the policy is offered, which this row was told not to do.
+
+### `bench`
+
+`run_bench()` takes an optional build and measures `run_sim()` of it against
+the default dummy on seeds `seed` to `seed + encounters − 1`, the spike's
+encounter and repeat counts, median of the repeats; the rate counts the
+party's resolved attacks (`SeedResult.attacks_per_round`). The CLI measures
+`builds/fighter_gwm_l5.yaml` unless given `--build`, `--no-runner` skips it,
+and the exit code is still the spike's budget alone: whether the runner gets a
+floor is the owner's (`docs/questions.md` #41).
+
+### #86
+
+- `walk_provoking()` lost `step_ft`. Every step it charges is `costs[i]`, or
+  `CELL_SIZE_FT` when `costs` is `None`; the three tests that walked
+  ten-foot steps pass `costs` instead.
+- `core/geometry.py`'s clearance is public as `clearance(size, …)`, a wrapper
+  over the private width-taking `_clearance()` that `route()` and
+  `routes_within()` still call, so their hot path pays no second size lookup.
+  `_Terrain.stands()` asks `clearance()` with `crowded` as both the walker's
+  and the tow's obstacles, built on first use: the spike's provoking
+  configuration builds a `_Terrain` for every walk and never asks it, and an
+  eager build added 3,300 calls to 200 of its encounters.
+
+The spike, paired as above on `--no-provoking` (it does not reach `offers()`
+or `_Terrain`; only `walk_provoking()`'s constant): ratios 0.954, 0.933,
+1.007, 1.005, 0.919, 1.015, median **0.98**; provoking: 1.074, 1.005, 1.077,
+1.029, 1.113, 0.855, median **1.05**. Both inside the ±6% the tree spreads
+against itself (§ The M1 / W2 milestone review). The spike's call counts
+under cProfile moved by up to ±0.1% when only `walk_provoking()`'s default
+changed, which cannot change a call, so on this diff they are not a witness;
+the per-function diff is, and it shows only the lazy `stands()` above.
+
+Sources: § The M1 / W2 milestone review, § w2j, § w2j2, § w2e; `ROADMAP.md`
+§ The W0 debt register #85, #86; `docs/questions.md` #41.
+
+## The `w3m` spec correction — the reaction asks the policy, and a shove ends the walk
+
+The row named `apl/apl.py`, `apl/schema.py`, `actions/opportunity_attack.py`
+and `engine/triggers.py` "if the offer carries the option". Reading the
+done-when against the code found two gaps and one file it does not need.
+
+- **The reaction cannot reach the policy.** The dispatcher asks the gate a
+  yes or a no (`hooks/dispatch.py`'s `Gate`), so `allows()` cannot say which
+  option, and which option is first in the list depends on which are legal now
+  — a Grapple with no hand free falls through to the next entry — which only
+  the handler knows. The handler builds each legal option as its own Command
+  and asks the bound `Apl` for the first entry that takes one: that is also
+  the row's `w8` seam, each option its own offer. `OpportunityAttacks` is
+  constructed in `builds/loader.py`'s `arm_character()` and `apl/dummy.py`'s
+  `arm_dummy()`, which already hold the bound policy and must hand it over;
+  carrying it on the offer instead would edit `hooks/contexts.py`, whose
+  changes are batched into `w3f` (CLAUDE.md, The registry is frozen). Without a policy — the spike's enemies — the
+  reaction is the Damage option, as today.
+- **A push or a Prone mid-walk was never possible.** `walk_provoking()` plans
+  the route and each step's cost before the first offer (§ w2j2), and stops
+  only for a mover dropped or at Speed 0 (§ w2c2) or one that has let go of a
+  creature it drags (§ w2j2); a push or a Prone is added as a fourth. A Grapple reaches Speed 0
+  and stops it already; a Shove that pushes would have the walk carry on from
+  a square the mover no longer stands on, and one that knocks it Prone would
+  charge the rest at a walking creature's cost. The walk ends where the mover
+  stands after either, and the mover's policy plans the rest of its movement
+  afresh, which prices the crawl through `Walk`'s own costs. Asked only when an
+  offer is made, so a move nobody reacts to pays nothing, and no damage-only
+  reaction can meet it, which keeps every per-seed result as it was.
+- **`apl/schema.py` is not needed.** An option is a name, written as
+  `with: option: grapple`, validated at load like `with: weapon:` (§ w2k), not
+  a namespace path a clause reads.
+
+Sources: `ROADMAP.md` `w3m`, § The W0 debt register #76; § w2c2, § w2j,
+§ w2j2, § w2k, § The M1 / W2 milestone review; XPHB "Opportunity Attacks",
+"Unarmed Strike".
+
+## w3m — options under one gate id
+
+Debt #76 retires. An opportunity attack is any of four options, written as
+`with: option:` on an `opportunity_attack` entry, as § The `w3m` spec
+correction ruled. The row is the contract; this is why the code is shaped as
+it is.
+
+### An option is a name, and the bare entry is the Damage option
+
+`damage`, `grapple`, `shove_prone` and `shove_push` are the closed
+vocabulary, `OPPORTUNITY_OPTIONS`, read off the four Commands' `OPTION` so
+the list and the classes cannot drift. An entry that names none is `damage`,
+which is what every file in `builds/` and every dummy already writes, so the
+per-seed results are unchanged; `with: option: damage` says the same thing
+out loud. The option is validated at load like `with: weapon:` (§ w2k): only
+`opportunity_attack` takes one, and an unknown one is refused with the
+closest name.
+
+### The gate is asked once, then the option
+
+`allows()` is unchanged: every option's entry answers under the one gate id,
+so it is true when any of them passes. The handler then builds each option
+the policy names as its own Command, keeps the legal ones, and asks
+`Apl.option()` for the first entry, in list order, whose option is legal and
+whose `if:` passes, over the roots `allows()` has just bound. Legality goes
+first because a Grapple needs a free hand and a push a clear square: an entry
+whose option is not legal falls through to the next, as `choose()` falls
+through on a turn. The policy reaches the handler through the `Options`
+protocol, since `actions/` cannot import `apl/`.
+
+A policy that names only the Damage option, every build and dummy here, takes
+the old path: one `OpportunityAttack`, no second evaluation, `named()` read
+once when the rule is attached.
+
+### The options are Commands that cost the Reaction
+
+`OpportunityGrapple`, `OpportunityShoveDown` and `OpportunityShovePush`
+subclass `w2j`'s Commands with the `opportunity_attack` id, `COST` the
+Reaction, the enemy-side check `OpportunityAttack` makes, and a `resolve()`
+that does not spend, for the dispatcher that spends on `APPLIED`. Subclassing
+keeps the save, the DC, the hand count and the push square in one place
+(§ w2j), and gives `best_scored` one offer per option, the row's W8 seam.
+
+### The walk
+
+`MovementWatch.leaving()` reports whether an offer moved the mover or gave it
+an effect that `CRAWLS`, and `walk_provoking()` stops there, as the spec
+correction ruled; the D&D side of it is `docs/questions.md` #42. The two
+questions are asked only around an offer. `_crawls()` is a plain loop rather
+than `any()` over a generator: the generator's calls were half of the
+provoking configuration's added work.
+
+### The price
+
+Witness, the fixed 200-encounter profiled run at seed 0, milestone branch →
+this task: **1,841,381 → 1,840,581** calls on `--no-provoking` and
+**3,195,357 → 3,204,168** (+0.28%) on provoking, 6,000 resolutions and the
+same next draw in every arm — the same fights. The provoking increase is the
+two crawl checks per offer; the spike's enemies are armed without a policy, so
+their handler is unchanged. Paired rates, base → task, three pairs each: default 10,918 → 10,878,
+11,088 → 10,481, 10,445 → 10,603 (median ratio 0.996); `--no-provoking`
+19,304 → 20,876, 19,712 → 20,888, 18,629 → 22,348 (median 1.08, on a
+configuration whose calls did not change — the container's noise, which is
+why the witness carries the claim).
+
+Sources: § The `w3m` spec correction, § w2c2, § w2e, § w2j, § w2k;
+`ROADMAP.md` `w3m`, § The W0 debt register #76; XPHB "Opportunity Attacks",
+"Unarmed Strike", "Grappling"; `docs/questions.md` #42.
+
+## w3a — the golden harness and the content pin
+
+Debt #84 retires. The row is the contract; this is why the harness is shaped
+as it is.
+
+### The unit of work is fixed by the script, not by a sample
+
+`w0i`'s counts held on the seed they were written on and not on 3 in 60
+(§ w0i). A golden cannot have that failure if nothing it runs draws a die
+the test did not write down, and if every die the test wrote down is drawn.
+So `scripted_rng` hands out `ScriptedRng`s only, and fails the test at
+teardown if any of them has a face left over; `ScriptedRng` already raises on
+the face after the last. Between the two, a golden whose script and engine
+disagree about how much work there is fails loudly in either direction,
+whatever the dice. `test_no_golden_draws_seeded_dice` keeps `MersenneRng` out
+of `tests/golden/`. `strike` resolves exactly one attack, the unit a feature
+golden is about (DESIGN.md § Failing loudly — layered); an encounter-level golden such as
+M1's takes `scripted_rng` alone.
+
+### `parts_by_source` without touching the engine
+
+`AttackResult` is a two-field `NamedTuple` on the hot path, and nothing in
+the engine totals damage per source after `roll_damage()` has summed it per
+type. Per-part provenance already exists — each `DamagePart` carries the
+source its frame stamped (§ w0f) — so the harness needs only what each part
+rolled. `resolve_attack()` takes its contexts from a caller (`contexts=`),
+and the harness passes `FreshContexts` whose `bag()` returns a `DamageBag`
+whose dice add what they roll to their source's tally. The crit doubling,
+the roll order and the dice/flat split are therefore the engine's own,
+unmodified; the harness only listens. Flat is added per part afterwards,
+because every part in a bag is rolled: a hit rolls its bag whole, a miss
+only when it holds a part (§ w1f). The tallying `Dice` compares equal to a
+plain `Dice` of the same pool, so a feature reading its part's dice sees
+nothing different. The figure is the damage rolled, before any defence,
+which is the number a rules text states; `damage_dealt` is the defender's
+side.
+
+The engine's own weapon part is stamped `engine.attack`, so a golden names
+it by that string.
+
+The types live in `tests/golden_harness.py` rather than in the conftest, so a
+golden can annotate its fixtures under mypy strict; the conftest holds the
+fixtures.
+
+### The pin
+
+`content/fetch.py`'s `PINNED` is the commit a fetch with no SHA takes:
+`59e39df`, the one the dataset test's counts were written against
+(§ The M1 / W2 milestone review), now asserted by that test. The default was
+upstream HEAD by `git ls-remote` (§ w2a), which is removed with
+`upstream_head()`: moving the pin is a reviewed diff of one line and a
+re-run of `pytest -m content`, and the person moving it looks up the new SHA
+by hand. Verified here by fetching at the pin and running `-m content`: 45
+passed. PR #99's workflow step names the SHA itself; once this merges it
+could call the fetch with none, which is the owner's edit to make.
+
+Sources: `ROADMAP.md` `w3a`, § Sequencing principles, § The W0 debt register
+#84; DESIGN.md § Failing loudly — layered; § w0i, § w1f, § w2a, § The M1 / W2 milestone
+review.
+
+## w3c — the generated docs
+
+No debt row is this task's. The row is the contract; this is why the gate and
+the generator are shaped as they are.
+
+### The gate is a contract test, not a CI step
+
+§ w0a said each later gate "joins this workflow"; a new step in
+`.github/workflows/ci.yml` is the owner's to merge (`docs/workflow.md`
+§ Merge authority), and CI already runs `pytest`. So
+`tests/contract/test_gen_docs.py::test_committed_docs_are_not_stale` is the
+gate: a stale copy fails CI on the next push with no workflow edit, and it
+fails locally under `uv run pytest` too. The `gen-docs` pre-commit hook
+regenerates both files whenever any module under `src/dndsim/` is staged —
+not only `hooks/` and `apl/`, because the files also print type names other
+modules own (`TimeKey`, `Outcome`, `Ability`) — so a stale copy is caught
+before the push rather than by it. A run costs about a second.
+
+### What the generator reads, and what it does not
+
+Everything in the two files comes from an object the code already holds: a
+`HookSpec`, a context class's dataclass fields, type hints and docstrings, the
+bag classes those fields name, and the APL's constants. Where the vocabulary
+was private or only in an error message it was made public rather than
+copied: `ENTRY_KEYS` (was `_KEYS`), `COMMANDS` (the classes `COMMAND_IDS` was
+built from, so a row can carry its Command's summary) and `MOVE_FORMS` (the
+four shapes `compile_move()`'s error spelled out, which now reads them). The
+generator writes no prose of its own beyond headings: every sentence is a
+docstring, taken whole — a context's later paragraphs carry author-facing
+rules (the crit dice on `DamageRollContext`, the restored `Reset.OWN_TURN`
+budgets on `TurnContext`), so a first-paragraph summary would drop exactly
+those. A module constant's docstring is read from the source by `ast`, and a
+constant the docs need with none raises, so the generator fails rather than
+leaving a hole. A docstring that reads badly in the generated file is fixed
+in the code.
+
+Members only the engine calls — `Context`'s dispatcher side and a bag's
+`clear()` — are left out; a feature author never calls them. A `|` in a table
+cell is escaped even inside a code span, which GitHub otherwise reads as a
+column break (`Combatant | None`).
+
+Rendering uses `typing.get_type_hints`, so a type's spelling is the running
+Python's; CI and the hook both run the lockfile's interpreter. `w8b2` adds
+`docs/score.md` as a third entry in `DOCS`.
+
+Sources: `ROADMAP.md` `w3c`, `w8b2`; DESIGN.md § Module layout; § w0a, § w0e,
+§ w2e.
+
+## w3d — the reference exemplars
+
+The row is the contract: `features/base.py`, `params.py`, `TEMPLATE.py`, and
+Rage, Sneak Attack and Uncanny Dodge, each with goldens. This is why they are
+shaped as they are.
+
+### `Feature`
+
+`Feature` is a `HookSource` with four declarations on the class and two
+fields on the instance. `SOURCE_REF` is `(citation, quote)` and is refused at
+class creation when it is missing or either half is empty — the earliest place
+the rule (`DESIGN.md` § Failing loudly — layered) can bite, and the same
+moment `HookSource` already refuses a malformed handler. Whether the quote is
+the governing sentence is the reviewer's and `w3k`'s, not a check's.
+`FEATURE_REGISTRY` fills as each subclass is created and refuses a second
+class under an id already taken; it is the set `w3b`'s golden-coverage test
+diffs, so it holds only what has been imported, and importing every feature
+module is that test's job.
+
+`NEEDS_HOOK` and `APPROXIMATED` are tuples of entries, as `conditions/base.py`
+declares them (§ w1h), not the single string DESIGN.md's skill outline
+writes: a feature can lose two clauses for two reasons, and one shape across
+conditions and features is one thing for `w3b` to collect.
+
+The owner is kept a second time as `creature`, typed `Creature`: a handler's
+`self.owner` is the `Combatant` view, which has no resources, effects or
+stat block, and a feature needs all three. `actions/dodge.py`'s `Dodging`
+already does the same.
+
+Scaling numbers come through `table_value()` on the instance, which reads
+`CLASS` (or `SUBCLASS`) at the owner's level from the `Tables` the feature
+was constructed with — `content.tables.table_value()` underneath, so the
+standing rule (`ROADMAP.md` § Standing rules, 3) is the only way the base
+offers. `table_int()` and `table_dice()` narrow the `int | Dice` a column
+holds, so a feature never writes the `isinstance` the standing rules forbid
+it; a column of the wrong kind raises. Tables arrive by constructor because
+`data/` is not in CI: a golden passes a hand-typed table, a simulation the
+imported one, and the feature cannot tell. A number that does not change in
+a fight is read once, at construction, not per hit.
+
+### `Param`
+
+`params.py` is DESIGN.md § Failing loudly's load-time check — "`with:` params
+not matching the feature's declared `params`" — and nothing more: a `Param`
+is a name and what it sets, and `check_with()` raises `AplLoadError` with a
+suggestion, as `apl/` does for an action id. None of the three exemplars
+takes a parameter; Divine Smite's `slot_level` (DESIGN.md § APL) is the first
+that will, and how a gated handler reads the value is left to it rather than
+guessed here.
+
+### The exemplars
+
+- **Rage** is two files, because it is two things: `Rage`, the feature,
+  owns the pool (read off the Rages column, recovering one on a Short Rest
+  and all on a Long Rest, both written out — debt #32) and `EnterRage`, the
+  Bonus Action; `Raging`, an `Effect`, is the state (DESIGN.md § Durations).
+  The Bonus Action that extends a Rage is the same Command: while a Rage is
+  active it refreshes it and spends no use, so one APL id is both the entry
+  and the third way of extending. The other two ways — an attack roll and a
+  forced save — refresh from `on_declare_attack` and `on_forced_save`, which
+  re-resolves "until the end of your next turn" against the clock (§ w1c).
+  Rage damage is `flat`, added at `on_damage_roll`, which a miss never fires
+  (§ w1f); whether a Graze takes it is `docs/questions.md` #44. It ends at
+  `on_condition_gained` when the condition gained leaves the owner
+  Incapacitated — the store holds the condition before it announces it, and
+  only a condition Incapacitates. The separate agent's goldens found that the
+  first cut, which asked on the Rage's next handler instead, left a Rage
+  standing after a Stun that lapsed before then.
+  The 10-minute cap is declared, not enforced: a fight that ran a hundred
+  rounds would be one nothing else in the simulator is built for.
+- **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
+  type, so the crit doubling is the engine's.
+- **Uncanny Dodge** is the gated reaction: `gate=` its own id and
+  `costs=ActionCost.REACTION` on `on_incoming_damage`, so the policy is asked
+  with `trigger.damage_estimate` bound (§ w2e) — the damage known before the
+  choice, `docs/questions.md` #43 — and the reaction is spent only when it
+  halves.
+
+Each declares what it cannot do. The Rage files and the Sneak Attack file
+cite debts filed by this task: **#88**, nothing attaches a feature from a
+build and `offers()` never offers a feature's Command; **#89**, the contexts
+do not carry the attack's ability, its Advantage, or that damage is a hit's;
+**#90**, a handler cannot ask who stands near a creature or on which side.
+
+**#89 is why three handlers remember.** Rage needs the attack's ability at
+the damage roll, Sneak Attack the roll's Advantage at the hit, Uncanny Dodge
+the fact of a hit at the damage. Each reads it from an earlier hook of the
+same attack into its own field. Nothing nests between the two hooks of one
+attack, so the field is the attack's own. Uncanny Dodge's is the one that
+could leak: it is set by any hit, and a refused gate never runs the handler
+that would read it. So a second handler, `order=1` on the same hook and
+ungated, clears it after every damage event that no `EARLY` handler vetoes;
+a veto stops the dispatch before it, leaving the field set — unreachable
+while nothing in the tree vetoes `on_incoming_damage`, and gone with #89. Without that a hit the policy
+declined to dodge would leave the attacker remembered, and a later
+save-for-half from the same attacker could be dodged. `w3f` widening the
+contexts removes all three fields.
+
+**Rage is over sixty lines on disk**, both files, against the standing rules'
+sixty; counted as code — no imports, docstrings, quoted rules text or
+comments — every exemplar file is under it. Most of the
+difference is `SOURCE_REF`: Rage has six clauses, and each is quoted whole so
+that `w3k` can re-derive every handler from the quote. A rule that counted
+the quote would make the longest rules the hardest to cite, which is the
+wrong pressure; so the sixty is read as code lines — written so in `CODING_STANDARDS.md`,
+DESIGN.md § Failing loudly's linter table, and `ROADMAP.md`'s packet,
+standing rules and `w3b` row, which builds the count. `Raging` declares its own `SOURCE_REF`,
+the "While active" text, because it is the class whose handlers that text
+governs; `Rage`'s quotes the entry and the uses.
+
+**No `expectation` and no `Perturbation` profile.** `w3l` produces the
+`expectation` declaration and `w3f` the profile vocabulary (that row's own
+text). Declaring either here would be against a shape that does not exist
+yet.
+
+**The goldens were written by a separate agent**, given the quoted rules
+text and the API, not the implementation's arithmetic (CLAUDE.md § Working
+rules). The table columns they need are hand-typed from the XPHB tables,
+because `data/` is not in CI.
+
+Sources: `ROADMAP.md` `w3d`, `w3b`, `w3f`, `w3l`, § Standing rules, § The W0
+debt register #32, #39, #46, #88, #89, #90; DESIGN.md § Durations, § The
+feature-authoring skill, § Failing loudly — layered; XPHB 51, 128, 129;
+§ w1c, § w1f, § w1h, § w2e.
+
+## The plan review after w3d
+
+Over `w3n`, `w3m`, `w3a`, `w3c` and `w3d` (PRs #102–#107). The five
+questions, then the retro.
+
+### What the plan assumed and what landed
+
+- **No number moved.** `w3n` measured the runner it was written to price:
+  its levers took a median 1.10, and the runner still resolves about a fifth
+  of the spike's rate (§ w3n). CLAUDE.md already said so; it now also names
+  `docs/questions.md` #41, the owner's question of whether the runner gets a
+  floor. `w3m` and `w3d` priced themselves inside the tree's own spread.
+- **Debt #88 had no owner but this gate**, and it blocks two rows. `w3d`
+  built three features nothing can attach from a build, and filed the gap
+  for this review to place. `w3l` measures a feature's DPR "with and without
+  the feature attached", which needs a build that can attach one, and `w3g`'s
+  skill teaches an author how a feature reaches a fight, which today it does
+  not. So the gap is its own row, **`w3o`**, queued first: it depends on
+  nothing W3 has left (`w2e`, `w2f`, `w3d`), and `w3l` and `w3g` now depend
+  on it. Not folded into `w3f`, which is already the widest row in the plan
+  and freezes the registry, while this one touches the build loader and
+  `offers()`, neither of them registry.
+- **`w3f`'s Produces cell omitted the exemplar files** its own text changes:
+  it gives Rage and Uncanny Dodge their profiles, and § w3d says widening the
+  contexts (#89) removes the three fields the exemplars remember. Both edit
+  `features/classes/`, now named in the cell.
+- **DESIGN.md, CLAUDE.md, `CODING_STANDARDS.md` and the task packet wrote
+  `NEEDS_HOOK` as one string**; `w3d` made it a tuple, one entry per clause,
+  matching `conditions/` (§ w1h, § w3d). The code is right and the four
+  texts were not: an author following the packet would have written a string
+  the base class annotates as a tuple. All four now write the tuple.
+- **No seam is uncut.** The `Perturbation` vocabulary is still `w3f`'s and
+  `w3g`'s; `w3o` is what lets `w3l` validate a profile against a running
+  fight rather than a golden.
+
+The open rows the round cap left — #87 and #91 — stay with the M2 / W3
+milestone review, which owns them.
+
+### Retro
+
+- **A quoted clause neither implemented nor declared cost two of PR #107's
+  four rounds**: the 10-minute limit (fixed) and the Heavy armour ending
+  (debt #91). It is a judgement rule — which handler a sentence maps to is
+  not mechanical — so it is a line in `CODING_STANDARDS.md` § Evidence a
+  feature PR must carry, not a check; `w3k`'s reviewer pass is the agent that
+  reads quotes clause by clause.
+- **The `NEEDS_HOOK` shape** above is the retro's too: the steering texts
+  disagreed with the base class, which is a no-op instruction at best.
+- Nothing else. PR #105's docstring round and PR #106's comment rounds were
+  the existing rules applied, and the navigation table already carried every
+  module these tasks added; it gains § w3m on the `apl/` row.
+
+### Follow-up (PR #108)
+
+Two watchdog firings ran this gate at once; #109 merged first, and #108
+carries only what it found that #109 did not.
+
+- **Debt #92**: a gated handler cannot read its entry's `with:` parameters.
+  `w3d` built `Param` and left how a gated handler reads one to the first
+  feature that takes one (§ w3d, `Param`); that feature is in W4, after the
+  freeze, and reaching the value is a `hooks/dispatch.py` question, since
+  `Gate` answers yes or no. `w3m` met the same question for the opportunity
+  attack and asked the policy from the handler (§ w3m). Owned by `w3f`, via
+  `w3e`, whose pass decides which pattern is general.
+- **`w3l`'s Produces cell** named `tests/statistical/` only; its done-when
+  adds the `expectation` declaration to `features/base.py` and to the three
+  exemplars, now named.
+- **The register's tally** had not counted `w3d`'s four rows; it now does,
+  with #92.
+- **`SOURCE_REF`** is written in the case the code declares in DESIGN.md,
+  CLAUDE.md, `CODING_STANDARDS.md` and `ROADMAP.md`.
+- **Retro:** #107 re-read the sixty-line rule in three plan documents inside
+  its own diff, and the reviewer contested it to the cap (#91). `/next-task`
+  step 3 now says a rule the code turns out to need changed is a late spec
+  gap, taken through step 2's spec PR.
+
+## w3o — a build's features reach the fight
+
+Debt #88, placed by the plan review after `w3d`. The row is the contract;
+this is why it is shaped as it is.
+
+**The row's Produces cell omits `features/`, and its done-when needs it.**
+"A build that has Rage enters it through its APL entry" needs a feature to
+say which Commands it offers and which ids it gives an APL (`Feature.COMMANDS`,
+`commands()`, `provides()` in `features/base.py`) and Rage to say it
+(`rage.py`); "refused at load" for a level needs `Feature.LEVEL`. This is an
+architect task over the feature interface, not a content batch, so
+`CODING_STANDARDS.md` § Boundaries' "content never touches the engine" —
+which stops a feature reaching into `engine/` instead of declaring
+`NEEDS_HOOK` — is not what an edit to both here is.
+
+### Named in the file, not derived from the class
+
+A build lists its features by id under `features:`, attached in the order
+written, which is what DESIGN.md § Ordering makes the last tiebreak of
+dispatch. Deriving them from the class and level was rejected: three
+features exist, so a derived list would be a different list on every W4
+merge, and `rogue_l3.yaml` would have gained Sneak Attack and changed every
+number it reports — the row's done-when asks the opposite. `w3l`'s with-and-
+without measurement needs the list to be the build's to change, too: it
+attaches and detaches a feature by writing `features:` (and the APL entry
+that takes it) on the spec it loads, as the paired test does.
+
+An id is checked at load against `FEATURE_REGISTRY` once
+`import_features()` has imported every module under `features/`
+(`TEMPLATE` excepted, as its id is a placeholder): unknown with the closest
+name, named twice, written for another class or subclass, or above the
+build's level. That last needed `LEVEL` on `Feature`; Uncanny Dodge is the
+one exemplar not had at level 1.
+
+**Attaching Rage from a build falsified one of its declarations.** § w3d
+left Heavy armor unasked because a Barbarian has no Heavy armor training;
+a build can give it one (Heavily Armored), so `EnterRage` now refuses to
+enter a Rage in armour of the heavy shape, which natural armour shares — the
+declared loss. Donning it mid-Rage stays debt #91's.
+
+### What a feature provides
+
+`Feature.provides()` is the set of APL ids a feature gives a build: its
+`COMMANDS` and the gate of each handler. The build's union is the `actions`
+its APL is compiled with, so an entry no attached feature provides fails at
+load as an unknown action, with the closest id — the reserved `best_scored`
+is exempt because `Apl` always knows it. An override reaches a build through
+`with_apl()`, whose list was compiled elsewhere against some vocabulary, so
+it is checked again with `unprovided()`.
+
+`COMMANDS` is declared beside `commands()` rather than read off it: the
+vocabulary is needed at load, before there is a creature to construct a
+Command for.
+
+### `offers()`
+
+The Commands of each `Feature` attached to the actor, in attachment order,
+join the candidates after the dummy's `Routine` and are filtered by
+`is_legal()` like the rest. Found through `dispatcher.sources()`, so a
+feature attached any other way is offered the same; a creature with none
+pays one walk over its sources per offer. Priced on the spike and `bench`'s
+runner, alternating with the milestone branch three times each in one
+container: the runner's ratios were 0.99, 1.12 and 1.00, the spike's 0.96,
+1.01 and 1.24 — inside the container's spread. With no `features:`
+nothing else moves: `fighter_gwm_l5.yaml`, `rogue_l3.yaml` and the two
+together gave byte-identical per-seed results to the milestone branch over
+500 seeds each.
+
+### The tables travel with the catalogue
+
+A feature reads its scaling numbers from the tables it is constructed with
+(§ w3d), so `Catalogue` carries `class_tables()` and `Build` hands them on.
+The runner pickles the catalogue to its workers, and a `ClassTable`'s
+columns are a mapping proxy, which does not pickle; `ClassTable.__reduce__`
+sends them as a dict, as `DummySpec` does its saves (§ w2g).
+
+Sources: `ROADMAP.md` `w3o`, `w3l`, § The W0 debt register #88; DESIGN.md
+§ Ordering, § Failing loudly — layered; § w2e, § w2f, § w2g, § w3d.
+
+## w3h — the interaction matrix, v1
+
+The row is the contract; this is why the matrix is shaped as it is.
+
+### What v1 can combine
+
+DESIGN.md § Failing loudly — layered names its combos from features that do
+not exist yet (GWM, Cleave, Vex, Divine Smite) and no weapon mastery is in
+the engine. v1 combines what does: Rage, Sneak Attack and Uncanny Dodge
+(§ w3d), the conditions (§ w1h), the resolution order (§ w1e), save-for-half
+(§ w1g) and dying (§ w1j). The shapes the missing features would take are
+stood in for by test-local sources in `tests/interaction_fixtures.py`, one
+per shape a contribution can have — a dice rider on `on_hit` (`Flaming`), a
+flat rider on `on_damage_roll` (`Searing`), damage on a miss (`Graze`), and
+each defence — so the matrix pins the engine's arithmetic over every shape
+now, and a W4 batch adds its real combos beside them. The Brute reads the
+Barbarian and Rogue columns both at level 5, which no real multiclass does,
+so that Rage Damage and Sneak Attack can meet on one hit; the matrix asserts
+how contributions combine, not what a level grants.
+
+### Who keeps it
+
+DESIGN.md says a human, not batch agents. The human reviews at the end, so the
+loop writes it outside any feature batch and no feature author edits it
+(`docs/questions.md` #45). Each expected number is worked by hand in the
+comment above its assertion, from the rules text the file's docstring cites;
+none was read off the engine. All but one matched on the first run. The
+exception was the author's: 11 damage at 0 hit points on a 10-hit-point
+character kills it outright (XPHB "Damage at 0 Hit Points"), which the engine
+had right, and it is now a case of its own.
+
+### Clauses the engine cannot write are strict xfails
+
+Paralyzed's and Unconscious's automatic Critical Hit and Prone's
+Disadvantage at range are debt #40, and so is any melee hit on a creature at
+0 hit points: the cases that count death-save failures take theirs from
+damage no attack dealt, or from a natural 20, which the rules and the
+approximation agree on. A matrix that asserted today's numbers would pin the
+approximation; one that left them out would let #40's fix land unexamined.
+They are `xfail(strict=True, raises=AssertionError)`: they fail on the
+assertion today, and go red the moment the fix makes them pass, which is when
+they become plain cases. They draw from a bare `ScriptedRng`, not
+`scripted_rng`, because the approximation leaves faces unspent and the
+fixture would turn that into a teardown error instead of the expected
+failure.
+
+### The fixtures moved to `tests/conftest.py`
+
+`scripted_rng` and `strike` (§ w3a) serve both directories. A second
+`conftest.py` under `tests/interaction/` would be a second module named
+`conftest` to `mypy .`, which refuses duplicates, so the one conftest moved up
+a level and `test_no_golden_draws_seeded_dice` now covers both directories.
+
+Sources: `ROADMAP.md` `w3h`, § The W0 debt register #40; DESIGN.md § Failing
+loudly — layered; § w1e, § w1f, § w1g, § w1h, § w1j, § w3a, § w3d.

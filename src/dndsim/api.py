@@ -2,9 +2,11 @@
 benchmark and the content fetch (DESIGN.md § Interfaces: library, CLI, and
 files; `docs/decisions.md` § w2g, § w2h)."""
 
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 from typing import Any, NamedTuple
 
 from dndsim import __version__
@@ -31,6 +33,7 @@ from dndsim.tools.spike import BUDGET_PER_SECOND, measure
 __all__ = [
     "Bench",
     "DummySpec",
+    "RunnerBench",
     "LogLevel",
     "SeedResult",
     "SimConfig",
@@ -146,7 +149,7 @@ def load_catalogue(data: Path = DEFAULT_DATA_DIR) -> Catalogue:
 
 
 def fetch_content(sha: str | None = None, data: Path = DEFAULT_DATA_DIR) -> str:
-    """Fetch the content at commit `sha` (default: upstream HEAD) into `data`
+    """Fetch the content at commit `sha` (default: the pinned one) into `data`
     and return the SHA. Raises `ContentError` for a SHA that is not one."""
     return fetch(data, sha)
 
@@ -216,13 +219,24 @@ def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
     }
 
 
+class RunnerBench(NamedTuple):
+    """The runner's side of a benchmark: the party's attack resolutions a
+    second, the encounters a second, and the resolutions in one repeat."""
+
+    rate: float
+    encounters: float
+    resolutions: int
+
+
 class Bench(NamedTuple):
-    """One benchmark: the measured rate, the resolutions in one repeat, and
-    the budget it is checked against."""
+    """One benchmark: the spike's measured rate, its resolutions in one
+    repeat, the budget it is checked against, and the runner's measurement
+    when one was asked for."""
 
     rate: float
     resolutions: int
     budget: int
+    runner: RunnerBench | None = None
 
     @property
     def passed(self) -> bool:
@@ -230,11 +244,18 @@ class Bench(NamedTuple):
 
 
 def run_bench(
-    catalogue: Catalogue, encounters: int = 1000, repeats: int = 5, seed: int = 0
+    catalogue: Catalogue,
+    encounters: int = 1000,
+    repeats: int = 5,
+    seed: int = 0,
+    build: BuildSpec | None = None,
 ) -> Bench:
     """`measure()` with `provoking=False` and `catalogue`'s Greatsword and
     Maul, checked against `BUDGET_PER_SECOND` (`docs/decisions.md` § w2h).
-    Raises `KeyError` when the catalogue holds neither."""
+    With `build`, also `run_sim()` of `build` against the default dummy on
+    seeds `seed` to `seed + encounters - 1`, one process, median of `repeats`
+    after a warm-up (`docs/decisions.md` § w3n). Raises `KeyError` when the
+    catalogue holds neither weapon, and what `run_sim()` raises."""
     rate, resolutions = measure(
         encounters,
         repeats,
@@ -243,4 +264,36 @@ def run_bench(
         maul=catalogue.weapons["Maul"],
         provoking=False,
     )
-    return Bench(rate, resolutions, BUDGET_PER_SECOND)
+    runner = (
+        None
+        if build is None
+        else _bench_runner(catalogue, build, encounters, repeats, seed)
+    )
+    return Bench(rate, resolutions, BUDGET_PER_SECOND, runner)
+
+
+def _bench_runner(
+    catalogue: Catalogue, build: BuildSpec, encounters: int, repeats: int, seed: int
+) -> RunnerBench:
+    def config(count: int) -> SimConfig:
+        return SimConfig(
+            builds=(build,),
+            catalogue=catalogue,
+            seeds=range(seed, seed + count),
+        )
+
+    run_sim(config(max(encounters // 10, 1)))
+    timed = config(encounters)
+    rates: list[float] = []
+    per_encounter: list[float] = []
+    resolutions = 0
+    for _ in range(repeats):
+        started = time.perf_counter()
+        result = run_sim(timed)
+        elapsed = time.perf_counter() - started
+        resolutions = sum(
+            sum(seed_result.attacks_per_round) for seed_result in result.per_seed
+        )
+        rates.append(resolutions / elapsed)
+        per_encounter.append(encounters / elapsed)
+    return RunnerBench(median(rates), median(per_encounter), resolutions)

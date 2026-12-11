@@ -14,6 +14,7 @@ from dndsim.builds.loader import Catalogue, load_party
 from dndsim.content.backgrounds import Background, backgrounds
 from dndsim.content.classes import CharacterClass, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
+from dndsim.content.fetch import PINNED
 from dndsim.content.loader import Dataset
 from dndsim.content.refs import class_features, subclass_features
 from dndsim.content.species import Species, species
@@ -25,6 +26,8 @@ from dndsim.creatures.stats import Armour, Weapon
 from dndsim.rules.enums import Mastery
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    BARBARIAN,
+    BARBARIAN_TABLE,
     BLESSED_WARRIOR,
     FIGHTER,
     GOLIATH,
@@ -85,9 +88,8 @@ def data() -> Dataset:
     return Dataset()
 
 
-def test_the_dataset_is_pinned_to_a_commit(data: Dataset) -> None:
-    assert len(data.version) == 40
-    int(data.version, 16)
+def test_the_dataset_is_the_pinned_commit(data: Dataset) -> None:
+    assert data.version == PINNED
 
 
 def test_all_38_xphb_weapons_are_imported_or_declared(data: Dataset) -> None:
@@ -158,6 +160,10 @@ def test_heavy_armour_carries_the_printed_strength(data: Dataset) -> None:
 
 def test_the_eight_masteries_match(data: Dataset) -> None:
     assert masteries(data) == frozenset(Mastery)
+
+
+def test_the_barbarian_table_fixture_is_its_imported_table(data: Dataset) -> None:
+    assert class_tables(data)[("Barbarian", None)] == BARBARIAN_TABLE
 
 
 def test_every_class_table_imports_and_its_slots_agree(data: Dataset) -> None:
@@ -239,6 +245,7 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
 @pytest.mark.parametrize(
     "fixture",
     [
+        BARBARIAN,
         FIGHTER,
         ROGUE,
         SOLDIER,

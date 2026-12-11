@@ -29,7 +29,8 @@ W0 spike (§ w0i), then 30k until the human accepted the rate `w2i` re-measured
 (`docs/questions.md` #10; § The W2 mid-wave review). Only ratios travel between
 containers: read § w2i and § w2c2 before pricing anything against it. The
 spike is not the runner: the runner resolves about a fifth of the spike's
-rate, unmeasured until § The M1 / W2 milestone review (debt #85, `w3n`).
+rate, and `dndsim bench` reports it beside the spike's (§ w3n); whether it
+gets a floor of its own is `docs/questions.md` #41.
 
 **`ROADMAP.md` § The W0 debt register** lists every first cut and deferred
 obligation still open, with the task that retires each. Check it for the file
@@ -83,6 +84,7 @@ uv run pytest                        # tests (wall-clock benchmarks deselected)
 uv run pytest -m bench               # the M0 budget, asked deliberately
 uv run pytest tests/path/test_x.py::test_name   # single test
 uv run python -m dndsim.tools.spike --startup   # the spike, with worker cost
+uv run python -m dndsim.tools.gen_docs          # regenerate docs/hooks.md, docs/apl.md
 uv run pre-commit run --all-files    # every hook over the whole repo
 uv run --frozen ruff check --fix     # lint (same invocation the hook uses)
 uv run --frozen ruff format
@@ -111,8 +113,8 @@ all four.
 
 **The registry is frozen and CI-guarded.** Content work must never touch
 `hooks/`, `engine/` or `core/`. A feature that cannot be expressed declares
-`NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED`; a collection test
-lists them, and hook additions are batched into a deliberate core change.
+`NEEDS_HOOK = ("on_X: <description>",)` — a tuple, one entry per clause
+(`docs/decisions.md` § w3d) — and returns `SKIPPED`; a collection test lists them, and hook additions are batched into a deliberate core change.
 Blocked-and-visible beats improvised-and-wrong.
 
 **Correctness is structural, not tested-for.** The data model is shaped so
@@ -267,25 +269,29 @@ there is local to a module.
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
 | `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
-| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k |
+| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |
 | `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |
 | what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
-| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g |
+| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g, § w3n |
 | `actions/move.py`, the walk, the retreat, a `move:` destination, passing creatures, the drag | § w2c2, § w2e, § w2j2 |
-| `apl/`, a clause, the namespace, the policy, the dummy's policy | § w2e, § w2i2 |
+| `apl/`, a clause, the namespace, the policy, the dummy's policy, `with: option:` | § w2e, § w2i2, § w3m |
 | `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
-| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy) |
+| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy), § w3o (a feature's Commands) |
 | `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
+| `tests/golden/`, `tests/golden_harness.py`, the golden harness, `content fetch`'s pin | § w3a |
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
+| `tests/interaction/`, the interaction matrix, `tests/conftest.py` | § w3a, § w3h |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
-| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
+| `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
+| `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
+| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d |
 | the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
-| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2 |
+| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
-| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f |
+| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 
 Add a section there when a task lands, rather than growing this file.
@@ -316,7 +322,7 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 89 tasks across waves W0–W8 with explicit dependency edges;
+`ROADMAP.md` has 90 tasks across waves W0–W8 with explicit dependency edges;
 `tests/contract/test_roadmap.py` checks each names a task and each cross-wave
 edge is drawn in its wave graph.
 Three constraints dominate:
@@ -350,7 +356,7 @@ end of `ROADMAP.md` is what a delegated agent receives.
 - mypy strict across the whole tree.
 - `LATE`/`FINAL` phase handlers require a `# PHASE:` justification comment
   (linter-enforced); `rg "PHASE:"` should stay under ~30 hits.
-- Every feature needs an XPHB `source_ref` carrying the quoted rules sentence,
+- Every feature needs an XPHB `SOURCE_REF` carrying the quoted rules sentence,
   one golden test with exact-integer assertions, and a declared analytic
   `expectation` that never imports `dndsim`. The citation rule in § Working
   rules governs what may be written around that sentence.
@@ -364,7 +370,7 @@ end of `ROADMAP.md` is what a delegated agent receives.
   specifically apply.
 - The agent that writes a feature writes its golden, but is never the only party
   that has computed the number: a separate read-only agent re-derives it from
-  the quoted `source_ref` alone before the batch is accepted (`w3k`).
+  the quoted `SOURCE_REF` alone before the batch is accepted (`w3k`).
 - Never let the agent that writes the feature write the tests.
 - Critically review every task specification before implementing it — the task
   packets in `ROADMAP.md`, the contracts in `DESIGN.md`, and any task given in

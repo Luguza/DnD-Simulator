@@ -43,6 +43,11 @@ class ClassTable:
     columns: Mapping[str, tuple[TableValue, ...]]
     progression: CasterProgression | None
 
+    def __reduce__(self) -> tuple[Any, tuple[object, ...]]:
+        """Pickled with its columns as a plain dict, which a mapping proxy
+        cannot be."""
+        return _unpickle, (self.name, dict(self.columns), self.progression)
+
     def value(self, column: str, level: int) -> TableValue:
         """The value in `column` at class level `level`.
 
@@ -57,6 +62,14 @@ class ClassTable:
             raise KeyError(
                 f"{self.name} has no column {column!r}; it has {list(self.columns)}"
             ) from None
+
+
+def _unpickle(
+    name: str,
+    columns: dict[str, tuple[TableValue, ...]],
+    progression: CasterProgression | None,
+) -> ClassTable:
+    return ClassTable(name, MappingProxyType(columns), progression)
 
 
 def _cell(cell: Any, where: str) -> TableValue:

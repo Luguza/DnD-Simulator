@@ -9,7 +9,6 @@ from a moving branch, and `VERSION` is written only once all of them are.
 import json
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -20,10 +19,12 @@ from typing import Final
 from dndsim.content.loader import DEFAULT_DATA_DIR, VERSION_FILE, ContentError
 from dndsim.content.refs import CLASS_INDEX, OPTIONAL
 
-__all__ = ["FILES", "fetch", "main", "upstream_head"]
+__all__ = ["FILES", "PINNED", "fetch", "main"]
 
-REPOSITORY: Final = "https://github.com/5etools-mirror-3/5etools-src.git"
 RAW: Final = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src"
+
+PINNED: Final = "59e39dfbedd660ddaa044eed05972fe52c1b1f0c"
+"""The commit a fetch with no SHA takes (`docs/decisions.md` § w3a)."""
 
 FILES: Final = (
     "items-base.json",
@@ -40,20 +41,6 @@ Download = Callable[[str], bytes]
 _COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 
 
-def upstream_head() -> str:
-    """The commit SHA the upstream default branch points at now."""
-    out = subprocess.run(
-        ["git", "ls-remote", REPOSITORY, "HEAD"],
-        capture_output=True,
-        check=True,
-        text=True,
-        timeout=60,
-    ).stdout.split()
-    if not out:
-        raise ContentError(f"`git ls-remote {REPOSITORY} HEAD` named no commit")
-    return out[0]
-
-
 def _download(url: str) -> bytes:
     with urllib.request.urlopen(url, timeout=60) as response:
         body: bytes = response.read()
@@ -65,13 +52,13 @@ def fetch(
     sha: str | None = None,
     download: Download = _download,
 ) -> str:
-    """Replace `dest` with the data at commit `sha` (default: upstream HEAD).
+    """Replace `dest` with the data at commit `sha` (default: `PINNED`).
 
     Returns the SHA. Nothing at `dest` changes unless every file arrived.
     Raises `ContentError` for anything but a full 40-hex commit SHA: a branch
     or tag name moves, and could not reproduce a run that cites it.
     """
-    sha = sha or upstream_head()
+    sha = sha or PINNED
     if not _COMMIT.fullmatch(sha):
         raise ContentError(f"{sha!r} is not a 40-hex commit SHA")
     base = f"{RAW}/{sha}/data"

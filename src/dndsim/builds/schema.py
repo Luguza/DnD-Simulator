@@ -44,8 +44,9 @@ class BuildSpec(_Spec):
 
     `abilities` are the scores before the background's increases, by
     ability name. `skills` are the class's choices; the background's are its
-    own. `apl` is the action priority list's rows, `None` for the default
-    policy.
+    own. `features` are the ids of the features the character has, attached
+    in the order written. `apl` is the action priority list's rows, `None`
+    for the default policy.
     """
 
     name: str
@@ -62,6 +63,7 @@ class BuildSpec(_Spec):
     weapon_mastery: list[str] = []
     feats: list[FeatChoice] = []
     equipment: Equipment = Equipment()
+    features: list[str] = []
     apl: list[dict[str, Any]] | None = None
 
 

@@ -62,6 +62,9 @@ DummyOpt = Annotated[
     list[str] | None,
     typer.Option(help="Dummy knobs as key=value, e.g. ac=16,hp=60."),
 ]
+_BENCH_BUILD: Final = Path("builds/fighter_gwm_l5.yaml")
+"""The build `bench` measures the runner on unless told another."""
+
 SeedOpt = Annotated[
     int | None, typer.Option("--seed", help="Overrides the global --seed.")
 ]
@@ -209,16 +212,35 @@ def bench(
     encounters: Annotated[int, typer.Option(help="Encounters per repeat.")] = 1000,
     repeats: Annotated[int, typer.Option(help="Repeats; the median is kept.")] = 5,
     seed: SeedOpt = None,
+    build: Annotated[
+        Path | None,
+        typer.Option(
+            help="The build the runner is measured on, against the default "
+            "dummy; default builds/fighter_gwm_l5.yaml."
+        ),
+    ] = None,
+    runner: Annotated[
+        bool, typer.Option(help="Also measure the runner beside the spike.")
+    ] = True,
 ) -> None:
-    """Measure attack resolutions per second per core against the budget.
-    Exits non-zero when the budget is missed."""
+    """Measure attack resolutions per second per core against the budget, and
+    the runner's beside it. Exits non-zero when the budget is missed."""
     settings = _globals(ctx)
     with _refusals():
+        spec = (
+            api.read_build(_BENCH_BUILD if build is None else build) if runner else None
+        )
         result = api.run_bench(
             api.load_catalogue(),
             encounters,
             repeats,
             settings.seed if seed is None else seed,
+            spec,
+        )
+    if result.runner is not None:
+        typer.echo(
+            f"runner: {result.runner.rate:,.0f} attack resolutions/sec/core, "
+            f"{result.runner.encounters:,.0f} encounters/sec/core"
         )
     verdict = "PASS" if result.passed else "MISS"
     typer.echo(
@@ -233,7 +255,7 @@ def bench(
 def fetch(
     sha: Annotated[
         str | None,
-        typer.Argument(help="The upstream commit; default its HEAD."),
+        typer.Argument(help="The upstream commit; default the pinned one."),
     ] = None,
 ) -> None:
     """Download the 5etools data at one pinned commit into data/."""
