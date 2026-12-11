@@ -8120,8 +8120,11 @@ had right, and it is now a case of its own.
 
 ### Clauses the engine cannot write are strict xfails
 
-Paralyzed's automatic Critical Hit and Prone's Disadvantage at range are
-debt #40. A matrix that asserted today's numbers would pin the
+Paralyzed's and Unconscious's automatic Critical Hit and Prone's
+Disadvantage at range are debt #40, and so is any melee hit on a creature at
+0 hit points: the cases that count death-save failures take theirs from
+damage no attack dealt, or from a natural 20, which the rules and the
+approximation agree on. A matrix that asserted today's numbers would pin the
 approximation; one that left them out would let #40's fix land unexamined.
 They are `xfail(strict=True, raises=AssertionError)`: they fail on the
 assertion today, and go red the moment the fix makes them pass, which is when

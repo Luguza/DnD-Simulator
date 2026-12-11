@@ -12,11 +12,16 @@ greatsword at +7 for 2d6 + 4 Slashing; on `HIT` (10, then 3 and 4) it hits AC
 
 from typing import Final
 
+import pytest
+
 from dndsim.conditions.poisoned import Poisoned
 from dndsim.conditions.restrained import Restrained
 from dndsim.conditions.stunned import Stunned
+from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
-from dndsim.rules.enums import ActionCost, Outcome
+from dndsim.engine.attack import resolve_attack
+from dndsim.engine.damage import resolve_damage
+from dndsim.rules.enums import ActionCost, DamageType, Outcome
 from golden_harness import Strike
 from interaction_fixtures import (
     RAGING,
@@ -176,17 +181,24 @@ def test_temporary_hit_points_run_out_across_two_hits(strike: Strike) -> None:
     assert (target.temp_hp, target.hp) == (0, 56)
 
 
-def test_a_character_dropped_then_hit_and_critted_dies(strike: Strike) -> None:
-    attacker = fighter()
-    target = creature("Hero", cell=1, hp=12, player_character=True)
-    # 11 leaves 1; then 1 + 1 + 4 = 6 drops it with 5 over, short of 12.
-    strike(attacker, target, HIT)
+def downed_hero(strike: Strike, attacker: Creature, *, hp: int) -> Creature:
+    """A character dropped to 0 by two hits: 1 + 1 + 4 = 6, then 11."""
+    target = creature("Hero", cell=1, hp=hp, player_character=True)
     strike(attacker, target, [10, 1, 1])
+    strike(attacker, target, HIT)
     assert (target.hp, target.dead) == (0, False)
-    # Unconscious: Advantage, max(3, 10) + 7 hits for 6: one failed death save.
-    strike(attacker, target, [3, 10, 1, 1])
+    return target
+
+
+def test_a_character_dropped_then_burned_and_critted_dies(strike: Strike) -> None:
+    attacker = fighter()
+    # 6 leaves 6 of 12; 11 drops it with 5 over, short of 12.
+    target = downed_hero(strike, attacker, hp=12)
+    # 6 Fire from no attack at 0 hit points: one failed death save.
+    resolve_damage(target, {DamageType.FIRE: 6}, rng=ScriptedRng([]))
     assert target.death_save_failures == 1
-    # A Critical Hit at 0 hit points, 4d6 of 1s + 4 = 8: two failures, three.
+    # Unconscious gives Advantage; a natural 20 is a Critical Hit, 4d6 of 1s
+    # + 4 = 8, short of 12: two failures, three, dead.
     struck = strike(attacker, target, [20, 1, 1, 1, 1, 1])
     assert struck.outcome is Outcome.CRITICAL_HIT
     assert target.dead
@@ -194,15 +206,28 @@ def test_a_character_dropped_then_hit_and_critted_dies(strike: Strike) -> None:
 
 def test_damage_at_0_hit_points_past_the_maximum_kills(strike: Strike) -> None:
     attacker = fighter()
-    target = creature("Hero", cell=1, hp=10, player_character=True)
-    # 1 + 1 + 4 = 6 leaves 4; 11 drops it, 7 over, short of 10.
-    strike(attacker, target, [10, 1, 1])
-    strike(attacker, target, HIT)
-    assert (target.hp, target.dead) == (0, False)
-    # Then 11 at 0 hit points is at least the 10 maximum: dead, not a failure.
-    strike(attacker, target, [3, *HIT])
+    # 6 leaves 4 of 10; 11 drops it with 7 over, short of 10.
+    target = downed_hero(strike, attacker, hp=10)
+    # A natural 20: 4d6 of 2s + 4 = 12 at 0 hit points is at least the 10
+    # maximum: dead, not two failures.
+    strike(attacker, target, [20, 1, 2, 2, 2, 2])
     assert target.dead
     assert target.death_save_failures == 0
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="ROADMAP.md § The W0 debt register #40"
+)
+def test_a_hit_on_an_unconscious_character_within_5_feet_is_two_failures(
+    strike: Strike,
+) -> None:
+    attacker = fighter()
+    target = downed_hero(strike, attacker, hp=12)
+    # max(3, 10) + 7 = 17 hits from 5 feet: XPHB "Unconscious" makes it a
+    # Critical Hit, which is two failures. The dice are not checked spent: the
+    # approximation rolls 2d6 where the rules roll 4d6.
+    resolve_attack(attacker, target, rng=ScriptedRng([3, 10, 1, 1, 1, 1]))
+    assert target.death_save_failures == 2
 
 
 def test_massive_damage_kills_a_character_outright(strike: Strike) -> None:
