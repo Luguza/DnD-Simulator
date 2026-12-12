@@ -54,6 +54,35 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run --frozen pytest
 
+  # The benchmark gate (ROADMAP w3i): tracked but non-blocking until its
+  # variance on this runner is known (DESIGN.md § The benchmark gate). Turning
+  # the failure on is deleting `continue-on-error`.
+  bench:
+    name: benchmark gate
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          python-version-file: .python-version
+
+      - name: Sync the locked environment
+        run: uv sync --frozen
+
+      # Skipped, not failed, on a tree from before w3i landed the runner.
+      - name: pytest -m bench (the gate)
+        run: |
+          if [ -f tests/bench/test_perf_gate.py ]; then
+            uv run --frozen pytest -m bench tests/bench/test_perf_gate.py
+          else
+            echo "No benchmark gate on this tree; nothing to run."
+          fi
+
   # Which PRs the task loop may merge itself (docs/workflow.md § Merge
   # authority). Red here is not a defect — it is this job's only way of saying
   # "a human merges this one", which is why it is named for what it wants
