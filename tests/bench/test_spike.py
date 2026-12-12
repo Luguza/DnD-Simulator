@@ -24,7 +24,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from gate import MUST_APPLY
+from gate import MUST_APPLY, applied_counts
 
 from dndsim.actions.opportunity_attack import OpportunityAttack, OpportunityAttacks
 from dndsim.apl.apl import Apl
@@ -147,11 +147,7 @@ def test_the_riders_that_should_land_do_land() -> None:
     """The applies-versus-skips mix, checked through the no-op detector's own
     counter."""
     spike = _fought()
-    applied = {
-        f"{handler.source_id}.{handler.handler.name}": handler.applied
-        for source in spike.hero.dispatcher.sources()
-        for handler in spike.hero.dispatcher._bound[source]
-    }
+    applied = applied_counts(spike)
 
     for name in MUST_APPLY:
         assert applied[name] > 0, f"{name} never applied — the mix is flattered"
@@ -160,11 +156,7 @@ def test_the_riders_that_should_land_do_land() -> None:
 def test_the_observational_riders_never_apply_and_that_is_the_point() -> None:
     """The observational handlers are dispatched and never apply."""
     spike = _fought()
-    applied = {
-        f"{handler.source_id}.{handler.handler.name}": handler.applied
-        for source in spike.hero.dispatcher.sources()
-        for handler in spike.hero.dispatcher._bound[source]
-    }
+    applied = applied_counts(spike)
 
     for name in (
         "graze_mastery.graze",

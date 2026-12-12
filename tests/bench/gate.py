@@ -130,10 +130,12 @@ def measure_gate(
         spike_rate = resolutions / (time.perf_counter() - started)
 
         ratios.append(spike_rate / kernel_rate)
-    return GateRun(tuple(ratios), resolutions, checksum, _applied(spike))
+    return GateRun(tuple(ratios), resolutions, checksum, applied_counts(spike))
 
 
-def _applied(spike: Spike) -> dict[str, int]:
+def applied_counts(spike: Spike) -> dict[str, int]:
+    """How many times each of the hero's handlers applied, by
+    `source_id.handler`."""
     dispatcher = spike.hero.dispatcher
     return {
         f"{bound.source_id}.{bound.handler.name}": bound.applied

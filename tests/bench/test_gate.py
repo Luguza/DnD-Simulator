@@ -68,15 +68,17 @@ def test_the_spike_holds_its_ratio_to_the_kernel() -> None:
 
 @pytest.mark.bench
 def test_a_deliberate_slowdown_fails_the_gate() -> None:
-    """Half an attack's worth of kernel on every turn attack, sized from the
-    reference so it is the same slowdown on any machine: about a third off the
-    rate, which the gate must see while the witness still passes."""
-    against = reference()
-    with _slowed(round(0.5 / against)):
-        run = measure_gate(repeats=3)
+    """Half an attack's worth of kernel on every turn attack, sized from an
+    unslowed run on the same machine and judged against that run, so the gate
+    sees a third off the rate while the witness still passes."""
+    unslowed = measure_gate(repeats=3)
+    with _slowed(round(0.5 / unslowed.ratio)):
+        slowed = measure_gate(repeats=3)
 
-    assert witness(run, 1000, KERNEL_ROUNDS) == []
-    assert verdict(run.ratio, against) is not None, _report(run, against)
+    assert witness(slowed, 1000, KERNEL_ROUNDS) == []
+    assert verdict(slowed.ratio, unslowed.ratio) is not None, _report(
+        slowed, unslowed.ratio
+    )
 
 
 # --- the runner's parts -------------------------------------------------------

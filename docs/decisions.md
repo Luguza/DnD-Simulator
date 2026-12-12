@@ -8187,10 +8187,14 @@ firing, and a gate reading only the rate would pass it.
 
 ### Proving it can fire
 
-`test_a_deliberate_slowdown_fails_the_gate` adds half an attack's worth of
-kernel to every turn attack, sized in kernel rounds from the reference ratio
-so it is the same slowdown on any machine, and asserts the gate fails while
-the witness still passes. Nothing is mocked out of the measurement.
+`test_a_deliberate_slowdown_fails_the_gate` measures the spike unslowed,
+then again with half an attack's worth of kernel added to every turn attack,
+sized in kernel rounds from that unslowed run, and asserts the gate fails the
+slowed run against the unslowed one while the witness still passes. Both turn
+attack sites go through the patched call, so the rate falls to two thirds.
+Judging it against the same run, not the committed reference, keeps the proof
+true on a runner whose ratio sits well above the reference; sizing it from the
+reference would not.
 
 ### The CI job is the owner's
 
@@ -8201,7 +8205,9 @@ writes each run's ratio to the job summary. The reference was measured on the
 container that wrote this, not on a GitHub runner, and the ratio is a property
 of the CPU as well as of the code; the first CI runs therefore say what the
 reference should be on CI, and the blocking switch waits until they have
-(`docs/questions.md` #46). When a change is accepted that costs time on
+(`docs/questions.md` #46). Until it is re-measured there, the gate test on
+unchanged code can fail on a runner whose ratio sits more than 10% under this
+one; that is the variance the row keeps the step non-blocking for. When a change is accepted that costs time on
 purpose, the reference is re-measured and re-committed in the same change,
 with its provenance; a reference lowered to make a red run green is the quiet
 budget revision § w0i forbids.
