@@ -8142,3 +8142,74 @@ a level and `test_no_golden_draws_seeded_dice` now covers both directories.
 
 Sources: `ROADMAP.md` `w3h`, § The W0 debt register #40; DESIGN.md § Failing
 loudly — layered; § w1e, § w1f, § w1g, § w1h, § w1j, § w3a, § w3d.
+
+## w3i — the benchmark regression gate
+
+The row is the contract (DESIGN.md § The benchmark gate); this is why the
+runner in `tests/bench/gate.py` is shaped as it is.
+
+### What is held, and against what
+
+The gate holds the ratio of the spike's rate to a pure-Python kernel's, both
+timed in the same process, against the ratio committed in
+`tests/bench/gate_reference.json`. Only ratios travel between machines (§ w2i),
+and a ratio to a same-run kernel is the one form of the spike's number that a
+slow or busy runner scales on both sides. The kernel imports nothing from
+`dndsim`, so no change under test can move it; it is shaped like the spike's
+own work — method calls on slotted objects, small tuples, dict lookups — so a
+runner that is slower at that kind of work is slower on both sides.
+
+The two are timed **in alternation**, kernel then spike, once per repeat, and
+the gate takes the median of the per-repeat ratios rather than the ratio of two
+medians: a burst of load on a shared runner then lands inside one pair, not on
+one side of every pair. The spike runs its default configuration, with the
+enemies' opportunity attacks and the walk, because that covers more of the
+engine than the `--no-provoking` fight `BUDGET_PER_SECOND` is quoted on; the
+gate is about regressions, not the budget.
+
+### Sizing
+
+A thousand encounters a repeat is § w0i's floor. The kernel's 5,000,000
+rounds take about a second, near one spike repeat. At 120,000 rounds (a 25 ms
+kernel) three consecutive gate runs on one container returned medians 7%
+apart, which leaves a 10% gate no room; at 5,000,000 they were 2.2% apart
+(0.00264, 0.00265, 0.00259), and that is the reference's provenance. A run
+takes about twenty seconds.
+
+### The witness
+
+`witness()` fails a run whose spike did not resolve thirty attacks an
+encounter, whose kernel did not return its recorded checksum, or in which any
+of the twelve hero handlers that apply in a fair fight never applied, read
+off the dispatcher's `applied` counters. `MUST_APPLY` is the one list of them, and `tests/bench/test_spike.py` asserts the same one.
+That is § w0i's first lesson: the cheapest speed-up is a rider that stopped
+firing, and a gate reading only the rate would pass it.
+
+### Proving it can fire
+
+`test_a_deliberate_slowdown_fails_the_gate` measures the spike unslowed,
+then again with half an attack's worth of kernel added to every turn attack,
+sized in kernel rounds from that unslowed run, and asserts the gate fails the
+slowed run against the unslowed one while the witness still passes. Both turn
+attack sites go through the patched call, so the rate falls to two thirds.
+Judging it against the same run, not the committed reference, keeps the proof
+true on a runner whose ratio sits well above the reference; sizing it from the
+reference would not.
+
+### The CI job is the owner's
+
+A job is a `.github/workflows/` edit, which the loop never commits
+(`docs/workflow.md` § Merge authority). It is drafted as a pull request into
+`main` with the step `continue-on-error`, tracked but not blocking, and it
+writes each run's ratio to the job summary. The reference was measured on the
+container that wrote this, not on a GitHub runner, and the ratio is a property
+of the CPU as well as of the code; the first CI runs therefore say what the
+reference should be on CI, and the blocking switch waits until they have
+(`docs/questions.md` #46). Until it is re-measured there, the gate test on
+unchanged code can fail on a runner whose ratio sits more than 10% under this
+one; that is the variance the row keeps the step non-blocking for. When a change is accepted that costs time on
+purpose, the reference is re-measured and re-committed in the same change,
+with its provenance; a reference lowered to make a red run green is the quiet
+budget revision § w0i forbids.
+
+Sources: `ROADMAP.md` `w3i`; DESIGN.md § The benchmark gate; § w0i, § w2i.
