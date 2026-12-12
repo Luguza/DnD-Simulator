@@ -111,8 +111,9 @@ def measure_gate(
     kernel_rounds: int = KERNEL_ROUNDS,
 ) -> GateRun:
     """Times `kernel_rounds` of the kernel, then `encounters` of the spike,
-    `repeats` times after a warmup of each. Returns their ratios and what the
-    last spike run and kernel run did."""
+    `repeats` times after a warmup of each. Returns their ratios, the last
+    spike run's resolutions, the last kernel run's checksum, and the handlers'
+    applications over every encounter fought, the warmup's included."""
     spike, rng = build_spike(0, greatsword=GREATSWORD, maul=MAUL)
     kernel(max(kernel_rounds // 10, 1))
     for _ in range(max(encounters // 10, 1)):
