@@ -43,21 +43,20 @@ KERNEL_CHECKSUM: Final = 58_601_639
 RESOLUTIONS_PER_ENCOUNTER: Final = ROUNDS_PER_ENCOUNTER * (ATTACKS_PER_TURN + ENEMIES)
 
 MUST_APPLY: Final = (
-    "heavy_weapon_rider.rider",
-    "elemental_weapon.burn",
-    "brutal_strike.strike",
-    "poisoned_blade.poison",
-    "divine_smite.smite",
-    "reckless_attack.reckless",
-    "rage_damage.rage",
-    "frenzy_dice.frenzy",
-    "sneak_attack.sneak",
-    "bloodied_bonus.bloodied",
-    "vex_spender.spend",
-    "uncanny_dodge.dodge",
+    "heavy_weapon_rider.rider",  # every hit
+    "elemental_weapon.burn",  # every hit
+    "brutal_strike.strike",  # once per turn — the ledger let it through
+    "poisoned_blade.poison",  # once per own turn
+    "divine_smite.smite",  # gated — the APL let it through
+    "reckless_attack.reckless",  # gated, on the declare side
+    "rage_damage.rage",  # state-dependent
+    "frenzy_dice.frenzy",  # state-dependent
+    "sneak_attack.sneak",  # once per turn and state-dependent
+    "bloodied_bonus.bloodied",  # conditional on the target being Bloodied
+    "vex_spender.spend",  # conditional on the roll
+    "uncanny_dodge.dodge",  # gated *and* costed — the victim's side
 )
-"""The hero's handlers that apply in a fair fight, as
-`tests/bench/test_spike.py` lists them."""
+"""The spike hero's handlers that apply in a fair fight."""
 
 
 class _Cell:

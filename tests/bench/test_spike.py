@@ -24,6 +24,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from gate import MUST_APPLY
 
 from dndsim.actions.opportunity_attack import OpportunityAttack, OpportunityAttacks
 from dndsim.apl.apl import Apl
@@ -152,20 +153,7 @@ def test_the_riders_that_should_land_do_land() -> None:
         for handler in spike.hero.dispatcher._bound[source]
     }
 
-    for name in (
-        "heavy_weapon_rider.rider",  # every hit
-        "elemental_weapon.burn",  # every hit
-        "brutal_strike.strike",  # once per turn — the ledger let it through
-        "poisoned_blade.poison",  # once per own turn
-        "divine_smite.smite",  # gated — the APL let it through
-        "reckless_attack.reckless",  # gated, on the declare side
-        "rage_damage.rage",  # state-dependent
-        "frenzy_dice.frenzy",  # state-dependent
-        "sneak_attack.sneak",  # once per turn and state-dependent
-        "bloodied_bonus.bloodied",  # conditional on the target being Bloodied
-        "vex_spender.spend",  # conditional on the roll
-        "uncanny_dodge.dodge",  # gated *and* costed — the victim's side
-    ):
+    for name in MUST_APPLY:
         assert applied[name] > 0, f"{name} never applied — the mix is flattered"
 
 

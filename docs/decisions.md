@@ -8181,7 +8181,7 @@ takes about twenty seconds.
 `witness()` fails a run whose spike did not resolve thirty attacks an
 encounter, whose kernel did not return its recorded checksum, or in which any
 of the twelve hero handlers that apply in a fair fight never applied, read
-off the dispatcher's `applied` counters — `tests/bench/test_spike.py`'s list.
+off the dispatcher's `applied` counters. `MUST_APPLY` is the one list of them, and `tests/bench/test_spike.py` asserts the same one.
 That is § w0i's first lesson: the cheapest speed-up is a rider that stopped
 firing, and a gate reading only the rate would pass it.
 
