@@ -68,8 +68,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | — | ⏸ plan review | done | |
 | 35 | w3o — a build's features reach the fight | done | |
 | 36 | w3h — interaction matrix v1 🔒 | done | |
-| 37 | w3i — CI benchmark gate | next | |
-| 38 | w3k — reviewer-pass harness | queued | |
+| 37 | w3i — CI benchmark gate | done | |
+| 38 | w3k — reviewer-pass harness | next | |
 | 39 | w3e — paper pass 🚀 → 🔒 | queued | |
 | 40 | w3f — hook gap resolution, the `Perturbation` vocabulary 🔒 | queued | |
 | — | ⏸ plan review | queued | |
