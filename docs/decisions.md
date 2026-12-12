@@ -8142,3 +8142,71 @@ a level and `test_no_golden_draws_seeded_dice` now covers both directories.
 
 Sources: `ROADMAP.md` `w3h`, § The W0 debt register #40; DESIGN.md § Failing
 loudly — layered; § w1e, § w1f, § w1g, § w1h, § w1j, § w3a, § w3d.
+
+## w3i — the benchmark gate
+
+The row is the contract and DESIGN.md § The benchmark gate the design; this is
+why the runner in `tests/bench/perf_gate.py` is shaped as it is.
+
+### The baseline is plain Python that imports nothing of `dndsim`
+
+A slow runner, another CPU or another CPython build moves the spike and the
+kernel together; a change to `dndsim` moves only the spike. The kernel is calls,
+slotted construction and dict reads because those are what the hot path spends
+its time on (§ w0i), so a runner that is slow at exactly those is priced on
+both sides. At 200,000 loops the kernel's half of a pair took about 30 ms and
+was the noisier half; at 2,000,000 it takes about a quarter of a second.
+
+### Pairs, and the median of their ratios
+
+Each sample times the kernel and then a thousand encounters back to back, and
+the gate reads the median of the per-pair ratios, not a ratio of medians: a
+runner that slows for a few seconds slows both halves of the pair it lands in,
+and the median drops that pair. A warmup of each side runs first. The thousand
+encounters are the floor § w0i measured, and `measure()` refuses fewer rather
+than letting a slow suite trim them.
+
+### The default configuration, not `--no-provoking`
+
+The budget is quoted on `--no-provoking` and `test_the_spike_meets_the_m0_budget`
+still checks it. The gate asks a different question — did this change make
+anything slower — and the default configuration also prices `Move`, the
+opportunity attacks and the world's log, which `--no-provoking` does not
+(`tools/spike.py`'s docstring).
+
+### The witness
+
+A timed run is accepted only if each handler in `WITNESSES` applied at least
+once, read off the dispatcher's `applied` counter, the no-op detector's own
+(§ w0i, § The M0 / W1 milestone review, the first lesson). The list is
+`test_the_riders_that_should_land_do_land`'s; it is repeated rather than
+imported because a test module is not a library, and the gate failing on an
+idle witness says which one.
+
+### The reference and how it moves
+
+`REFERENCE_RATIO` is 1.83, from three runs on the container that wrote it
+(1.822, 1.834, 1.850). Like `BUDGET_PER_SECOND` (§ w0i) it is not re-recorded
+to turn a red gate green. It moves when a change's cost has been attributed and
+accepted in that change's own record, or when the runner it is measured on
+changes. The first CI runs settle the second (debt #93).
+
+### What the done-when's two clauses test
+
+`test_a_deliberate_slowdown_fails` busy-waits a quarter of each encounter's own
+duration after it, which is a 25% slowdown on any machine. A sleep or a fixed
+loop count would be a different fraction on every runner.
+`test_a_rerun_on_unchanged_code_does_not_fail` measures twice. Both are `bench`
+tests, because a wall-clock assertion in the ordinary suite fires on noise.
+
+### The CI job is the owner's
+
+It is a `.github/workflows/` edit (`docs/workflow.md` § Merge authority),
+drafted as PR #114 into `main` (debt #93, `docs/questions.md` #46). It is
+`continue-on-error` until its spread on GitHub's runner is known (DESIGN.md
+§ The benchmark gate), and it skips itself on a tree without the runner, so it
+can merge before the milestone does. Until it merges, "fails CI" means fails
+`uv run pytest -m bench`.
+
+Sources: `ROADMAP.md` `w3i`, § The W0 debt register #93; DESIGN.md § The
+benchmark gate; § w0i, § The M0 / W1 milestone review.
