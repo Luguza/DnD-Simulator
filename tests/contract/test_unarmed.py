@@ -17,10 +17,16 @@ register #49, #57, #61, #62; `docs/questions.md` #15, #28, #29;
 from collections.abc import Mapping
 from operator import attrgetter
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 import pytest
 
+from dndsim.actions.attack import Attack
+from dndsim.actions.base import Action, legal
+from dndsim.actions.dash import Dash
+from dndsim.actions.disengage import Disengage
+from dndsim.actions.dodge import Dodge
+from dndsim.actions.move import Move
 from dndsim.actions.stand_up import StandUp
 from dndsim.actions.unarmed import (
     EscapeGrapple,
@@ -612,6 +618,46 @@ def test_unarmed_options_are_exactly_the_legal_ones(state: str) -> None:
     got = unarmed_options(world, hero, (near, side))
 
     assert [(type(o), o.target) for o in got] == [(type(o), o.target) for o in expected]
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["ready", "no-action", "action-spent", "incapacitated", "prone", "down", "dead"],
+)
+def test_legal_is_exactly_is_legal(state: str) -> None:
+    """`legal()` asks the actor's half once; what it returns is what asking
+    each Command's `is_legal()` keeps, in the same order, the two overriders
+    (`Move`, `StandUp`) included."""
+    hero = creature("hero", weapon=GREATSWORD)
+    near = creature("near", cell=EAST)
+    far = creature("far", cell=Cell(4, 0))
+    world = seated(hero, near, far)
+    if state != "no-action":
+        ready(hero)
+    if state == "action-spent":
+        hero.economy.spend(enums.ActionCost.ACTION)
+    if state == "incapacitated":
+        hero.effects.apply(Incapacitated(hero))
+    if state == "prone":
+        hero.effects.apply(Prone(hero))
+    if state == "down":
+        hero.hp = 0
+    if state == "dead":
+        hero.die()
+    commands: list[Action[Any]] = [
+        Attack(hero, near, weapon=GREATSWORD, world=world),
+        Attack(hero, far, weapon=GREATSWORD, world=world),
+        Dodge(hero),
+        Disengage(hero),
+        Dash(hero),
+        StandUp(hero),
+        Move(hero, near, world=world),
+        Move(hero, far, world=world),
+        ReleaseGrapple(hero, near),
+    ]
+
+    expected = [c for c in commands if c.is_legal()]
+    assert legal(hero, commands) == expected
 
 
 class Wriggle(HookSource):

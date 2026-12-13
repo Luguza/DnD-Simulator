@@ -15,7 +15,7 @@ from enum import Enum
 from typing import Any, Final, NamedTuple
 
 from dndsim.apl.apl import Apl, Entry
-from dndsim.apl.dummy import arm_dummy
+from dndsim.apl.dummy import arm_dummy, dummy_apl
 from dndsim.builds.loader import Build, Catalogue, arm_character, load_build
 from dndsim.builds.schema import BuildSpec
 from dndsim.core.dice import Dice
@@ -121,8 +121,9 @@ def build_hash(spec: BuildSpec) -> str:
 
 
 class Loaded(NamedTuple):
-    """A scenario with its builds loaded, their policies compiled, and each
-    dummy's override compiled by name."""
+    """A scenario with its builds loaded and their policies compiled, and
+    each dummy's policy — its override, or else `dummy_apl()` of its spec —
+    compiled by name."""
 
     scenario: Scenario
     builds: tuple[Build, ...]
@@ -130,15 +131,23 @@ class Loaded(NamedTuple):
 
 
 def load(scenario: Scenario) -> Loaded:
-    """Load every build of `scenario` and put each override in place. Raises
-    what `load_build()` and `Build.with_apl()` raise."""
+    """Load every build of `scenario`, put each override in place, and
+    compile each dummy's policy once. Raises what `load_build()` and
+    `Build.with_apl()` raise."""
     overrides = dict(scenario.apl)
     builds = []
     for spec in scenario.builds:
         build = load_build(spec, scenario.catalogue)
         entries = overrides.pop(spec.name, None)
-        builds.append(build if entries is None else build.with_apl(Apl(entries)))
+        builds.append(
+            build
+            if entries is None
+            else build.with_apl(Apl(entries, actions=build.provides))
+        )
     dummies = {name: Apl(entries) for name, entries in overrides.items()}
+    for dummy in build_dummies(scenario.dummy):
+        if dummy.name not in dummies:
+            dummies[dummy.name] = dummy_apl(dummy.spec)
     return Loaded(scenario, tuple(builds), dummies)
 
 
@@ -172,7 +181,7 @@ def fight(loaded: Loaded, *, rng: Rng, log: EventLog) -> Outcome:
         policies[character] = arm_character(character, build.apl, world, rng=rng)
     for dummy in dummies:
         policies[dummy] = arm_dummy(
-            dummy, world, rng=rng, apl=loaded.dummy_apls.get(dummy.name)
+            dummy, world, rng=rng, apl=loaded.dummy_apls[dummy.name]
         )
     surprised = [creature for creature in world if creature.name in scenario.surprised]
     encounter = Encounter(

@@ -25,6 +25,7 @@ __all__ = [
     "Cell",
     "Reached",
     "Towed",
+    "clearance",
     "cone",
     "distance_ft",
     "footprint",
@@ -508,14 +509,25 @@ def _cells(anchor: Cell, width: int) -> tuple[Cell, ...]:
     )
 
 
+def clearance(
+    size: Size,
+    blocked: AbstractSet[Cell],
+    towing: Sequence[Towed] = (),
+    crowded: AbstractSet[Cell] = frozenset(),
+) -> Callable[[Cell], bool]:
+    """Whether a walker of `size`, and what it tows, can stand at an anchor:
+    the walker's footprint in no `blocked` square, each of `towing`'s in no
+    `crowded` one."""
+    return _clearance(SIZE_WIDTH_CELLS[size], blocked, towing, crowded)
+
+
 def _clearance(
     width: int,
     blocked: AbstractSet[Cell],
     towing: Sequence[Towed],
     crowded: AbstractSet[Cell],
 ) -> Callable[[Cell], bool]:
-    """Whether a walker `width` squares on a side, and what it tows, can stand
-    at an anchor.
+    """`clearance()` for a walker `width` squares on a side.
 
     The one-square walker towing nothing skips building a footprint: it is on
     the hot path.

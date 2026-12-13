@@ -1019,6 +1019,15 @@ def test_fetch_reads_one_commit_and_records_it(tmp_path: Path) -> None:
     assert (dest / "class" / "class-rogue.json").is_file()
 
 
+def test_fetch_with_no_sha_takes_the_pinned_commit(tmp_path: Path) -> None:
+    seen: list[str] = []
+    dest = tmp_path / "5etools"
+    pinned = fetch_module.PINNED
+    assert fetch_module.fetch(dest, None, _upstream(UPSTREAM, seen)) == pinned
+    assert Dataset(dest).version == pinned
+    assert all(f"/{pinned}/data/" in url for url in seen)
+
+
 def test_a_failed_fetch_leaves_the_old_data_alone(tmp_path: Path) -> None:
     dest = tmp_path / "5etools"
     fetch_module.fetch(dest, SHA, _upstream(UPSTREAM, []))

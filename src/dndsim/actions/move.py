@@ -8,6 +8,7 @@ the positions they are asked about, and walked square by square through
 """
 
 from abc import abstractmethod
+from collections.abc import Callable
 from typing import ClassVar
 
 from dndsim.actions.base import Action
@@ -15,6 +16,7 @@ from dndsim.actions.disengage import disengaged
 from dndsim.actions.unarmed import grips, loosen_grapples
 from dndsim.core.geometry import (
     Cell,
+    clearance,
     distance_ft,
     footprint,
     in_reach,
@@ -61,7 +63,15 @@ class _Terrain:
     Creatures", "Difficult Terrain"): the squares it may not enter, the
     squares it may pass but not stop in, and those that cost it extra."""
 
-    __slots__ = ("blocked", "crowded", "difficult", "passable", "towing")
+    __slots__ = (
+        "_size",
+        "_stands",
+        "blocked",
+        "crowded",
+        "difficult",
+        "passable",
+        "towing",
+    )
 
     def __init__(
         self, world: World, actor: Creature, towed: tuple[Creature, ...]
@@ -100,18 +110,18 @@ class _Terrain:
             (Cell(c.position.x - origin.x, c.position.y - origin.y), c.size)
             for c in towed
         )
+        self._size = own_size
+        self._stands: Callable[[Cell], bool] | None = None
 
-    def stands(self, anchor: Cell, size: Size) -> bool:
-        """Whether a walker of `size` at `anchor`, with what it tows, stands
-        in nobody's space."""
-        crowded = self.crowded
-        if any(cell in crowded for cell in footprint(anchor, size)):
-            return False
-        return not any(
-            cell in crowded
-            for offset, towed in self.towing
-            for cell in footprint(Cell(anchor.x + offset.x, anchor.y + offset.y), towed)
-        )
+    def stands(self, anchor: Cell) -> bool:
+        """Whether the walker at `anchor`, with what it tows, stands in
+        nobody's space."""
+        stands = self._stands
+        if stands is None:
+            stands = self._stands = clearance(
+                self._size, self.crowded, self.towing, self.crowded
+            )
+        return stands(anchor)
 
 
 class Walk(Action[tuple[Cell, ...]]):
@@ -299,7 +309,7 @@ class Move(Walk):
             if best and steps * step_ft >= best_ft:
                 break
             destination = Cell(x, y)
-            if towing and not terrain.stands(destination, size):
+            if towing and not terrain.stands(destination):
                 continue
             walked = route(
                 origin,
@@ -397,9 +407,7 @@ class Retreat(Walk):
             crowded=terrain.crowded,
         )
         cost = reached.cost
-        stands = [
-            cell for cell in cost if cell != origin and terrain.stands(cell, size)
-        ]
+        stands = [cell for cell in cost if cell != origin and terrain.stands(cell)]
         far_enough = (
             [] if keep is None else [cell for cell in stands if away(cell) >= keep]
         )

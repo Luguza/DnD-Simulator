@@ -39,6 +39,13 @@ repos:
         types_or: [python, pyi]
         require_serial: true
 
+      - id: gen-docs
+        name: generated docs are current
+        entry: uv run --frozen python -m dndsim.tools.gen_docs
+        language: system
+        files: ^(src/dndsim/.*\.py|docs/(hooks|apl)\.md)$
+        pass_filenames: false
+
       - id: mypy
         name: mypy
         entry: uv run --frozen mypy .

@@ -6,8 +6,8 @@ opportunity attack is not implemented here: it is a gated `on_leave_reach`
 handler, and the dispatcher spends the reaction (`docs/decisions.md` § w0g3).
 
 `walk_provoking()` charges each step to the mover's economy, moves what the
-mover drags with it, and stops a mover a reaction has dropped or brought to
-Speed 0 (`docs/decisions.md` § w2c2, § w2j2).
+mover drags with it, and stops a mover a reaction has dropped, brought to
+Speed 0, moved or set crawling (`docs/decisions.md` § w2c2, § w2j2, § w3m).
 
 Sources: XPHB (2024) "Combat" -> Opportunity Attacks, Movement and Position.
 
@@ -69,17 +69,19 @@ class MovementWatch:
         watcher that has spent its reaction is gone from it."""
         return tuple(watcher.creature for watcher in self._watchers)
 
-    def leaving(self, destination: Cell) -> None:
+    def leaving(self, destination: Cell) -> bool:
         """Offer `on_leave_reach` to every watcher this step steps out of.
 
         Called **before** the mover's position is updated, so the mover is
         still on `ctx.origin` while the offer resolves (`docs/decisions.md`
-        § w0g3).
+        § w0g3). Returns whether an offer moved the mover or set it crawling,
+        which ends the route it was walking; later watchers then get no offer.
         """
         mover = self._mover
         origin = mover.position
         size = mover.size
         pruning = False
+        displaced = False
         for watcher in self._watchers:
             standing = watcher.creature.position
             now = in_reach(
@@ -91,16 +93,22 @@ class MovementWatch:
             )
             if watcher.threatening and not now:
                 watcher.threatening = False
+                crawling = _crawls(mover)
                 self._offer(watcher, origin, destination)
                 pruning = pruning or watcher.spent
-                if mover.is_down or (self._halts and mover.speed_ft == 0):
-                    # A dropped or halted mover never leaves; later watchers
-                    # get no offer.
+                displaced = mover.position != origin or (
+                    not crawling and _crawls(mover)
+                )
+                if displaced or mover.is_down or (self._halts and mover.speed_ft == 0):
+                    # A mover this offer dropped, halted, moved or set
+                    # crawling never takes this step; later watchers get no
+                    # offer.
                     break
             else:
                 watcher.threatening = now
         if pruning:
             self._watchers = [w for w in self._watchers if not w.spent]
+        return displaced
 
     def _offer(self, watcher: _Watcher, origin: Cell, destination: Cell) -> None:
         """Hand one watcher the event and let its own handlers decide."""
@@ -203,7 +211,6 @@ def walk_provoking(
     *,
     provokes: bool = True,
     charge: bool = True,
-    step_ft: int = CELL_SIZE_FT,
     costs: Sequence[int] | None = None,
     towing: Sequence[Creature] = (),
     holding: Callable[[Creature], bool] | None = None,
@@ -211,14 +218,14 @@ def walk_provoking(
     """Walk `mover` along `route` square by square, provoking on the way out.
 
     Returns the part of the route actually walked: the whole of it unless a
-    reaction dropped the mover, let go of one of `towing`, or, on a walk it
-    pays for, brought its Speed to 0 partway. It does not choose the route or
-    dispatch `on_move`.
+    reaction dropped the mover, moved it, set it crawling, let go of one of
+    `towing`, or, on a walk it pays for, brought its Speed to 0 partway. It
+    does not choose the route or dispatch `on_move`.
 
     Each offer is made while the mover is still on the square it is leaving,
     and the position moves afterwards (`docs/decisions.md` § w0g3). With
     `charge` the walk is the mover's own: each step walked spends its cost —
-    `costs[i]` for the `i`th, else `step_ft` — and it raises `EconomyError`
+    `costs[i]` for the `i`th, else `CELL_SIZE_FT` — and it raises `EconomyError`
     before anything moves when the route costs more than the mover has left,
     or when it is at Speed 0. Without it nothing is spent and Speed is not
     asked (`docs/decisions.md` § w2c2).
@@ -229,7 +236,7 @@ def walk_provoking(
     """
     economy = mover.economy
     if costs is None:
-        total = step_ft * len(route)
+        total = CELL_SIZE_FT * len(route)
     elif len(costs) != len(route):
         raise ValueError(f"{len(costs)} step costs for a route of {len(route)} squares")
     else:
@@ -263,18 +270,26 @@ def walk_provoking(
         return tuple(route)
     walked = []
     for index, square in enumerate(route):
-        watch.leaving(square)
-        if mover.is_down or (charge and mover.speed_ft == 0):
+        if watch.leaving(square) or mover.is_down or (charge and mover.speed_ft == 0):
             break
         if towing:
             if holding is not None and not all(map(holding, towing)):
                 break
             _tow(mover, square, towing)
         if charge:
-            economy.move(step_ft if costs is None else costs[index])
+            economy.move(CELL_SIZE_FT if costs is None else costs[index])
         mover.position = square
         walked.append(square)
     return tuple(walked)
+
+
+def _crawls(creature: Creature) -> bool:
+    """Whether an effect `creature` holds makes each square cost it more."""
+    # A loop, not `any()`: asked twice per offer (`docs/decisions.md` § w3m).
+    for effect in creature.effects:  # noqa: SIM110
+        if effect.CRAWLS:
+            return True
+    return False
 
 
 def _tow(mover: Creature, square: Cell, towing: Sequence[Creature]) -> None:
