@@ -8143,6 +8143,26 @@ a level and `test_no_golden_draws_seeded_dice` now covers both directories.
 Sources: `ROADMAP.md` `w3h`, § The W0 debt register #40; DESIGN.md § Failing
 loudly — layered; § w1e, § w1f, § w1g, § w1h, § w1j, § w3a, § w3d.
 
+## The `w3k` spec correction — the canary is six numbered rows later
+
+`w3k`'s done-when ran the reviewer pass against `w3j`, and the queue puts
+`w3j` six numbered rows after it, behind `w3e`, `w3f`, a gate, `w3g`, `w3b`
+and `w3l` (§ The M1 / W2 milestone review, Upcoming rows). The row could not
+be done when it was taken. Moving `w3k` later is refused: `w3g`'s skill and
+the packet's standing rule 4 name the pass, and the canary is where it is
+meant to be used, not built.
+
+So the row splits by what exists. `w3k` builds the pass and runs it on the
+three `w3d` exemplars, the only goldens with a quoted `SOURCE_REF`; that shows
+it runs, not that it earns its place, because the exemplars were already
+reviewed for four rounds (PR #107; § The plan review after w3d, Retro). The
+verdict the row asked for — a real discrepancy found, or the pass cut — needs
+a batch nobody has reviewed yet, so it moves to `w3j`'s done-when, where the
+batch is accepted only after the pass, and `w3j` depends on `w3k`.
+
+Sources: `ROADMAP.md` `w3k`, `w3j`; DESIGN.md § Failing loudly — layered (the
+reviewer pass); § w3d.
+
 ## w3i — the benchmark regression gate
 
 The row is the contract (DESIGN.md § The benchmark gate); this is why the
