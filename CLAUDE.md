@@ -293,6 +293,7 @@ there is local to a module.
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
 | `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
+| `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
 
 Add a section there when a task lands, rather than growing this file.
 

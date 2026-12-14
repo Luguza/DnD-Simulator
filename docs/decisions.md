@@ -8233,3 +8233,79 @@ with its provenance; a reference lowered to make a red run green is the quiet
 budget revision § w0i forbids.
 
 Sources: `ROADMAP.md` `w3i`; DESIGN.md § The benchmark gate; § w0i, § w2i.
+
+## w3k — the reviewer pass
+
+The row is the contract (DESIGN.md § Failing loudly — layered, 3); this is
+why `.claude/skills/feature-review/` is shaped as it is, and what its first
+run found.
+
+### Blinding is a script, not an instruction
+
+A deriver told not to read the author's arithmetic reads it: the comment sits
+on the line above the assertion it would have to skip. So the orchestrator
+hands the deriver a copy of the golden with every comment and docstring
+removed and every expected value replaced by `EXPECTED_<n>` (`blind.py`), and
+keeps the key. An `assert` that is not `==` or `is` is masked whole, as
+`(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer away
+as surely as `== 5`. The script is in the skill, not in `tools/`: nothing in
+`dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every
+golden in the tree.
+
+### What the deriver may read
+
+The quote and the declarations, verbatim, and the engine and harness — but not
+`features/classes/`. A deriver that reads the handler derives the handler, and
+a golden that agrees with a wrong handler is the failure the pass exists for.
+The engine stays readable because the order a scripted roll is consumed in,
+and a fixture's numbers, are code facts no rules text holds. The declarations
+go with the quote because a value an `APPROXIMATED` entry changes is right
+for the code and wrong for the book, and is not a finding.
+
+### One deriver per feature, the orchestrator compares
+
+Several features in one deriver let one feature's working leak into the
+next's. Comparing is the orchestrator's, who alone holds the key; on a
+disagreement it re-derives that value with both workings side by side, so a
+deriver's mistake is counted and not reported as the author's. The clause
+check — every clause of the quote implemented or declared — is the
+orchestrator's too, because it needs the handlers the deriver may not see;
+its checklist is `CODING_STANDARDS.md` § Evidence a feature PR must carry,
+cited rather than copied.
+
+### The run on the three `w3d` exemplars
+
+| Feature | Goldens | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|---|
+| Rage, `Raging` | `test_rage.py` | 25 | 25 | 0 | 0 | 0 |
+| Sneak Attack | `test_sneak_attack.py` | 20 | 20 | 1 (the engine) | 0 | 0 |
+| Uncanny Dodge | `test_uncanny_dodge.py` | 22 | 22 | 0 | 0 | 0 |
+
+Every value agreed with the code. **One discrepancy is with the book**: the
+Sneak Attack golden's two Greatsword strikes are made by a Strength 10 Rogue,
+and XPHB "Heavy" gives that attack Disadvantage, which with the test's
+Advantage leaves one d20; the scripts roll two and hit. The engine never
+applies the property, so the golden is right about the code and the code is
+wrong about the rules. It is not the feature's, and it does not change what
+the two tests check (no Sneak Attack on a non-Finesse weapon, and the turn's
+use not spent), so it is filed rather than fixed here — debt #93, with the
+engine change that owns it. The derivers also checked the hand-typed class
+tables (Rages, Rage Damage, Sneak Attack) against the XPHB tables: all match.
+
+The Rage deriver called one value thin, and got it right: a second Bonus
+Action while raging, on the same turn, extends and spends no use. The quote
+allows the extension only "on your next turn"; refreshing earlier re-resolves
+the same deadline, so nothing changes (§ w3d, `EnterRage`).
+
+The clause check found what was already known — "ends early if you don Heavy
+armor" is debt #91 — and one oddity the other way: `Raging` declares "No
+Concentration or Spells" as `APPROXIMATED`, a clause its `SOURCE_REF` does not
+quote. A declaration of an unquoted clause is harmless but uncheckable; the
+quote should carry the sentence, or the entry go.
+
+This shows the pass runs and can find something the four-round review of
+PR #107 did not; whether it earns its place is `w3j`'s to settle, on a batch
+nobody has reviewed (§ The `w3k` spec correction).
+
+Sources: `ROADMAP.md` `w3k`, `w3j`, § The W0 debt register #91, #93; DESIGN.md
+§ Failing loudly — layered; XPHB 51, 128, 129, "Heavy"; § w3d.

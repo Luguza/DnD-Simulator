@@ -1,0 +1,67 @@
+"""The reviewer pass's blinding script (`docs/decisions.md` § w3k)."""
+
+import ast
+import importlib.util
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+GOLDENS = sorted((ROOT / "tests" / "golden").glob("test_*.py"))
+
+
+def _load() -> ModuleType:
+    path = ROOT / ".claude" / "skills" / "feature-review" / "blind.py"
+    spec = importlib.util.spec_from_file_location("feature_review_blind", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+blind = _load().blind
+
+SOURCE = '''"""Module docstring with the author's arithmetic: 8 + 15 = 23."""
+
+
+def test_x(strike) -> None:
+    """3d6 is 15."""
+    # 4 + 5 + 6 = 15
+    struck = strike([12, 5, 4, 5, 6])  # trailing note
+    assert struck.damage == 23
+    assert struck.outcome is Outcome.HIT
+    assert GATE in policy.asked
+    assert not target.can_react()
+    assert a == b == 4
+'''
+
+
+def test_comments_docstrings_and_expected_values_are_hidden() -> None:
+    blinded, key = blind(SOURCE)
+    for leak in ("#", '"""', "23", "15", "Outcome.HIT", "== 4"):
+        assert leak not in blinded
+    assert "strike([12, 5, 4, 5, 6])" in blinded
+    assert "assert (GATE in policy.asked) is EXPECTED_3" in blinded
+    assert "assert target.can_react() is EXPECTED_4" in blinded
+    assert "assert a == EXPECTED_5 == EXPECTED_6" in blinded
+    assert [text for _, text in key] == ["23", "Outcome.HIT", "True", "False"] + [
+        "b",
+        "4",
+    ]
+    assert [line for line, _ in key] == [8, 9, 10, 11, 12, 12]
+
+
+@pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
+def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
+    golden: Path,
+) -> None:
+    blinded, key = blind(golden.read_text())
+    tree = ast.parse(blinded)
+    masks = {
+        node.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id.startswith("EXPECTED_")
+    }
+    assert masks == {f"EXPECTED_{n}" for n in range(1, len(key) + 1)}
+    assert "#" not in blinded
