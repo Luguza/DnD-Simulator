@@ -8254,16 +8254,18 @@ above the assertion that compares against it, which is what the first cut
 did and PR #116's review found — whether the case is a tuple or a
 `pytest.param`, and whether `parametrize` takes its arguments by position or
 keyword. A parametrized value written on the left, `assert rages == uses(1)`,
-is the expected side too; an `assert`'s message and a case's `id` are dropped,
+is the expected side too, as is a literal on the left, `assert 23 == x`, and
+a local literal the assertion reads, `expected = 23`; an `assert`'s message and a case's `id` are dropped,
 as text the author wrote beside the number. The script is in the skill, not in `tools/`: nothing in
 `dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every
 golden in the tree.
 
 ### What the deriver may read
 
-The quote and the declarations, verbatim, and the engine and harness — but not
-`features/classes/`. A deriver that reads the handler derives the handler, and
-a golden that agrees with a wrong handler is the failure the pass exists for.
+The quote and the declarations, verbatim, and the engine and harness — but no
+file that holds authored content's handlers, in `features/` or `spells/`. A
+deriver that reads the handler derives the handler, and a golden that agrees
+with a wrong handler is the failure the pass exists for.
 The engine stays readable because the order a scripted roll is consumed in,
 and a fixture's numbers, are code facts no rules text holds. The declarations
 go with the quote because a value an `APPROXIMATED` entry changes is right

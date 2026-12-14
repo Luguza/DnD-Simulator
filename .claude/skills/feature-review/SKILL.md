@@ -24,7 +24,8 @@ Two roles, never one agent:
 
 For each feature in the batch:
 
-- Its file(s) under `src/dndsim/features/`, and every `SOURCE_REF`,
+- Its file(s) — under `src/dndsim/features/` (classes, species, feats) or
+  `src/dndsim/spells/` — and every `SOURCE_REF`,
   `NEEDS_HOOK` and `APPROXIMATED` they declare — an `Effect` the feature
   attaches can carry its own `SOURCE_REF` (`raging.py` beside `rage.py`).
 - Its golden file(s) under `tests/golden/`.
@@ -38,8 +39,10 @@ python .claude/skills/feature-review/blind.py tests/golden/test_x.py > <scratch>
 python .claude/skills/feature-review/blind.py --key tests/golden/test_x.py > <scratch>/test_x.key
 ```
 
-The blinded file has no comments or docstrings, and each expected value is
-`EXPECTED_<n>`; an `assert` that was not `==` or `is` reads
+The blinded file has no comments, docstrings or assertion messages, and each
+expected value is `EXPECTED_<n>` — wherever it is written: in the assertion,
+on either side, in a `parametrize` case or in a local literal the assertion
+reads; an `assert` that was not `==` or `is` reads
 `(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
 
 Spawn the derivers in parallel, one message, each given:
@@ -47,11 +50,14 @@ Spawn the derivers in parallel, one message, each given:
 - the feature's `SOURCE_REF` citations and quotes, and its `NEEDS_HOOK` and
   `APPROXIMATED` entries, verbatim;
 - the path of its blinded file;
-- **may read**: `src/dndsim/` except `src/dndsim/features/classes/`, and
+- **may read**: `src/dndsim/` except any file that holds a handler of
+  authored content — under `src/dndsim/features/`, only `base.py` and
+  `params.py`; under `src/dndsim/spells/`, only what holds no `SOURCE_REF` —
+  and
   `tests/conftest.py`, `tests/golden_harness.py`, `tests/weapon_fixtures.py`
   — the engine and harness say how scripted rolls are consumed and what a
   fixture's numbers are, which no rules text does;
-- **may not read**: `tests/golden/`, `src/dndsim/features/classes/`,
+- **may not read**: `tests/golden/`, the content files just excluded,
   `docs/`, `ROADMAP.md`, `DESIGN.md`, `git log`, the PR;
 - the job: for every `EXPECTED_<n>`, the value, with the working written out
   — which quoted clause, which XPHB rule outside the quote (named, e.g. XPHB

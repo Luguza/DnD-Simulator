@@ -4,7 +4,7 @@
 docstring removed and every expected value in an `assert` replaced by
 `EXPECTED_<n>` — an `assert` that is not an `==` or `is` becomes
 `(<condition>) is EXPECTED_<n>`, an `assert`'s message and a case's `id` are dropped, and a
-`parametrize` value the masked side names is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
+`parametrize` value or a local literal the masked side names is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
 """
 
 import ast
@@ -17,9 +17,11 @@ class _Mask(ast.NodeTransformer):
         self.key: list[tuple[int, str]] = []
         self.names: set[str] = set()
         self.params: set[str] = set()
+        self.depth = 0
 
-    def _params_in(self, node: ast.expr) -> bool:
-        return any(
+    def _expected_side(self, node: ast.expr) -> bool:
+        """A hand-written value: a literal, or one naming a parametrized value."""
+        return _literal(node) or any(
             isinstance(n, ast.Name) and n.id in self.params for n in ast.walk(node)
         )
 
@@ -39,10 +41,10 @@ class _Mask(ast.NodeTransformer):
         if isinstance(test, ast.Compare) and all(
             isinstance(op, ast.Eq | ast.Is) for op in test.ops
         ):
-            if len(test.comparators) == 1 and self._params_in(
+            if len(test.comparators) == 1 and self._expected_side(
                 test.left
-            ) > self._params_in(test.comparators[0]):
-                # Trap: `assert rages == uses(1)` puts the expected value first.
+            ) > self._expected_side(test.comparators[0]):
+                # Trap: `assert 23 == struck.damage` puts the expected value first.
                 test.left = self._expected(test.left)
             else:
                 test.comparators = [self._expected(c) for c in test.comparators]
@@ -53,6 +55,12 @@ class _Mask(ast.NodeTransformer):
         return node
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef:
+        if self.depth:
+            self.depth += 1
+            self.generic_visit(node)
+            self.depth -= 1
+            return node
+        self.depth = 1
         self.names = set()
         self.params = {
             name
@@ -61,10 +69,22 @@ class _Mask(ast.NodeTransformer):
             for name in _argnames(_parametrize_args(d)[0])
         }
         self.generic_visit(node)
-        # Trap: an expected value bound by `parametrize` is in the decorator.
+        self.depth = 0
+        # Trap: an expected value can be bound away from its assertion, by
+        # `parametrize` or by a local `expected = 23`.
         for decorator in node.decorator_list:
             if isinstance(decorator, ast.Call) and _is_parametrize(decorator):
                 self._mask_cases(decorator)
+        for statement in ast.walk(node):
+            if (
+                isinstance(statement, ast.Assign)
+                and _literal(statement.value)
+                and any(
+                    isinstance(t, ast.Name) and t.id in self.names
+                    for t in statement.targets
+                )
+            ):
+                statement.value = self._expected(statement.value)
         return node
 
     def _mask_cases(self, call: ast.Call) -> None:
@@ -124,6 +144,14 @@ def _called(call: ast.Call) -> str:
     if isinstance(func, ast.Attribute):
         return func.attr
     return func.id if isinstance(func, ast.Name) else ""
+
+
+def _literal(node: ast.expr) -> bool:
+    """True if the expression is written out in full: it reads no name."""
+    return not any(
+        isinstance(n, ast.Name | ast.Attribute | ast.Call | ast.Subscript)
+        for n in ast.walk(node)
+    )
 
 
 def _argnames(node: ast.expr | None) -> list[str]:

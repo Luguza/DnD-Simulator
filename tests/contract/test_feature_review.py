@@ -104,6 +104,40 @@ def test_messages_ids_keyword_cases_and_a_left_hand_expected_value_are_hidden() 
     ]
 
 
+DISTANT = """
+@pytest.mark.parametrize("taken", [4, 9])
+def test_c(taken) -> None:
+    class Local(HookSource):
+        @hook("on_hit")
+        def noted(self, ctx) -> R:
+            return R.SKIPPED
+
+    assert hp == 40 - taken
+
+
+def test_d() -> None:
+    expected = 23
+    assert struck.damage == expected
+    assert 23 == struck.damage
+"""
+
+
+def test_a_nested_def_a_local_literal_and_a_literal_on_the_left_are_hidden() -> None:
+    blinded, key = blind(DISTANT)
+    assert "[EXPECTED_2, EXPECTED_3]" in blinded
+    assert "expected = EXPECTED_6" in blinded
+    assert "assert EXPECTED_5 == struck.damage" in blinded
+    assert "23" not in blinded
+    assert [text for _, text in key] == [
+        "40 - taken",
+        "4",
+        "9",
+        "expected",
+        "23",
+        "23",
+    ]
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,
