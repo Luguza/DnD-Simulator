@@ -119,22 +119,33 @@ def test_d() -> None:
     expected = 23
     assert struck.damage == expected
     assert 23 == struck.damage
+    total: int = 17
+    assert struck.damage == total
+    hp = 40
+    target = dummy(max_hp=hp)
+    assert target.hp == hp - 11
 """
 
 
 def test_a_nested_def_a_local_literal_and_a_literal_on_the_left_are_hidden() -> None:
     blinded, key = blind(DISTANT)
     assert "[EXPECTED_2, EXPECTED_3]" in blinded
-    assert "expected = EXPECTED_6" in blinded
+    assert "expected = EXPECTED_8" in blinded
+    assert "total: int = EXPECTED_9" in blinded
     assert "assert EXPECTED_5 == struck.damage" in blinded
     assert "23" not in blinded
+    assert "17" not in blinded
+    assert "hp = 40" in blinded
     assert [text for _, text in key] == [
         "40 - taken",
         "4",
         "9",
         "expected",
         "23",
+        "total",
+        "hp - 11",
         "23",
+        "17",
     ]
 
 

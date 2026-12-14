@@ -17,6 +17,7 @@ class _Mask(ast.NodeTransformer):
         self.key: list[tuple[int, str]] = []
         self.names: set[str] = set()
         self.params: set[str] = set()
+        self.bare: set[str] = set()
         self.depth = 0
 
     def _expected_side(self, node: ast.expr) -> bool:
@@ -28,6 +29,8 @@ class _Mask(ast.NodeTransformer):
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
         self.names.update(n.id for n in ast.walk(node) if isinstance(n, ast.Name))
+        if isinstance(node, ast.Name):
+            self.bare.add(node.id)
         return ast.Name(id=f"EXPECTED_{len(self.key)}", ctx=ast.Load())
 
     def _truth(self, node: ast.expr, value: bool) -> ast.Compare:
@@ -62,6 +65,7 @@ class _Mask(ast.NodeTransformer):
             return node
         self.depth = 1
         self.names = set()
+        self.bare = set()
         self.params = {
             name
             for d in node.decorator_list
@@ -77,15 +81,26 @@ class _Mask(ast.NodeTransformer):
                 self._mask_cases(decorator)
         for statement in ast.walk(node):
             if (
-                isinstance(statement, ast.Assign)
-                and _literal(statement.value)
-                and any(
-                    isinstance(t, ast.Name) and t.id in self.names
-                    for t in statement.targets
-                )
+                isinstance(statement, ast.Assign | ast.AnnAssign)
+                and statement.value is not None
+                and self._local(statement)
             ):
                 statement.value = self._expected(statement.value)
         return node
+
+    def _local(self, statement: ast.Assign | ast.AnnAssign) -> bool:
+        """True if the statement gives a literal to a name that is, whole, an
+        expected value: `expected = 23`, not the `hp = 40` in `hp - 11`."""
+        targets = (
+            statement.targets
+            if isinstance(statement, ast.Assign)
+            else [statement.target]
+        )
+        return (
+            statement.value is not None
+            and _literal(statement.value)
+            and any(isinstance(t, ast.Name) and t.id in self.bare for t in targets)
+        )
 
     def _mask_cases(self, call: ast.Call) -> None:
         argnames, cases = _parametrize_args(call)
