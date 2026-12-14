@@ -8248,7 +8248,10 @@ hands the deriver a copy of the golden with every comment and docstring
 removed and every expected value replaced by `EXPECTED_<n>` (`blind.py`), and
 keeps the key. An `assert` that is not `==` or `is` is masked whole, as
 `(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer away
-as surely as `== 5`. The script is in the skill, not in `tools/`: nothing in
+as surely as `== 5`. A value `parametrize` binds is masked in the decorator
+when the masked side names it: otherwise the Rages column sits in plain sight
+above the assertion that compares against it, which is what the first cut
+did and PR #116's review found. The script is in the skill, not in `tools/`: nothing in
 `dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every
 golden in the tree.
 
@@ -8277,11 +8280,13 @@ cited rather than copied.
 
 | Feature | Goldens | Values | Agree | Discrepancies | Deriver errors | Unsettled |
 |---|---|---|---|---|---|---|
-| Rage, `Raging` | `test_rage.py` | 25 | 25 | 0 | 0 | 0 |
+| Rage, `Raging` | `test_rage.py` | 35 | 35 | 0 | 0 | 0 |
 | Sneak Attack | `test_sneak_attack.py` | 20 | 20 | 1 (the engine) | 0 | 0 |
 | Uncanny Dodge | `test_uncanny_dodge.py` | 22 | 22 | 0 | 0 | 0 |
 
-Every value agreed with the code. **One discrepancy is with the book**: the
+Rage's count includes the ten `parametrize` cases, re-derived with the
+decorator masked after the first run had seen them. Every value agreed with
+the code. **One discrepancy is with the book**: the
 Sneak Attack golden's two Greatsword strikes are made by a Strength 10 Rogue,
 and XPHB "Heavy" gives that attack Disadvantage, which with the test's
 Advantage leaves one d20; the scripts roll two and hit. The engine never

@@ -52,6 +52,25 @@ def test_comments_docstrings_and_expected_values_are_hidden() -> None:
     assert [line for line, _ in key] == [8, 9, 10, 11, 12, 12]
 
 
+PARAMETRIZED = """
+@pytest.mark.parametrize(("level", "rages"), [(1, 2), (20, 6)])
+def test_y(level, rages) -> None:
+    assert uses(level) == rages
+
+
+@pytest.mark.parametrize("taken", [4, 9])
+def test_z(taken) -> None:
+    assert hp == 40 - taken
+"""
+
+
+def test_a_parametrized_expected_value_is_hidden_in_the_decorator() -> None:
+    blinded, key = blind(PARAMETRIZED)
+    assert "[(1, EXPECTED_2), (20, EXPECTED_3)]" in blinded
+    assert "[EXPECTED_5, EXPECTED_6]" in blinded
+    assert [text for _, text in key] == ["rages", "2", "6", "40 - taken", "4", "9"]
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,
