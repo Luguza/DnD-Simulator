@@ -3,8 +3,8 @@
 `python blind.py tests/golden/test_x.py` prints the file with every comment and
 docstring removed and every expected value in an `assert` replaced by
 `EXPECTED_<n>` — an `assert` that is not an `==` or `is` becomes
-`(<condition>) is EXPECTED_<n>`, and a `parametrize` value the masked side
-names is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
+`(<condition>) is EXPECTED_<n>`, an `assert`'s message and a case's `id` are dropped, and a
+`parametrize` value the masked side names is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
 """
 
 import ast
@@ -16,6 +16,12 @@ class _Mask(ast.NodeTransformer):
     def __init__(self) -> None:
         self.key: list[tuple[int, str]] = []
         self.names: set[str] = set()
+        self.params: set[str] = set()
+
+    def _params_in(self, node: ast.expr) -> bool:
+        return any(
+            isinstance(n, ast.Name) and n.id in self.params for n in ast.walk(node)
+        )
 
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
@@ -28,11 +34,18 @@ class _Mask(ast.NodeTransformer):
         return ast.Compare(left=node, ops=[ast.Is()], comparators=[name])
 
     def visit_Assert(self, node: ast.Assert) -> ast.Assert:
+        node.msg = None
         test = node.test
         if isinstance(test, ast.Compare) and all(
             isinstance(op, ast.Eq | ast.Is) for op in test.ops
         ):
-            test.comparators = [self._expected(c) for c in test.comparators]
+            if len(test.comparators) == 1 and self._params_in(
+                test.left
+            ) > self._params_in(test.comparators[0]):
+                # Trap: `assert rages == uses(1)` puts the expected value first.
+                test.left = self._expected(test.left)
+            else:
+                test.comparators = [self._expected(c) for c in test.comparators]
         elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
             node.test = self._truth(test.operand, False)
         else:
@@ -41,6 +54,12 @@ class _Mask(ast.NodeTransformer):
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef:
         self.names = set()
+        self.params = {
+            name
+            for d in node.decorator_list
+            if isinstance(d, ast.Call) and _is_parametrize(d)
+            for name in _argnames(_parametrize_args(d)[0])
+        }
         self.generic_visit(node)
         # Trap: an expected value bound by `parametrize` is in the decorator.
         for decorator in node.decorator_list:
@@ -49,19 +68,21 @@ class _Mask(ast.NodeTransformer):
         return node
 
     def _mask_cases(self, call: ast.Call) -> None:
-        argnames, cases = call.args[0], call.args[1]
+        argnames, cases = _parametrize_args(call)
+        call.keywords = [k for k in call.keywords if k.arg != "ids"]
         names = _argnames(argnames)
         if not isinstance(cases, ast.List | ast.Tuple):
             return
         for i, case in enumerate(cases.elts):
-            if len(names) == 1:
+            values = _case_values(case)
+            if values is None and len(names) == 1:
                 if names[0] in self.names:
                     cases.elts[i] = self._expected(case)
-            elif isinstance(case, ast.Tuple):
-                case.elts = [
+            elif values is not None:
+                values[:] = [
                     self._expected(value) if name in self.names else value
-                    for name, value in zip(names, case.elts, strict=True)
-                ]
+                    for name, value in zip(names, values, strict=False)
+                ] + values[len(names) :]
 
     def generic_visit(self, node: ast.AST) -> ast.AST:
         body = getattr(node, "body", None)
@@ -71,14 +92,41 @@ class _Mask(ast.NodeTransformer):
 
 
 def _is_parametrize(decorator: ast.Call) -> bool:
-    return (
-        isinstance(decorator.func, ast.Attribute)
-        and decorator.func.attr == "parametrize"
-        and len(decorator.args) >= 2
+    return isinstance(decorator.func, ast.Attribute) and (
+        decorator.func.attr == "parametrize"
     )
 
 
-def _argnames(node: ast.expr) -> list[str]:
+def _parametrize_args(call: ast.Call) -> tuple[ast.expr | None, ast.expr | None]:
+    """`argnames` and `argvalues`, passed by position or by keyword."""
+    given: list[ast.expr | None] = [*call.args[:2], None, None][:2]
+    for keyword in call.keywords:
+        if keyword.arg == "argnames":
+            given[0] = keyword.value
+        elif keyword.arg == "argvalues":
+            given[1] = keyword.value
+    return given[0], given[1]
+
+
+def _case_values(case: ast.expr) -> list[ast.expr] | None:
+    """A case's values, as a list to edit in place: a tuple's elements or a
+    `pytest.param`'s positional arguments; None for a bare single value."""
+    if isinstance(case, ast.Tuple):
+        return case.elts
+    if isinstance(case, ast.Call) and _called(case) == "param":
+        case.keywords = [k for k in case.keywords if k.arg != "id"]
+        return case.args
+    return None
+
+
+def _called(call: ast.Call) -> str:
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return func.id if isinstance(func, ast.Name) else ""
+
+
+def _argnames(node: ast.expr | None) -> list[str]:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [name.strip() for name in node.value.split(",")]
     if isinstance(node, ast.List | ast.Tuple):

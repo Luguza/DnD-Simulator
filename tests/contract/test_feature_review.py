@@ -71,6 +71,39 @@ def test_a_parametrized_expected_value_is_hidden_in_the_decorator() -> None:
     assert [text for _, text in key] == ["rages", "2", "6", "40 - taken", "4", "9"]
 
 
+LEAKS = """
+@pytest.mark.parametrize(
+    ("level", "rages"), [(1, 2), pytest.param(20, 6, id="capstone six")]
+)
+def test_a(level, rages) -> None:
+    assert uses(level) == rages, "the Rages column: 2 at 1, 6 at 20"
+
+
+@pytest.mark.parametrize(argnames="rages", argvalues=[3], ids=["three"])
+def test_b(rages) -> None:
+    assert rages == uses(3)
+    assert struck == (Outcome.MISS, 0, {})
+"""
+
+
+def test_messages_ids_keyword_cases_and_a_left_hand_expected_value_are_hidden() -> None:
+    blinded, key = blind(LEAKS)
+    for leak in ("column", "capstone", "three", ", 6", "[3]"):
+        assert leak not in blinded
+    assert "pytest.param(20, EXPECTED_3)" in blinded
+    assert "assert EXPECTED_4 == uses(3)" in blinded
+    assert "assert struck == EXPECTED_5" in blinded
+    assert "argvalues=[EXPECTED_6]" in blinded
+    assert [text for _, text in key] == [
+        "rages",
+        "2",
+        "6",
+        "rages",
+        "(Outcome.MISS, 0, {})",
+        "3",
+    ]
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,
