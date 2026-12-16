@@ -39,11 +39,12 @@ python .claude/skills/feature-review/blind.py tests/golden/test_x.py > <scratch>
 python .claude/skills/feature-review/blind.py --key tests/golden/test_x.py > <scratch>/test_x.key
 ```
 
-The blinded file has no comments, docstrings or assertion messages, and each
-expected value is `EXPECTED_<n>` — wherever it is written: in the assertion,
-on either side, in a `parametrize` case, a local literal or a module constant the
-assertion reads whole; an `assert` that was not `==` or `is` reads
-`(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
+The blinded file has no comments, docstrings, assertion messages or test
+names (each is `test_<n>`), and each expected value is `EXPECTED_<n>` —
+wherever it is written: in the assertion, on either side, in a `parametrize`
+case, or bound to a local or module name the assertion reads whole; a literal
+in any other comparison (`in (11, 12)`) is masked in place, and an `assert`
+with none reads `(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
 
 Spawn the derivers in parallel, one message, each given:
 

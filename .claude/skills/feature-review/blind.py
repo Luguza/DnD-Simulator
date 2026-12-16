@@ -2,14 +2,16 @@
 
 `python blind.py tests/golden/test_x.py` prints the file with every comment and
 docstring removed and every expected value in an `assert` replaced by
-`EXPECTED_<n>` — an `assert` that is not an `==` or `is` becomes
-`(<condition>) is EXPECTED_<n>`, an `assert`'s message and a case's `id` are dropped, and a
-`parametrize` value, local literal or module constant that is the masked side
-whole is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
+`EXPECTED_<n>` — a literal operand of any other comparison is masked in place,
+and an `assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
+`assert`'s message, a case's `id` and a test's name are dropped, and a
+`parametrize` value, local or module binding that is the masked side whole is
+masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
 """
 
 import ast
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 
@@ -20,12 +22,11 @@ class _Mask(ast.NodeTransformer):
         self.bare: set[str] = set()
         self.module_bare: set[str] = set()
         self.depth = 0
+        self.tests = 0
 
-    def _expected_side(self, node: ast.expr) -> bool:
-        """A hand-written value: a literal, or one naming a parametrized value."""
-        return _literal(node) or any(
-            isinstance(n, ast.Name) and n.id in self.params for n in ast.walk(node)
-        )
+    def _hand_written(self, node: ast.expr) -> bool:
+        """A literal, or a parametrized value named whole."""
+        return _literal(node) or (isinstance(node, ast.Name) and node.id in self.params)
 
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
@@ -44,13 +45,23 @@ class _Mask(ast.NodeTransformer):
         if isinstance(test, ast.Compare) and all(
             isinstance(op, ast.Eq | ast.Is) for op in test.ops
         ):
-            if len(test.comparators) == 1 and self._expected_side(
-                test.left
-            ) > self._expected_side(test.comparators[0]):
+            if len(test.comparators) == 1 and self._hand_written(test.left) > (
+                self._hand_written(test.comparators[0])
+            ):
                 # Trap: `assert 23 == struck.damage` puts the expected value first.
                 test.left = self._expected(test.left)
             else:
                 test.comparators = [self._expected(c) for c in test.comparators]
+        elif isinstance(test, ast.Compare) and any(
+            self._hand_written(e) for e in (test.left, *test.comparators)
+        ):
+            # Trap: `assert x in (11, 12)` carries its answer in the condition.
+            if self._hand_written(test.left):
+                test.left = self._expected(test.left)
+            test.comparators = [
+                self._expected(c) if self._hand_written(c) else c
+                for c in test.comparators
+            ]
         elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
             node.test = self._truth(test.operand, False)
         else:
@@ -64,6 +75,9 @@ class _Mask(ast.NodeTransformer):
             self.depth -= 1
             return node
         self.depth = 1
+        if node.name.startswith("test"):
+            self.tests += 1
+            node.name = f"test_{self.tests}"
         self.bare = set()
         self.params = {
             name
@@ -79,28 +93,43 @@ class _Mask(ast.NodeTransformer):
         for decorator in node.decorator_list:
             if isinstance(decorator, ast.Call) and _is_parametrize(decorator):
                 self._mask_cases(decorator)
-        for statement in ast.walk(node):
-            if (
-                isinstance(statement, ast.Assign | ast.AnnAssign)
-                and statement.value is not None
-                and self._local(statement, self.bare)
-            ):
-                statement.value = self._expected(statement.value)
+        self._mask_bindings(ast.walk(node), self.bare)
         return node
 
-    def _local(self, statement: ast.Assign | ast.AnnAssign, bare: set[str]) -> bool:
-        """True if the statement gives a literal to a name that is, whole, an
-        expected value: `expected = 23`, not the `hp = 40` in `hp - 11`."""
-        targets = (
-            statement.targets
-            if isinstance(statement, ast.Assign)
-            else [statement.target]
-        )
-        return (
-            statement.value is not None
-            and _literal(statement.value)
-            and any(isinstance(t, ast.Name) and t.id in bare for t in targets)
-        )
+    def _mask_bindings(self, nodes: Iterable[ast.AST], bare: set[str]) -> None:
+        """Masks what is bound to a name that is, whole, an expected value:
+        `expected = 15 + bonus`, `hp, dealt = 30, 10` — not `hp = 40` in
+        `hp - 11`."""
+        for statement in list(nodes):
+            if not isinstance(statement, ast.Assign | ast.AnnAssign):
+                continue
+            if statement.value is None:
+                continue
+            targets = (
+                statement.targets
+                if isinstance(statement, ast.Assign)
+                else [statement.target]
+            )
+            if any(isinstance(t, ast.Name) and t.id in bare for t in targets):
+                statement.value = self._expected(statement.value)
+                continue
+            value = statement.value
+            for target in targets:
+                if not isinstance(target, ast.Tuple | ast.List) or not any(
+                    isinstance(t, ast.Name) and t.id in bare for t in target.elts
+                ):
+                    continue
+                if not isinstance(value, ast.Tuple | ast.List) or len(
+                    target.elts
+                ) != len(value.elts):
+                    statement.value = self._expected(value)
+                else:
+                    value.elts = [
+                        self._expected(v)
+                        if isinstance(t, ast.Name) and t.id in bare
+                        else v
+                        for t, v in zip(target.elts, value.elts, strict=True)
+                    ]
 
     def _mask_cases(self, call: ast.Call) -> None:
         argnames, cases = _parametrize_args(call)
@@ -122,13 +151,14 @@ class _Mask(ast.NodeTransformer):
     def visit_Module(self, node: ast.Module) -> ast.Module:
         self.generic_visit(node)
         # Trap: a module constant `DEALT = 23` is an expected value too.
-        for statement in node.body:
-            if (
-                isinstance(statement, ast.Assign | ast.AnnAssign)
-                and statement.value is not None
-                and self._local(statement, self.module_bare)
-            ):
-                statement.value = self._expected(statement.value)
+        self._mask_bindings(node.body, self.module_bare)
+        return node
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> ast.ClassDef:
+        if not self.depth and node.name.startswith("Test"):
+            self.tests += 1
+            node.name = f"Test{self.tests}"
+        self.generic_visit(node)
         return node
 
     def generic_visit(self, node: ast.AST) -> ast.AST:

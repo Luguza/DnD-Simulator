@@ -172,6 +172,56 @@ def test_an_input_stays_visible_and_a_module_constant_is_hidden() -> None:
     assert [text for _, text in key] == ["roll + 3", "dealt", "7", "9", "DEALT", "23"]
 
 
+SECOND_REVIEW = """
+@pytest.mark.parametrize(("level", "rages"), [(1, 2), (20, 6)])
+def test_the_rages_column_sets_the_uses(level, rages) -> None:
+    assert rages == uses(level)
+
+
+@pytest.mark.parametrize("roll", [4])
+def test_g(roll) -> None:
+    assert 7 == struck(roll).damage
+    expected = 15 + rage_bonus(3)
+    assert struck(roll).damage == expected
+    exp_hp, exp_dmg = 30, 10
+    assert target.hp == exp_hp
+    assert struck(roll).damage in (11, 12)
+    assert GATE not in policy.asked
+
+
+class TestRageResistsFire:
+    def test_fire_is_not_halved(self) -> None:
+        assert taken == 9
+"""
+
+
+def test_a_tie_an_arithmetic_binding_a_set_and_a_test_name_are_hidden() -> None:
+    blinded, key = blind(SECOND_REVIEW)
+    for leak in ("rages_column", "Fire", "fire", "(1, 2)", "15 +", "30", "(11, 12)"):
+        assert leak not in blinded
+    assert "assert EXPECTED_1 == uses(level)" in blinded
+    assert "[(1, EXPECTED_2), (20, EXPECTED_3)]" in blinded
+    assert "assert EXPECTED_4 == struck(roll).damage" in blinded
+    assert "exp_hp, exp_dmg = (EXPECTED_10, 10)" in blinded
+    assert "assert struck(roll).damage in EXPECTED_7" in blinded
+    assert "assert (GATE not in policy.asked) is EXPECTED_8" in blinded
+    assert "def test_1(level, rages)" in blinded
+    assert "class Test3:" in blinded
+    assert [text for _, text in key] == [
+        "rages",
+        "2",
+        "6",
+        "7",
+        "expected",
+        "exp_hp",
+        "(11, 12)",
+        "True",
+        "15 + rage_bonus(3)",
+        "30",
+        "9",
+    ]
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,
