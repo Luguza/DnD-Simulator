@@ -67,8 +67,8 @@ def test_z(taken) -> None:
 def test_a_parametrized_expected_value_is_hidden_in_the_decorator() -> None:
     blinded, key = blind(PARAMETRIZED)
     assert "[(1, EXPECTED_2), (20, EXPECTED_3)]" in blinded
-    assert "[EXPECTED_5, EXPECTED_6]" in blinded
-    assert [text for _, text in key] == ["rages", "2", "6", "40 - taken", "4", "9"]
+    assert "[4, 9]" in blinded
+    assert [text for _, text in key] == ["rages", "2", "6", "40 - taken"]
 
 
 LEAKS = """
@@ -129,17 +129,15 @@ def test_d() -> None:
 
 def test_a_nested_def_a_local_literal_and_a_literal_on_the_left_are_hidden() -> None:
     blinded, key = blind(DISTANT)
-    assert "[EXPECTED_2, EXPECTED_3]" in blinded
-    assert "expected = EXPECTED_8" in blinded
-    assert "total: int = EXPECTED_9" in blinded
-    assert "assert EXPECTED_5 == struck.damage" in blinded
+    assert "[4, 9]" in blinded
+    assert "expected = EXPECTED_6" in blinded
+    assert "total: int = EXPECTED_7" in blinded
+    assert "assert EXPECTED_3 == struck.damage" in blinded
     assert "23" not in blinded
     assert "17" not in blinded
     assert "hp = 40" in blinded
     assert [text for _, text in key] == [
         "40 - taken",
-        "4",
-        "9",
         "expected",
         "23",
         "total",
@@ -147,6 +145,31 @@ def test_a_nested_def_a_local_literal_and_a_literal_on_the_left_are_hidden() -> 
         "23",
         "17",
     ]
+
+
+INPUTS = """
+DEALT = 23
+ROLLS = [12, 5]
+
+
+@pytest.mark.parametrize(("roll", "dealt"), [(4, 7), (6, 9)])
+def test_e(roll, dealt) -> None:
+    assert struck(roll).damage == roll + 3
+    assert struck(roll).total == dealt
+
+
+def test_f() -> None:
+    assert strike(ROLLS).damage == DEALT
+"""
+
+
+def test_an_input_stays_visible_and_a_module_constant_is_hidden() -> None:
+    blinded, key = blind(INPUTS)
+    assert "[(4, EXPECTED_3), (6, EXPECTED_4)]" in blinded
+    assert "DEALT = EXPECTED_6" in blinded
+    assert "ROLLS = [12, 5]" in blinded
+    assert "23" not in blinded
+    assert [text for _, text in key] == ["roll + 3", "dealt", "7", "9", "DEALT", "23"]
 
 
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)

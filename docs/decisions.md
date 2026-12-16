@@ -8249,13 +8249,14 @@ removed and every expected value replaced by `EXPECTED_<n>` (`blind.py`), and
 keeps the key. An `assert` that is not `==` or `is` is masked whole, as
 `(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer away
 as surely as `== 5`. A value `parametrize` binds is masked in the decorator
-when the masked side names it: otherwise the Rages column sits in plain sight
+when it is the masked side whole, not where it is an input to it (`roll + 3`): otherwise the Rages column sits in plain sight
 above the assertion that compares against it, which is what the first cut
 did and PR #116's review found — whether the case is a tuple or a
 `pytest.param`, and whether `parametrize` takes its arguments by position or
 keyword. A parametrized value written on the left, `assert rages == uses(1)`,
 is the expected side too, as is a literal on the left, `assert 23 == x`, and
-a local literal the assertion reads, `expected = 23`; an `assert`'s message and a case's `id` are dropped,
+a local literal or module constant the assertion reads whole,
+`expected = 23` or `DEALT = 23`; an `assert`'s message and a case's `id` are dropped,
 as text the author wrote beside the number. The script is in the skill, not in `tools/`: nothing in
 `dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every
 golden in the tree.

@@ -4,7 +4,8 @@
 docstring removed and every expected value in an `assert` replaced by
 `EXPECTED_<n>` — an `assert` that is not an `==` or `is` becomes
 `(<condition>) is EXPECTED_<n>`, an `assert`'s message and a case's `id` are dropped, and a
-`parametrize` value or a local literal the masked side names is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
+`parametrize` value, local literal or module constant that is the masked side
+whole is masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
 """
 
 import ast
@@ -15,9 +16,9 @@ from pathlib import Path
 class _Mask(ast.NodeTransformer):
     def __init__(self) -> None:
         self.key: list[tuple[int, str]] = []
-        self.names: set[str] = set()
         self.params: set[str] = set()
         self.bare: set[str] = set()
+        self.module_bare: set[str] = set()
         self.depth = 0
 
     def _expected_side(self, node: ast.expr) -> bool:
@@ -28,7 +29,6 @@ class _Mask(ast.NodeTransformer):
 
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
-        self.names.update(n.id for n in ast.walk(node) if isinstance(n, ast.Name))
         if isinstance(node, ast.Name):
             self.bare.add(node.id)
         return ast.Name(id=f"EXPECTED_{len(self.key)}", ctx=ast.Load())
@@ -64,7 +64,6 @@ class _Mask(ast.NodeTransformer):
             self.depth -= 1
             return node
         self.depth = 1
-        self.names = set()
         self.bare = set()
         self.params = {
             name
@@ -74,6 +73,7 @@ class _Mask(ast.NodeTransformer):
         }
         self.generic_visit(node)
         self.depth = 0
+        self.module_bare |= self.bare
         # Trap: an expected value can be bound away from its assertion, by
         # `parametrize` or by a local `expected = 23`.
         for decorator in node.decorator_list:
@@ -83,12 +83,12 @@ class _Mask(ast.NodeTransformer):
             if (
                 isinstance(statement, ast.Assign | ast.AnnAssign)
                 and statement.value is not None
-                and self._local(statement)
+                and self._local(statement, self.bare)
             ):
                 statement.value = self._expected(statement.value)
         return node
 
-    def _local(self, statement: ast.Assign | ast.AnnAssign) -> bool:
+    def _local(self, statement: ast.Assign | ast.AnnAssign, bare: set[str]) -> bool:
         """True if the statement gives a literal to a name that is, whole, an
         expected value: `expected = 23`, not the `hp = 40` in `hp - 11`."""
         targets = (
@@ -99,7 +99,7 @@ class _Mask(ast.NodeTransformer):
         return (
             statement.value is not None
             and _literal(statement.value)
-            and any(isinstance(t, ast.Name) and t.id in self.bare for t in targets)
+            and any(isinstance(t, ast.Name) and t.id in bare for t in targets)
         )
 
     def _mask_cases(self, call: ast.Call) -> None:
@@ -111,13 +111,25 @@ class _Mask(ast.NodeTransformer):
         for i, case in enumerate(cases.elts):
             values = _case_values(case)
             if values is None and len(names) == 1:
-                if names[0] in self.names:
+                if names[0] in self.bare:
                     cases.elts[i] = self._expected(case)
             elif values is not None:
                 values[:] = [
-                    self._expected(value) if name in self.names else value
+                    self._expected(value) if name in self.bare else value
                     for name, value in zip(names, values, strict=False)
                 ] + values[len(names) :]
+
+    def visit_Module(self, node: ast.Module) -> ast.Module:
+        self.generic_visit(node)
+        # Trap: a module constant `DEALT = 23` is an expected value too.
+        for statement in node.body:
+            if (
+                isinstance(statement, ast.Assign | ast.AnnAssign)
+                and statement.value is not None
+                and self._local(statement, self.module_bare)
+            ):
+                statement.value = self._expected(statement.value)
+        return node
 
     def generic_visit(self, node: ast.AST) -> ast.AST:
         body = getattr(node, "body", None)
