@@ -11,7 +11,7 @@ masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
 
 import ast
 import sys
-from collections.abc import Iterable
+from collections import Counter
 from pathlib import Path
 
 
@@ -21,6 +21,7 @@ class _Mask(ast.NodeTransformer):
         self.params: set[str] = set()
         self.bare: set[str] = set()
         self.module_bare: set[str] = set()
+        self.whole: Counter[str] = Counter()
         self.depth = 0
         self.tests = 0
 
@@ -32,6 +33,7 @@ class _Mask(ast.NodeTransformer):
         self.key.append((node.lineno, ast.unparse(node)))
         if isinstance(node, ast.Name):
             self.bare.add(node.id)
+            self.whole[node.id] += 1
         return ast.Name(id=f"EXPECTED_{len(self.key)}", ctx=ast.Load())
 
     def _truth(self, node: ast.expr, value: bool) -> ast.Compare:
@@ -87,49 +89,53 @@ class _Mask(ast.NodeTransformer):
         }
         self.generic_visit(node)
         self.depth = 0
-        self.module_bare |= self.bare
         # Trap: an expected value can be bound away from its assertion, by
-        # `parametrize` or by a local `expected = 23`.
+        # `parametrize` or by a local `expected = 23`, through other names.
+        while self._mask_bindings(list(ast.walk(node)), self.bare):
+            pass
+        self.module_bare |= self.bare
         for decorator in node.decorator_list:
             if isinstance(decorator, ast.Call) and _is_parametrize(decorator):
                 self._mask_cases(decorator)
-        self._mask_bindings(ast.walk(node), self.bare)
         return node
 
-    def _mask_bindings(self, nodes: Iterable[ast.AST], bare: set[str]) -> None:
-        """Masks what is bound to a name that is, whole, an expected value:
-        `expected = 15 + bonus`, `hp, dealt = 30, 10` — not `hp = 40` in
-        `hp - 11`."""
-        for statement in list(nodes):
-            if not isinstance(statement, ast.Assign | ast.AnnAssign):
-                continue
-            if statement.value is None:
-                continue
-            targets = (
-                statement.targets
-                if isinstance(statement, ast.Assign)
-                else [statement.target]
-            )
-            if any(isinstance(t, ast.Name) and t.id in bare for t in targets):
-                statement.value = self._expected(statement.value)
-                continue
-            value = statement.value
-            for target in targets:
-                if not isinstance(target, ast.Tuple | ast.List) or not any(
-                    isinstance(t, ast.Name) and t.id in bare for t in target.elts
-                ):
-                    continue
-                if not isinstance(value, ast.Tuple | ast.List) or len(
-                    target.elts
-                ) != len(value.elts):
-                    statement.value = self._expected(value)
-                else:
-                    value.elts = [
-                        self._expected(v)
-                        if isinstance(t, ast.Name) and t.id in bare
-                        else v
-                        for t, v in zip(target.elts, value.elts, strict=True)
+    def _mask_bindings(self, nodes: list[ast.AST], bare: set[str]) -> bool:
+        """Masks what is bound to a name that is, whole, an expected value —
+        `expected = 15 + bonus`, `hp, dealt = 30, 10`, `expected += 3`,
+        `for want in (23, 11)` — not `hp = 40` in `hp - 11`. True if it
+        masked anything."""
+        masked = len(self.key)
+        for node in nodes:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    node.value = self._bind(target, node.value, bare)
+            elif isinstance(node, ast.AnnAssign | ast.AugAssign) and node.value:
+                node.value = self._bind(node.target, node.value, bare)
+            elif isinstance(node, ast.For | ast.AsyncFor | ast.comprehension):
+                if isinstance(node.iter, ast.List | ast.Tuple | ast.Set):
+                    node.iter.elts = [
+                        self._bind(node.target, e, bare) for e in node.iter.elts
                     ]
+                else:
+                    node.iter = self._bind(node.target, node.iter, bare)
+        return len(self.key) > masked
+
+    def _bind(self, target: ast.expr, value: ast.expr, bare: set[str]) -> ast.expr:
+        if isinstance(value, ast.Name) and value.id.startswith("EXPECTED_"):
+            return value
+        if (
+            isinstance(target, ast.Tuple | ast.List)
+            and isinstance(value, ast.Tuple | ast.List)
+            and len(target.elts) == len(value.elts)
+        ):
+            value.elts = [
+                self._bind(t, v, bare)
+                for t, v in zip(target.elts, value.elts, strict=True)
+            ]
+            return value
+        if any(isinstance(n, ast.Name) and n.id in bare for n in ast.walk(target)):
+            return self._expected(value)
+        return value
 
     def _mask_cases(self, call: ast.Call) -> None:
         argnames, cases = _parametrize_args(call)
@@ -149,9 +155,20 @@ class _Mask(ast.NodeTransformer):
                 ] + values[len(names) :]
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
+        loads = Counter(
+            n.id
+            for n in ast.walk(node)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+        )
         self.generic_visit(node)
-        # Trap: a module constant `DEALT = 23` is an expected value too.
-        self._mask_bindings(node.body, self.module_bare)
+        # Trap: a module constant `DEALT = 23` is an expected value too, but
+        # only if no test reads it as an input.
+        self.bare = self.module_bare
+        while self._mask_bindings(
+            list(node.body),
+            {n for n in self.bare if self.whole[n] >= loads[n]},
+        ):
+            pass
         return node
 
     def visit_ClassDef(self, node: ast.ClassDef) -> ast.ClassDef:

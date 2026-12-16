@@ -42,7 +42,9 @@ python .claude/skills/feature-review/blind.py --key tests/golden/test_x.py > <sc
 The blinded file has no comments, docstrings, assertion messages or test
 names (each is `test_<n>`), and each expected value is `EXPECTED_<n>` —
 wherever it is written: in the assertion, on either side, in a `parametrize`
-case, or bound to a local or module name the assertion reads whole; a literal
+case, or bound — by assignment, `+=` or a `for`, through any chain of names —
+to a name the assertion reads whole (a module constant only where no test
+reads it as an input); a literal
 in any other comparison (`in (11, 12)`) is masked in place, and an `assert`
 with none reads `(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
 

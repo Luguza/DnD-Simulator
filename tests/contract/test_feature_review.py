@@ -222,6 +222,48 @@ def test_a_tie_an_arithmetic_binding_a_set_and_a_test_name_are_hidden() -> None:
     ]
 
 
+THIRD_REVIEW = """
+HP = 40
+
+
+@pytest.mark.parametrize("roll, want", [(5, 23)])
+def test_h(roll, want) -> None:
+    got = want
+    assert hit(roll).damage == got
+    base = 20
+    total = base
+    assert hit(roll).damage == total
+    expected = 20
+    expected += 3
+    assert hit(roll).damage == expected
+    for dealt in (23, 11):
+        assert hit(roll).damage == dealt
+
+
+def test_i() -> None:
+    target = dummy(max_hp=HP)
+    assert target.hp == HP - 8
+
+
+def test_j() -> None:
+    assert target.hp == HP
+"""
+
+
+def test_a_chain_an_augmented_binding_a_loop_and_a_shared_input_are_handled() -> None:
+    blinded, key = blind(THIRD_REVIEW)
+    for leak in ("23", "base = 20", "+= 3", "(23, 11)"):
+        assert leak not in blinded
+    assert "[(5, EXPECTED_12)]" in blinded
+    assert "for dealt in (EXPECTED_9, EXPECTED_10)" in blinded
+    assert "HP = 40" in blinded
+    assert "assert target.hp == HP - 8" not in blinded
+    assert sorted(text for _, text in key) == sorted(
+        ["got", "total", "expected", "dealt", "HP - 8", "HP"]
+        + ["want", "base", "20", "20", "3", "23", "11", "23"]
+    )
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,

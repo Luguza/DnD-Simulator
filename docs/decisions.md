@@ -8256,8 +8256,11 @@ did and PR #116's review found — whether the case is a tuple or a
 `pytest.param`, and whether `parametrize` takes its arguments by position or
 keyword. A parametrized value written on the left, `assert rages == uses(1)`,
 is the expected side too, as is a literal on the left, `assert 23 == x`, and
-whatever is bound to a local or module name the assertion reads whole,
-`expected = 15 + bonus`, `DEALT = 23` or one element of `hp, dealt = 30, 10`;
+whatever is bound — by assignment, `+=` or a `for`, through any chain of
+names — to a name the assertion reads whole, `expected = 15 + bonus`,
+`DEALT = 23` or one element of `hp, dealt = 30, 10`. A module constant is
+masked only where every read of it is such an assertion: one a test also
+reads as an input stays visible, or the deriver could not settle that test;
 an `assert`'s message, a case's `id` and a test's name are dropped, as text the
 author wrote beside the number. The script is in the skill, not in `tools/`: nothing in
 `dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every
