@@ -8255,8 +8255,9 @@ above the assertion that compares against it, which is what the first cut
 did and PR #116's review found — whether the case is a tuple or a
 `pytest.param`, and whether `parametrize` takes its arguments by position or
 keyword. A parametrized value written on the left, `assert rages == uses(1)`,
-is the expected side too, as is a literal on the left, `assert 23 == x`, and
-whatever is bound — by assignment, `+=`, a `for` or a fixture's `return`,
+is the expected side too, as is a literal on the left, `assert 23 == x`, or a
+name bound only to literals, `expected = 23; assert expected == x`, and
+whatever is bound — by assignment, `+=`, a `for`, or a fixture's or helper's `return`,
 through any chain of names — to a name every read of which lies inside a
 masked value, `expected = 15 + bonus`, `dealt = 23` read as `40 - dealt`,
 `DEALT = 23` or one element of `hp, dealt = 30, 10`. A local, parameter or

@@ -295,6 +295,28 @@ def test_an_input_read_whole_a_fixture_and_an_expression_operand_are_handled() -
     )
 
 
+FIFTH_REVIEW = """
+def _want() -> int:
+    return 23
+
+
+def test_m() -> None:
+    expected = 11
+    assert expected == target.hp
+    assert target.hp == _want()
+"""
+
+
+def test_a_bound_name_on_the_left_and_a_helper_return_are_hidden() -> None:
+    blinded, key = blind(FIFTH_REVIEW)
+    for leak in ("23", "11"):
+        assert leak not in blinded
+    assert "assert EXPECTED_1 == target.hp" in blinded
+    assert sorted(text for _, text in key) == sorted(
+        ["expected", "_want()", "11", "23"]
+    )
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,

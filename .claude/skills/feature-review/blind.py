@@ -5,14 +5,15 @@ docstring removed and every expected value in an `assert` replaced by
 `EXPECTED_<n>` — a literal operand of any other comparison is masked in place,
 and an `assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
 `assert`'s message, a case's `id` and a test's name are dropped, and a
-`parametrize` value, local or module binding, or fixture's return, whose every
-read lies inside a masked value is masked too; `--key` prints what each
-`EXPECTED_<n>` stood for instead.
+`parametrize` value, local or module binding, or fixture's or helper's return,
+whose every read lies inside a masked value is masked too; `--key` prints what
+each `EXPECTED_<n>` stood for instead.
 """
 
 import ast
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 
@@ -23,12 +24,18 @@ class _Mask(ast.NodeTransformer):
         self.inside: Counter[str] = Counter()
         self.module_inside: Counter[str] = Counter()
         self.fixtures: set[str] = set()
+        self.bound: set[str] = set()
+        self.module_bound: set[str] = set()
         self.depth = 0
         self.tests = 0
 
     def _hand_written(self, node: ast.expr) -> bool:
-        """A literal, or a parametrized value named whole."""
-        return _literal(node) or (isinstance(node, ast.Name) and node.id in self.params)
+        """A literal, or a parametrized value or a name bound only to
+        literals, named whole."""
+        return _literal(node) or (
+            isinstance(node, ast.Name)
+            and node.id in self.params | self.bound | self.module_bound
+        )
 
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
@@ -81,6 +88,7 @@ class _Mask(ast.NodeTransformer):
             node.name = f"test_{self.tests}"
         self.inside = Counter()
         loads = _loads(node)
+        self.bound = _literal_names(ast.walk(node))
         self.params = {
             name
             for d in node.decorator_list
@@ -166,10 +174,20 @@ class _Mask(ast.NodeTransformer):
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
         loads = _loads(node)
+        self.module_bound = _literal_names(
+            n
+            for statement in node.body
+            if not isinstance(statement, ast.FunctionDef | ast.ClassDef)
+            for n in ast.walk(statement)
+        )
         self.generic_visit(node)
-        for fixture in node.body:
-            if isinstance(fixture, ast.FunctionDef) and fixture.name in self.fixtures:
-                self._mask_returns(fixture)
+        self.bound = set()
+        for helper in node.body:
+            if isinstance(helper, ast.FunctionDef) and (
+                helper.name in self.fixtures
+                or 0 < loads[helper.name] <= self.module_inside[helper.name]
+            ):
+                self._mask_returns(helper)
         # Trap: a module constant `DEALT = 23` is an expected value too, but
         # only if no test reads it as an input.
         self.inside = self.module_inside
@@ -205,6 +223,26 @@ def _loads(node: ast.AST) -> Counter[str]:
         for n in ast.walk(node)
         if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
     )
+
+
+def _literal_names(nodes: Iterable[ast.AST]) -> set[str]:
+    """The names that every binding among `nodes` gives a literal value."""
+    nodes = list(nodes)
+    literal = {
+        id(target)
+        for node in nodes
+        if isinstance(node, ast.Assign | ast.AnnAssign)
+        and node.value is not None
+        and _literal(node.value)
+        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        if isinstance(target, ast.Name)
+    }
+    stores = [
+        n for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    ]
+    return {n.id for n in stores if id(n) in literal} - {
+        n.id for n in stores if id(n) not in literal
+    }
 
 
 def _is_parametrize(decorator: ast.Call) -> bool:
