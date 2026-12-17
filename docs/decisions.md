@@ -8250,17 +8250,18 @@ keeps the key. An `assert` that is not `==` or `is` has its literal operands mas
 place (`in (11, 12)` carries the answer set) and, with none, is masked whole,
 as `(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer
 away as surely as `== 5`. A value `parametrize` binds is masked in the decorator
-when it is the masked side whole, not where it is an input to it (`roll + 3`): otherwise the Rages column sits in plain sight
+when every read of it lies inside a masked value, not where it is also an input (`struck(roll)`): otherwise the Rages column sits in plain sight
 above the assertion that compares against it, which is what the first cut
 did and PR #116's review found — whether the case is a tuple or a
 `pytest.param`, and whether `parametrize` takes its arguments by position or
 keyword. A parametrized value written on the left, `assert rages == uses(1)`,
 is the expected side too, as is a literal on the left, `assert 23 == x`, and
-whatever is bound — by assignment, `+=` or a `for`, through any chain of
-names — to a name the assertion reads whole, `expected = 15 + bonus`,
-`DEALT = 23` or one element of `hp, dealt = 30, 10`. A module constant is
-masked only where every read of it is such an assertion: one a test also
-reads as an input stays visible, or the deriver could not settle that test;
+whatever is bound — by assignment, `+=`, a `for` or a fixture's `return`,
+through any chain of names — to a name every read of which lies inside a
+masked value, `expected = 15 + bonus`, `dealt = 23` read as `40 - dealt`,
+`DEALT = 23` or one element of `hp, dealt = 30, 10`. A local, parameter or
+module constant that a test also reads as an input, `dummy(hp)`, stays
+visible, or the deriver could not settle that test;
 an `assert`'s message, a case's `id` and a test's name are dropped, as text the
 author wrote beside the number. The script is in the skill, not in `tools/`: nothing in
 `dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every

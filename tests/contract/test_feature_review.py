@@ -60,7 +60,7 @@ def test_y(level, rages) -> None:
 
 @pytest.mark.parametrize("taken", [4, 9])
 def test_z(taken) -> None:
-    assert hp == 40 - taken
+    assert hit(taken).hp == 40 - taken
 """
 
 
@@ -112,7 +112,7 @@ def test_c(taken) -> None:
         def noted(self, ctx) -> R:
             return R.SKIPPED
 
-    assert hp == 40 - taken
+    assert hit(taken).hp == 40 - taken
 
 
 def test_d() -> None:
@@ -261,6 +261,37 @@ def test_a_chain_an_augmented_binding_a_loop_and_a_shared_input_are_handled() ->
     assert sorted(text for _, text in key) == sorted(
         ["got", "total", "expected", "dealt", "HP - 8", "HP"]
         + ["want", "base", "20", "20", "3", "23", "11", "23"]
+    )
+
+
+FOURTH_REVIEW = """
+@pytest.fixture
+def expected() -> int:
+    return 23
+
+
+def test_k(strike, expected) -> None:
+    assert strike([1]).damage == expected
+
+
+def test_l() -> None:
+    hp = 40
+    d = dummy(hp)
+    assert d.hp == hp
+    dealt = 23
+    assert d.hp == 40 - dealt
+"""
+
+
+def test_an_input_read_whole_a_fixture_and_an_expression_operand_are_handled() -> None:
+    blinded, key = blind(FOURTH_REVIEW)
+    assert "23" not in blinded
+    assert "return EXPECTED_" in blinded
+    assert "hp = 40" in blinded
+    assert "dummy(hp)" in blinded
+    assert "dealt = EXPECTED_" in blinded
+    assert sorted(text for _, text in key) == sorted(
+        ["expected", "hp", "40 - dealt", "23", "23"]
     )
 
 

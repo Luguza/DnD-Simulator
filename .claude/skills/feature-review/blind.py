@@ -5,8 +5,9 @@ docstring removed and every expected value in an `assert` replaced by
 `EXPECTED_<n>` — a literal operand of any other comparison is masked in place,
 and an `assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
 `assert`'s message, a case's `id` and a test's name are dropped, and a
-`parametrize` value, local or module binding that is the masked side whole is
-masked too; `--key` prints what each `EXPECTED_<n>` stood for instead.
+`parametrize` value, local or module binding, or fixture's return, whose every
+read lies inside a masked value is masked too; `--key` prints what each
+`EXPECTED_<n>` stood for instead.
 """
 
 import ast
@@ -19,9 +20,9 @@ class _Mask(ast.NodeTransformer):
     def __init__(self) -> None:
         self.key: list[tuple[int, str]] = []
         self.params: set[str] = set()
-        self.bare: set[str] = set()
-        self.module_bare: set[str] = set()
-        self.whole: Counter[str] = Counter()
+        self.inside: Counter[str] = Counter()
+        self.module_inside: Counter[str] = Counter()
+        self.fixtures: set[str] = set()
         self.depth = 0
         self.tests = 0
 
@@ -31,9 +32,7 @@ class _Mask(ast.NodeTransformer):
 
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
-        if isinstance(node, ast.Name):
-            self.bare.add(node.id)
-            self.whole[node.id] += 1
+        self.inside.update(_loads(node))
         return ast.Name(id=f"EXPECTED_{len(self.key)}", ctx=ast.Load())
 
     def _truth(self, node: ast.expr, value: bool) -> ast.Compare:
@@ -80,7 +79,8 @@ class _Mask(ast.NodeTransformer):
         if node.name.startswith("test"):
             self.tests += 1
             node.name = f"test_{self.tests}"
-        self.bare = set()
+        self.inside = Counter()
+        loads = _loads(node)
         self.params = {
             name
             for d in node.decorator_list
@@ -90,20 +90,30 @@ class _Mask(ast.NodeTransformer):
         self.generic_visit(node)
         self.depth = 0
         # Trap: an expected value can be bound away from its assertion, by
-        # `parametrize` or by a local `expected = 23`, through other names.
-        while self._mask_bindings(list(ast.walk(node)), self.bare):
-            pass
-        self.module_bare |= self.bare
+        # `parametrize`, a fixture or a local `expected = 23`, through other
+        # names; a name also read as an input stays visible.
+        hidden = self._settle(list(ast.walk(node)), loads)
+        self.fixtures |= {
+            a.arg for a in node.args.args if a.arg in hidden - self.params
+        }
+        self.module_inside += self.inside
         for decorator in node.decorator_list:
             if isinstance(decorator, ast.Call) and _is_parametrize(decorator):
-                self._mask_cases(decorator)
+                self._mask_cases(decorator, hidden)
         return node
 
+    def _settle(self, nodes: list[ast.AST], loads: Counter[str]) -> set[str]:
+        """Masks bindings until none is left whose every read is masked;
+        returns the names so hidden."""
+        while True:
+            hidden = {n for n, c in self.inside.items() if c >= loads[n]}
+            if not self._mask_bindings(nodes, hidden):
+                return hidden
+
     def _mask_bindings(self, nodes: list[ast.AST], bare: set[str]) -> bool:
-        """Masks what is bound to a name that is, whole, an expected value —
-        `expected = 15 + bonus`, `hp, dealt = 30, 10`, `expected += 3`,
-        `for want in (23, 11)` — not `hp = 40` in `hp - 11`. True if it
-        masked anything."""
+        """Masks what is bound to a name in `bare` — `expected = 15 + bonus`,
+        `hp, dealt = 30, 10`, `expected += 3`, `for want in (23, 11)`. True if
+        it masked anything."""
         masked = len(self.key)
         for node in nodes:
             if isinstance(node, ast.Assign):
@@ -137,7 +147,7 @@ class _Mask(ast.NodeTransformer):
             return self._expected(value)
         return value
 
-    def _mask_cases(self, call: ast.Call) -> None:
+    def _mask_cases(self, call: ast.Call, hidden: set[str]) -> None:
         argnames, cases = _parametrize_args(call)
         call.keywords = [k for k in call.keywords if k.arg != "ids"]
         names = _argnames(argnames)
@@ -146,30 +156,34 @@ class _Mask(ast.NodeTransformer):
         for i, case in enumerate(cases.elts):
             values = _case_values(case)
             if values is None and len(names) == 1:
-                if names[0] in self.bare:
+                if names[0] in hidden:
                     cases.elts[i] = self._expected(case)
             elif values is not None:
                 values[:] = [
-                    self._expected(value) if name in self.bare else value
+                    self._expected(value) if name in hidden else value
                     for name, value in zip(names, values, strict=False)
                 ] + values[len(names) :]
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
-        loads = Counter(
-            n.id
-            for n in ast.walk(node)
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
-        )
+        loads = _loads(node)
         self.generic_visit(node)
+        for fixture in node.body:
+            if isinstance(fixture, ast.FunctionDef) and fixture.name in self.fixtures:
+                self._mask_returns(fixture)
         # Trap: a module constant `DEALT = 23` is an expected value too, but
         # only if no test reads it as an input.
-        self.bare = self.module_bare
-        while self._mask_bindings(
-            list(node.body),
-            {n for n in self.bare if self.whole[n] >= loads[n]},
-        ):
-            pass
+        self.inside = self.module_inside
+        self._settle(list(node.body), loads)
         return node
+
+    def _mask_returns(self, fixture: ast.FunctionDef) -> None:
+        self.inside = Counter()
+        loads = _loads(fixture)
+        for node in ast.walk(fixture):
+            if isinstance(node, ast.Return) and node.value is not None:
+                node.value = self._expected(node.value)
+        self._settle(list(ast.walk(fixture)), loads)
+        self.module_inside += self.inside
 
     def visit_ClassDef(self, node: ast.ClassDef) -> ast.ClassDef:
         if not self.depth and node.name.startswith("Test"):
@@ -183,6 +197,14 @@ class _Mask(ast.NodeTransformer):
         if isinstance(body, list) and body and _is_docstring(body[0]):
             node.body = body[1:] or [ast.Pass()]  # type: ignore[attr-defined]
         return super().generic_visit(node)
+
+
+def _loads(node: ast.AST) -> Counter[str]:
+    return Counter(
+        n.id
+        for n in ast.walk(node)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+    )
 
 
 def _is_parametrize(decorator: ast.Call) -> bool:
