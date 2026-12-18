@@ -3,12 +3,14 @@
 `python blind.py tests/golden/test_x.py` prints the file with every comment and
 docstring removed and every expected value in an `assert` replaced by
 `EXPECTED_<n>` — a literal operand of any other comparison, or the answer
-set of an `in`, is masked in place, through `and`, `or` and `not`, and an
+set of an `in`, is masked in place, through `and`, `or`, `not`, a call and a
+comprehension, and an
 `assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
 `assert`'s message, a case's `id` and a test's name are dropped, and a
 `parametrize` value, local or module binding, or fixture's or helper's return,
 whose every read lies inside a masked value is masked too, as is an argument
-passed to a helper's parameter so read; `--key` prints what
+passed to a helper's (or `self.` method's) parameter so read, or its default;
+`--key` prints what
 each `EXPECTED_<n>` stood for instead.
 """
 
@@ -80,8 +82,25 @@ class _Mask(ast.NodeTransformer):
 
     def _condition(self, test: ast.expr) -> ast.expr:
         """Masks the expected values in each comparison of a condition,
-        through `and`, `or`, `not` and a conditional expression."""
-        if isinstance(test, ast.BoolOp):
+        through `and`, `or`, `not`, a conditional expression, a call's
+        arguments and a comprehension; a call that relates a measured value
+        to hand-written ones (`isclose(s.mean, 5.5)`) has those masked."""
+        if isinstance(test, ast.Call):
+            arguments = [*test.args, *(k.value for k in test.keywords)]
+            if not all(self._hand_written(a) for a in arguments):
+                test.args = [
+                    self._expected(a) if self._hand_written(a) else a
+                    for a in test.args
+                ]
+                for keyword in test.keywords:
+                    if self._hand_written(keyword.value):
+                        keyword.value = self._expected(keyword.value)
+            test.args = [self._condition(a) for a in test.args]
+            for keyword in test.keywords:
+                keyword.value = self._condition(keyword.value)
+        elif isinstance(test, ast.GeneratorExp | ast.ListComp | ast.SetComp):
+            test.elt = self._condition(test.elt)
+        elif isinstance(test, ast.BoolOp):
             test.values = [self._condition(v) for v in test.values]
         elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
             test.operand = self._condition(test.operand)
@@ -115,7 +134,12 @@ class _Mask(ast.NodeTransformer):
     def visit_Call(self, node: ast.Call) -> ast.Call:
         self.generic_visit(node)
         hidden = self.helpers.get(_called(node), {})
-        if isinstance(node.func, ast.Name) and hidden:
+        if hidden and (
+            isinstance(node.func, ast.Name)
+            or isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id in {"self", "cls"}
+        ):
             # Trap: `check(s, 23)` hands the expected value to a helper's assert.
             node.args = [
                 self._expected(a)
@@ -157,16 +181,32 @@ class _Mask(ast.NodeTransformer):
             a.arg for a in node.args.args if a.arg in hidden - self.params
         }
         if not node.name.startswith("test"):
-            self.helpers[node.name] = {
-                a.arg: i
-                for i, a in enumerate(node.args.args)
-                if a.arg in hidden - self.params
-            }
+            self._mask_helper(node, hidden - self.params)
         self.module_inside += self.inside
         for decorator in node.decorator_list:
             if isinstance(decorator, ast.Call) and _is_parametrize(decorator):
                 self._mask_cases(decorator, hidden)
         return node
+
+    def _mask_helper(self, helper: ast.FunctionDef, hidden: set[str]) -> None:
+        """Records which of a helper's arguments its asserts read only as
+        expected values, and masks their defaults."""
+        positional = helper.args.args
+        if positional and positional[0].arg in {"self", "cls"}:
+            positional = positional[1:]
+        self.helpers[helper.name] = {
+            a.arg: i for i, a in enumerate(positional) if a.arg in hidden
+        } | {a.arg: -1 for a in helper.args.kwonlyargs if a.arg in hidden}
+        defaults = helper.args.defaults
+        with_default = positional[len(positional) - len(defaults) :]
+        helper.args.defaults = [
+            self._expected(d) if a.arg in hidden else d
+            for a, d in zip(with_default, defaults, strict=True)
+        ]
+        helper.args.kw_defaults = [
+            self._expected(d) if d is not None and a.arg in hidden else d
+            for a, d in zip(helper.args.kwonlyargs, helper.args.kw_defaults, strict=True)
+        ]
 
     def _settle(self, nodes: list[ast.AST], loads: Counter[str]) -> set[str]:
         """Masks bindings until none is left whose every read is masked;
@@ -270,7 +310,10 @@ class _Mask(ast.NodeTransformer):
         if not self.depth and node.name.startswith("Test"):
             self.tests += 1
             node.name = f"Test{self.tests}"
-        self.generic_visit(node)
+        if node.body and _is_docstring(node.body[0]):
+            node.body = node.body[1:] or [ast.Pass()]
+        for statement in sorted(node.body, key=lambda s: not _is_helper(s)):
+            self.visit(statement)
         return node
 
     def generic_visit(self, node: ast.AST) -> ast.AST:

@@ -355,6 +355,35 @@ def test_a_helper_argument_a_boolean_condition_and_an_answer_set_are_hidden() ->
     )
 
 
+SEVENTH_REVIEW = """
+class TestX:
+    def test_o(self) -> None:
+        self.check(strike([10, 3, 4]), 11)
+        self.check_default(strike([1]))
+        assert all(h.damage == 13 for h in hits)
+        assert s.ok and math.isclose(s.mean, 5.5)
+
+    def check(self, s, want):
+        assert s.damage == want
+
+    def check_default(self, s, want=17):
+        assert s.damage == want
+"""
+
+
+def test_a_method_helper_a_default_a_generator_and_a_predicate_call_are_hidden() -> (
+    None
+):
+    blinded, key = blind(SEVENTH_REVIEW)
+    shown = re.sub(r"EXPECTED_\d+", "", blinded)
+    for leak in ("11", "13", "17", "5.5"):
+        assert leak not in shown
+    assert "strike([10, 3, 4])" in blinded
+    assert sorted(text for _, text in key) == sorted(
+        ["want", "want", "17", "11", "13", "5.5"]
+    )
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,
