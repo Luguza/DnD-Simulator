@@ -8253,7 +8253,12 @@ place (`in (11, 12)` carries the answer set, as does any display or
 would be, as is a literal argument of a call that relates it to a measured
 value (`isclose(s.mean, 5.5)`), an argument a test passes to a helper or a
 `self.` method whose parameter is read only as an expected value
-(`check(s, 23)`) is masked at the call and in the parameter's default, and an `assert` with nothing so masked is masked whole,
+(`check(s, 23)`) is masked at the call and in the parameter's default,
+through any chain of helpers (each visited after the helpers it calls), a class
+constant read as `self.DEALT` is masked like a module constant, a fixture's
+`yield` like its `return`, and a fixture's `params` whole, or, where a test
+unpacks an input beside the expected value (`level, rages = case`), in the
+expected columns only, and an `assert` with nothing so masked is masked whole,
 as `(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer
 away as surely as `== 5`. A value `parametrize` binds is masked in the decorator
 when every read of it lies inside a masked value, not where it is also an input (`struck(roll)`): otherwise the Rages column sits in plain sight

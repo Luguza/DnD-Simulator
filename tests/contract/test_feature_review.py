@@ -384,6 +384,61 @@ def test_a_method_helper_a_default_a_generator_and_a_predicate_call_are_hidden()
     )
 
 
+EIGHTH_REVIEW = """
+@pytest.fixture
+def want():
+    yield 17
+
+
+def outer(s, v):
+    inner(s, v)
+
+
+def inner(s, w):
+    assert s.hp == w
+
+
+@pytest.fixture(params=[(1, 2), (5, 3)], ids=["a", "b"])
+def case(request):
+    return request.param
+
+
+class TestX:
+    DEALT = 23
+
+    def test_p(self, strike) -> None:
+        assert strike.damage == self.DEALT
+
+
+def test_q(strike, want) -> None:
+    assert strike.damage == want
+
+
+def test_r(s) -> None:
+    outer(s, 31)
+
+
+def test_s(case) -> None:
+    level, rages = case
+    assert uses(level) == rages
+"""
+
+
+def test_a_yield_a_nested_helper_a_class_constant_and_fixture_params_are_hidden() -> (
+    None
+):
+    blinded, key = blind(EIGHTH_REVIEW)
+    shown = re.sub(r"EXPECTED_\d+", "", blinded)
+    for leak in ("17", "31", "23", "2)", "3)", "ids"):
+        assert leak not in shown
+    assert "(1, EXPECTED_" in blinded
+    assert "(5, EXPECTED_" in blinded
+    assert "level, rages = case" in blinded
+    assert sorted(text for _, text in key) == sorted(
+        ["w", "v", "self.DEALT", "want", "31", "rages", "17", "2", "3", "23"]
+    )
+
+
 @pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
 def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     golden: Path,

@@ -33,18 +33,24 @@ class _Mask(ast.NodeTransformer):
         self.depth = 0
         self.tests = 0
         self.helpers: dict[str, dict[str, int]] = {}
+        self.attrs: set[str] = set()
+        self.parts: dict[str, set[int]] = {}
 
     def _hand_written(self, node: ast.expr) -> bool:
         """A literal, or a parametrized value or a name bound only to
         literals, named whole."""
-        return _literal(node) or (
-            isinstance(node, ast.Name)
-            and node.id in self.params | self.bound | self.module_bound
+        return (
+            _literal(node)
+            or (
+                isinstance(node, ast.Name)
+                and node.id in self.params | self.bound | self.module_bound
+            )
+            or _class_constant(node, self.attrs)
         )
 
     def _expected(self, node: ast.expr) -> ast.Name:
         self.key.append((node.lineno, ast.unparse(node)))
-        self.inside.update(_loads(node))
+        self.inside.update(_loads(node, self.attrs))
         return ast.Name(id=f"EXPECTED_{len(self.key)}", ctx=ast.Load())
 
     def _truth(self, node: ast.expr, value: bool) -> ast.Compare:
@@ -163,7 +169,7 @@ class _Mask(ast.NodeTransformer):
             self.tests += 1
             node.name = f"test_{self.tests}"
         self.inside = Counter()
-        loads = _loads(node)
+        loads = _loads(node, self.attrs)
         self.bound = _literal_names(ast.walk(node))
         self.params = {
             name
@@ -249,6 +255,19 @@ class _Mask(ast.NodeTransformer):
                 for t, v in zip(target.elts, value.elts, strict=True)
             ]
             return value
+        if isinstance(target, ast.Tuple | ast.List):
+            hidden = [
+                i
+                for i, t in enumerate(target.elts)
+                if isinstance(t, ast.Name) and t.id in bare
+            ]
+            if len(hidden) == len(target.elts):
+                return self._expected(value)
+            # Trap: `level, rages = case` unpacks an input beside the expected
+            # value; only the fixture's `rages` column is masked.
+            if hidden and isinstance(value, ast.Name):
+                self.parts.setdefault(value.id, set()).update(hidden)
+            return value
         if any(isinstance(n, ast.Name) and n.id in bare for n in ast.walk(target)):
             return self._expected(value)
         return value
@@ -271,7 +290,16 @@ class _Mask(ast.NodeTransformer):
                 ] + values[len(names) :]
 
     def visit_Module(self, node: ast.Module) -> ast.Module:
-        loads = _loads(node)
+        # Trap: a class constant `DEALT = 23` is read as `self.DEALT`.
+        constants = [
+            statement
+            for c in node.body
+            if isinstance(c, ast.ClassDef)
+            for statement in c.body
+            if not isinstance(statement, ast.FunctionDef | ast.ClassDef)
+        ]
+        self.attrs = _literal_names(n for c in constants for n in ast.walk(c))
+        loads = _loads(node, self.attrs)
         self.module_bound = _literal_names(
             n
             for statement in node.body
@@ -282,7 +310,7 @@ class _Mask(ast.NodeTransformer):
             node.body = node.body[1:]
         # A helper is visited before the tests that call it, so its call sites
         # know which arguments are expected values.
-        for statement in sorted(node.body, key=lambda s: not _is_helper(s)):
+        for statement in _helpers_first(node.body):
             self.visit(statement)
         self.bound = set()
         for helper in node.body:
@@ -291,20 +319,44 @@ class _Mask(ast.NodeTransformer):
                 or 0 < loads[helper.name] <= self.module_inside[helper.name]
             ):
                 self._mask_returns(helper)
+            elif isinstance(helper, ast.FunctionDef) and helper.name in self.parts:
+                self._mask_params(helper, self.parts[helper.name])
         # Trap: a module constant `DEALT = 23` is an expected value too, but
         # only if no test reads it as an input.
         self.inside = self.module_inside
-        self._settle(list(node.body), loads)
+        self._settle([*node.body, *constants], loads)
         return node
 
     def _mask_returns(self, fixture: ast.FunctionDef) -> None:
         self.inside = Counter()
-        loads = _loads(fixture)
+        loads = _loads(fixture, self.attrs)
         for node in ast.walk(fixture):
-            if isinstance(node, ast.Return) and node.value is not None:
+            if isinstance(node, ast.Return | ast.Yield) and node.value is not None:
                 node.value = self._expected(node.value)
+        self._mask_params(fixture, None)
         self._settle(list(ast.walk(fixture)), loads)
         self.module_inside += self.inside
+
+    def _mask_params(self, fixture: ast.FunctionDef, parts: set[int] | None) -> None:
+        """Masks a fixture's `params`: whole, or in each case only the
+        elements at `parts`, the positions a test unpacks as expected values."""
+        for decorator in fixture.decorator_list:
+            if not (isinstance(decorator, ast.Call) and _called(decorator) == "fixture"):
+                continue
+            decorator.keywords = [k for k in decorator.keywords if k.arg != "ids"]
+            for keyword in decorator.keywords:
+                if keyword.arg != "params":
+                    continue
+                cases = keyword.value
+                if parts is None or not isinstance(cases, ast.List | ast.Tuple):
+                    keyword.value = self._expected(cases)
+                    continue
+                for case in cases.elts:
+                    if isinstance(case, ast.Tuple | ast.List):
+                        case.elts = [
+                            self._expected(e) if i in parts else e
+                            for i, e in enumerate(case.elts)
+                        ]
 
     def visit_ClassDef(self, node: ast.ClassDef) -> ast.ClassDef:
         if not self.depth and node.name.startswith("Test"):
@@ -312,7 +364,7 @@ class _Mask(ast.NodeTransformer):
             node.name = f"Test{self.tests}"
         if node.body and _is_docstring(node.body[0]):
             node.body = node.body[1:] or [ast.Pass()]
-        for statement in sorted(node.body, key=lambda s: not _is_helper(s)):
+        for statement in _helpers_first(node.body):
             self.visit(statement)
         return node
 
@@ -323,17 +375,49 @@ class _Mask(ast.NodeTransformer):
         return super().generic_visit(node)
 
 
+def _helpers_first(body: list[ast.stmt]) -> list[ast.stmt]:
+    """The helpers, each after the helpers it calls, then the rest in order."""
+    helpers = {s.name: s for s in body if _is_helper(s)}
+    ordered: list[ast.stmt] = []
+
+    def place(name: str) -> None:
+        helper = helpers.pop(name, None)
+        if helper is None:
+            return
+        for call in ast.walk(helper):
+            if isinstance(call, ast.Call):
+                place(_called(call))
+        ordered.append(helper)
+
+    for name in list(helpers):
+        place(name)
+    return ordered + [s for s in body if not _is_helper(s)]
+
+
 def _is_helper(statement: ast.stmt) -> bool:
     return isinstance(statement, ast.FunctionDef) and not (
         statement.name.startswith("test")
     )
 
 
-def _loads(node: ast.AST) -> Counter[str]:
+def _loads(node: ast.AST, attrs: set[str]) -> Counter[str]:
+    """Names read, counting `self.X` or `cls.X` as `X` for a class constant."""
     return Counter(
-        n.id
+        n.id if isinstance(n, ast.Name) else n.attr
         for n in ast.walk(node)
-        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+        if isinstance(n, ast.Name)
+        and isinstance(n.ctx, ast.Load)
+        or _class_constant(n, attrs)
+    )
+
+
+def _class_constant(node: ast.AST, attrs: set[str]) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.ctx, ast.Load)
+        and node.attr in attrs
+        and isinstance(node.value, ast.Name)
+        and node.value.id in {"self", "cls"}
     )
 
 

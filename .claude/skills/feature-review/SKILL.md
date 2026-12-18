@@ -42,10 +42,13 @@ python .claude/skills/feature-review/blind.py --key tests/golden/test_x.py > <sc
 The blinded file has no comments, docstrings, assertion messages or test
 names (each is `test_<n>`), and each expected value is `EXPECTED_<n>` —
 wherever it is written: in the assertion, on either side, in a `parametrize`
-case, or bound — by assignment, `+=`, a `for`, or a fixture's or helper's `return`,
+case, or bound — by assignment, `+=`, a `for`, a class constant read as
+`self.X`, a fixture's `params` (only the unpacked columns read as expected
+values), or a fixture's or helper's `return` or `yield`,
 through any chain of names — to a name read only inside masked values (a name
 a test also reads as an input stays visible), or an argument a test passes
-to a helper's (or a `self.` method's) parameter so read (`check(s, 23)`), or
+to a helper's (or a `self.` method's) parameter so read (`check(s, 23)`),
+through any chain of helpers, or
 that parameter's default; a literal in any other
 comparison (`in (11, 12)`), or the answer set of an `in`
 (`in (Outcome.HIT, Outcome.CRITICAL)`, `in range(20, 25)`), is masked in
