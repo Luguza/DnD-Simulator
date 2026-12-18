@@ -2,11 +2,13 @@
 
 `python blind.py tests/golden/test_x.py` prints the file with every comment and
 docstring removed and every expected value in an `assert` replaced by
-`EXPECTED_<n>` — a literal operand of any other comparison is masked in place,
-and an `assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
+`EXPECTED_<n>` — a literal operand of any other comparison, or the answer
+set of an `in`, is masked in place, through `and`, `or` and `not`, and an
+`assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
 `assert`'s message, a case's `id` and a test's name are dropped, and a
 `parametrize` value, local or module binding, or fixture's or helper's return,
-whose every read lies inside a masked value is masked too; `--key` prints what
+whose every read lies inside a masked value is masked too, as is an argument
+passed to a helper's parameter so read; `--key` prints what
 each `EXPECTED_<n>` stood for instead.
 """
 
@@ -28,6 +30,7 @@ class _Mask(ast.NodeTransformer):
         self.module_bound: set[str] = set()
         self.depth = 0
         self.tests = 0
+        self.helpers: dict[str, dict[str, int]] = {}
 
     def _hand_written(self, node: ast.expr) -> bool:
         """A literal, or a parametrized value or a name bound only to
@@ -47,12 +50,50 @@ class _Mask(ast.NodeTransformer):
         name = ast.Name(id=f"EXPECTED_{len(self.key)}", ctx=ast.Load())
         return ast.Compare(left=node, ops=[ast.Is()], comparators=[name])
 
+    def _written(self, node: ast.expr, answers: bool = False) -> bool:
+        """Hand-written; as the answer set of an `in`, also any display or a
+        `range(...)` of hand-written bounds."""
+        if self._hand_written(node):
+            return True
+        if not answers:
+            return False
+        if isinstance(node, ast.Tuple | ast.List | ast.Set):
+            return True
+        return (
+            isinstance(node, ast.Call)
+            and _called(node) in {"range", "set", "frozenset"}
+            and all(self._hand_written(a) for a in node.args)
+        )
+
     def visit_Assert(self, node: ast.Assert) -> ast.Assert:
         node.msg = None
-        test = node.test
-        if isinstance(test, ast.Compare) and all(
-            isinstance(op, ast.Eq | ast.Is) for op in test.ops
-        ):
+        masked = len(self.key)
+        self.generic_visit(node)
+        node.test = self._condition(node.test)
+        if len(self.key) == masked:
+            test = node.test
+            if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+                node.test = self._truth(test.operand, False)
+            else:
+                node.test = self._truth(test, True)
+        return node
+
+    def _condition(self, test: ast.expr) -> ast.expr:
+        """Masks the expected values in each comparison of a condition,
+        through `and`, `or`, `not` and a conditional expression."""
+        if isinstance(test, ast.BoolOp):
+            test.values = [self._condition(v) for v in test.values]
+        elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            test.operand = self._condition(test.operand)
+        elif isinstance(test, ast.IfExp):
+            test.body = self._condition(test.body)
+            test.orelse = self._condition(test.orelse)
+        elif isinstance(test, ast.Compare):
+            self._compare(test)
+        return test
+
+    def _compare(self, test: ast.Compare) -> None:
+        if all(isinstance(op, ast.Eq | ast.Is) for op in test.ops):
             if len(test.comparators) == 1 and self._hand_written(test.left) > (
                 self._hand_written(test.comparators[0])
             ):
@@ -60,20 +101,31 @@ class _Mask(ast.NodeTransformer):
                 test.left = self._expected(test.left)
             else:
                 test.comparators = [self._expected(c) for c in test.comparators]
-        elif isinstance(test, ast.Compare) and any(
-            self._hand_written(e) for e in (test.left, *test.comparators)
-        ):
-            # Trap: `assert x in (11, 12)` carries its answer in the condition.
-            if self._hand_written(test.left):
-                test.left = self._expected(test.left)
-            test.comparators = [
-                self._expected(c) if self._hand_written(c) else c
-                for c in test.comparators
+            return
+        # Trap: `assert x in (11, 12)` carries its answer in the condition.
+        if self._written(test.left):
+            test.left = self._expected(test.left)
+        test.comparators = [
+            self._expected(c)
+            if self._written(c, isinstance(op, ast.In | ast.NotIn))
+            else c
+            for op, c in zip(test.ops, test.comparators, strict=True)
+        ]
+
+    def visit_Call(self, node: ast.Call) -> ast.Call:
+        self.generic_visit(node)
+        hidden = self.helpers.get(_called(node), {})
+        if isinstance(node.func, ast.Name) and hidden:
+            # Trap: `check(s, 23)` hands the expected value to a helper's assert.
+            node.args = [
+                self._expected(a)
+                if i in hidden.values() and not isinstance(a, ast.Starred)
+                else a
+                for i, a in enumerate(node.args)
             ]
-        elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-            node.test = self._truth(test.operand, False)
-        else:
-            node.test = self._truth(test, True)
+            for keyword in node.keywords:
+                if keyword.arg in hidden:
+                    keyword.value = self._expected(keyword.value)
         return node
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef:
@@ -104,6 +156,12 @@ class _Mask(ast.NodeTransformer):
         self.fixtures |= {
             a.arg for a in node.args.args if a.arg in hidden - self.params
         }
+        if not node.name.startswith("test"):
+            self.helpers[node.name] = {
+                a.arg: i
+                for i, a in enumerate(node.args.args)
+                if a.arg in hidden - self.params
+            }
         self.module_inside += self.inside
         for decorator in node.decorator_list:
             if isinstance(decorator, ast.Call) and _is_parametrize(decorator):
@@ -180,7 +238,12 @@ class _Mask(ast.NodeTransformer):
             if not isinstance(statement, ast.FunctionDef | ast.ClassDef)
             for n in ast.walk(statement)
         )
-        self.generic_visit(node)
+        if node.body and _is_docstring(node.body[0]):
+            node.body = node.body[1:]
+        # A helper is visited before the tests that call it, so its call sites
+        # know which arguments are expected values.
+        for statement in sorted(node.body, key=lambda s: not _is_helper(s)):
+            self.visit(statement)
         self.bound = set()
         for helper in node.body:
             if isinstance(helper, ast.FunctionDef) and (
@@ -215,6 +278,12 @@ class _Mask(ast.NodeTransformer):
         if isinstance(body, list) and body and _is_docstring(body[0]):
             node.body = body[1:] or [ast.Pass()]  # type: ignore[attr-defined]
         return super().generic_visit(node)
+
+
+def _is_helper(statement: ast.stmt) -> bool:
+    return isinstance(statement, ast.FunctionDef) and not (
+        statement.name.startswith("test")
+    )
 
 
 def _loads(node: ast.AST) -> Counter[str]:

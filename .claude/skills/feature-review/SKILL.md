@@ -44,9 +44,12 @@ names (each is `test_<n>`), and each expected value is `EXPECTED_<n>` —
 wherever it is written: in the assertion, on either side, in a `parametrize`
 case, or bound — by assignment, `+=`, a `for`, or a fixture's or helper's `return`,
 through any chain of names — to a name read only inside masked values (a name
-a test also reads as an input stays visible); a literal
-in any other comparison (`in (11, 12)`) is masked in place, and an `assert`
-with none reads `(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
+a test also reads as an input stays visible), or an argument a test passes
+to a helper's parameter so read (`check(s, 23)`); a literal in any other
+comparison (`in (11, 12)`), or the answer set of an `in`
+(`in (Outcome.HIT, Outcome.CRITICAL)`, `in range(20, 25)`), is masked in
+place, each comparison of an `and`, `or` or `not` is masked on its own, and an
+`assert` with none reads `(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
 
 Spawn the derivers in parallel, one message, each given:
 

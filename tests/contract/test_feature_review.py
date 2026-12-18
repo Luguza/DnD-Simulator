@@ -2,6 +2,7 @@
 
 import ast
 import importlib.util
+import re
 from pathlib import Path
 from types import ModuleType
 
@@ -314,6 +315,43 @@ def test_a_bound_name_on_the_left_and_a_helper_return_are_hidden() -> None:
     assert "assert EXPECTED_1 == target.hp" in blinded
     assert sorted(text for _, text in key) == sorted(
         ["expected", "_want()", "11", "23"]
+    )
+
+
+SIXTH_REVIEW = """
+def check(s, want):
+    assert s.damage == want
+
+
+def test_n() -> None:
+    check(strike([1]), 23)
+    expect(s, want=19)
+    assert s.hp == 31 and s.temp == 5
+    assert not s.hp == 29
+    assert s.outcome in (Outcome.HIT, Outcome.CRITICAL)
+    assert s.hp in range(20, 25)
+    assert Condition.PRONE in target.conditions
+"""
+
+
+def test_a_helper_argument_a_boolean_condition_and_an_answer_set_are_hidden() -> None:
+    blinded, key = blind(SIXTH_REVIEW.replace("expect(", "check("))
+    shown = re.sub(r"EXPECTED_\d+", "", blinded)
+    for leak in ("23", "19", "31", "5", "29", "Outcome", "range"):
+        assert leak not in shown
+    assert "(Condition.PRONE in target.conditions) is EXPECTED_" in blinded
+    assert sorted(text for _, text in key) == sorted(
+        [
+            "want",
+            "23",
+            "19",
+            "31",
+            "5",
+            "29",
+            "(Outcome.HIT, Outcome.CRITICAL)",
+            "range(20, 25)",
+            "True",
+        ]
     )
 
 

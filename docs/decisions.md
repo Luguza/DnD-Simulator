@@ -8247,7 +8247,11 @@ on the line above the assertion it would have to skip. So the orchestrator
 hands the deriver a copy of the golden with every comment and docstring
 removed and every expected value replaced by `EXPECTED_<n>` (`blind.py`), and
 keeps the key. An `assert` that is not `==` or `is` has its literal operands masked in
-place (`in (11, 12)` carries the answer set) and, with none, is masked whole,
+place (`in (11, 12)` carries the answer set, as does any display or
+`range(...)` an `in` tests against), each comparison under an `and`, `or` or
+`not` is masked as its own assertion would be, an argument a test passes to a
+helper whose parameter is read only as an expected value (`check(s, 23)`) is
+masked at the call, and an `assert` with nothing so masked is masked whole,
 as `(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer
 away as surely as `== 5`. A value `parametrize` binds is masked in the decorator
 when every read of it lies inside a masked value, not where it is also an input (`struck(roll)`): otherwise the Rages column sits in plain sight
