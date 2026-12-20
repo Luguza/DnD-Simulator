@@ -188,5 +188,6 @@ Feature Envy, and a pooled context's many fields are not a Data Clump.
 Sections referencing `features/`, `spells/` and the golden harness describe
 rules that only start biting once that code exists (W3–W4). Until then they are
 the standard a new file is held to, not a claim that the tree contains one. The
-dedicated feature-review harness is `w3k`; this checklist is its seed and should
-be folded into it rather than maintained twice.
+feature-review harness, `.claude/skills/feature-review/`, holds a batch to
+§ Evidence a feature PR must carry by pointing here, so the checklist is kept
+once, in this file.
