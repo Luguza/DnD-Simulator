@@ -1,17 +1,25 @@
 """Blind a golden test file for the reviewer pass.
 
-`python blind.py tests/golden/test_x.py` prints the file with every comment and
-docstring removed and every expected value in an `assert` replaced by
-`EXPECTED_<n>` — a literal operand of any other comparison, or the answer
-set of an `in`, is masked in place, through `and`, `or`, `not`, a call and a
-comprehension, and an
-`assert` with none becomes `(<condition>) is EXPECTED_<n>`; an
-`assert`'s message, a case's `id` and a test's name are dropped, and a
-`parametrize` value, local or module binding, or fixture's or helper's return,
-whose every read lies inside a masked value is masked too, as is an argument
-passed to a helper's (or `self.` method's) parameter so read, or its default;
-`--key` prints what
-each `EXPECTED_<n>` stood for instead.
+`python blind.py tests/golden/test_x.py` prints the file with every comment,
+docstring, `assert` message, case `id` and test name dropped, and every
+expected value replaced by `EXPECTED_<n>`:
+
+- the expected side of an `==` or `is` in an `assert`; a literal operand of any
+  other comparison, or the answer set of an `in`, in place; through `and`,
+  `or`, `not`, a conditional expression, a call's arguments and a
+  comprehension's element and filters; an `assert` with none becomes
+  `(<condition>) is EXPECTED_<n>`;
+- whatever is bound to a name every read of which lies inside a masked value:
+  a `parametrize` case, a local or module binding (`=`, `+=`, a `for`), a
+  class constant read as `self.X`, a fixture's `params` (only the columns a
+  test unpacks as expected values), a fixture's or helper's `return` or
+  `yield`, and an argument passed to a helper's (or `self.` method's)
+  parameter so read, or its default, through any chain of helpers.
+
+A comparison in an `assert` still showing a number as an operand after that
+is a shape this script does not cover: `main` refuses the file and names the line
+rather than print a leak (`docs/decisions.md` § w3k, the coverage limit).
+`--key` prints what each `EXPECTED_<n>` stood for instead.
 """
 
 import ast
@@ -106,6 +114,8 @@ class _Mask(ast.NodeTransformer):
                 keyword.value = self._condition(keyword.value)
         elif isinstance(test, ast.GeneratorExp | ast.ListComp | ast.SetComp):
             test.elt = self._condition(test.elt)
+            for generator in test.generators:
+                generator.ifs = [self._condition(i) for i in generator.ifs]
         elif isinstance(test, ast.BoolOp):
             test.values = [self._condition(v) for v in test.values]
         elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
@@ -118,6 +128,12 @@ class _Mask(ast.NodeTransformer):
         return test
 
     def _compare(self, test: ast.Compare) -> None:
+        # Trap: `len([r for r in log if r.damage == 23]) == 1` hides a second
+        # comparison inside the measured side.
+        for operand in (test.left, *test.comparators):
+            for inner in ast.walk(operand):
+                if isinstance(inner, ast.GeneratorExp | ast.ListComp | ast.SetComp):
+                    self._condition(inner)
         if all(isinstance(op, ast.Eq | ast.Is) for op in test.ops):
             if len(test.comparators) == 1 and self._hand_written(test.left) > (
                 self._hand_written(test.comparators[0])
@@ -500,6 +516,30 @@ def _is_docstring(statement: ast.stmt) -> bool:
     )
 
 
+def leaks(blinded: str) -> list[int]:
+    """The lines of a blinded file where a comparison inside an `assert` still
+    has an operand written out as a number."""
+    return sorted(
+        {
+            compare.lineno
+            for node in ast.walk(ast.parse(blinded))
+            if isinstance(node, ast.Assert)
+            for compare in ast.walk(node)
+            if isinstance(compare, ast.Compare)
+            and any(
+                _literal(operand)
+                and any(
+                    isinstance(n, ast.Constant)
+                    and isinstance(n.value, int | float | complex)
+                    and not isinstance(n.value, bool)
+                    for n in ast.walk(operand)
+                )
+                for operand in (compare.left, *compare.comparators)
+            )
+        }
+    )
+
+
 def blind(source: str) -> tuple[str, list[tuple[int, str]]]:
     """Returns the blinded source and, in order, each masked value's line and
     source text."""
@@ -514,6 +554,15 @@ def main(argv: list[str]) -> int:
         print("usage: blind.py [--key] tests/golden/test_x.py", file=sys.stderr)
         return 2
     blinded, key = blind(Path(paths[0]).read_text())
+    shown = leaks(blinded)
+    if shown:
+        lines = ", ".join(map(str, shown))
+        print(
+            f"blind.py: a number is still visible in the assert on blinded line(s)"
+            f" {lines}; bind it to a name or mask it by hand",
+            file=sys.stderr,
+        )
+        return 1
     if "--key" in argv:
         for n, (line, text) in enumerate(key, 1):
             print(f"EXPECTED_{n}  line {line}: {text}")

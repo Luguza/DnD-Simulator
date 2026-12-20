@@ -39,23 +39,10 @@ python .claude/skills/feature-review/blind.py tests/golden/test_x.py > <scratch>
 python .claude/skills/feature-review/blind.py --key tests/golden/test_x.py > <scratch>/test_x.key
 ```
 
-The blinded file has no comments, docstrings, assertion messages or test
-names (each is `test_<n>`), and each expected value is `EXPECTED_<n>` —
-wherever it is written: in the assertion, on either side, in a `parametrize`
-case, or bound — by assignment, `+=`, a `for`, a class constant read as
-`self.X`, a fixture's `params` (only the unpacked columns read as expected
-values), or a fixture's or helper's `return` or `yield`,
-through any chain of names — to a name read only inside masked values (a name
-a test also reads as an input stays visible), or an argument a test passes
-to a helper's (or a `self.` method's) parameter so read (`check(s, 23)`),
-through any chain of helpers, or
-that parameter's default; a literal in any other
-comparison (`in (11, 12)`), or the answer set of an `in`
-(`in (Outcome.HIT, Outcome.CRITICAL)`, `in range(20, 25)`), is masked in
-place, each comparison of an `and`, `or` or `not`, a call's arguments or a
-comprehension is masked on its own, as is a literal argument of a call that
-relates it to a measured value (`isclose(s.mean, 5.5)`), and an
-`assert` with none reads `(<condition>) is EXPECTED_<n>`. Keep the key to yourself.
+What the blinded file hides is listed in `blind.py`'s docstring. If the
+script refuses a file, it names the line where an `assert` would still show a
+number: ask the author to bind that value to a name, or mask that line by hand
+in the blinded copy and add it to the key. Keep the key to yourself.
 
 Spawn the derivers in parallel, one message, each given:
 
@@ -114,6 +101,7 @@ both workings, and which side is wrong — or "None found.">
 <per finding: the clause, the feature — or "None.">
 ```
 
-Post it on the batch's PR, or put it in the decision record of the task that
-ran the pass. The derivers' full workings are evidence: keep them with the
-report, collapsed, not in chat alone.
+Put it in the decision record of the task that ran the pass, with the
+derivers' full workings collapsed under it, and link it from the batch's PR.
+The workings are evidence and belong in the record, not in chat or a PR body
+alone.

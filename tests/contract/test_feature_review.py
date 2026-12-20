@@ -452,3 +452,28 @@ def test_every_golden_blinds_to_a_module_with_one_mask_per_comparison(
     }
     assert masks == {f"EXPECTED_{n}" for n in range(1, len(key) + 1)}
     assert "#" not in blinded
+
+
+def test_a_comprehension_filter_is_masked_inside_a_call() -> None:
+    blinded, key = blind(
+        "def test_t(log):\n"
+        "    assert len([r for r in log if r.damage == 23]) == 1\n"
+        "    assert [r for r in log if r.damage == 23]\n"
+    )
+    assert "23" not in re.sub(r"EXPECTED_\d+", "", blinded)
+    assert [text for _, text in key] == ["23", "1", "23"]
+
+
+def test_a_shape_the_script_does_not_cover_is_refused_not_leaked() -> None:
+    module = _load()
+    blinded, _ = module.blind(
+        "def test_t(log):\n    assert any(map(lambda r: r.damage == 23, log))\n"
+    )
+    assert module.leaks(blinded) == [2]
+
+
+@pytest.mark.parametrize("golden", GOLDENS, ids=lambda p: p.name)
+def test_every_golden_blinds_without_a_leak(golden: Path) -> None:
+    module = _load()
+    blinded, _ = module.blind(golden.read_text())
+    assert module.leaks(blinded) == []

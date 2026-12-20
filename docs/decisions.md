@@ -8246,38 +8246,32 @@ A deriver told not to read the author's arithmetic reads it: the comment sits
 on the line above the assertion it would have to skip. So the orchestrator
 hands the deriver a copy of the golden with every comment and docstring
 removed and every expected value replaced by `EXPECTED_<n>` (`blind.py`), and
-keeps the key. An `assert` that is not `==` or `is` has its literal operands masked in
-place (`in (11, 12)` carries the answer set, as does any display or
-`range(...)` an `in` tests against), each comparison under an `and`, `or`,
-`not`, a call's arguments or a comprehension is masked as its own assertion
-would be, as is a literal argument of a call that relates it to a measured
-value (`isclose(s.mean, 5.5)`), an argument a test passes to a helper or a
-`self.` method whose parameter is read only as an expected value
-(`check(s, 23)`) is masked at the call and in the parameter's default,
-through any chain of helpers (each visited after the helpers it calls), a class
-constant read as `self.DEALT` is masked like a module constant, a fixture's
-`yield` like its `return`, and a fixture's `params` whole, or, where a test
-unpacks an input beside the expected value (`level, rages = case`), in the
-expected columns only, and an `assert` with nothing so masked is masked whole,
-as `(<condition>) is EXPECTED_<n>`, because `assert not x` gives its answer
-away as surely as `== 5`. A value `parametrize` binds is masked in the decorator
-when every read of it lies inside a masked value, not where it is also an input (`struck(roll)`): otherwise the Rages column sits in plain sight
-above the assertion that compares against it, which is what the first cut
-did and PR #116's review found — whether the case is a tuple or a
-`pytest.param`, and whether `parametrize` takes its arguments by position or
-keyword. A parametrized value written on the left, `assert rages == uses(1)`,
-is the expected side too, as is a literal on the left, `assert 23 == x`, or a
-name bound only to literals, `expected = 23; assert expected == x`, and
-whatever is bound — by assignment, `+=`, a `for`, or a fixture's or helper's `return`,
-through any chain of names — to a name every read of which lies inside a
-masked value, `expected = 15 + bonus`, `dealt = 23` read as `40 - dealt`,
-`DEALT = 23` or one element of `hp, dealt = 30, 10`. A local, parameter or
-module constant that a test also reads as an input, `dummy(hp)`, stays
-visible, or the deriver could not settle that test;
-an `assert`'s message, a case's `id` and a test's name are dropped, as text the
-author wrote beside the number. The script is in the skill, not in `tools/`: nothing in
+keeps the key. What it masks is listed once, in `blind.py`'s docstring; the
+reasons are the traps commented in its code. The first cut left the Rages
+column visible in the `parametrize` decorator above the assertion that
+compares against it, and PR #116's reviews found one more shape of the same
+leak each round. Two of its rules are not obvious. A name a test also reads
+as an input (`dummy(hp)`) stays visible, or the deriver could not settle that
+test. An `assert` with nothing masked is masked whole, because `assert not x`
+gives its answer away as surely as `== 5`. The script is in the skill, not in `tools/`: nothing in
 `dndsim` calls it. `tests/contract/test_feature_review.py` holds it to every
 golden in the tree.
+
+### The coverage limit
+
+Masking a number anywhere Python can hide it is open-ended: PR #116's review
+loop found a new shape on every round for six days (a helper's argument, a
+`yield` fixture, a comprehension's filter). The owner ruled on 2026-12-20 that
+the loop resolves this itself rather than chase shapes. So `blind.py` covers
+the shapes listed in its docstring and **fails closed** on the rest: after
+masking, any comparison inside an `assert` that still has a number written
+out as an operand makes the script refuse the file and name the line
+(`leaks()`). A shape it does not cover therefore stops the pass and is not
+leaked. The author binds the value to a name, or the orchestrator masks that
+line by hand. A reviewer finding of a new uncovered shape is not a defect in
+`blind.py` unless the shape gets past the refusal as well. A number left
+somewhere other than a comparison in an `assert` (an input the deriver needs,
+such as a scripted roll) is not checked, by design.
 
 ### What the deriver may read
 
@@ -8321,6 +8315,21 @@ the two tests check (no Sneak Attack on a non-Finesse weapon, and the turn's
 use not spent), so it is filed rather than fixed here — debt #93, with the
 engine change that owns it. The derivers also checked the hand-typed class
 tables (Rages, Rage Damage, Sneak Attack) against the XPHB tables: all match.
+
+<details><summary>Derivers' workings</summary>
+
+**Uncanny Dodge** — Fighter STR 18 (+4), prof +3, Greatsword 2d6+4; Rogue AC 15, 40 hp.
+1 HIT (10+4+3=17) · 2 11 (3+4+4) · 3 5 (11//2) · 4 35 · 5 True (asked on the gate) · 6 False (Reaction spent) · 7 CRITICAL_HIT · 8 8 (4d6 of 3s +4 = 16, halved whole) · 9 11 (refused) · 10 True · 11 11 (no Reaction) · 12 5 · 13 11 (one Reaction per round) · 14 24 · 15 MISS (10<15) · 16 5 (damage on a miss is not a hit) · 17 True · 18 9 (no attack roll) · 19 True · 20 11 · 21 9 · 22 True.
+
+**Rage** — the re-run, on the file blinded with the `parametrize` cases masked (numbering is the re-run's). STR 16 (+3), DEX 18 in the Dagger test; prof +2 at 1, +4 at 9; Greatsword 2d6, Dagger 1d4 Finesse; dummy AC 15, Barbarian 40 hp. Tables checked against XPHB: Rages 2,2,3,3,3,4×6,5×5,6×4; Rage Damage +2×8, +3×7, +4×5 — match.
+1 `rages` (a fresh creature has every use) · 2 2 (Rages column, level 1) · 3 3 (level 3) · 4 4 (level 6) · 5 5 (level 12) · 6 6 (level 17) · 7 6 (level 20; XPHB, not 2014's Unlimited) · 8 HIT (10+3+2=15) · 9 {WEAPON 12, RAGING 2} (4+5+3; Rage Damage +2, a Strength weapon attack) · 10 14 · 11 {WEAPON 5, RAGING 3} (level 9: 8+3+4 hits; 1+1+3; +3) · 12 8 · 13 CRITICAL_HIT · 14 {WEAPON 11, RAGING 2} (4d6 of 2s +3; Rage Damage flat, not doubled) · 15 13 · 16 HIT (Dagger off DEX +4: 9+4+2) · 17 {WEAPON 7} (3+4; not "an attack using Strength") · 18 7 · 19 {WEAPON 12} (not raging) · 20 `taken` · 21 40 − `taken` · 22 4 (Slashing resisted, 9//2) · 23 4 (Piercing) · 24 4 (Bludgeoning) · 25 9 (Fire not resisted) · 26 1 (one of two uses spent) · 27 1 (one Raging effect) · 28 1 (a Bonus Action while raging is "Take a Bonus Action to extend", no use spent — flagged thin: the quote's "on your next turn"; same deadline either way) · 29 1 (no second effect) · 30 False (the Bonus Action spent) · 31 False (no uses left) · 32 9 (Incapacitated ended it: no Resistance) · 33 [] · 34 [] (removing Incapacitated does not restore it) · 35 9.
+All 35 agree with the key.
+
+**Sneak Attack** — level 5, DEX 16, prof +3, Sneak Attack 3d6 (table matches XPHB); dummy AC 15.
+1 HIT · 2 {WEAPON 8, SNEAK 15} · 3 23 · 4 CRITICAL_HIT · 5 {WEAPON 5, SNEAK 12} (Sneak dice doubled) · 6 17 · 7 {WEAPON 8} (no Advantage) · 8 {WEAPON 8} (cancelled) · 9 HIT\* · 10 {WEAPON 4}\* · 11 HIT (Longbow, 30 ft) · 12 {WEAPON 10, SNEAK 6} · 13 (MISS, 0, {}) · 14 {WEAPON 8, SNEAK 15} · 15 {WEAPON 8} (once per turn) · 16 {WEAPON 8, SNEAK 3} (another creature's turn is a turn) · 17 {WEAPON 4}\* · 18 {WEAPON 8, SNEAK 15} (an ineligible hit does not spend it) · 19 23 · 20 11 (all Piercing, 23//2).
+\* as the engine stands; under XPHB "Heavy" 9 is MISS and 10 `{}` — debt #93.
+
+</details>
 
 The Rage deriver called one value thin, and got it right: a second Bonus
 Action while raging, on the same turn, extends and spends no use. The quote
