@@ -8263,16 +8263,14 @@ Masking a number anywhere Python can hide it is open-ended: PR #116's review
 loop found a new shape on every round for six days (a helper's argument, a
 `yield` fixture, a comprehension's filter). The owner ruled on 2026-12-20 that
 the loop resolves this itself rather than chase shapes. So `blind.py` covers
-the shapes listed in its docstring and **fails closed** on the rest: after
-masking, any comparison inside an `assert` that still has a number written
-out as an operand, and any `parametrize` whose cases it cannot mask (on a
-class, or read from a name), makes the script refuse the file and name the
-line (`leaks()`). A shape it does not cover therefore stops the pass and is not
-leaked. The author binds the value to a name, or the orchestrator masks that
-line by hand. A reviewer finding of a new uncovered shape is not a defect in
-`blind.py` unless the shape gets past the refusal as well. A number left
-somewhere other than a comparison in an `assert` (an input the deriver needs,
-such as a scripted roll) is not checked, by design.
+the shapes listed in its docstring, and `leaks()` refuses the commonest
+uncovered ones: a comparison in an `assert` that still has a number written out
+as an operand, and a `parametrize` it cannot mask (on a class, or with cases
+read from a name). The refusal is a backstop, not a proof. No check separates
+an input number from an expected one in general: `3.5 * n` inside an expected
+operand passes both the masking and the refusal. A golden is therefore held to
+the covered shapes, and a reviewer's finding of a further uncovered shape goes
+under debt #94, not into another round of this script.
 
 ### What the deriver may read
 
