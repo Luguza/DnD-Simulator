@@ -8265,8 +8265,9 @@ loop found a new shape on every round for six days (a helper's argument, a
 the loop resolves this itself rather than chase shapes. So `blind.py` covers
 the shapes listed in its docstring and **fails closed** on the rest: after
 masking, any comparison inside an `assert` that still has a number written
-out as an operand makes the script refuse the file and name the line
-(`leaks()`). A shape it does not cover therefore stops the pass and is not
+out as an operand, and any `parametrize` whose cases it cannot mask (on a
+class, or read from a name), makes the script refuse the file and name the
+line (`leaks()`). A shape it does not cover therefore stops the pass and is not
 leaked. The author binds the value to a name, or the orchestrator masks that
 line by hand. A reviewer finding of a new uncovered shape is not a defect in
 `blind.py` unless the shape gets past the refusal as well. A number left

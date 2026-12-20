@@ -477,3 +477,21 @@ def test_every_golden_blinds_without_a_leak(golden: Path) -> None:
     module = _load()
     blinded, _ = module.blind(golden.read_text())
     assert module.leaks(blinded) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "CASES = [(1, 2), (20, 6)]\n\n\n"
+        "@pytest.mark.parametrize(('level', 'rages'), CASES)\n"
+        "def test_t(level, rages):\n    assert uses(level) == rages\n",
+        "@pytest.mark.parametrize(('level', 'rages'), [(1, 2), (20, 6)])\n"
+        "class TestRages:\n"
+        "    def test_t(self, level, rages):\n        assert uses(level) == rages\n",
+    ],
+    ids=["cases-from-a-name", "on-a-class"],
+)
+def test_a_parametrize_the_script_cannot_mask_is_refused(source: str) -> None:
+    module = _load()
+    blinded, _ = module.blind(source)
+    assert module.leaks(blinded)

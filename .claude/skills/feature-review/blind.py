@@ -16,9 +16,11 @@ expected value replaced by `EXPECTED_<n>`:
   `yield`, and an argument passed to a helper's (or `self.` method's)
   parameter so read, or its default, through any chain of helpers.
 
-A comparison in an `assert` still showing a number as an operand after that
-is a shape this script does not cover: `main` refuses the file and names the line
-rather than print a leak (`docs/decisions.md` § w3k, the coverage limit).
+A comparison in an `assert` still showing a number as an operand after that,
+a `parametrize` on a class, or one whose cases are not written out in the
+decorator, is a shape this script does not cover: `main` refuses the file
+and names the line rather than print a leak (`docs/decisions.md` § w3k, the
+coverage limit).
 `--key` prints what each `EXPECTED_<n>` stood for instead.
 """
 
@@ -517,26 +519,39 @@ def _is_docstring(statement: ast.stmt) -> bool:
 
 
 def leaks(blinded: str) -> list[int]:
-    """The lines of a blinded file where a comparison inside an `assert` still
-    has an operand written out as a number."""
-    return sorted(
-        {
-            compare.lineno
-            for node in ast.walk(ast.parse(blinded))
-            if isinstance(node, ast.Assert)
-            for compare in ast.walk(node)
-            if isinstance(compare, ast.Compare)
-            and any(
-                _literal(operand)
+    """The lines of a blinded file this script cannot vouch for: a comparison
+    inside an `assert` that still has an operand written out as a number, a
+    `parametrize` on a class, and a `parametrize` whose cases are not written
+    out in the decorator."""
+    lines: set[int] = set()
+    for node in ast.walk(ast.parse(blinded)):
+        if isinstance(node, ast.Assert):
+            lines.update(
+                compare.lineno
+                for compare in ast.walk(node)
+                if isinstance(compare, ast.Compare)
                 and any(
-                    isinstance(n, ast.Constant)
-                    and isinstance(n.value, int | float | complex)
-                    and not isinstance(n.value, bool)
-                    for n in ast.walk(operand)
+                    _shows_a_number(o) for o in (compare.left, *compare.comparators)
                 )
-                for operand in (compare.left, *compare.comparators)
             )
-        }
+        elif isinstance(node, ast.ClassDef | ast.FunctionDef):
+            for decorator in node.decorator_list:
+                if not (isinstance(decorator, ast.Call) and _is_parametrize(decorator)):
+                    continue
+                cases = _parametrize_args(decorator)[1]
+                if isinstance(node, ast.ClassDef) or not isinstance(
+                    cases, ast.List | ast.Tuple
+                ):
+                    lines.add(decorator.lineno)
+    return sorted(lines)
+
+
+def _shows_a_number(operand: ast.expr) -> bool:
+    return _literal(operand) and any(
+        isinstance(n, ast.Constant)
+        and isinstance(n.value, int | float | complex)
+        and not isinstance(n.value, bool)
+        for n in ast.walk(operand)
     )
 
 
@@ -558,8 +573,8 @@ def main(argv: list[str]) -> int:
     if shown:
         lines = ", ".join(map(str, shown))
         print(
-            f"blind.py: a number is still visible in the assert on blinded line(s)"
-            f" {lines}; bind it to a name or mask it by hand",
+            f"blind.py: blinded line(s) {lines} may still show an expected value;"
+            " rewrite them in a covered shape or mask them by hand",
             file=sys.stderr,
         )
         return 1
