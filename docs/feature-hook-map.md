@@ -6,9 +6,9 @@ Which hook each XPHB feature plugs into, and what the closed registry
 `w3f` spends the gaps; a W4 task packet cites the rows of its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
-masteries and species traits, at every level: 527 matter in a fight and
-have 856 rows, and 173 are excluded, each with its reason. 184 of
-the 527 need nothing that is missing; 343 have at least one gap.
+masteries and species traits, at every level: 536 matter in a fight and
+have 865 rows, and 164 are excluded, each with its reason. 184 of
+the 536 need nothing that is missing; 352 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -38,16 +38,17 @@ the 527 need nothing that is missing; 343 have at least one gap.
 | FOLLOW | structural | 95 | w3f | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
 | #90 | structural | 57 | w3f | who stands near whom, and on which side |
 | #92 | structural | 52 | w3f | which option, or how much, the policy chose for a gated handler |
-| DUR | structural | 47 | w3f (debt #16) | a duration counted in rounds or minutes |
+| DUR | structural | 48 | w3f (debt #16) | a duration counted in rounds or minutes |
 | D20 | structural | 35 | w3f | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
 | WEAPON | structural | 35 | w3f | a fact about the attack: Unarmed Strike, thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
+| #39 | structural | 34 | w3f | who can see whom |
 | ACTION | structural | 31 | w3f | an action or spell replaced, folded into another, or its cost changed |
 | RESTORE | structural | 31 | w3f | giving back an expended use or slot outside a rest |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
 | SPEED | structural | 26 | w3f | Speed raised, or a movement rule changed, mid-fight |
-| #39 | structural | 25 | w3f | who can see whom |
 | COMBATANT | structural | 22 | w3f | another creature's size, type, AC, level, conditions |
 | SAVEWHY | structural | 22 | w3f | what a save or check is against: a condition, a spell, an effect |
+| LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness |
 | COMPANION | structural | 15 | declare | another creature joins the fight or is commanded |
 | #40 | structural | 13 | w3f | a hit cannot be made critical, and no attack context carries the distance |
 | DICE | structural | 13 | w3f | a damage or healing die cannot be rerolled, floored or maximised |
@@ -59,7 +60,6 @@ the 527 need nothing that is missing; 343 have at least one gap.
 | PLACED | structural | 7 | declare | a movable thing or lasting area on the grid that is not a creature |
 | ROLL | structural | 7 | w3f | a handler cannot roll a die and read it |
 | HALFSAVE | structural | 6 | w3f | a save does not say it halves damage, and no result can change the fraction |
-| LIGHT | structural | 5 | declare | Bright Light, Dim Light and Darkness |
 | PIERCE | structural | 5 | w3f | damage cannot ignore Resistance or Immunity |
 | REMOTE | structural | 4 | w3f | an effect does not end on another creature when its source is Incapacitated or its state ends |
 | ABSORB | structural | 2 | w3f | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them |
@@ -149,6 +149,7 @@ The shape the pass was asked to confirm:
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | barbarian.wild_heart.rage_of_the_wilds | command | - | - | bonus_action | - | medium | structural | RIDER | Eagle Dash+Disengage; on activation it is folded into the Rage Command |
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_attack_declared | target | normal | - | - | medium | structural | #90 | Wolf as an effect on each enemy; needs enemy's distance to the Barbarian and attacker's side |
+| barbarian.wild_heart.aspect_of_the_wilds | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision (Owl) is a build fact, but nothing reads it |
 | barbarian.wild_heart.power_of_the_wilds | on_hit | self | normal | - | - | medium | structural | COMBATANT WEAPON | Ram: target's size; weapon None does not separate Unarmed Strike from spell attack |
 | barbarian.wild_heart.power_of_the_wilds | on_declare_attack | self | normal | - | - | medium | structural | #90 COMBATANT | Lion as an effect on each enemy; needs its distance to the Barbarian, and whether the defender has Lion active |
 | barbarian.wild_heart.power_of_the_wilds | command | - | - | - | - | medium | structural | SPEED | Falcon: Fly Speed gained with the Rage |
@@ -448,7 +449,7 @@ The shape the pass was asked to confirm:
 | monk.open_hand.quivering_palm | command | - | - | action | - | high | structural | ACTION | Can also replace one attack of the Attack action |
 | monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 PLACED | No lasting area on the grid; darkness needs who-sees-whom |
 | monk.shadow.darkness | on_turn_start | self | normal | - | own_turn | medium | structural | PLACED #92 | Moves the area; a handler has no World |
-| monk.shadow.darkvision | build | - | - | - | - | medium | structural | #39 | Sense is a build fact, but nothing reads it |
+| monk.shadow.darkvision | build | - | - | - | - | medium | structural | #39 LIGHT | Sense is a build fact, but nothing reads it |
 | monk.shadow.shadowy_figments | build | - | - | - | - | high | - | - | - |
 | monk.shadow.shadow_step | command | - | - | bonus_action | - | high | structural | LIGHT | No light level on the grid |
 | monk.shadow.shadow_step | on_declare_attack | self | normal | - | - | high | structural | WEAPON | Melee attack only: a thrown melee weapon is not marked |
@@ -564,7 +565,7 @@ The shape the pass was asked to confirm:
 | ranger.gloom_stalker.dread_ambusher | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | ranger.gloom_stalker.dread_ambusher | on_turn_start | self | normal | - | - | medium | structural | SPEED | Speed +10 ft on the first turn only |
 | ranger.gloom_stalker.gloom_stalker_spells | build | - | - | - | - | high | - | - | - |
-| ranger.gloom_stalker.umbral_sight | none | - | - | - | - | medium | structural | #39 | Invisible to Darkvision users in Darkness; light is not modelled on the open field |
+| ranger.gloom_stalker.umbral_sight | none | - | - | - | - | medium | structural | #39 LIGHT | Invisible to Darkvision users in Darkness; light is not modelled on the open field |
 | ranger.gloom_stalker.iron_mind | build | - | - | - | - | high | - | - | - |
 | ranger.gloom_stalker.stalkers_flurry | on_attack_resolved | self | normal | - | turn | medium | structural | FOLLOW #90 #92 | After a Dreadful Strike: another attack within 5 ft of the target, or saves within 10 ft of it |
 | ranger.gloom_stalker.stalkers_flurry | on_hit | self | normal | dreadful_strike | turn | high | - | - | Dreadful Strike becomes 2d8 |
@@ -768,7 +769,7 @@ The shape the pass was asked to confirm:
 | wizard.diviner.portent | on_ability_check | self | early | portent | turn | high | structural | D20 | own check: d20 replaced by a stored number |
 | wizard.diviner.portent | on_long_rest | self | normal | - | - | medium | structural | ROLL | two d20s rolled and recorded as numbers |
 | wizard.diviner.expert_divination | on_cast_spell | self | normal | - | - | high | structural | SPELLINFO RESTORE | needs school; regains a lower-level slot |
-| wizard.diviner.the_third_eye | command | - | - | bonus_action | short_rest | high | structural | #39 ACTION | Darkvision, or See Invisibility without a slot |
+| wizard.diviner.the_third_eye | command | - | - | bonus_action | short_rest | high | structural | #39 ACTION LIGHT | Darkvision, or See Invisibility without a slot |
 | wizard.diviner.greater_portent | build | - | - | - | - | high | - | - | - |
 | wizard.evoker.evocation_savant | build | - | - | - | - | high | - | - | - |
 | wizard.evoker.potent_cantrip | on_miss | self | late | - | - | medium | additive+structural | SPELLDMG WEAPON | cannot tell the attack is a cantrip; the bag cannot be halved |
@@ -1013,6 +1014,7 @@ The shape the pass was asked to confirm:
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
 | species.aasimar.celestial_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
+| species.aasimar.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.aasimar.healing_hands | command | - | - | healing_hands+action | long_rest | high | - | - | - |
 | species.aasimar.light_bearer | build | - | - | - | - | high | - | - | - |
 | species.aasimar.celestial_revelation | command | - | - | celestial_revelation+bonus_action | long_rest | high | structural | DUR SPEED | Lasts 1 minute; Heavenly Wings grants a Fly Speed. Necrotic Shroud's save fits the Command |
@@ -1021,14 +1023,19 @@ The shape the pass was asked to confirm:
 | species.dragonborn.draconic_ancestry | build | - | - | - | - | high | - | - | - |
 | species.dragonborn.breath_weapon | command | - | - | breath_weapon+action | - | high | structural | ACTION | Replaces one attack of the Attack action |
 | species.dragonborn.damage_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
+| species.dragonborn.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.dragonborn.draconic_flight | command | - | - | draconic_flight+bonus_action | long_rest | high | structural | SPEED DUR | Grants a Fly Speed |
 | species.dragonborn.draconic_flight | on_condition_gained | self | normal | - | - | medium | - | - | Ends on Incapacitated; assumes conditions that include Incapacitated are recognisable |
+| species.dwarf.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.dwarf.dwarven_resilience | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.dwarf.dwarven_resilience | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Poisoned |
 | species.dwarf.dwarven_toughness | build | - | - | - | - | high | - | - | - |
+| species.dwarf.stonecunning | command | - | - | stonecunning+bonus_action | - | medium | structural | #39 DUR | Tremorsense matters only for unseen creatures, and only on a stone surface |
+| species.elf.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.elf.elven_lineage | build | - | - | - | - | high | - | - | - |
 | species.elf.fey_ancestry | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Charmed |
 | species.elf.trance | on_effect_applied | self | early | - | - | medium | - | - | magical sleep, recognised by the arriving effect; no such effect exists yet |
+| species.gnome.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.gnome.gnomish_cunning | on_saving_throw | target | normal | - | - | high | - | - | - |
 | species.gnome.gnomish_lineage | build | - | - | - | - | high | - | - | - |
 | species.goliath.giant_ancestry | on_hit | self | normal | giant_ancestry | - | high | structural | COMBATANT | Fire, Frost and Hill riders fit; Hill's Tumble needs the target's size |
@@ -1047,7 +1054,9 @@ The shape the pass was asked to confirm:
 | species.human.resourceful | on_long_rest | self | normal | - | - | high | - | - | - |
 | species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
 | species.orc.adrenaline_rush | command | - | - | adrenaline_rush+bonus_action | - | high | - | - | - |
+| species.orc.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.orc.relentless_endurance | on_reduced_to_zero | target | normal | relentless_endurance | long_rest | high | - | - | - |
+| species.tiefling.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.tiefling.fiendish_legacy | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.tiefling.fiendish_legacy | build | - | - | - | - | high | - | - | - |
 | species.tiefling.otherworldly_presence | build | - | - | - | - | high | - | - | - |
@@ -1063,7 +1072,6 @@ The shape the pass was asked to confirm:
 | barbarian.berserker.path_of_the_berserker | heading |
 | barbarian.wild_heart.path_of_the_wild_heart | heading |
 | barbarian.wild_heart.animal_speaker | exploration |
-| barbarian.wild_heart.aspect_of_the_wilds | exploration |
 | barbarian.wild_heart.nature_speaker | exploration |
 | barbarian.world_tree.path_of_the_world_tree | heading |
 | barbarian.zealot.path_of_the_zealot | heading |
@@ -1218,14 +1226,6 @@ The shape the pass was asked to confirm:
 | feat.observant | exploration |
 | feat.skill_expert | build choice |
 | feat.skilled | build choice |
-| species.aasimar.darkvision | exploration |
-| species.dragonborn.darkvision | exploration |
-| species.dwarf.darkvision | exploration |
-| species.dwarf.stonecunning | exploration |
-| species.elf.darkvision | exploration |
 | species.elf.keen_senses | build choice |
-| species.gnome.darkvision | exploration |
 | species.human.skillful | build choice |
 | species.human.versatile | build choice |
-| species.orc.darkvision | exploration |
-| species.tiefling.darkvision | exploration |

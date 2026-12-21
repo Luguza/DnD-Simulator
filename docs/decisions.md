@@ -8358,10 +8358,12 @@ it settles for `w3f`.
 
 Seven read-only agents classified disjoint batches against one guide: the hook
 list, what a handler and a Command can reach today, and a closed list of gap
-codes seeded from the debt register. Each read the imported rules text, not
+codes: the debt register's, written `#n`, and 17 named ones the loop foresaw.
+Each read the imported rules text, not
 its memory of 2014. The loop then triaged every row, gap or not, in place of
 the row's "human-triaged" (`docs/workflow.md`: the human reviews the finished
-product). The triage merged the 47 codes the agents added into 27, and
+product). The triage merged the 47 codes the agents added into 27 and added `RIDER`, so
+the map has 45 named codes beside its 11 `#n`; it also
 changed three things the batches had wrong for one reason — the guide did not
 say it, so each agent guessed:
 
@@ -8379,11 +8381,11 @@ say it, so each agent guessed:
 
 ### The numbers
 
-- **527 features, not ~400.** The plan's ~400 is the non-spell class content
+- **536 features, not ~400.** The plan's ~400 is the non-spell class content
   after the wrappers are dropped; this list also holds the eight masteries and
   the species traits, and every level to 20 where W4 builds to 12. No plan
   number is changed here: the ⏸ review after `w3f` re-sizes the batches.
-- **184 are clean and 343 have a gap**, but the gaps are not spread evenly:
+- **184 are clean and 352 have a gap**, but the gaps are not spread evenly:
   `FOLLOW`, `#90` and `#92` are each on more than fifty features, and a quarter
   of the codes serve one feature. `w3f` is budgeted against the codes, not the
   rows.
@@ -8399,7 +8401,7 @@ say it, so each agent guessed:
   buys; none asks what was already held.
 - **#43: accept the loss.** No feature turns on the second source of a
   condition.
-- **#16 moves from `w5a` to `w3f`.** 47 features last one minute or ten, and Barbarian,
+- **#16 moves from `w5a` to `w3f`.** 48 features last one minute or ten, and Barbarian,
   Fighter, Monk and Rogue are among them, so W4 needs it before W5 starts.
 - **`FOLLOW` is the largest gap and has no debt row of its own until #95.** A
   handler has neither dice nor a `World`, so it cannot force the save that
