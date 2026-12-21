@@ -7,8 +7,8 @@ Which hook each XPHB feature plugs into, and what the closed registry
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 527 matter in a fight and
-have 856 rows, and 173 are excluded, each with its reason. 188 of
-the 527 need nothing that is missing; 339 have at least one gap.
+have 856 rows, and 173 are excluded, each with its reason. 184 of
+the 527 need nothing that is missing; 343 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -35,17 +35,17 @@ the 527 need nothing that is missing; 339 have at least one gap.
 | #22 | additive | 2 | w3f | a creature entering the owner's reach, or an aura's radius |
 | OBS-TURN | additive | 2 | w3f | another creature's turn starting or ending |
 | OBS-CAST | additive | 1 | w3f, dispatched by w5a | another creature casting |
-| FOLLOW | structural | 94 | w3f | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
-| #90 | structural | 56 | w3f | who stands near whom, and on which side |
+| FOLLOW | structural | 95 | w3f | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
+| #90 | structural | 57 | w3f | who stands near whom, and on which side |
 | #92 | structural | 52 | w3f | which option, or how much, the policy chose for a gated handler |
-| DUR | structural | 36 | w3f (debt #16) | a duration counted in rounds or minutes |
+| DUR | structural | 47 | w3f (debt #16) | a duration counted in rounds or minutes |
 | D20 | structural | 35 | w3f | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
-| WEAPON | structural | 34 | w3f | a fact about the attack: Unarmed Strike, thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
+| WEAPON | structural | 35 | w3f | a fact about the attack: Unarmed Strike, thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
 | ACTION | structural | 31 | w3f | an action or spell replaced, folded into another, or its cost changed |
 | RESTORE | structural | 31 | w3f | giving back an expended use or slot outside a rest |
-| SPELLINFO | structural | 30 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
+| SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
+| SPEED | structural | 26 | w3f | Speed raised, or a movement rule changed, mid-fight |
 | #39 | structural | 25 | w3f | who can see whom |
-| SPEED | structural | 25 | w3f | Speed raised, or a movement rule changed, mid-fight |
 | COMBATANT | structural | 22 | w3f | another creature's size, type, AC, level, conditions |
 | SAVEWHY | structural | 22 | w3f | what a save or check is against: a condition, a spell, an effect |
 | COMPANION | structural | 15 | declare | another creature joins the fight or is commanded |
@@ -110,13 +110,13 @@ The shape the pass was asked to confirm:
 
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
-| barbarian.rage | command | - | - | bonus_action+rage | - | high | - | - | - |
+| barbarian.rage | command | - | - | bonus_action+rage | - | high | structural | DUR | the 10-minute limit |
 | barbarian.rage | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | barbarian.rage | on_damage_roll | self | normal | - | - | high | structural | #89 | Rage Damage needs the ability used; only the declared-attack context has it |
 | barbarian.rage | on_saving_throw | target | normal | - | - | high | - | - | - |
 | barbarian.rage | on_ability_check | self | normal | - | - | high | - | - | - |
-| barbarian.rage | on_declare_attack | self | normal | - | - | medium | - | - | extends the Rage on an attack roll; enemy or ally is not visible |
-| barbarian.rage | on_forced_save | self | normal | - | - | medium | - | - | extends the Rage on forcing a save; enemy or ally is not visible |
+| barbarian.rage | on_declare_attack | self | normal | - | - | medium | structural | #90 | extends the Rage on an attack roll; enemy or ally is not visible |
+| barbarian.rage | on_forced_save | self | normal | - | - | medium | structural | #90 | extends the Rage on forcing a save; enemy or ally is not visible |
 | barbarian.rage | on_cast_spell | self | early | - | - | high | - | - | - |
 | barbarian.rage | on_concentration_start | self | early | - | - | medium | - | - | concentration already held is dropped by the Rage Command |
 | barbarian.rage | on_condition_gained | self | normal | - | - | high | - | - | - |
@@ -138,7 +138,7 @@ The shape the pass was asked to confirm:
 | barbarian.improved_brutal_strike | on_leave_reach | observer | early | - | - | high | - | - | Staggering effect on the target vetoes its own Opportunity Attack |
 | barbarian.improved_brutal_strike | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | barbarian.persistent_rage | on_initiative_roll | self | normal | - | long_rest | medium | structural | RESTORE | regains all Rage uses at Initiative, gated by the policy |
-| barbarian.persistent_rage | on_condition_gained | self | normal | - | - | medium | - | - | Rage effect becomes indefinite and ends on Unconscious, not Incapacitated |
+| barbarian.persistent_rage | on_condition_gained | self | normal | - | - | medium | structural | DUR | Rage effect becomes indefinite and ends on Unconscious, not Incapacitated |
 | barbarian.indomitable_might | on_save_resolved | target | normal | - | - | high | - | - | succeed() when the Strength score meets the DC |
 | barbarian.indomitable_might | on_ability_check | self | final | - | - | high | structural | D20 | check total cannot be seen or floored after the roll |
 | barbarian.primal_champion | build | - | - | - | - | high | - | - | - |
@@ -310,16 +310,16 @@ The shape the pass was asked to confirm:
 | druid.moon.lunar_form | on_hit | self | normal | - | turn | high | structural | FORM | Extra 2d10 Radiant, only for a Wild Shape form's attack |
 | druid.moon.lunar_form | command | - | - | moonlight_step+bonus_action | - | high | - | - | - |
 | druid.sea.circle_of_the_sea_spells | build | - | - | - | - | high | - | - | - |
-| druid.sea.wrath_of_the_sea | command | - | - | wild_shape+bonus_action | - | high | - | - | - |
+| druid.sea.wrath_of_the_sea | command | - | - | wild_shape+bonus_action | - | high | structural | DUR | - |
 | druid.sea.wrath_of_the_sea | on_condition_gained | self | normal | - | - | medium | - | - | Ends on own Incapacitated; the handler removes its own creature's effect |
 | druid.sea.aquatic_affinity | build | - | - | - | - | medium | - | - | Emanation radius 10 ft, read by Wrath of the Sea's Command; Swim Speed is a built fact |
 | druid.sea.stormborn | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | druid.sea.stormborn | command | - | - | wild_shape+bonus_action | - | medium | structural | SPEED | Fly Speed only while Wrath of the Sea is active |
 | druid.sea.oceanic_gift | command | - | - | wild_shape+bonus_action | - | high | structural | GRANT | Ally then uses its own bonus action for the Emanation; only Features offer Commands, not Effects. Two uses cover both |
-| druid.sea.oceanic_gift | on_incoming_damage | target | normal | - | - | medium | - | - | With Stormborn, the ally's effect also carries the Resistances; its Fly Speed is Stormborn's SPEED gap |
+| druid.sea.oceanic_gift | on_incoming_damage | target | normal | - | - | medium | structural | SPEED | With Stormborn, the ally's effect also carries the Resistances; its Fly Speed is Stormborn's SPEED gap |
 | druid.stars.star_map | command | - | - | star_map+action | - | high | - | - | - |
 | druid.stars.star_map | build | - | - | - | - | high | - | - | - |
-| druid.stars.starry_form | command | - | - | wild_shape+bonus_action | - | high | - | - | - |
+| druid.stars.starry_form | command | - | - | wild_shape+bonus_action | - | high | structural | DUR | - |
 | druid.stars.starry_form | on_condition_gained | self | normal | - | - | medium | - | - | Ends on own Incapacitated; the handler removes its own creature's effect |
 | druid.stars.archer | command | - | - | bonus_action | - | high | - | - | - |
 | druid.stars.chalice | on_cast_spell | self | normal | - | - | medium | structural | FOLLOW SPELLINFO #92 | Heals self or another within 30 ft; context lacks whether the spell heals |
@@ -421,7 +421,7 @@ The shape the pass was asked to confirm:
 | monk.superior_defense | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.body_and_mind | build | - | - | - | - | high | - | - | - |
 | monk.elements.elemental_attunement | on_hit | self | normal | - | - | high | structural | FOLLOW BAG #92 WEAPON | Replaces the strike's damage type, then forces a save and moves the target; Unarmed Strike not marked |
-| monk.elements.elemental_attunement | on_turn_start | self | normal | focus_point | - | high | - | - | - |
+| monk.elements.elemental_attunement | on_turn_start | self | normal | focus_point | - | high | structural | DUR | - |
 | monk.elements.elemental_attunement | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.elements.elemental_attunement | none | - | - | - | - | medium | structural | REACH | An effect cannot lengthen its owner's attack reach mid-fight |
 | monk.elements.manipulate_elements | build | - | - | - | - | high | - | - | - |
@@ -466,7 +466,7 @@ The shape the pass was asked to confirm:
 | paladin.lay_on_hands | command | - | - | bonus_action+lay_on_hands | - | high | - | - | - |
 | paladin.spellcasting | build | - | - | - | - | high | - | - | - |
 | paladin.weapon_mastery | build | - | - | - | - | high | - | - | - |
-| paladin.paladins_smite | on_hit | self | normal | bonus_action+paladins_smite | - | medium | - | - | Slotless cast needs its own gated option beside the slot cast; a handler casting a spell must still fire on_cast_spell |
+| paladin.paladins_smite | on_hit | self | normal | bonus_action+paladins_smite | - | medium | structural | FOLLOW WEAPON | Slotless cast needs its own gated option beside the slot cast; a handler casting a spell must still fire on_cast_spell |
 | paladin.paladins_smite | build | - | - | - | - | high | - | - | - |
 | paladin.channel_divinity | build | - | - | channel_divinity | - | high | - | - | - |
 | paladin.channel_divinity | on_short_rest | self | normal | - | - | high | - | - | Regains one use, not all |
@@ -491,7 +491,7 @@ The shape the pass was asked to confirm:
 | paladin.ancients.elder_champion | on_forced_save | self | normal | - | - | medium | structural | ADV #90 SAVEWHY | Needs Disadvantage per target, enemies in aura only, from own spells or Channel Divinity only; the context offers only dc_bonus |
 | paladin.ancients.elder_champion | none | - | - | - | - | high | structural | ACTION | Action spells castable as a Bonus Action |
 | paladin.devotion.oath_of_devotion_spells | build | - | - | - | - | high | - | - | - |
-| paladin.devotion.sacred_weapon | command | - | - | channel_divinity | - | medium | - | - | Free option just before the Attack action; 10 minutes treated as indefinite |
+| paladin.devotion.sacred_weapon | command | - | - | channel_divinity | - | medium | structural | DUR | a free option just before the Attack action |
 | paladin.devotion.sacred_weapon | on_declare_attack | self | normal | - | - | high | - | - | - |
 | paladin.devotion.sacred_weapon | on_hit | self | late | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit; the damage bag is append-only |
 | paladin.devotion.aura_of_devotion | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
@@ -499,7 +499,7 @@ The shape the pass was asked to confirm:
 | paladin.devotion.smite_of_protection | on_cast_spell | self | normal | - | - | high | structural | #90 | Effect on self works, matching Divine Smite by name; allies in the aura cannot be reached |
 | paladin.devotion.smite_of_protection | on_incoming_attack_declared | target | normal | - | - | high | - | - | Half Cover: +2 AC |
 | paladin.devotion.smite_of_protection | on_saving_throw | target | normal | - | - | high | - | - | Half Cover: +2 to Dexterity saves |
-| paladin.devotion.holy_nimbus | command | - | - | bonus_action+holy_nimbus | - | high | structural | RESTORE | The use is restored by spending a level 5 slot |
+| paladin.devotion.holy_nimbus | command | - | - | bonus_action+holy_nimbus | - | high | structural | RESTORE DUR | The use is restored by spending a level 5 slot |
 | paladin.devotion.holy_nimbus | on_turn_start | self | normal | - | - | medium | structural | #90 FOLLOW | Carried by an effect on each enemy: is it in the aura, then deal damage |
 | paladin.devotion.holy_nimbus | on_saving_throw | target | normal | - | - | high | structural | COMBATANT | Creature type of imposed_by |
 | paladin.glory.inspiring_smite | on_cast_spell | self | normal | channel_divinity | - | medium | structural | FOLLOW #92 #90 | Gives temp HP to chosen creatures within 30 ft, split as the policy likes. A free Command right after the cast might serve |
@@ -512,7 +512,7 @@ The shape the pass was asked to confirm:
 | paladin.glory.aura_of_alacrity | none | - | - | - | turn | medium | additive+structural | #22 SPEED | An ally entering the aura, on anyone's turn; #22 would need any radius, not only reach |
 | paladin.glory.glorious_defense | on_hit_taken | target | early | reaction+glorious_defense | - | medium | structural | D20 FOLLOW #40 | AC raised after the hit is known, turning it to a miss; then a counterattack if in weapon range |
 | paladin.glory.glorious_defense | none | - | - | reaction+glorious_defense | - | high | additive+structural | OBS-ATTACK #90 FOLLOW | Another creature within 10 ft is hit |
-| paladin.glory.living_legend | command | - | - | bonus_action+living_legend | - | high | structural | RESTORE | The use is restored by spending a level 5 slot |
+| paladin.glory.living_legend | command | - | - | bonus_action+living_legend | - | high | structural | RESTORE DUR | The use is restored by spending a level 5 slot |
 | paladin.glory.living_legend | on_miss | self | late | - | own_turn | medium | structural | D20 | Miss becomes a hit; also needs "on your turn", not any turn |
 | paladin.glory.living_legend | on_save_resolved | target | late | reaction | - | high | structural | D20 | Reroll a failed save; succeed() is not a reroll |
 | paladin.glory.living_legend | on_ability_check | self | normal | - | - | high | - | - | - |
@@ -521,7 +521,7 @@ The shape the pass was asked to confirm:
 | paladin.vengeance.vow_of_enmity | on_declare_attack | self | normal | - | - | high | - | - | Effect sits on the paladin and names the vowed creature |
 | paladin.vengeance.relentless_avenger | on_hit | self | normal | - | - | high | structural | WEAPON FOLLOW | Context does not say the attack is an Opportunity Attack; half-Speed move without provoking cannot be started |
 | paladin.vengeance.soul_of_vengeance | none | - | - | reaction | - | medium | additive+structural | OBS-ATTACK FOLLOW #40 | Vowed creature's attack on anyone, hit or miss, ends; make a melee attack if in range |
-| paladin.vengeance.avenging_angel | command | - | - | bonus_action+avenging_angel | - | high | structural | SPEED RESTORE | Fly Speed 60 gained mid-fight; use restored by a level 5 slot |
+| paladin.vengeance.avenging_angel | command | - | - | bonus_action+avenging_angel | - | high | structural | SPEED RESTORE DUR | Fly Speed 60 gained mid-fight; use restored by a level 5 slot |
 | paladin.vengeance.avenging_angel | on_turn_start | self | normal | - | - | medium | structural | #90 FOLLOW DUR | Carried by an effect on each enemy: in the aura, force a save, Frightened for 1 minute |
 | paladin.vengeance.avenging_angel | on_incoming_attack_declared | target | normal | - | - | high | - | - | Carried by the Frightened creature: attacks against it have Advantage |
 | paladin.vengeance.avenging_angel | on_damage_taken | target | normal | - | - | high | - | - | Any damage ends the Frightened effect |
@@ -647,7 +647,7 @@ The shape the pass was asked to confirm:
 | sorcerer.spellcasting | build | - | - | slot | - | high | - | - | - |
 | sorcerer.font_of_magic | command | - | - | bonus_action+sorcery_point | - | high | structural | RESTORE | creates a spell slot |
 | sorcerer.font_of_magic | command | - | - | slot | - | high | structural | RESTORE | free option: slot becomes Sorcery Points |
-| sorcerer.metamagic | build | - | - | - | - | medium | - | - | options known; the limit of one option per cast needs state shared by the options |
+| sorcerer.metamagic | build | - | - | - | - | medium | structural | SPELLINFO | options known; the limit of one option per cast needs state shared by the options |
 | sorcerer.sorcerous_restoration | on_short_rest | self | normal | - | long_rest | high | - | - | - |
 | sorcerer.sorcery_incarnate | command | - | - | bonus_action+sorcery_point | - | high | structural | DUR | activates Innate Sorcery (1 minute) for 2 points when no uses are left |
 | sorcerer.sorcery_incarnate | on_cast_spell | self | early | - | - | medium | structural | SPELLINFO #92 | raises the one-Metamagic limit to two; nothing records which options a cast carries |
@@ -656,7 +656,7 @@ The shape the pass was asked to confirm:
 | sorcerer.aberrant.psionic_sorcery | command | - | - | sorcery_point | - | medium | structural | ACTION | points replace the slot cost; casting time stays the spell's own |
 | sorcerer.aberrant.psychic_defenses | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | sorcerer.aberrant.psychic_defenses | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | must be against Charmed or Frightened |
-| sorcerer.aberrant.revelation_in_flesh | command | - | - | bonus_action+sorcery_point | - | high | structural | SPEED #39 | grants Fly or Swim Speed, sight of Invisible, and 5 ft escape from Grappled |
+| sorcerer.aberrant.revelation_in_flesh | command | - | - | bonus_action+sorcery_point | - | high | structural | SPEED #39 DUR | grants Fly or Swim Speed, sight of Invisible, and 5 ft escape from Grappled |
 | sorcerer.aberrant.warping_implosion | command | - | - | action | long_rest | high | structural | RESTORE | area damage and pull expressible; only the 5-point restore is not |
 | sorcerer.clockwork.clockwork_spells | build | - | - | - | - | high | - | - | - |
 | sorcerer.clockwork.restore_balance | none | - | - | reaction+restore_balance | - | high | additive+structural | OBS-ATTACK OBS-TEST #39 #90 | another creature's D20 Test within 60 ft, before the roll |
@@ -859,7 +859,7 @@ The shape the pass was asked to confirm:
 | metamagic.distant_spell | on_cast_spell | self | early | sorcery_point | - | medium | structural | SPELLINFO | cannot alter range; targets are already chosen when the hook fires |
 | metamagic.empowered_spell | none | - | - | sorcery_point | - | high | additive+structural | DICE SPELLDMG | rerolls up to Charisma modifier damage dice of a spell |
 | metamagic.extended_spell | on_cast_spell | self | early | sorcery_point | - | medium | structural | SPELLINFO DUR | doubles the spell's duration |
-| metamagic.extended_spell | on_concentration_check | self | normal | - | - | high | - | - | - |
+| metamagic.extended_spell | on_concentration_check | self | normal | - | - | high | structural | SPELLINFO | - |
 | metamagic.heightened_spell | on_cast_spell | self | normal | sorcery_point | - | medium | structural | #92 SPELLINFO | which target; whether the spell forces a save; queues an effect on it |
 | metamagic.heightened_spell | on_saving_throw | target | normal | - | - | medium | structural | SAVEWHY | Disadvantage only on saves against this spell |
 | metamagic.quickened_spell | on_cast_spell | self | early | sorcery_point+bonus_action | - | medium | structural | ACTION SPELLINFO | casting time becomes a Bonus Action; also bars other level 1+ spells this turn |
@@ -1021,7 +1021,7 @@ The shape the pass was asked to confirm:
 | species.dragonborn.draconic_ancestry | build | - | - | - | - | high | - | - | - |
 | species.dragonborn.breath_weapon | command | - | - | breath_weapon+action | - | high | structural | ACTION | Replaces one attack of the Attack action |
 | species.dragonborn.damage_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
-| species.dragonborn.draconic_flight | command | - | - | draconic_flight+bonus_action | long_rest | high | structural | SPEED | Grants a Fly Speed |
+| species.dragonborn.draconic_flight | command | - | - | draconic_flight+bonus_action | long_rest | high | structural | SPEED DUR | Grants a Fly Speed |
 | species.dragonborn.draconic_flight | on_condition_gained | self | normal | - | - | medium | - | - | Ends on Incapacitated; assumes conditions that include Incapacitated are recognisable |
 | species.dwarf.dwarven_resilience | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.dwarf.dwarven_resilience | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Poisoned |
@@ -1035,7 +1035,7 @@ The shape the pass was asked to confirm:
 | species.goliath.giant_ancestry | command | - | - | giant_ancestry+bonus_action | - | high | - | - | - |
 | species.goliath.giant_ancestry | on_incoming_damage | target | normal | giant_ancestry+reaction | - | high | - | - | - |
 | species.goliath.giant_ancestry | on_damage_taken | target | normal | giant_ancestry+reaction | - | high | structural | FOLLOW #40 | Storm's Thunder deals 1d8 to the attacker, if within 60 ft |
-| species.goliath.large_form | command | - | - | large_form+bonus_action | long_rest | high | structural | FORM SPEED | Size becomes Large and Speed rises by 10 ft |
+| species.goliath.large_form | command | - | - | large_form+bonus_action | long_rest | high | structural | FORM SPEED DUR | Size becomes Large and Speed rises by 10 ft |
 | species.goliath.large_form | on_ability_check | self | normal | - | - | high | - | - | - |
 | species.goliath.powerful_build | on_ability_check | self | normal | - | - | high | structural | SAVEWHY | Only checks to end Grappled |
 | species.halfling.brave | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Frightened |

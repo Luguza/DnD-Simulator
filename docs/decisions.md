@@ -8383,7 +8383,7 @@ say it, so each agent guessed:
   after the wrappers are dropped; this list also holds the eight masteries and
   the species traits, and every level to 20 where W4 builds to 12. No plan
   number is changed here: the ⏸ review after `w3f` re-sizes the batches.
-- **188 are clean and 339 have a gap**, but the gaps are not spread evenly:
+- **184 are clean and 343 have a gap**, but the gaps are not spread evenly:
   `FOLLOW`, `#90` and `#92` are each on more than fifty features, and a quarter
   of the codes serve one feature. `w3f` is budgeted against the codes, not the
   rows.
@@ -8399,7 +8399,7 @@ say it, so each agent guessed:
   buys; none asks what was already held.
 - **#43: accept the loss.** No feature turns on the second source of a
   condition.
-- **#16 moves from `w5a` to `w3f`.** 36 features last a minute, and Barbarian,
+- **#16 moves from `w5a` to `w3f`.** 47 features last one minute or ten, and Barbarian,
   Fighter, Monk and Rogue are among them, so W4 needs it before W5 starts.
 - **`FOLLOW` is the largest gap and has no debt row of its own until #95.** A
   handler has neither dice nor a `World`, so it cannot force the save that
