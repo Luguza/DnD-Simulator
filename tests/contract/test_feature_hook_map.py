@@ -1,0 +1,87 @@
+"""`docs/feature-hook-map.md` against the hook registry and its own gap table.
+
+`docs/decisions.md` § w3e.
+"""
+
+from collections import defaultdict
+from pathlib import Path
+
+from dndsim.core.timeline import Reset
+from dndsim.features.base import import_features
+from dndsim.hooks.registry import Phase, all_hooks
+
+MAP = Path(__file__).resolve().parents[2] / "docs" / "feature-hook-map.md"
+
+_FEATURE_COLUMNS = 10
+_NOT_HOOKS = frozenset({"command", "build", "none"})
+
+
+def _table(heading: str) -> list[list[str]]:
+    """The body rows of every table under `## heading`, as stripped cells."""
+    section = MAP.read_text("utf-8").split(f"\n## {heading}\n", 1)[1]
+    lines = section.split("\n## ", 1)[0].splitlines()
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in lines
+        if line.startswith("|") and not line.startswith("|---")
+    ]
+    headings = {"feature_id", "gap"}
+    return [row for row in rows if row[0] not in headings]
+
+
+FEATURES = _table("Features")
+GAPS = {row[0]: row for row in _table("Gaps")}
+
+
+def test_every_row_has_the_schema_and_its_vocabulary() -> None:
+    phases = {phase.name.lower() for phase in Phase}
+    budgets = {reset.value for reset in Reset} | {"-"}
+    for row in FEATURES:
+        assert len(row) == _FEATURE_COLUMNS, row
+        _, hook, _, phase, _, once_per, confidence = row[:7]
+        assert once_per in budgets, row
+        assert confidence in {"high", "medium"}, row
+        assert (phase == "-") if hook in _NOT_HOOKS else (phase in phases), row
+
+
+def test_every_hook_is_registered_and_carries_its_own_scope() -> None:
+    scopes = {spec.name: spec.scope.value for spec in all_hooks()}
+    scopes.update(dict.fromkeys(_NOT_HOOKS, "-"))
+    wrong = [row for row in FEATURES if scopes.get(row[1]) != row[2]]
+    assert wrong == []
+
+
+def test_a_rows_gap_kind_is_its_gaps_kinds() -> None:
+    for row in FEATURES:
+        codes = [] if row[8] == "-" else row[8].split()
+        kinds = sorted({GAPS[code][1] for code in codes})
+        assert row[7] == ("+".join(kinds) or "-"), row
+
+
+def test_a_clause_with_no_hook_names_the_gap() -> None:
+    assert [row for row in FEATURES if row[1] == "none" and row[8] == "-"] == []
+
+
+def test_each_gap_counts_the_features_that_name_it() -> None:
+    named: defaultdict[str, set[str]] = defaultdict(set)
+    for row in FEATURES:
+        for code in row[8].split():
+            named[code].add(row[0])
+    counts = {code: str(len(named[code])) for code in GAPS}
+    assert counts == {code: row[2] for code, row in GAPS.items()}
+
+
+def test_no_feature_is_both_mapped_and_excluded() -> None:
+    excluded = [row[0] for row in _table("Excluded")]
+    assert len(excluded) == len(set(excluded))
+    assert {row[0] for row in FEATURES}.isdisjoint(excluded)
+
+
+def test_every_implemented_feature_is_mapped() -> None:
+    # Other test modules register features of their own.
+    implemented = {
+        feature_id
+        for feature_id, cls in import_features().items()
+        if cls.__module__.startswith("dndsim.")
+    }
+    assert implemented <= {row[0] for row in FEATURES}

@@ -70,8 +70,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 36 | w3h — interaction matrix v1 🔒 | done | |
 | 37 | w3i — CI benchmark gate | done | |
 | 38 | w3k — reviewer-pass harness | done | #116 |
-| 39 | w3e — paper pass 🚀 → 🔒 | next | |
-| 40 | w3f — hook gap resolution, the `Perturbation` vocabulary 🔒 | queued | |
+| 39 | w3e — paper pass 🚀 → 🔒 | done | |
+| 40 | w3f — hook gap resolution, the `Perturbation` vocabulary 🔒 | next | |
 | — | ⏸ plan review | queued | |
 | 41 | w3g — the feature-authoring skill 🔒 | queued | |
 | 42 | w3b — feature linter, no-op detector, `check` | queued | |

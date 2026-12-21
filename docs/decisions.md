@@ -8347,3 +8347,78 @@ nobody has reviewed (§ The `w3k` spec correction).
 
 Sources: `ROADMAP.md` `w3k`, `w3j`, § The W0 debt register #91, #93; DESIGN.md
 § Failing loudly — layered; XPHB 51, 128, 129, "Heavy"; § w3d.
+
+## w3e — the paper pass
+
+The row is the contract; the result is
+[`feature-hook-map.md`](feature-hook-map.md). This is how it was made, and what
+it settles for `w3f`.
+
+### How it was classified
+
+Seven read-only agents classified disjoint batches against one guide: the hook
+list, what a handler and a Command can reach today, and a closed list of gap
+codes seeded from the debt register. Each read the imported rules text, not
+its memory of 2014. The loop then triaged every row, gap or not, in place of
+the row's "human-triaged" (`docs/workflow.md`: the human reviews the finished
+product). The triage merged the 47 codes the agents added into 27, and
+changed three things the batches had wrong for one reason — the guide did not
+say it, so each agent guessed:
+
+- **A save-ends effect's repeat save is `RepeatSave`** (§ w1g, § w2c), not a
+  handler's follow-up. Six rows dropped.
+- **A Resistance or a condition immunity is a handler**, not a fact the build
+  settles: `on_incoming_damage`, and an `EARLY` veto on `on_effect_applied` as
+  `conditions/petrified.py` writes it. Seven rows moved.
+- **A creature can be kept from its own Opportunity Attacks today**: each
+  watcher is dispatched to on its own, so an `EARLY` veto from an effect on it
+  stops only its own (`engine/triggers.py`). One agent had it as a gap and
+  another as expressible.
+
+`w3g`'s skill should say all three.
+
+### The numbers
+
+- **527 features, not ~400.** The plan's ~400 is the non-spell class content
+  after the wrappers are dropped; this list also holds the eight masteries and
+  the species traits, and every level to 20 where W4 builds to 12. No plan
+  number is changed here: the ⏸ review after `w3f` re-sizes the batches.
+- **188 are clean and 339 have a gap**, but the gaps are not spread evenly:
+  `FOLLOW`, `#90` and `#92` are each on more than fifty features, and a quarter
+  of the codes serve one feature. `w3f` is budgeted against the codes, not the
+  rows.
+
+### What it settles
+
+- **#92: the gate returns the entry.** `w3m`'s pattern, asking the policy from
+  the handler, was for one Command choosing among its own options. The 52
+  features that need the choice sit on fourteen hooks, and a rider asking the
+  policy itself on each would write the gate a second time.
+- **#31: keep the veto, show no incumbent.** Every feature on
+  `on_effect_applied` is there to refuse an effect, which is what firing first
+  buys; none asks what was already held.
+- **#43: accept the loss.** No feature turns on the second source of a
+  condition.
+- **#16 moves from `w5a` to `w3f`.** 36 features last a minute, and Barbarian,
+  Fighter, Monk and Rogue are among them, so W4 needs it before W5 starts.
+- **`FOLLOW` is the largest gap and has no debt row of its own until #95.** A
+  handler has neither dice nor a `World`, so it cannot force the save that
+  half the hit riders are made of. A queue drained after the event, as
+  `apply_effect()` is, is the obvious shape; choosing it is `w3f`'s.
+- **`RIDER` was not a code the guide had.** Six Barbarian class and subclass
+  features turn on the moment "you activate your Rage", and today each would have to be
+  written into `Rage`'s own Command.
+
+#38 and #44 come from conditions, and no feature needs either. **The pass does not cover spells**: the 212 are
+W5's, and what it says of the cast contexts is only what class features ask.
+
+### What is checked
+
+`tests/contract/test_feature_hook_map.py` holds the map to the registry (a
+hook's name and scope, a gap's kind and its count), so a hook `w3f` adds or
+renames shows up here. That every feature has a row is asked of the data, in
+`tests/content/test_dataset.py`, which CI does not run (debt #77).
+
+Sources: `ROADMAP.md` `w3e`, `w3f`, § The W0 debt register #16, #31, #38, #43,
+#44, #90, #92, #95, #96; DESIGN.md § Content inventory, § Biggest risks, 5;
+§ w3d, § w3m.
