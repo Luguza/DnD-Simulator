@@ -71,6 +71,23 @@ def test_each_gap_counts_the_features_that_name_it() -> None:
     assert counts == {code: row[2] for code, row in GAPS.items()}
 
 
+def test_the_opening_counts_the_rows_below_it() -> None:
+    mapped = {row[0] for row in FEATURES}
+    gapped = {row[0] for row in FEATURES if row[8] != "-"}
+    excluded = len(_table("Excluded"))
+    opening = " ".join(MAP.read_text("utf-8").split("\n## ", 1)[0].split())
+    assert (
+        f"covers the {len(mapped) + excluded} class, subclass and optional features"
+        in opening
+    )
+    assert f"{len(mapped)} matter in a fight and have {len(FEATURES)} rows" in opening
+    assert f"and {excluded} are excluded" in opening
+    assert (
+        f"{len(mapped - gapped)} of the {len(mapped)} need nothing that is missing; "
+        f"{len(gapped)} have at least one gap" in opening
+    )
+
+
 def test_no_feature_is_both_mapped_and_excluded() -> None:
     excluded = [row[0] for row in _table("Excluded")]
     assert len(excluded) == len(set(excluded))

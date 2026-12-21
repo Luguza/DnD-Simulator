@@ -8358,13 +8358,11 @@ it settles for `w3f`.
 
 Seven read-only agents classified disjoint batches against one guide: the hook
 list, what a handler and a Command can reach today, and a closed list of gap
-codes: the debt register's, written `#n`, and 17 named ones the loop foresaw.
-Each read the imported rules text, not
-its memory of 2014. The loop then triaged every row, gap or not, in place of
+codes: the debt register's, written `#n`, and named ones the loop foresaw.
+Each read the imported rules text, not its memory of 2014. The loop then triaged every row, gap or not, in place of
 the row's "human-triaged" (`docs/workflow.md`: the human reviews the finished
-product). The triage merged the 47 codes the agents added into 27 and added `RIDER`, so
-the map has 45 named codes beside its 11 `#n`; it also
-changed three things the batches had wrong for one reason — the guide did not
+product). The triage merged the duplicate codes the agents added, added
+`RIDER`, and changed three things the batches had wrong for one reason — the guide did not
 say it, so each agent guessed:
 
 - **A save-ends effect's repeat save is `RepeatSave`** (§ w1g, § w2c), not a
@@ -8381,28 +8379,32 @@ say it, so each agent guessed:
 
 ### The numbers
 
-- **536 features, not ~400.** The plan's ~400 is the non-spell class content
-  after the wrappers are dropped; this list also holds the eight masteries and
-  the species traits, and every level to 20 where W4 builds to 12. No plan
-  number is changed here: the ⏸ review after `w3f` re-sizes the batches.
-- **184 are clean and 352 have a gap**, but the gaps are not spread evenly:
-  `FOLLOW`, `#90` and `#92` are each on more than fifty features, and a quarter
-  of the codes serve one feature. `w3f` is budgeted against the codes, not the
-  rows.
+They are in the map's opening and its § Gaps, where a test holds them to the
+rows; none is copied here.
+
+- **The count is well past the plan's ~400.** That figure is the non-spell
+  class content after the wrappers are dropped; the map also holds the eight
+  masteries and the species traits, and every level to 20 where W4 builds to
+  12. No plan number is changed here: the ⏸ review after `w3f` re-sizes the
+  batches.
+- **Most features have a gap, but the gaps are not spread evenly**: `FOLLOW`,
+  `#90` and `#92` lead, and many codes serve one feature. `w3f` is budgeted
+  against the codes, not the rows.
 
 ### What it settles
 
 - **#92: the gate returns the entry.** `w3m`'s pattern, asking the policy from
-  the handler, was for one Command choosing among its own options. The 52
-  features that need the choice sit on fourteen hooks, and a rider asking the
+  the handler, was for one Command choosing among its own options. The
+  features that need the choice sit on many hooks (the map's `#92` rows), and a rider asking the
   policy itself on each would write the gate a second time.
 - **#31: keep the veto, show no incumbent.** Every feature on
   `on_effect_applied` is there to refuse an effect, which is what firing first
   buys; none asks what was already held.
 - **#43: accept the loss.** No feature turns on the second source of a
   condition.
-- **#16 moves from `w5a` to `w3f`.** 48 features last one minute or ten, and Barbarian,
-  Fighter, Monk and Rogue are among them, so W4 needs it before W5 starts.
+- **#16 moves from `w5a` to `w3f`.** Barbarian, Fighter, Monk and
+  Rogue all have features that last one minute or ten (the map's `DUR` rows),
+  so W4 needs it before W5 starts.
 - **`FOLLOW` is the largest gap and has no debt row of its own until #95.** A
   handler has neither dice nor a `World`, so it cannot force the save that
   half the hit riders are made of. A queue drained after the event, as
@@ -8417,7 +8419,7 @@ W5's, and what it says of the cast contexts is only what class features ask.
 ### What is checked
 
 `tests/contract/test_feature_hook_map.py` holds the map to the registry (a
-hook's name and scope, a gap's kind and its count), so a hook `w3f` adds or
+hook's name and scope, a gap's kind and its count, the opening's totals), so a hook `w3f` adds or
 renames shows up here. That every feature has a row is asked of the data, in
 `tests/content/test_dataset.py`, which CI does not run (debt #77).
 
