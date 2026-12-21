@@ -22,6 +22,8 @@ the 536 need nothing that is missing; 352 have at least one gap.
   register's row.
 - Hooks and gaps are read off the rules text, not off an implementation: a row
   is where an author starts, and the quoted `SOURCE_REF` is what they answer to.
+- A hook a feature reads only to work round a gap gets no row, since closing the
+  gap removes it: Uncanny Dodge reads `on_hit_taken` until `#89` closes.
 
 ## Gaps
 
@@ -592,7 +594,7 @@ The shape the pass was asked to confirm:
 | rogue.cunning_strike | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | Chosen effect lands after the damage is dealt |
 | rogue.poison | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 DUR | the repeat save is `RepeatSave`, already built |
 | rogue.trip | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 COMBATANT | Target size |
-| rogue.uncanny_dodge | on_incoming_damage | target | late | reaction | - | high | structural | #89 #39 | Must be an attack's hit, from an attacker the owner sees |
+| rogue.uncanny_dodge | on_incoming_damage | target | normal | reaction | - | high | structural | #89 #39 | Must be an attack's hit, from an attacker the owner sees |
 | rogue.withdraw | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | Moves the owner without Opportunity Attacks |
 | rogue.evasion | on_save_resolved | target | late | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
 | rogue.reliable_talent | on_ability_check | self | final | - | - | high | structural | D20 | Floors the d20 at 10 |
@@ -706,7 +708,7 @@ The shape the pass was asked to confirm:
 | warlock.archfey.misty_escape | command | - | - | steps_of_the_fey+bonus_action | - | high | - | - | - |
 | warlock.archfey.misty_escape | on_attack_resolved | self | normal | - | - | medium | additive | SPELLDMG | Ends Disappearing Step's Invisible; dealing damage without an attack or cast is unseen |
 | warlock.archfey.misty_escape | on_cast_spell | self | normal | - | - | high | - | - | - |
-| warlock.archfey.beguiling_defenses | on_incoming_damage | target | late | beguiling_defenses+reaction | - | high | structural | #89 #39 | Must be an attack's hit by a seen attacker; a slot restores the use |
+| warlock.archfey.beguiling_defenses | on_incoming_damage | target | normal | beguiling_defenses+reaction | - | high | structural | #89 #39 | Must be an attack's hit by a seen attacker; a slot restores the use |
 | warlock.archfey.beguiling_defenses | on_damage_taken | target | normal | - | - | high | structural | FOLLOW | Attacker's Wisdom save, then Psychic damage equal to damage taken |
 | warlock.archfey.beguiling_defenses | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
 | warlock.archfey.bewitching_magic | on_cast_spell | self | normal | - | - | medium | structural | SPELLINFO FOLLOW | Needs school and casting time; Misty Step follows the cast. Hook must allow acting after the spell resolves |
