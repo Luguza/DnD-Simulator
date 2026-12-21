@@ -7,8 +7,8 @@ Which hook each XPHB feature plugs into, and what the closed registry
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 865 rows, and 164 are excluded, each with its reason. 184 of
-the 536 need nothing that is missing; 352 have at least one gap.
+have 865 rows, and 164 are excluded, each with its reason. 187 of
+the 536 need nothing that is missing; 349 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -42,12 +42,12 @@ the 536 need nothing that is missing; 352 have at least one gap.
 | #92 | structural | 52 | w3f | which option, or how much, the policy chose for a gated handler |
 | DUR | structural | 48 | w3f (debt #16) | a duration counted in rounds or minutes |
 | D20 | structural | 35 | w3f | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
-| WEAPON | structural | 35 | w3f | a fact about the attack: Unarmed Strike, thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
 | #39 | structural | 34 | w3f | who can see whom |
 | ACTION | structural | 31 | w3f | an action or spell replaced, folded into another, or its cost changed |
 | RESTORE | structural | 31 | w3f | giving back an expended use or slot outside a rest |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
 | SPEED | structural | 26 | w3f | Speed raised, or a movement rule changed, mid-fight |
+| WEAPON | structural | 26 | w3f | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
 | COMBATANT | structural | 22 | w3f | another creature's size, type, AC, level, conditions |
 | SAVEWHY | structural | 22 | w3f | what a save or check is against: a condition, a spell, an effect |
 | LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness |
@@ -63,7 +63,6 @@ the 536 need nothing that is missing; 352 have at least one gap.
 | ROLL | structural | 7 | w3f | a handler cannot roll a die and read it |
 | HALFSAVE | structural | 6 | w3f | a save does not say it halves damage, and no result can change the fraction |
 | PIERCE | structural | 5 | w3f | damage cannot ignore Resistance or Immunity |
-| REMOTE | structural | 4 | w3f | an effect does not end on another creature when its source is Incapacitated or its state ends |
 | ABSORB | structural | 2 | w3f | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them |
 | #49 | structural | 2 | w3f | an immunity does not suppress a condition already held |
 | GRANT | structural | 2 | declare | an effect offering another creature a Command |
@@ -81,9 +80,7 @@ the 536 need nothing that is missing; 352 have at least one gap.
 | EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round |
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken |
 | OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning |
-| REVIVE | structural | 1 | declare | a dead creature returned to life |
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative |
-| SHARED-USE | structural | 1 | declare | one use shared by an effect on several creatures |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight |
 
 `goes to` is this pass's proposal, which `w3f` confirms or changes: `declare`
@@ -100,8 +97,9 @@ The shape the pass was asked to confirm:
   Distance and side are `#40` and `#90`.
 - **`Weapon`** itself is enough: no feature needs a fact about the weapon that
   it lacks. What is missing is about the **attack**, listed under `WEAPON`.
-  `weapon=None` stands for both an Unarmed Strike and a spell attack, which is
-  the one ambiguity many Monk rows turn on.
+  An Unarmed Strike needs no new fact: it arrives as `creatures.stats`'s
+  `UNARMED_STRIKE`. A spell attack does not exist yet, and nothing says how one
+  will be told from a weapon's.
 - **The contexts** end too early or carry too little: `#89` is three of them,
   `SAVEWHY` and `HALFSAVE` the two save contexts, `D20` every D20 Test, whose
   hook fires before the die or is read-only after it.
@@ -152,12 +150,12 @@ The shape the pass was asked to confirm:
 | barbarian.wild_heart.rage_of_the_wilds | command | - | - | bonus_action | - | medium | structural | RIDER | Eagle Dash+Disengage; on activation it is folded into the Rage Command |
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_attack_declared | target | normal | - | - | medium | structural | #90 | Wolf as an effect on each enemy; needs enemy's distance to the Barbarian and attacker's side |
 | barbarian.wild_heart.aspect_of_the_wilds | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision (Owl) is a build fact, but nothing reads it |
-| barbarian.wild_heart.power_of_the_wilds | on_hit | self | normal | - | - | medium | structural | COMBATANT WEAPON | Ram: target's size; weapon None does not separate Unarmed Strike from spell attack |
+| barbarian.wild_heart.power_of_the_wilds | on_hit | self | normal | - | - | medium | structural | COMBATANT WEAPON | Ram: the target's size, and whether a Thrown weapon was used in melee |
 | barbarian.wild_heart.power_of_the_wilds | on_declare_attack | self | normal | - | - | medium | structural | #90 COMBATANT | Lion as an effect on each enemy; needs its distance to the Barbarian, and whether the defender has Lion active |
 | barbarian.wild_heart.power_of_the_wilds | command | - | - | - | - | medium | structural | SPEED | Falcon: Fly Speed gained with the Rage |
 | barbarian.world_tree.vitality_of_the_tree | on_turn_start | self | normal | - | - | high | structural | FOLLOW #90 | rolls Temporary Hit Points for another creature within 10 feet |
 | barbarian.world_tree.vitality_of_the_tree | command | - | - | - | - | medium | structural | RIDER | Vitality Surge given inside the Rage Command |
-| barbarian.world_tree.vitality_of_the_tree | on_effect_expired | self | normal | - | - | medium | structural | REMOTE | when Rage ends, a handler cannot remove Temporary Hit Points from other creatures |
+| barbarian.world_tree.vitality_of_the_tree | on_effect_expired | self | normal | - | - | medium | - | - | the source holds the other creature, as `Grappling` in `actions/unarmed.py` does, and ends it from here |
 | barbarian.world_tree.branches_of_the_tree | none | - | - | reaction | - | high | additive+structural | OBS-TURN FOLLOW #90 | no hook sees another creature's turn start; then a forced save and teleport within 30 feet |
 | barbarian.world_tree.battering_roots | on_hit | self | normal | - | - | medium | structural | FOLLOW #92 MASTERY | adds Push or Topple to the weapon's own mastery on this hit |
 | barbarian.world_tree.battering_roots | on_turn_start | self | normal | - | - | medium | structural | REACH | reach cannot grow for the owner's turn only |
@@ -233,7 +231,7 @@ The shape the pass was asked to confirm:
 | cleric.divine_spark | command | - | - | channel_divinity+action | - | high | - | - | - |
 | cleric.turn_undead | command | - | - | channel_divinity+action | - | medium | structural | DUR BEHAVIOUR | 1 minute can run out; target must spend its turns fleeing, which no effect can impose on a policy. Creature type read through World |
 | cleric.turn_undead | on_damage_taken | target | normal | - | - | medium | - | - | On the turned creature: any damage ends the effect |
-| cleric.turn_undead | on_condition_gained | self | normal | - | - | medium | structural | REMOTE | Cleric's Incapacitated or death must remove an effect held by other creatures |
+| cleric.turn_undead | on_condition_gained | self | normal | - | - | medium | - | - | the source holds the other creature, as `Grappling` in `actions/unarmed.py` does, and ends it from here |
 | cleric.sear_undead | command | - | - | channel_divinity+action | - | medium | structural | RIDER | Rider inside Turn Undead's Command; damage must land before the effect, or it ends the turning |
 | cleric.divine_strike | on_hit | self | normal | - | own_turn | high | structural | #92 | Player chooses Necrotic or Radiant; the gate only answers yes or no |
 | cleric.potent_spellcasting | on_cast_spell | self | normal | - | - | medium | additive | SPELLDMG | Cast context has no damage bag; cantrip damage may be save-based or an attack |
@@ -268,7 +266,7 @@ The shape the pass was asked to confirm:
 | cleric.war.war_domain_spells | build | - | - | - | - | high | - | - | - |
 | cleric.war.war_priest | command | - | - | war_priest+bonus_action | - | high | - | - | - |
 | cleric.war.war_gods_blessing | command | - | - | channel_divinity+bonus_action | - | medium | structural | ACTION DUR | Shield of Faith or Spiritual Weapon cast without a slot or Concentration, for 1 minute |
-| cleric.war.war_gods_blessing | on_condition_gained | self | normal | - | - | medium | structural | REMOTE | Own Incapacitated or death ends Shield of Faith even when an ally holds it |
+| cleric.war.war_gods_blessing | on_condition_gained | self | normal | - | - | medium | - | - | the source holds the other creature, as `Grappling` in `actions/unarmed.py` does, and ends it from here |
 | cleric.war.avatar_of_battle | on_incoming_damage | target | normal | - | - | high | - | - | - |
 
 ### druid
@@ -385,7 +383,7 @@ The shape the pass was asked to confirm:
 | fighter.psi_warrior.bulwark_of_force | command | - | - | bonus_action+bulwark_of_force | - | high | structural | DUR | Half Cover for 1 minute |
 | fighter.psi_warrior.bulwark_of_force | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | fighter.psi_warrior.bulwark_of_force | on_saving_throw | target | normal | - | - | high | - | - | - |
-| fighter.psi_warrior.bulwark_of_force | on_condition_gained | self | normal | - | - | medium | structural | REMOTE | Incapacitated owner cannot end the effect on the other creatures |
+| fighter.psi_warrior.bulwark_of_force | on_condition_gained | self | normal | - | - | medium | - | - | the source holds the other creature, as `Grappling` in `actions/unarmed.py` does, and ends it from here |
 | fighter.psi_warrior.telekinetic_master | command | - | - | bonus_action | own_turn | medium | - | - | one weapon attack while concentrating on Telekinesis |
 | fighter.psi_warrior.telekinetic_master | command | - | - | action+telekinetic_master | - | medium | - | - | slotless Telekinesis cast |
 
@@ -408,9 +406,9 @@ The shape the pass was asked to confirm:
 | monk.uncanny_metabolism | on_initiative_roll | self | normal | uncanny_metabolism | long_rest | high | structural | RESTORE FOLLOW | Refills Focus Points and heals the owner from a handler |
 | monk.deflect_attacks | on_incoming_damage | target | normal | reaction+focus_point | - | high | structural | #89 FOLLOW #90 WEAPON | Damage reduced to 0 is not visible (on_damage_taken does not fire); redirect saves another creature; melee or ranged attack unknown here |
 | monk.extra_attack | build | - | - | - | - | high | - | - | - |
-| monk.stunning_strike | on_hit | self | normal | focus_point | turn | high | structural | FOLLOW WEAPON | Forces a save; Unarmed Strike is not marked on the hit |
+| monk.stunning_strike | on_hit | self | normal | focus_point | turn | high | structural | FOLLOW | forces a save |
 | monk.stunning_strike | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
-| monk.empowered_strikes | on_damage_roll | self | late | - | - | medium | structural | BAG WEAPON #92 | Bag is append-only: base damage type cannot be changed; Unarmed Strike not marked |
+| monk.empowered_strikes | on_damage_roll | self | late | - | - | medium | structural | BAG #92 | the bag is append-only: the base damage type cannot be changed |
 | monk.evasion | on_save_resolved | target | late | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
 | monk.heightened_focus | command | - | - | focus_point+bonus_action | - | high | - | - | - |
 | monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED | Step of the Wind carries a willing ally along the owner's later moves |
@@ -423,31 +421,31 @@ The shape the pass was asked to confirm:
 | monk.superior_defense | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | monk.superior_defense | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.body_and_mind | build | - | - | - | - | high | - | - | - |
-| monk.elements.elemental_attunement | on_hit | self | normal | - | - | high | structural | FOLLOW BAG #92 WEAPON | Replaces the strike's damage type, then forces a save and moves the target; Unarmed Strike not marked |
+| monk.elements.elemental_attunement | on_hit | self | normal | - | - | high | structural | FOLLOW BAG #92 | replaces the strike's damage type, then forces a save and moves the target |
 | monk.elements.elemental_attunement | on_turn_start | self | normal | focus_point | - | high | structural | DUR | - |
 | monk.elements.elemental_attunement | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.elements.elemental_attunement | none | - | - | - | - | medium | structural | REACH | An effect cannot lengthen its owner's attack reach mid-fight |
 | monk.elements.manipulate_elements | build | - | - | - | - | high | - | - | - |
 | monk.elements.elemental_burst | command | - | - | focus_point+action | - | high | - | - | - |
 | monk.elements.stride_of_the_elements | none | - | - | - | - | high | structural | SPEED | Fly and Swim Speed only while an effect is active |
-| monk.elements.elemental_epitome | on_hit | self | normal | - | own_turn | high | structural | WEAPON | Unarmed Strike not marked |
+| monk.elements.elemental_epitome | on_hit | self | normal | - | own_turn | high | - | - | - |
 | monk.elements.elemental_epitome | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | monk.elements.elemental_epitome | on_turn_start | self | normal | - | own_turn | high | structural | #92 | Which damage type to resist |
 | monk.elements.elemental_epitome | on_move | self | normal | - | - | medium | structural | FOLLOW #90 #92 | Damages each chosen creature passed within 5 ft; limit is per creature per turn |
 | monk.elements.elemental_epitome | command | - | - | bonus_action | - | medium | structural | SPEED RIDER | Step of the Wind adds 20 ft of Speed until end of turn |
-| monk.mercy.hand_of_harm | on_hit | self | normal | focus_point | turn | high | structural | WEAPON | Unarmed Strike not marked |
+| monk.mercy.hand_of_harm | on_hit | self | normal | focus_point | turn | high | - | - | - |
 | monk.mercy.hand_of_healing | command | - | - | focus_point+action | - | high | - | - | - |
 | monk.mercy.hand_of_healing | command | - | - | focus_point+bonus_action | - | medium | structural | ACTION | Replaces one Flurry of Blows strike with the heal |
-| monk.mercy.physicians_touch | on_hit | self | normal | - | turn | high | structural | WEAPON | Rides on Hand of Harm; Unarmed Strike not marked |
+| monk.mercy.physicians_touch | on_hit | self | normal | - | turn | high | - | - | rides on Hand of Harm |
 | monk.mercy.physicians_touch | command | - | - | - | - | medium | structural | RIDER | - |
 | monk.mercy.flurry_of_healing_and_harm | command | - | - | flurry_of_healing_and_harm+focus_point+bonus_action | - | high | structural | ACTION | Replaces any Flurry strikes with heals |
 | monk.mercy.flurry_of_healing_and_harm | on_hit | self | normal | flurry_of_healing_and_harm | turn | high | structural | WEAPON | Hit does not say the strike came from Flurry of Blows |
-| monk.mercy.hand_of_ultimate_mercy | command | - | - | focus_point+action | long_rest | medium | structural | REVIVE | Healing a dead creature does nothing; no way to return one to life |
+| monk.mercy.hand_of_ultimate_mercy | command | - | - | focus_point+action | long_rest | medium | - | - | `Creature.revive()`, then `heal()` |
 | monk.open_hand.open_hand_technique | on_hit | self | normal | - | - | high | structural | FOLLOW #92 WEAPON | Saves for push or Prone; hit does not say it came from Flurry of Blows |
 | monk.open_hand.open_hand_technique | on_leave_reach | observer | early | - | - | high | - | - | Addle: an effect on the target vetoes its own Opportunity Attack; each watcher is dispatched to separately |
 | monk.open_hand.wholeness_of_body | command | - | - | wholeness_of_body+bonus_action | - | high | - | - | - |
 | monk.open_hand.fleet_step | command | - | - | focus_point | own_turn | medium | structural | ACTION | Step of the Wind without its Bonus Action, straight after another Bonus Action |
-| monk.open_hand.quivering_palm | on_hit | self | normal | focus_point | - | high | structural | WEAPON | Unarmed Strike not marked |
+| monk.open_hand.quivering_palm | on_hit | self | normal | focus_point | - | high | - | - | - |
 | monk.open_hand.quivering_palm | command | - | - | action | - | high | structural | ACTION | Can also replace one attack of the Attack action |
 | monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 PLACED | No lasting area on the grid; darkness needs who-sees-whom |
 | monk.shadow.darkness | on_turn_start | self | normal | - | own_turn | medium | structural | PLACED #92 | Moves the area; a handler has no World |
@@ -469,7 +467,7 @@ The shape the pass was asked to confirm:
 | paladin.lay_on_hands | command | - | - | bonus_action+lay_on_hands | - | high | - | - | - |
 | paladin.spellcasting | build | - | - | - | - | high | - | - | - |
 | paladin.weapon_mastery | build | - | - | - | - | high | - | - | - |
-| paladin.paladins_smite | on_hit | self | normal | bonus_action+paladins_smite | - | medium | structural | FOLLOW WEAPON | Slotless cast needs its own gated option beside the slot cast; a handler casting a spell must still fire on_cast_spell |
+| paladin.paladins_smite | on_hit | self | normal | bonus_action+paladins_smite | - | medium | structural | FOLLOW | Slotless cast needs its own gated option beside the slot cast; a handler casting a spell must still fire on_cast_spell |
 | paladin.paladins_smite | build | - | - | - | - | high | - | - | - |
 | paladin.channel_divinity | build | - | - | channel_divinity | - | high | - | - | - |
 | paladin.channel_divinity | on_short_rest | self | normal | - | - | high | - | - | Regains one use, not all |
@@ -482,7 +480,7 @@ The shape the pass was asked to confirm:
 | paladin.abjure_foes | none | - | - | - | - | medium | additive | ON-ACTION | No way to limit a creature to only one of move, action or Bonus Action on its turn |
 | paladin.aura_of_courage | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
 | paladin.aura_of_courage | none | - | - | - | - | high | structural | #90 #49 | Allies in the aura are immune, and a Frightened condition already held is suppressed only while inside |
-| paladin.radiant_strikes | on_hit | self | normal | - | - | high | structural | WEAPON | weapon=None does not say Unarmed Strike or spell attack |
+| paladin.radiant_strikes | on_hit | self | normal | - | - | high | - | - | - |
 | paladin.restoring_touch | command | - | - | bonus_action+lay_on_hands | - | high | - | - | - |
 | paladin.aura_expansion | build | - | - | - | - | high | structural | #90 | A radius on Aura of Protection; matters only once allies in an aura can be found |
 | paladin.ancients.natures_wrath | command | - | - | action+channel_divinity | - | high | structural | DUR | Restrained for 1 minute; the repeat save is `RepeatSave`, already built |
@@ -802,7 +800,7 @@ The shape the pass was asked to confirm:
 | invocation.eldritch_spear | build | - | - | - | - | medium | - | - | Range of one chosen cantrip, fixed by level |
 | invocation.fiendish_vigor | command | - | - | action | - | high | - | - | - |
 | invocation.gaze_of_two_minds | command | - | - | bonus_action | - | medium | structural | ORIGIN | Later spells may originate from the linked creature's space; a cast always measures from the caster |
-| invocation.gift_of_the_protectors | on_reduced_to_zero | target | normal | gift_of_the_protectors | long_rest | medium | structural | SHARED-USE | Effect on each named ally; one use is shared by all, but a handler spends only its own creature's resources |
+| invocation.gift_of_the_protectors | on_reduced_to_zero | target | normal | gift_of_the_protectors | long_rest | medium | - | - | the effect on each ally holds the Warlock's `Creature` and spends its one use |
 | invocation.gift_of_the_protectors | on_encounter_start | global | normal | - | - | medium | structural | #90 | Placing the pre-written page effect needs to know which combatants are allies |
 | invocation.investment_of_the_chain_master | command | - | - | bonus_action | - | high | structural | COMPANION | Familiar attacks on command; it also gets a speed and the Warlock's save DC |
 | invocation.investment_of_the_chain_master | on_damage_roll | self | late | - | - | medium | structural | COMPANION BAG | Familiar's physical damage becomes Necrotic or Radiant |

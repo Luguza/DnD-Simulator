@@ -8359,11 +8359,11 @@ it settles for `w3f`.
 Seven read-only agents classified disjoint batches against one guide: the hook
 list, what a handler and a Command can reach today, and a closed list of gap
 codes: the debt register's, written `#n`, and named ones the loop foresaw.
-Each read the imported rules text, not its memory of 2014. The loop then triaged every row, gap or not, in place of
-the row's "human-triaged" (`docs/workflow.md`: the human reviews the finished
+Each read the imported rules text, not its memory of 2014. The loop then
+triaged every row, gap or not, in place of the row's "human-triaged" (`docs/workflow.md`: the human reviews the finished
 product). The triage merged the duplicate codes the agents added, added
-`RIDER`, and changed three things the batches had wrong for one reason — the guide did not
-say it, so each agent guessed:
+`RIDER`, and with PR #117's review changed what the batches had wrong for one
+reason — the guide did not say it, so each agent guessed:
 
 - **A save-ends effect's repeat save is `RepeatSave`** (§ w1g, § w2c), not a
   handler's follow-up. Six rows dropped.
@@ -8374,8 +8374,14 @@ say it, so each agent guessed:
   watcher is dispatched to on its own, so an `EARLY` veto from an effect on it
   stops only its own (`engine/triggers.py`). One agent had it as a gap and
   another as expressible.
+- **An Unarmed Strike is told by its weapon**, `UNARMED_STRIKE`; the guide let
+  `weapon=None` be read as one.
+- **What is on another creature can be ended or spent from its source**: the
+  source holds the `Creature`, as `Grappling` does (`actions/unarmed.py`).
+- **Recording a halving needs no late band**: `ctx.halve()` is applied in
+  `engine/damage.py`'s order whenever it is recorded.
 
-`w3g`'s skill should say all three.
+`w3g`'s skill should say all six.
 
 ### The numbers
 
