@@ -8458,7 +8458,9 @@ waits for.
 - **Reads before writes, new hooks last.** `w3q`'s distance is `w3p`'s; a
   follow-up's save needs `w3q`'s cause and its damage `w3s`'s bag; and the
   `OBSERVER` hooks of `w3w` hand out the mutators `w3r` and `w3s` build, so
-  registering them first would mean widening them twice.
+  registering them first would mean widening them twice. The one exception is
+  `w3r`'s: an ability check has no hook after its roll, so `D20` has nothing to
+  land on for checks until that row registers one.
 - **#40 is not split**, though its distance could come from `w3p` alone: its
   register row says why either half without the other buys nothing.
 
@@ -8467,8 +8469,8 @@ waits for.
 - **`engine/saves.py`, `engine/d20.py`, `engine/healing.py`, `creatures/creature.py`,
   `creatures/resources.py`, `actions/` and `builds/loader.py` were not in its
   Produces cell**, which said "the engine files #95's codes need".
-- **`ABSORB` adds a step to the damage order**, which DESIGN.md states, so the
-  row that builds it edits both.
+- **`ABSORB` adds a step to the damage order**, which DESIGN.md and
+  CLAUDE.md both state, so the row that builds it edits all three.
 - **The CI guard is a test.** A new job would be a `.github/workflows/` edit,
   which the loop never commits (`docs/workflow.md` § Merge authority).
 - **#93 had no clause in it**, only the register's owner cell.
