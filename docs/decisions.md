@@ -8432,3 +8432,56 @@ renames shows up here. That every feature has a row is asked of the data, in
 Sources: `ROADMAP.md` `w3e`, `w3f`, § The W0 debt register #16, #31, #38, #43,
 #44, #90, #92, #95, #96; DESIGN.md § Content inventory, § Biggest risks, 5;
 § w3d, § w3m.
+
+## The `w3f` spec correction — one row per kind of gap
+
+`w3f` was written when two gaps were known. The paper pass gave it 37 codes
+(`docs/feature-hook-map.md` § Gaps), nineteen register rows of their own beside
+#95, the `Perturbation` vocabulary and the freeze. Read against the code, that is
+most of `hooks/`, `engine/` and `creatures/` and several designs nobody has
+chosen yet (the follow-up queue, the reroll, the rider on a Command), in one
+diff that no review could cover and no pair of spike runs could attribute
+(`ROADMAP.md` § Sequencing principles, 9 and 10).
+
+### How it is cut
+
+By what a handler is given, since codes that share a mutator or a view share a
+design: `w3p` the other creature, `w3q` the event's own facts, `w3r` the rolled
+d20, `w3s` the damage bag, `w3t` follow-ups, `w3u` the policy and Commands,
+`w3v` duration and movement, `w3w` the new hooks. `w3f` keeps its id for the
+freeze and the vocabulary, because that is what every row that depends on it
+waits for.
+
+- **In series.** Each edits `hooks/contexts.py` or `hooks/definitions.py`, and
+  each is priced against the milestone branch, which two open at once would
+  move under each other.
+- **Reads before writes, new hooks last.** `w3q`'s distance is `w3p`'s; a
+  follow-up's save needs `w3q`'s cause and its damage `w3s`'s bag; and the
+  `OBSERVER` hooks of `w3w` hand out the mutators `w3r` and `w3s` build, so
+  registering them first would mean widening them twice.
+- **#40 is not split**, though its distance could come from `w3p` alone: its
+  register row says why either half without the other buys nothing.
+
+### What the row had wrong
+
+- **`engine/saves.py`, `engine/d20.py`, `engine/healing.py`, `creatures/creature.py`,
+  `creatures/resources.py`, `actions/` and `builds/loader.py` were not in its
+  Produces cell**, which said "the engine files #95's codes need".
+- **`ABSORB` adds a step to the damage order**, which DESIGN.md states, so the
+  row that builds it edits both.
+- **The CI guard is a test.** A new job would be a `.github/workflows/` edit,
+  which the loop never commits (`docs/workflow.md` § Merge authority).
+- **#93 had no clause in it**, only the register's owner cell.
+
+### The cost to the plan
+
+Eight rows and two gates more, and W3 goes from about 25 nominal days to 33 at
+one a row. That is not new work: it is what the one row hid. A code that proves
+too dear in its row goes to `declare` in the map with its reason, which is a
+decision that row may take and `w3f` checks.
+
+`tests/contract/test_feature_hook_map.py` now holds each code that goes to a task
+to that task's row, so a code cannot be dropped between the two documents.
+
+Sources: `ROADMAP.md` `w3f`, `w3p`–`w3w`, § The W0 debt register; § w3e;
+`docs/feature-hook-map.md` § Gaps.

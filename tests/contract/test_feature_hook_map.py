@@ -1,8 +1,9 @@
 """`docs/feature-hook-map.md` against the hook registry and its own gap table.
 
-`docs/decisions.md` § w3e.
+`docs/decisions.md` § w3e, § The `w3f` spec correction.
 """
 
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -10,7 +11,8 @@ from dndsim.core.timeline import Reset
 from dndsim.features.base import import_features
 from dndsim.hooks.registry import Phase, all_hooks
 
-MAP = Path(__file__).resolve().parents[2] / "docs" / "feature-hook-map.md"
+ROOT = Path(__file__).resolve().parents[2]
+MAP = ROOT / "docs" / "feature-hook-map.md"
 
 _FEATURE_COLUMNS = 10
 _NOT_HOOKS = frozenset({"command", "build", "none"})
@@ -69,6 +71,20 @@ def test_each_gap_counts_the_features_that_name_it() -> None:
             named[code].add(row[0])
     counts = {code: str(len(named[code])) for code in GAPS}
     assert counts == {code: row[2] for code, row in GAPS.items()}
+
+
+def test_a_gaps_task_names_it_in_its_roadmap_row() -> None:
+    roadmap = (ROOT / "ROADMAP.md").read_text("utf-8")
+    unnamed = []
+    for code, row in GAPS.items():
+        if row[3] == "declare":
+            continue
+        task = row[3].split()[0].strip(",")
+        line = next(x for x in roadmap.splitlines() if x.startswith(f"| {task} | "))
+        name = rf"{code}\b" if code.startswith("#") else f"`{code}`"
+        if not re.search(name, line):
+            unnamed.append(f"{code}: not in {task}'s row")
+    assert unnamed == []
 
 
 def test_the_opening_counts_the_rows_below_it() -> None:
