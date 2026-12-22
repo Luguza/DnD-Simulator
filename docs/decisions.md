@@ -8473,6 +8473,10 @@ waits for.
   CLAUDE.md both state, so the row that builds it edits all three.
 - **The CI guard is a test.** A new job would be a `.github/workflows/` edit,
   which the loop never commits (`docs/workflow.md` § Merge authority).
+- **The files a change drags with it are said once**, above the W3 table:
+  generated docs, tests, the trace renderer and the spike's stand-ins. Listing
+  them per row is what three review rounds of this correction each found one
+  short of.
 - **#93 had no clause in it**, only the register's owner cell.
 
 ### The cost to the plan
