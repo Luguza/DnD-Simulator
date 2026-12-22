@@ -3,7 +3,7 @@
 Which hook each XPHB feature plugs into, and what the closed registry
 ([`hooks.md`](hooks.md)) cannot yet give it: the paper pass (`ROADMAP.md`
 `w3e`; why it is shaped so, and what it decided, `docs/decisions.md` § w3e).
-`w3f` spends the gaps; a W4 task packet cites the rows of its batch.
+`w3p`–`w3w` spend the gaps; a W4 task packet cites the rows of its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
@@ -29,53 +29,53 @@ the 536 need nothing that is missing; 349 have at least one gap.
 
 | gap | kind | features | goes to | what is missing |
 |---|---|---|---|---|
-| OBS-ATTACK | additive | 20 | w3f | another creature's attack, miss, hit or damage, or a miss against the owner |
-| SPELLDMG | additive | 19 | w3f, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's |
-| OBS-TEST | additive | 13 | w3f | another creature's check, save or death save, or its drop to 0 |
-| ON-ACTION | additive | 7 | w3f | a creature taking an action, Bonus Action or Reaction: which one, and refusing it |
-| #17 | additive | 3 | w3f | the healer's side of `on_heal` |
-| #22 | additive | 2 | w3f | a creature entering the owner's reach, or an aura's radius |
-| OBS-TURN | additive | 2 | w3f | another creature's turn starting or ending |
-| OBS-CAST | additive | 1 | w3f, dispatched by w5a | another creature casting |
-| FOLLOW | structural | 95 | w3f | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
-| #90 | structural | 57 | w3f | who stands near whom, and on which side |
-| #92 | structural | 52 | w3f | which option, or how much, the policy chose for a gated handler |
-| DUR | structural | 48 | w3f (debt #16) | a duration counted in rounds or minutes |
-| D20 | structural | 35 | w3f | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
-| #39 | structural | 34 | w3f | who can see whom |
-| ACTION | structural | 31 | w3f | an action or spell replaced, folded into another, or its cost changed |
-| RESTORE | structural | 31 | w3f | giving back an expended use or slot outside a rest |
+| OBS-ATTACK | additive | 20 | w3w | another creature's attack, miss, hit or damage, or a miss against the owner |
+| SPELLDMG | additive | 19 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's |
+| OBS-TEST | additive | 13 | w3w | another creature's check, save or death save, or its drop to 0 |
+| ON-ACTION | additive | 7 | w3w | a creature taking an action, Bonus Action or Reaction: which one, and refusing it |
+| #17 | additive | 3 | w3w | the healer's side of `on_heal` |
+| #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius |
+| OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending |
+| OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting |
+| FOLLOW | structural | 95 | w3t | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
+| #90 | structural | 57 | w3p | who stands near whom, and on which side |
+| #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler |
+| DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes |
+| D20 | structural | 35 | w3r | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
+| #39 | structural | 34 | w3p | who can see whom |
+| ACTION | structural | 31 | w3u | an action or spell replaced, folded into another, or its cost changed |
+| RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
-| SPEED | structural | 26 | w3f | Speed raised, or a movement rule changed, mid-fight |
-| WEAPON | structural | 26 | w3f | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
-| COMBATANT | structural | 22 | w3f | another creature's size, type, AC, level, conditions |
-| SAVEWHY | structural | 22 | w3f | what a save or check is against: a condition, a spell, an effect |
+| SPEED | structural | 26 | w3v | Speed raised, or a movement rule changed, mid-fight |
+| WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
+| COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions |
+| SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect |
 | LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness |
 | COMPANION | structural | 15 | declare | another creature joins the fight or is commanded |
-| #40 | structural | 13 | w3f | a hit cannot be made critical, and no attack context carries the distance |
-| DICE | structural | 13 | w3f | a damage or healing die cannot be rerolled, floored or maximised |
-| RIDER | structural | 12 | w3f | a feature cannot add to another feature's Command ("when you activate your Rage, ...") |
-| BAG | structural | 11 | w3f | a part already in the damage bag cannot be retyped, replaced or multiplied, nor a die added that a Critical Hit leaves single |
-| #89 | structural | 11 | w3f | the attack's ability, its Advantage, and that damage came from a hit |
+| #40 | structural | 13 | w3q | a hit cannot be made critical, and no attack context carries the distance |
+| DICE | structural | 13 | w3s | a damage or healing die cannot be rerolled, floored or maximised |
+| RIDER | structural | 12 | w3u | a feature cannot add to another feature's Command ("when you activate your Rage, ...") |
+| BAG | structural | 11 | w3s | a part already in the damage bag cannot be retyped, replaced or multiplied, nor a die added that a Critical Hit leaves single |
+| #89 | structural | 11 | w3q | the attack's ability, its Advantage, and that damage came from a hit |
 | FORM | structural | 10 | declare | the stat block changes mid-fight |
-| ADV | structural | 7 | w3f | Advantage and Disadvantage can only be added: neither forgone, forbidden, nor one source of it removed; and `on_forced_save` can add none |
+| ADV | structural | 7 | w3r | Advantage and Disadvantage can only be added: neither forgone, forbidden, nor one source of it removed; and `on_forced_save` can add none |
 | PLACED | structural | 7 | declare | a movable thing or lasting area on the grid that is not a creature |
-| ROLL | structural | 7 | w3f | a handler cannot roll a die and read it |
-| HALFSAVE | structural | 6 | w3f | a save does not say it halves damage, and no result can change the fraction |
-| PIERCE | structural | 5 | w3f | damage cannot ignore Resistance or Immunity |
-| ABSORB | structural | 2 | w3f | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them |
-| #49 | structural | 2 | w3f | an immunity does not suppress a condition already held |
+| ROLL | structural | 7 | w3t | a handler cannot roll a die and read it |
+| HALFSAVE | structural | 6 | w3r | a save does not say it halves damage, and no result can change the fraction |
+| PIERCE | structural | 5 | w3s | damage cannot ignore Resistance or Immunity |
+| ABSORB | structural | 2 | w3s | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them |
+| #49 | structural | 2 | w3v | an immunity does not suppress a condition already held |
 | GRANT | structural | 2 | declare | an effect offering another creature a Command |
-| MASTERY | structural | 2 | w3f | a mastery swapped or added for one attack |
+| MASTERY | structural | 2 | w3q | a mastery swapped or added for one attack |
 | ORIGIN | structural | 2 | w5a | a spell cast from a space other than the caster's |
-| PREVENT-HP | structural | 2 | w3f | `prevent()` leaves 1 hit point and takes no other number |
-| REACH | structural | 2 | w3f | reach lengthened mid-fight |
+| PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number |
+| REACH | structural | 2 | w3v | reach lengthened mid-fight |
 | BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn |
 | BY-TYPE | structural | 1 | declare | damage taken split by type |
 | CHECK-ABILITY | structural | 1 | declare | a check made with another ability |
-| #23 | structural | 1 | w3f | a reduction limited to certain damage types |
-| #37 | structural | 1 | w3f | a save cannot be made to fail |
-| #45 | structural | 1 | w3f | a cast cannot drop or refuse one target |
+| #23 | structural | 1 | w3s | a reduction limited to certain damage types |
+| #37 | structural | 1 | w3r | a save cannot be made to fail |
+| #45 | structural | 1 | w3w | a cast cannot drop or refuse one target |
 | DISPEL | structural | 1 | w5a | an effect does not record the spell, or the level, that made it |
 | EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round |
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken |
@@ -83,7 +83,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight |
 
-`goes to` is this pass's proposal, which `w3f` confirms or changes: `declare`
+`goes to` is the `ROADMAP.md` row that closes the gap, and `w3f` checks that each has: `declare`
 means the feature ships with a `NEEDS_HOOK` or `APPROXIMATED` entry until a
 task of its own builds the missing part.
 

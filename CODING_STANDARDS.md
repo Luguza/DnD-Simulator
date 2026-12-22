@@ -36,7 +36,7 @@ lands. `/retro` applies that split.
   `NEEDS_HOOK = ("on_X: <description>",)`, one entry per clause
   (`docs/decisions.md` § w3d), and returns `SKIPPED` instead.
 - **The hook registry is frozen.** A new `define_hook()` belongs to a batched
-  core change (`w3f`), never to a feature PR.
+  core change (`w3r`, `w3w`), never to a feature PR.
 - **Damage resolution order lives only in `engine/damage.py`.** A resistance
   check, halving or temp-HP subtraction anywhere else is a second ordering that
   will disagree with the canonical one.
