@@ -459,7 +459,7 @@ class CharacterBuilder:
             level=self._level,
             speed_ft=speed,
             size=size,
-            # Every species of the XPHB is a Humanoid.
+            # XPHB "Species Descriptions" -> Creature Type; `docs/decisions.md` § w3p.
             creature_type=CreatureType.HUMANOID,
             saving_throws=cls.saving_throws,
             skills=background.skills | self._skills,
