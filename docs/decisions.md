@@ -8554,7 +8554,9 @@ is Blinded, or when the other creature is Invisible, unless a sense reaches it.
   `REQUIRES_SIGHT`, and Invisible vetoes it at `on_effect_applied` when its
   caster cannot see the owner. A spell that only deals damage applies no effect
   and asks `can_see()` of its target when it is cast, which is `w5a`'s. An
-  effect already held when its holder turns Invisible is #49's gap, declared.
+  effect already held when its holder turns Invisible is declared, and #49 is
+  widened to it: the switch is the same, but follows what the caster can see
+  rather than how long an immunity lasts.
 - **The Opportunity Attack is gated at the offer** (#21), in
   `MovementWatch.leaving()`, on the square being left: a watcher that cannot see
   the mover is offered nothing and keeps its Reaction. The watcher still counts
