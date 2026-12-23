@@ -1,7 +1,5 @@
 """Uncanny Dodge (XPHB 129). `docs/decisions.md` § w3d."""
 
-from typing import ClassVar
-
 from dndsim.creatures.creature import Creature
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.hooks.contexts import Combatant, HitContext, IncomingDamageContext
@@ -24,10 +22,6 @@ class UncannyDodge(Feature):
         "When an attacker that you can see hits you with an attack roll, you can "
         "take a Reaction to halve the attack's damage against you (round down).",
     )
-    APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "an attacker the owner cannot see is dodged too, as nothing can be asked "
-        "what it can see (ROADMAP.md § The W0 debt register #39)",
-    )
 
     def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
         super().__init__(owner, tables=tables)
@@ -43,8 +37,11 @@ class UncannyDodge(Feature):
 
     @hook("on_incoming_damage", costs=ActionCost.REACTION, gate=ID)
     def dodge(self, ctx: IncomingDamageContext) -> R:
-        """Halves the damage of the hit just taken."""
-        if ctx.attacker is None or ctx.attacker is not self.hit_by:
+        """Halves the damage of the hit just taken from an attacker in sight."""
+        attacker = ctx.attacker
+        if attacker is None or attacker is not self.hit_by:
+            return R.SKIPPED
+        if not self.creature.can_see(attacker):
             return R.SKIPPED
         ctx.halve("Uncanny Dodge halves the attack's damage")
         return R.APPLIED

@@ -83,7 +83,9 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight |
 
-`goes to` is the `ROADMAP.md` row that closes the gap, and `w3f` checks that each has: `declare`
+`goes to` is the `ROADMAP.md` row that closes the gap, and `w3f` checks that each has; a code
+whose row is `done` in [`progress.md`](progress.md) is closed, and `docs/decisions.md`
+§ that row says what a handler asks instead. `declare`
 means the feature ships with a `NEEDS_HOOK` or `APPROXIMATED` entry until a
 task of its own builds the missing part.
 
@@ -91,10 +93,11 @@ task of its own builds the missing part.
 
 The shape the pass was asked to confirm:
 
-- **`Combatant`** is short of what riders ask of the other creature. Most of
+- **`Combatant`** was short of what riders ask of the other creature. Most of
   the `COMBATANT` rows want its **size** (every push and Prone rider); the rest
-  want its creature type, AC, conditions, or whether it has had a turn.
-  Distance and side are `#40` and `#90`.
+  want its creature type, AC, conditions, or whether it has had a turn. It now
+  answers those, distance, side and sight (`docs/decisions.md` § w3p); the
+  distance an attack was made at is `#40`'s.
 - **`Weapon`** itself is enough: no feature needs a fact about the weapon that
   it lacks. What is missing is about the **attack**, listed under `WEAPON`.
   An Unarmed Strike needs no new fact: it arrives as `creatures.stats`'s

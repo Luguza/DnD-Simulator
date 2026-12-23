@@ -8,6 +8,8 @@ The attacker swings a greatsword at Strength 18 (+4) and proficiency +3 for
 from types import MappingProxyType
 from typing import Final
 
+from dndsim.conditions.blinded import Blinded
+from dndsim.conditions.invisible import Invisible
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
@@ -149,3 +151,32 @@ def test_after_a_refused_dodge_later_damage_is_not_dodged(strike: Strike) -> Non
     )
     assert taken == 9
     assert target.economy.can_spend(ActionCost.REACTION)
+
+
+def test_an_attacker_it_cannot_see_is_not_dodged(strike: Strike) -> None:
+    policy = Policy(allows=True)
+    attacker, target = fighter(), rogue(policy)
+    attacker.effects.apply(Invisible(attacker))
+    # Advantage: max(2, 10) + 7 = 17 hits; 3 + 4 + 4 = 11, taken whole.
+    struck = strike(attacker, target, [2, 10, 3, 4])
+    assert struck.damage_dealt == 11
+    assert target.economy.can_spend(ActionCost.REACTION)
+
+
+def test_a_blinded_rogue_dodges_nothing(strike: Strike) -> None:
+    target = rogue(Policy(allows=True))
+    target.effects.apply(Blinded(target))
+    # Attacks on it have Advantage: max(2, 10) + 7 = 17 hits; 11 taken whole.
+    struck = strike(fighter(), target, [2, 10, 3, 4])
+    assert struck.damage_dealt == 11
+    assert target.economy.can_spend(ActionCost.REACTION)
+
+
+def test_an_invisible_attacker_it_sees_is_dodged(strike: Strike) -> None:
+    attacker, target = fighter(), rogue(Policy(allows=True))
+    attacker.effects.apply(Invisible(attacker))
+    target.sees_invisible_ft = 5
+    # Seen, so no Advantage: 10 + 7 = 17 hits; 11 halved to 5.
+    struck = strike(attacker, target, [10, 3, 4])
+    assert struck.damage_dealt == 5
+    assert not target.economy.can_spend(ActionCost.REACTION)

@@ -51,8 +51,6 @@ class Raging(Effect):
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "No Concentration or Spells is not enforced: nothing casts until W5 "
         "(ROADMAP.md § The W0 debt register #46)",
-        "an attack roll or a forced save against an ally extends it too, as "
-        "a handler cannot ask whose side a creature is on (#90)",
         "the 10-minute limit is not enforced: an extended Rage lasts as long as "
         "the fight",
     )
@@ -75,14 +73,19 @@ class Raging(Effect):
 
     @hook("on_declare_attack")
     def extend_on_attack(self, ctx: AttackDeclaredContext) -> R:
-        """Duration: an attack roll extends it; notes the attack's ability."""
+        """Duration: an attack roll against an enemy extends it; notes the
+        attack's ability."""
         self.strength = ctx.ability is _STR
+        if not self.creature.is_enemy_of(ctx.defender):
+            return R.SKIPPED
         self.refresh()
         return R.APPLIED
 
     @hook("on_forced_save")
     def extend_on_save(self, ctx: ForcedSaveContext) -> R:
-        """Duration: forcing a saving throw extends it."""
+        """Duration: forcing an enemy to make a saving throw extends it."""
+        if not any(self.creature.is_enemy_of(target) for target in ctx.targets):
+            return R.SKIPPED
         self.refresh()
         return R.APPLIED
 

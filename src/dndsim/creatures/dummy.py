@@ -32,7 +32,7 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.constants import SIZE_WIDTH_CELLS
-from dndsim.rules.enums import Ability, DamageType, RecoveryTrigger, Size
+from dndsim.rules.enums import Ability, CreatureType, DamageType, RecoveryTrigger, Size
 
 __all__ = [
     "LEGENDARY_RESISTANCE",
@@ -173,6 +173,7 @@ class DummySpec:
     count: int = 1
     name: str = "Target Dummy"
     size: Size = Size.MEDIUM
+    creature_type: CreatureType = CreatureType.HUMANOID
     speed_ft: int = 30
     position: Cell = Cell(0, 0)
     saves: Mapping[Ability, int] = field(default_factory=dict)
@@ -407,6 +408,7 @@ class TargetDummy(Creature):
             max_hp=spec.hp,
             speed_ft=spec.speed_ft,
             size=spec.size,
+            creature_type=spec.creature_type,
         )
         super().__init__(
             name=name, stats=stats, position=position, armour=Armour.natural(spec.ac)
@@ -563,6 +565,7 @@ def _movement(knob: str, raw: object) -> MovementProfile:
 _READERS: Final = MappingProxyType(
     {
         "size": lambda knob, raw: _member(Size, raw, knob),
+        "creature_type": lambda knob, raw: _member(CreatureType, raw, knob),
         "position": _position,
         "saves": _saves,
         "damage_per_round": lambda knob, raw: tuple(

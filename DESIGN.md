@@ -2554,7 +2554,7 @@ closed tag vocabulary.
 ## The target dummy
 
 The only "monster" until W7, fully configurable in YAML: `ac`, `hp`, `count`,
-size, speed, grid placement; per-ability save bonuses and its own `save_dc`; a
+size, creature type, speed, grid placement; per-ability save bonuses and its own `save_dc`; a
 scripted `damage_per_round` routine (each entry an attack at its to-hit or a
 save at `save_dc`, with dice, targets and type) so the party actually takes
 attrition damage; resistances / immunities / vulnerabilities;

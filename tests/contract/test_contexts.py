@@ -10,9 +10,11 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from typing import ClassVar
 
 import pytest
 
+from combatant_fixtures import FakeCreature
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EngineAssemblyError, PhaseError
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
@@ -20,6 +22,7 @@ from dndsim.hooks import contexts as contexts_module
 from dndsim.hooks.contexts import (
     AbilityCheckContext,
     AttackDeclaredContext,
+    Combatant,
     Context,
     D20TestContext,
     DamagePart,
@@ -55,19 +58,6 @@ def seat(n: int) -> InitiativeKey:
 
 
 @dataclass(frozen=True, slots=True)
-class FakeCreature:
-    """The narrowest thing that satisfies `Combatant`.
-
-    The three hit-point numbers carry defaults; a test that cares says so."""
-
-    name: str
-    initiative: InitiativeKey
-    hp: int = 20
-    max_hp: int = 20
-    temp_hp: int = 0
-
-
-@dataclass(frozen=True, slots=True)
 class FakeWeapon:
     """The narrowest thing that satisfies `Weapon`'s eight members."""
 
@@ -87,6 +77,9 @@ class FakeWeapon:
 @dataclass(frozen=True, slots=True)
 class FakeEffect:
     name: str
+    caster: Combatant | None = None
+
+    REQUIRES_SIGHT: ClassVar[bool] = False
 
 
 ROGUE = FakeCreature(name="rogue", initiative=seat(0))

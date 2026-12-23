@@ -22,6 +22,7 @@ from dndsim.rules.constants import (
 )
 from dndsim.rules.enums import (
     Ability,
+    CreatureType,
     DamageType,
     Mastery,
     Size,
@@ -117,6 +118,7 @@ class StatBlock:
     level: int = 1
     speed_ft: int = 30
     size: Size = Size.MEDIUM
+    creature_type: CreatureType = CreatureType.HUMANOID
     saving_throws: frozenset[Ability] = frozenset()
     skills: frozenset[str] = frozenset()
     trained_weapons: frozenset[str] | None = None

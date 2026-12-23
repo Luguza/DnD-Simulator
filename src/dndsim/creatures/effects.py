@@ -13,7 +13,7 @@ DESIGN.md § Durations.
 
 from collections.abc import Iterator
 from enum import Enum, unique
-from typing import ClassVar, Final, NamedTuple, Protocol
+from typing import Any, ClassVar, Final, NamedTuple, Protocol
 
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.log import EventLog
@@ -99,10 +99,23 @@ class Holder(Combatant, Protocol):
 
 
 class Roster(Protocol):
-    """Whoever can find the store of a creature an event does not carry
-    (`docs/decisions.md` § w2c)."""
+    """The encounter a creature is seated in, as the creature asks it: who
+    else is there, on which side, and what stands between
+    (`docs/decisions.md` § w2c, § w3p)."""
 
     def holder(self, combatant: Combatant) -> Holder | None: ...
+
+    def allied(self, one: Combatant, other: Combatant) -> bool | None:
+        """Whether the two are on one side; `None` unless both are seated."""
+        ...
+
+    def near(self, combatant: Combatant, distance_ft: int) -> tuple[Combatant, ...]:
+        """Every other living creature seated within `distance_ft`."""
+        ...
+
+    def in_line_of_sight(self, one: Combatant, other: Combatant) -> bool: ...
+
+    def has_taken_turn(self, combatant: Combatant) -> bool: ...
 
 
 class RepeatSave(NamedTuple):
@@ -143,6 +156,13 @@ class Effect(HookSource):
     """The condition this effect is the behaviour of, or `None` for an effect
     that is not one; `conditions/` declares it (`docs/decisions.md` § w2b)."""
 
+    CONDITIONS: ClassVar[frozenset[Condition]] = frozenset()
+    """`CONDITION` and that of every class this one extends, which is every
+    condition its holder has. Derived per class; never declared."""
+
+    REQUIRES_SIGHT: ClassVar[bool] = False
+    """Whether its rules text requires its `caster` to see its target."""
+
     INCAPACITATES: ClassVar[bool] = False
     """Whether holding it denies every Action, Bonus Action and Reaction."""
 
@@ -154,6 +174,11 @@ class Effect(HookSource):
 
     NO_APPROACH: ClassVar[bool] = False
     """Whether holding it forbids moving willingly closer to its `caster`."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        named = (vars(klass).get("CONDITION") for klass in cls.__mro__)
+        cls.CONDITIONS = frozenset(one for one in named if one is not None)
 
     def __init__(
         self,
@@ -205,6 +230,17 @@ class Effect(HookSource):
     @property
     def speed_reduction_ft(self) -> int:
         """How many feet holding it takes off Speed; 0 unless overridden."""
+        return 0
+
+    @property
+    def blindsight_ft(self) -> int:
+        """The range of the Blindsight holding it gives; 0 unless overridden."""
+        return 0
+
+    @property
+    def sees_invisible_ft(self) -> int:
+        """How far holding it lets its holder see Invisible creatures, as
+        Truesight does; 0 unless overridden."""
         return 0
 
     def refresh(self) -> None:
