@@ -20,9 +20,6 @@ class Blinded(Condition):
         "that it requires sight: \"You can't see and automatically fail any "
         'ability check that requires sight." '
         "(ROADMAP.md § The W0 debt register #38)",
-        "no creature can be asked what it can see, so a blinded creature is "
-        "still offered the opportunity attacks it cannot legally take "
-        "(ROADMAP.md § The W0 debt register #39, and #21 is the consequence)",
     )
 
     @hook("on_declare_attack")

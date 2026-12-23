@@ -1,9 +1,10 @@
 """Who is offered a reaction to a move, on every five-foot step, and in what order.
 
 `watch_movement()` builds the audience once per move; `MovementWatch.leaving()`
-offers `on_leave_reach` to each watcher a step leaves, in initiative order. An
-opportunity attack is not implemented here: it is a gated `on_leave_reach`
-handler, and the dispatcher spends the reaction (`docs/decisions.md` § w0g3).
+offers `on_leave_reach` to each watcher a step leaves that can see the mover, in
+initiative order. An opportunity attack is not implemented here: it is a gated
+`on_leave_reach` handler, and the dispatcher spends the reaction
+(`docs/decisions.md` § w0g3, § w3p).
 
 `walk_provoking()` charges each step to the mover's economy, moves what the
 mover drags with it, and stops a mover a reaction has dropped, brought to
@@ -11,7 +12,7 @@ Speed 0, moved or set crawling (`docs/decisions.md` § w2c2, § w2j2, § w3m).
 
 Sources: XPHB (2024) "Combat" -> Opportunity Attacks, Movement and Position.
 
-Open debts: rows 21 and 22 of ROADMAP.md § The W0 debt register.
+Open debt: row 22 of ROADMAP.md § The W0 debt register.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -70,7 +71,8 @@ class MovementWatch:
         return tuple(watcher.creature for watcher in self._watchers)
 
     def leaving(self, destination: Cell) -> bool:
-        """Offer `on_leave_reach` to every watcher this step steps out of.
+        """Offer `on_leave_reach` to every watcher this step steps out of that
+        can see the mover on the square it is leaving.
 
         Called **before** the mover's position is updated, so the mover is
         still on `ctx.origin` while the offer resolves (`docs/decisions.md`
@@ -93,6 +95,8 @@ class MovementWatch:
             )
             if watcher.threatening and not now:
                 watcher.threatening = False
+                if not watcher.creature.can_see(mover):
+                    continue
                 crawling = _crawls(mover)
                 self._offer(watcher, origin, destination)
                 pruning = pruning or watcher.spent

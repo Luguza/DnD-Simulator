@@ -14,9 +14,12 @@ from dndsim.conditions.incapacitated import Incapacitated
 from dndsim.content.tables import ClassTable
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
+from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Armour, StatBlock, Weapon
 from dndsim.engine.damage import resolve_damage
+from dndsim.engine.saves import force_save
+from dndsim.engine.world import World
 from dndsim.features.base import Tables
 from dndsim.features.classes.barbarian.rage import Rage
 from dndsim.features.classes.barbarian.raging import Raging
@@ -216,3 +219,77 @@ def test_a_rage_ended_by_incapacitation_stays_ended() -> None:
     # has ended, and 9 slashing afterwards is taken whole.
     assert raging(creature) == []
     assert resolve_damage(creature, {DamageType.SLASHING: 9}, rng=ScriptedRng([])) == 9
+
+
+# --- What extends it, read off the encounter's clock ---------------------------
+
+SEAT: Final = InitiativeKey(
+    initiative=15, dexterity=10, player_character=True, tiebreak=0.5
+)
+
+
+def on_second_turn() -> tuple[World, Creature, Creature, Creature]:
+    """A Barbarian who entered its Rage on round 1 and is now at the start of
+    round 2's turn, an enemy and an ally, each 5 feet away."""
+    creature, rage = barbarian()
+    creature.initiative = SEAT
+    enemy, ally = dummy(), dummy()
+    ally.position = Cell(0, 1)
+    world = World()
+    world.seat(creature, "party")
+    world.seat(enemy, "monsters")
+    world.seat(ally, "party")
+    world.clock.expire_before(TimeKey(1, SEAT, TurnPhase.START))
+    enter(creature, rage)
+    world.clock.expire_after(TimeKey(1, SEAT, TurnPhase.END))
+    world.clock.expire_before(TimeKey(2, SEAT, TurnPhase.START))
+    assert len(raging(creature)) == 1
+    return world, creature, enemy, ally
+
+
+def last_round(world: World, creature: Creature) -> int:
+    """The round whose turn end, from round 2 on, ends the Rage."""
+    for round_number in range(2, 6):
+        world.clock.expire_after(TimeKey(round_number, SEAT, TurnPhase.END))
+        if not raging(creature):
+            return round_number
+    raise AssertionError("the Rage never ended")
+
+
+def test_an_unextended_rage_ends_with_the_next_turn() -> None:
+    # Entered on round 1: "until the end of your next turn" is round 2's.
+    world, creature, _, _ = on_second_turn()
+    assert last_round(world, creature) == 2
+
+
+@pytest.mark.parametrize("faces", [[10, 1, 1], [2]], ids=["hit", "miss"])
+def test_an_attack_roll_against_an_enemy_extends_the_rage(
+    strike: Strike, faces: list[int]
+) -> None:
+    world, creature, enemy, _ = on_second_turn()
+    # 10 + 5 = 15 hits and 2 + 5 = 7 misses; either is an attack roll made, so
+    # round 2 extends it to the end of round 3's turn.
+    strike(creature, enemy, faces)
+    assert last_round(world, creature) == 3
+
+
+def test_an_attack_roll_against_an_ally_does_not_extend_the_rage(
+    strike: Strike,
+) -> None:
+    world, creature, _, ally = on_second_turn()
+    strike(creature, ally, [10, 1, 1])
+    assert last_round(world, creature) == 2
+
+
+def test_only_a_save_forced_on_an_enemy_extends_the_rage() -> None:
+    for side, ends in (("enemy", 3), ("ally", 2)):
+        world, creature, enemy, ally = on_second_turn()
+        target = enemy if side == "enemy" else ally
+        force_save(
+            creature,
+            [target],
+            ability=Ability.DEXTERITY,
+            dc=10,
+            rng=ScriptedRng([10]),
+        )
+        assert last_round(world, creature) == ends, side

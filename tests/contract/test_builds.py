@@ -34,7 +34,7 @@ from dndsim.engine.attack import resolve_attack
 from dndsim.engine.dying import stabilize
 from dndsim.engine.saves import save_bonus
 from dndsim.engine.world import World
-from dndsim.rules.enums import Ability, Outcome, Size
+from dndsim.rules.enums import Ability, CreatureType, Outcome, Size
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
     BLESSED_WARRIOR,
@@ -185,6 +185,12 @@ def test_the_example_rogue_takes_the_default_policy() -> None:
     assert character.size is Size.SMALL
     assert build.apl == DEFAULT_APL
     assert [entry.action for entry in build.apl.entries] == [BEST_SCORED]
+
+
+@pytest.mark.parametrize("species", ["Human", "Goliath"])
+def test_a_character_is_a_humanoid(species: str) -> None:
+    character = rogue(species=species, size="medium")
+    assert character.creature_type is CreatureType.HUMANOID
 
 
 def test_each_character_is_a_fresh_creature() -> None:

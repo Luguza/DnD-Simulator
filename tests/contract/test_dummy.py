@@ -24,6 +24,7 @@ from dndsim.engine.damage import resolve_damage
 from dndsim.engine.saves import save_bonus, saving_throw
 from dndsim.rules.enums import (
     Ability,
+    CreatureType,
     DamageType,
     RecoveryTrigger,
     SaveOutcome,
@@ -73,6 +74,7 @@ def test_every_knob_reads_from_a_mapping() -> None:
             "hp": 68,
             "count": 2,
             "size": "large",
+            "creature_type": "giant",
             "speed_ft": 40,
             "position": [3, 4],
             "saves": {"str": 4, "wis": -2},
@@ -96,6 +98,7 @@ def test_every_knob_reads_from_a_mapping() -> None:
         hp=68,
         count=2,
         size=Size.LARGE,
+        creature_type=CreatureType.GIANT,
         speed_ft=40,
         position=Cell(3, 4),
         saves={Ability.STRENGTH: 4, Ability.WISDOM: -2},
@@ -118,6 +121,12 @@ def test_every_knob_reads_from_a_mapping() -> None:
 
 def test_a_mapping_key_left_out_keeps_its_default() -> None:
     assert DummySpec.from_mapping({}) == DummySpec()
+
+
+def test_the_creature_type_knob_reaches_the_dummy() -> None:
+    dummy = one(DummySpec.from_mapping({"creature_type": "undead"}))
+    assert dummy.creature_type is CreatureType.UNDEAD
+    assert one(DummySpec()).creature_type is CreatureType.HUMANOID
 
 
 def test_save_bonuses_are_what_the_engine_adds() -> None:
@@ -231,6 +240,11 @@ def test_legendary_resistance_is_not_spent_on_a_success() -> None:
 def test_a_misspelt_knob_is_refused_with_a_suggestion() -> None:
     with pytest.raises(ValueError, match="did you mean 'movement_profile'"):
         DummySpec.from_mapping({"movment_profile": "static"})
+
+
+def test_a_misspelt_creature_type_is_refused_with_a_suggestion() -> None:
+    with pytest.raises(ValueError, match="did you mean 'undead'"):
+        DummySpec.from_mapping({"creature_type": "undaed"})
 
 
 def test_a_misspelt_damage_type_is_refused_with_a_suggestion() -> None:

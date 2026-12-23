@@ -11,7 +11,7 @@ Sources: XPHB (2024) "Damage and Healing", Rules Glossary "Immunity",
 from collections.abc import Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Final
+from typing import ClassVar, Final
 
 import pytest
 
@@ -24,6 +24,7 @@ from dndsim.creatures.effects import Effect
 from dndsim.creatures.stats import StatBlock
 from dndsim.engine.damage import mitigate, resolve_damage, roll_damage
 from dndsim.hooks.contexts import (
+    Combatant,
     DamagePart,
     DamageTakenContext,
     IncomingDamageContext,
@@ -109,6 +110,9 @@ class Bandage:
     `Effect`."""
 
     name: str
+    caster: Combatant | None = None
+
+    REQUIRES_SIGHT: ClassVar[bool] = False
 
 
 # --- Rolling what the attacker contributed ----------------------------------

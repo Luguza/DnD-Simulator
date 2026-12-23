@@ -22,10 +22,8 @@ Sources:
 - the Light property's extra attack adds the modifier only when negative —
   XPHB, "Equipment" -> Weapon Properties, Light; `docs/decisions.md` § w2k
 
-One gap, declared: close combat counts every enemy within 5 feet that is
-not Incapacitated, because nothing can yet be asked whether it can see the
-attacker (debt #39). What a weapon spends or leaves behind is the Command's,
-not this function's (`docs/decisions.md` § w2k).
+What a weapon spends or leaves behind is the Command's, not this function's
+(`docs/decisions.md` § w2k).
 """
 
 from collections.abc import Mapping
@@ -659,12 +657,16 @@ def _ranged_disadvantage(
         )
     for enemy in enemies_of(world, attacker):
         # The flag, not the condition: `engine/` names none (§ w2c).
-        if not any(effect.INCAPACITATES for effect in enemy.effects) and in_reach(
-            attacker.position,
-            enemy.position,
-            CELL_SIZE_FT,
-            origin_size=attacker.size,
-            destination_size=enemy.size,
+        if (
+            not any(effect.INCAPACITATES for effect in enemy.effects)
+            and in_reach(
+                attacker.position,
+                enemy.position,
+                CELL_SIZE_FT,
+                origin_size=attacker.size,
+                destination_size=enemy.size,
+            )
+            and enemy.can_see(attacker)
         ):
             return f"ranged attack within 5 feet of {enemy.name}"
     if distance > range_ft[0]:

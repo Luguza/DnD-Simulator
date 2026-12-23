@@ -1,5 +1,6 @@
 """Sneak Attack (XPHB 128): the Sneak Attack column's d6s on a hit with
-Advantage and a Finesse or Ranged weapon, once per turn, in the weapon's type.
+Advantage, or with an ally beside the target, and a Finesse or Ranged weapon,
+once per turn, in the weapon's type.
 
 The Rogue is level 5 with Dexterity 16: +3, proficiency +3, Sneak Attack 3d6
 (XPHB Rogue Features table). A rapier hits for 1d8 + 3 piercing. The dummy has
@@ -10,6 +11,11 @@ the roll (XPHB "Advantage").
 from types import MappingProxyType
 from typing import Final
 
+import pytest
+
+from dndsim.conditions.base import Condition
+from dndsim.conditions.incapacitated import Incapacitated
+from dndsim.conditions.paralyzed import Paralyzed
 from dndsim.content.tables import ClassTable
 from dndsim.core.dice import Dice
 from dndsim.core.geometry import Cell
@@ -106,6 +112,20 @@ def dummy(cells: int = 1) -> Creature:
     )
 
 
+def flanked(
+    attacker: Creature, target: Creature, *, cell: Cell, side: str = "rogues"
+) -> tuple[Creature, World]:
+    """Seat the two on opposite sides, and a third creature at `cell` on
+    `side`; returns the third and the world."""
+    third = dummy()
+    third.position = cell
+    world = World()
+    world.seat(attacker, "rogues")
+    world.seat(target, "dummies")
+    world.seat(third, side)
+    return third, world
+
+
 def test_a_hit_with_advantage_and_a_finesse_weapon_adds_the_dice(
     strike: Strike,
 ) -> None:
@@ -198,3 +218,88 @@ def test_the_dice_are_the_weapons_damage_type(strike: Strike) -> None:
     struck = strike(rogue(), target, [12, 12, 5, 4, 5, 6])
     assert struck.total_damage == 23
     assert struck.damage_dealt == 11
+
+
+def test_an_ally_beside_the_target_stands_in_for_advantage(strike: Strike) -> None:
+    attacker, target = rogue(advantage=False), dummy()
+    flanked(attacker, target, cell=Cell(2, 0))
+    # 12 + 6 = 18 hits; rapier 5 + 3 = 8; Sneak Attack 3d6: 4 + 5 + 6 = 15.
+    struck = strike(attacker, target, [12, 5, 4, 5, 6])
+    assert struck.parts_by_source == {WEAPON: 8, SNEAK: 15}
+    assert struck.damage_dealt == 23
+
+
+def test_a_ranged_sneak_attack_needs_the_ally_by_the_target(strike: Strike) -> None:
+    attacker, target = rogue(weapon=LONGBOW, advantage=False), dummy(cells=6)
+    ally, world = flanked(attacker, target, cell=Cell(7, 1))
+    # 12 + 6 = 18 hits at 30 feet; 1d8 (7) + 3 = 10; 3d6 of 1, 2, 3 = 6.
+    beside = strike(attacker, target, [12, 7, 1, 2, 3], world=world)
+    assert beside.parts_by_source == {WEAPON: 10, SNEAK: 6}
+    # A new turn, the ally beside the Rogue instead: the longbow's 10 alone.
+    attacker.dispatcher.resets.turn_started(own=False)
+    ally.position = Cell(0, 1)
+    away = strike(attacker, target, [12, 7], world=world)
+    assert away.parts_by_source == {WEAPON: 10}
+
+
+@pytest.mark.parametrize("condition", [Incapacitated, Paralyzed])
+def test_an_incapacitated_ally_is_no_help(
+    strike: Strike, condition: type[Condition]
+) -> None:
+    attacker, target = rogue(advantage=False), dummy()
+    ally, _ = flanked(attacker, target, cell=Cell(2, 0))
+    ally.effects.apply(condition(ally))
+    # 12 + 6 = 18 hits; rapier 5 + 3 = 8 alone.
+    struck = strike(attacker, target, [12, 5])
+    assert struck.parts_by_source == {WEAPON: 8}
+
+
+def test_an_ally_ten_feet_from_the_target_is_no_help(strike: Strike) -> None:
+    attacker, target = rogue(advantage=False), dummy()
+    # The target is at (1, 0): (3, 0) is two squares, 10 feet, away.
+    flanked(attacker, target, cell=Cell(3, 0))
+    struck = strike(attacker, target, [12, 5])
+    assert struck.parts_by_source == {WEAPON: 8}
+
+
+def test_an_enemy_beside_the_target_is_no_help(strike: Strike) -> None:
+    attacker, target = rogue(advantage=False), dummy()
+    flanked(attacker, target, cell=Cell(2, 0), side="dummies")
+    struck = strike(attacker, target, [12, 5])
+    assert struck.parts_by_source == {WEAPON: 8}
+
+
+def test_the_rogue_beside_the_target_is_not_its_own_ally(strike: Strike) -> None:
+    attacker, target = rogue(advantage=False), dummy()
+    world = World()
+    world.seat(attacker, "rogues")
+    world.seat(target, "dummies")
+    struck = strike(attacker, target, [12, 5])
+    assert struck.parts_by_source == {WEAPON: 8}
+
+
+def test_disadvantage_rules_out_the_allys_help(strike: Strike) -> None:
+    attacker, target = rogue(advantage=False), dummy()
+    attacker.attach(Hindered(attacker))
+    flanked(attacker, target, cell=Cell(2, 0))
+    # min(12, 14) + 6 = 18 hits; rapier 5 + 3 = 8 alone.
+    struck = strike(attacker, target, [12, 14, 5])
+    assert struck.outcome is Outcome.HIT
+    assert struck.parts_by_source == {WEAPON: 8}
+
+
+def test_cancelled_disadvantage_leaves_the_allys_help(strike: Strike) -> None:
+    attacker, target = rogue(), dummy()
+    attacker.attach(Hindered(attacker))
+    flanked(attacker, target, cell=Cell(2, 0))
+    # Both cancel, leaving neither: one d20, 12 + 6 = 18 hits; 8 + 15 = 23.
+    struck = strike(attacker, target, [12, 5, 4, 5, 6])
+    assert struck.parts_by_source == {WEAPON: 8, SNEAK: 15}
+
+
+def test_an_ally_does_not_waive_the_weapon(strike: Strike) -> None:
+    attacker, target = rogue(weapon=GREATSWORD, advantage=False), dummy()
+    flanked(attacker, target, cell=Cell(2, 0))
+    # Greatsword off Strength +0: 12 + 0 + 3 = 15 hits; 2 + 2 = 4 alone.
+    struck = strike(attacker, target, [12, 2, 2])
+    assert struck.parts_by_source == {WEAPON: 4}

@@ -8491,3 +8491,100 @@ to that task's row, so a code cannot be dropped between the two documents.
 
 Sources: `ROADMAP.md` `w3f`, `w3p`–`w3w`, § The W0 debt register; § w3e;
 `docs/feature-hook-map.md` § Gaps.
+
+## w3p — who is where, and who sees whom
+
+Debts #21, #39 and #90, and the map's `COMBATANT`. The row is the contract;
+this is why the answers sit where they do.
+
+**The row's Produces cell omitted `rules/enums.py`**, where a creature type's
+name has to live; the row is corrected in the same diff, since nothing about
+the task changes with it.
+
+### Asked of the creature, answered by the encounter
+
+A handler holds a `Combatant` and never a `World`, so the questions are methods
+of `Combatant` and `Creature` passes them to its store's `Roster`, the one way
+it already had to reach its encounter (§ w2c). `Roster` grew the four
+answers only an encounter has: `allied()`, `near()`, `in_line_of_sight()` and
+`has_taken_turn()`. Distance, size, type, AC and conditions are the creature's
+own and need no encounter.
+
+- **`position` is on the view**, because `distance_to(other)` takes another
+  `Combatant` and has to read where it stands. It is the geometry's `Cell`, not
+  `hooks/contexts.py`'s protocol of the same name, so it can be handed straight
+  to `distance_ft()`.
+- **A creature in no encounter has neither allies nor enemies.** `allied()` is
+  `None` for it, and both questions read that as no. So a raging creature
+  attacking outside an encounter does not extend its Rage; the runner always
+  seats both.
+- **`within()` returns every side and leaves the dead out**, and never the
+  creature asked about. The caller filters by side, because Sneak Attack asks
+  about the *target's* neighbours and the *Rogue's* allies.
+- **`conditions` includes what a condition brings with it.** Paralyzed's class
+  extends Incapacitated's, so `Effect.CONDITIONS` collects `CONDITION` down the
+  hierarchy once per class, and Sneak Attack's "doesn't have the Incapacitated
+  condition" needs no list of the four that carry it. `CONDITION` keeps its
+  meaning: gaining and losing a condition is announced for the one named.
+- **`has_taken_turn` is true from the start of the turn** (`docs/questions.md`
+  #48), and kept by the `World`, so leaving the encounter forgets it.
+
+### Sight
+
+`can_see()` is false when an `opaque` square stands between, when the viewer
+is Blinded, or when the other creature is Invisible, unless a sense reaches it.
+
+- **Two senses, by what they get past.** `blindsight_ft` gets past Blinded
+  and Invisible, `sees_invisible_ft` (Truesight, See Invisibility) past Invisible
+  alone. A permanent one is set on the creature, as `crit_threshold` is; one
+  that ends is a property of its `Effect`, as `speed_reduction_ft` is. A single
+  place was rejected: an effect writing the creature's number would have to put
+  back whatever it found, and two of them ending out of order would not.
+- **Darkvision is not a sense here**: light is not modelled (the map's `LIGHT`).
+- **`World.opaque` is empty in every fight the runner builds**, the field being
+  open (DESIGN.md, Positioning). It is there because line of sight is part of
+  the question; footprints see each other if any two of their squares do.
+- **Blinded's own two clauses do not ask.** The glossary gives them to a Blinded
+  creature without exception, so one with Blindsight still attacks with
+  Disadvantage. The general rule for unseen attackers and targets is not
+  written: Blinded and Invisible carry it, and only an opaque square would tell
+  the two apart.
+- **Frightened asks `can_see()`**, not the bare line (`docs/questions.md` #47).
+- **Invisible refuses what must see it.** An effect says so with
+  `REQUIRES_SIGHT`, and Invisible vetoes it at `on_effect_applied` when its
+  caster cannot see the owner. A spell that only deals damage applies no effect
+  and asks `can_see()` of its target when it is cast, which is `w5a`'s. An
+  effect already held when its holder turns Invisible is #49's gap, declared.
+- **The Opportunity Attack is gated at the offer** (#21), in
+  `MovementWatch.leaving()`, on the square being left: a watcher that cannot see
+  the mover is offered nothing and keeps its Reaction. The watcher still counts
+  as left, so the same move does not come back to it.
+
+### Creature type
+
+`StatBlock.creature_type` defaults to Humanoid, which every XPHB species is, and
+the dummy has a knob for the rest.
+
+### What it cost
+
+One `can_see()` per opportunity-attack offer, and nothing on a melee attack.
+Over 300 of the spike's encounters under cProfile (seed 1, 9,000 resolutions)
+the calls go from 5,304,630 to 5,354,132 in the default configuration (+0.9%:
+2,640 offers, 0.018 s cumulative of `leaving()`'s 0.40 s) and from 3,049,632 to
+3,050,620 under `--no-provoking`, which offers none. Six pairs alternated with
+the milestone branch on one container gave median rate ratios of 1.10 and 1.02,
+against pairs running from 0.98 to 1.23 and from 0.77 to 1.10: noise, and no
+sign of a cost.
+
+### Found on the way
+
+The tests were written by a separate agent from the quoted rules. It found that
+a Shove or a Grapple never fires `on_forced_save`, so neither extends a Rage.
+`actions/unarmed.py` is not this row's and the fault is older than it, so it is
+debt #98, `w3q`'s.
+
+Sources: `ROADMAP.md` `w3p`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB Rules Glossary "Blindsight",
+"Invisible", "Frightened", "Truesight", "Creature Type"; "Combat" ->
+Opportunity Attacks, Ranged Attacks in Close Combat; § w1d, § w1h, § w2c,
+§ w2f2, § w3d, § w3e.

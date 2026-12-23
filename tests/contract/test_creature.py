@@ -83,6 +83,18 @@ def test_a_creature_is_the_combatant_a_context_carries() -> None:
         "hp",
         "max_hp",
         "temp_hp",
+        "size",
+        "creature_type",
+        "armour_class",
+        "level",
+        "conditions",
+        "has_taken_turn",
+        "position",
+        "distance_to",
+        "within",
+        "is_ally_of",
+        "is_enemy_of",
+        "can_see",
     }
     assert (combatant.name, combatant.initiative) == ("rogue", UNSEATED)
     assert (combatant.hp, combatant.max_hp, combatant.temp_hp) == (20, 20, 0)

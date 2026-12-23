@@ -128,6 +128,26 @@ class Size(Enum):
 
 
 @unique
+class CreatureType(Enum):
+    """The 14 creature types (XPHB Rules Glossary, "Creature Type")."""
+
+    ABERRATION = "aberration"
+    BEAST = "beast"
+    CELESTIAL = "celestial"
+    CONSTRUCT = "construct"
+    DRAGON = "dragon"
+    ELEMENTAL = "elemental"
+    FEY = "fey"
+    FIEND = "fiend"
+    GIANT = "giant"
+    HUMANOID = "humanoid"
+    MONSTROSITY = "monstrosity"
+    OOZE = "ooze"
+    PLANT = "plant"
+    UNDEAD = "undead"
+
+
+@unique
 class School(Enum):
     """The 8 schools of magic."""
 

@@ -12,10 +12,9 @@
   the event that applied it.
 """
 
-from dataclasses import dataclass
-
 import pytest
 
+from combatant_fixtures import FakeCreature
 from dndsim.core.errors import (
     EngineAssemblyError,
     FeatureContractError,
@@ -48,17 +47,6 @@ def seat(n: int) -> InitiativeKey:
     return InitiativeKey(
         initiative=20, dexterity=10, player_character=True, tiebreak=n / 10
     )
-
-
-@dataclass(frozen=True, slots=True)
-class FakeCreature:
-    """The narrowest thing that satisfies `Combatant`; its hit points default."""
-
-    name: str
-    initiative: InitiativeKey = seat(0)
-    hp: int = 20
-    max_hp: int = 20
-    temp_hp: int = 0
 
 
 ATTACKER = FakeCreature("attacker", seat(0))

@@ -22,14 +22,17 @@ from typing import (
 
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EngineAssemblyError, PhaseError
+from dndsim.core.geometry import Cell as Square
 from dndsim.core.timeline import InitiativeKey, TimeKey
 from dndsim.hooks.registry import Phase
 from dndsim.rules.enums import (
     Ability,
     Condition,
+    CreatureType,
     DamageType,
     Mastery,
     Outcome,
+    Size,
     WeaponProperty,
 )
 
@@ -87,11 +90,13 @@ __all__ = [
 
 
 class Combatant(Protocol):
-    """A creature as a context needs to know it: a name, a place in the
-    initiative order, and its hit points.
+    """A creature as a handler may ask about it: what it is, its hit points,
+    where it stands, and how it stands to another creature.
 
     `hp` excludes `temp_hp`: Bloodied reads `hp` alone, and `hp + temp_hp` is
-    the pool a hit is spent against (`docs/decisions.md` § w1a).
+    the pool a hit is spent against (`docs/decisions.md` § w1a). Every member
+    answers for a creature in no encounter: it has no allies, no enemies and
+    nobody near it, and nothing blocks its sight (`docs/decisions.md` § w3p).
     """
 
     @property
@@ -108,6 +113,53 @@ class Combatant(Protocol):
 
     @property
     def temp_hp(self) -> int: ...
+
+    @property
+    def size(self) -> Size: ...
+
+    @property
+    def creature_type(self) -> CreatureType: ...
+
+    @property
+    def armour_class(self) -> int: ...
+
+    @property
+    def level(self) -> int: ...
+
+    @property
+    def conditions(self) -> frozenset[Condition]:
+        """Every condition it has, the ones another condition brings included:
+        a Paralyzed creature has Incapacitated too."""
+        ...
+
+    @property
+    def has_taken_turn(self) -> bool:
+        """Whether a turn of its has begun in this encounter."""
+        ...
+
+    @property
+    def position(self) -> Square: ...
+
+    def distance_to(self, other: "Combatant") -> int:
+        """Feet between the two creatures' spaces."""
+        ...
+
+    def within(self, distance_ft: int) -> "tuple[Combatant, ...]":
+        """Every other living creature in its encounter within `distance_ft`
+        of it, on any side, in seating order."""
+        ...
+
+    def is_ally_of(self, other: "Combatant") -> bool:
+        """Whether the two are different creatures on one side."""
+        ...
+
+    def is_enemy_of(self, other: "Combatant") -> bool:
+        """Whether the two are on different sides."""
+        ...
+
+    def can_see(self, other: "Combatant") -> bool:
+        """Whether it can see `other`. A creature can always see itself."""
+        ...
 
 
 class Weapon(Protocol):
@@ -152,10 +204,16 @@ class Spell(Protocol):
 
 
 class Effect(Protocol):
-    """An effect on its way onto a creature."""
+    """An effect on its way onto a creature: its name, the creature that made
+    it, and whether it requires its target to be seen."""
+
+    REQUIRES_SIGHT: ClassVar[bool]
 
     @property
     def name(self) -> str: ...
+
+    @property
+    def caster(self) -> Combatant | None: ...
 
 
 class Cell(Protocol):

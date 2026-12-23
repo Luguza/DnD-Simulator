@@ -210,6 +210,7 @@ def take_turn(
     clock = world.clock
     log = world.log
 
+    world.turn_begun(creature)
     clock.expire_before(start)
     if log is not None:
         log.write((TURN_START, round_number, creature.name))
