@@ -38,7 +38,7 @@ from dndsim.engine.query import allies_of, enemies_of
 from dndsim.engine.saves import saving_throw
 from dndsim.engine.world import World
 from dndsim.features.base import Feature
-from dndsim.hooks.contexts import InitiativeContext, TurnContext
+from dndsim.hooks.contexts import Against, InitiativeContext, TurnContext
 from dndsim.hooks.definitions import (
     ON_INITIATIVE_ROLL,
     ON_TURN_END,
@@ -313,6 +313,7 @@ def _repeat_saves(world: World, creature: Creature, when: SaveRepeat, rng: Rng) 
             dc=repeat.dc,
             rng=rng,
             imposed_by=imposer,
+            against=Against(effect.name, effect.CONDITIONS, repeat.spell),
             log=world.log,
         )
         if result.outcome is SaveOutcome.SUCCESS and any(

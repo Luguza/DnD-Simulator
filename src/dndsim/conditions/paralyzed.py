@@ -21,14 +21,13 @@ class Paralyzed(Incapacitated):
         'cannot be made to fail: "You automatically fail Strength and '
         'Dexterity saving throws." '
         "(ROADMAP.md § The W0 debt register #37)",
-        "a hit cannot be turned into a critical hit and the attacker's "
-        'distance is not on the context: "Any attack roll that hits you is a '
-        'Critical Hit if the attacker is within 5 feet of you." '
-        "(ROADMAP.md § The W0 debt register #40)",
     )
 
     @hook("on_incoming_attack_declared")
     def paralyzed_incoming_attacks(self, ctx: AttackDeclaredContext) -> R:
-        """Grants "Attack rolls against you have Advantage"."""
+        """Grants "Attack rolls against you have Advantage. Any attack roll that
+        hits you is a Critical Hit if the attacker is within 5 feet of you"."""
         ctx.grant_advantage(self.name)
+        if ctx.distance_ft <= 5:
+            ctx.make_critical(self.name)
         return R.APPLIED

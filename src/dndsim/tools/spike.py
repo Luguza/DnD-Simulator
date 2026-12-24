@@ -111,7 +111,11 @@ _HERO_SCORES: Final = MappingProxyType(
         Ability.CHARISMA: 10,
     }
 )
-_ENEMY_SCORES: Final = MappingProxyType(dict.fromkeys(Ability, 12))
+_ENEMY_SCORES: Final = MappingProxyType(
+    dict.fromkeys(Ability, 12) | {Ability.STRENGTH: 13}
+)
+"""Trap: Strength 13 is what the enemies' Heavy maul asks, or every one of their
+swings has Disadvantage."""
 
 _HERO_HP: Final = 70
 """Trap: large enough that the hero never drops, small enough that Uncanny

@@ -26,20 +26,19 @@ class Unconscious(Incapacitated, Prone):
         'cannot be made to fail: "You automatically fail Strength and '
         'Dexterity saving throws." '
         "(ROADMAP.md § The W0 debt register #37)",
-        "a hit cannot be turned into a critical hit and the attacker's "
-        'distance is not on the context: "Any attack roll that hits you is a '
-        'Critical Hit if the attacker is within 5 feet of you." '
-        "(ROADMAP.md § The W0 debt register #40)",
     )
 
     @hook("on_incoming_attack_declared")
     def unconscious_incoming_attacks(self, ctx: AttackDeclaredContext) -> R:
-        """Grants "Attack rolls against you have Advantage" in its own right.
+        """Grants "Attack rolls against you have Advantage. Any attack roll that
+        hits you is a Critical Hit if the attacker is within 5 feet of you".
 
-        Not redundant with the grant inherited from `Prone`, whose clause is
-        conditional where this one is not (`docs/decisions.md` § w1h).
+        The Advantage is not redundant with what `Prone` gives, which is
+        Disadvantage from farther away (`docs/decisions.md` § w1h).
         """
         ctx.grant_advantage(self.name)
+        if ctx.distance_ft <= 5:
+            ctx.make_critical(self.name)
         return R.APPLIED
 
     @hook("on_condition_gained")

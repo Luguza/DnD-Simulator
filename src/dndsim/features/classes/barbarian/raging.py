@@ -28,7 +28,7 @@ class Raging(Effect):
     ends on its deadline, or as the owner gains a condition that
     Incapacitates it."""
 
-    __slots__ = ("bonus", "creature", "strength")
+    __slots__ = ("bonus", "creature")
 
     ID = "barbarian.raging"
     SOURCE_REF: ClassVar[tuple[str, str]] = (
@@ -59,9 +59,6 @@ class Raging(Effect):
         super().__init__(owner, duration=duration)
         self.creature = owner
         self.bonus = bonus
-        # Trap: what the attack being resolved uses, read from its declaration
-        # because the damage roll does not carry it (#89).
-        self.strength = False
 
     @hook("on_condition_gained")
     def incapacitated(self, ctx: ConditionContext) -> R:
@@ -73,9 +70,7 @@ class Raging(Effect):
 
     @hook("on_declare_attack")
     def extend_on_attack(self, ctx: AttackDeclaredContext) -> R:
-        """Duration: an attack roll against an enemy extends it; notes the
-        attack's ability."""
-        self.strength = ctx.ability is _STR
+        """Duration: an attack roll against an enemy extends it."""
         if not self.creature.is_enemy_of(ctx.defender):
             return R.SKIPPED
         self.refresh()
@@ -92,7 +87,7 @@ class Raging(Effect):
     @hook("on_damage_roll")
     def rage_damage(self, ctx: DamageRollContext) -> R:
         """Rage Damage: the bonus, to a Strength attack's damage."""
-        if not self.strength:
+        if ctx.attack.ability is not _STR:
             return R.SKIPPED
         ctx.damage.add(flat=self.bonus)
         return R.APPLIED

@@ -171,7 +171,7 @@ IS_ATTACKED_WITH_ADVANTAGE: Final = [
     Blinded,  # "Attack rolls against you have Advantage"
     Paralyzed,  # "Attack rolls against you have Advantage"
     Prone,  # "An attack roll against you has Advantage if the attacker is
-    # within 5 feet of you" — the arm Prone.APPROXIMATED gives everyone
+    # within 5 feet of you"
     Restrained,  # "Attack rolls against you have Advantage"
     Stunned,  # "Attack rolls against you have Advantage"
     Unconscious,  # "Attack rolls against you have Advantage"
@@ -207,16 +207,18 @@ def test_an_attack_on_the_afflicted_creature_has_advantage(
     condition: type[Condition],
 ) -> None:
     """Scripted 3 then 17 resolves on the 17: 17 + 7 = 24 against AC 15 hits,
-    where the 3 alone would total 10 and miss. 2d6 (5 + 4 = 9) + 4 = 13."""
+    where the 3 alone would total 10 and miss. 2d6 (5 + 4 = 9) + 4 = 13, and
+    from 5 feet Paralyzed and Unconscious make it a Critical Hit: 4d6 + 4 = 22."""
     swinger, target = combatant("swinger"), combatant("target", cell=EAST)
     impose(target, condition(target))
-    rng = ScriptedRng([LOW, HIGH, 5, 4])
+    critical = condition in (Paralyzed, Unconscious)
+    rng = ScriptedRng([LOW, HIGH, *(5, 4) * (2 if critical else 1)])
 
     outcome, damage = resolve_attack(swinger, target, rng=rng)
 
-    assert outcome is Outcome.HIT
-    assert damage == DAMAGE
-    assert target.hp == HP - DAMAGE
+    assert outcome is (Outcome.CRITICAL_HIT if critical else Outcome.HIT)
+    assert damage == (22 if critical else DAMAGE)
+    assert target.hp == HP - damage
     assert rng.exhausted
 
 

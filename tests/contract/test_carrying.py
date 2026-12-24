@@ -212,8 +212,9 @@ def test_each_shot_spends_a_piece_until_the_quiver_runs_out() -> None:
     archer = creature(weapon=LONGBOW, ammunition={"Arrow": 2})
     world, archer, goblin = duel(archer, FAR)
     archer.economy.grant(ActionCost.ACTION, 2)
+    # Two d20s a shot: the longbow is Heavy and Dexterity is 10.
     for left in (1, 0):
-        Attack(archer, goblin, world=world).execute(rng=ScriptedRng([1]))
+        Attack(archer, goblin, world=world).execute(rng=ScriptedRng([1, 1]))
         assert archer.ammunition("Arrow") == left
     assert archer.economy.can_spend(ActionCost.ACTION)
     assert armed(offers(world, archer)) == []

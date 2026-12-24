@@ -87,8 +87,13 @@ class PiercingResistant(HookSource):
         return R.APPLIED
 
 
-def rogue(*, weapon: Weapon = RAPIER, advantage: bool = True) -> Creature:
-    scores = dict.fromkeys(Ability, 10) | {Ability.DEXTERITY: 16}
+def rogue(
+    *, weapon: Weapon = RAPIER, advantage: bool = True, strength: int = 10
+) -> Creature:
+    scores = dict.fromkeys(Ability, 10) | {
+        Ability.DEXTERITY: 16,
+        Ability.STRENGTH: strength,
+    }
     creature = Creature(
         name="Rogue",
         stats=StatBlock(abilities=MappingProxyType(scores), max_hp=33, level=5),
@@ -163,10 +168,11 @@ def test_advantage_cancelled_by_disadvantage_has_no_sneak_attack(
 def test_a_weapon_neither_finesse_nor_ranged_has_no_sneak_attack(
     strike: Strike,
 ) -> None:
-    # Greatsword off Strength +0: max(3, 12) + 0 + 3 = 15 hits; 2 + 2 + 0 = 4.
-    struck = strike(rogue(weapon=GREATSWORD), dummy(), [3, 12, 2, 2])
+    # Strength 13, so the Heavy greatsword costs nothing: max(3, 11) + 1 + 3 =
+    # 15 hits; 2 + 2 + 1 = 5.
+    struck = strike(rogue(weapon=GREATSWORD, strength=13), dummy(), [3, 11, 2, 2])
     assert struck.outcome is Outcome.HIT
-    assert struck.parts_by_source == {WEAPON: 4}
+    assert struck.parts_by_source == {WEAPON: 5}
 
 
 def test_a_ranged_weapon_has_sneak_attack(strike: Strike) -> None:
@@ -202,12 +208,12 @@ def test_sneak_attack_is_once_per_turn_any_turn(strike: Strike) -> None:
 def test_a_hit_that_cannot_sneak_attack_does_not_use_up_the_turn(
     strike: Strike,
 ) -> None:
-    attacker, target = rogue(), dummy()
-    # Greatsword: max(12, 12) + 0 + 3 = 15 hits for 2 + 2 = 4, no Sneak Attack;
+    attacker, target = rogue(strength=13), dummy()
+    # Greatsword: max(12, 12) + 1 + 3 = 16 hits for 2 + 2 + 1 = 5, no Sneak Attack;
     # then the rapier on the same turn still has it: 8 + 4 + 5 + 6 = 23.
     first = strike(attacker, target, [12, 12, 2, 2], weapon=GREATSWORD)
     second = strike(attacker, target, [12, 12, 5, 4, 5, 6])
-    assert first.parts_by_source == {WEAPON: 4}
+    assert first.parts_by_source == {WEAPON: 5}
     assert second.parts_by_source == {WEAPON: 8, SNEAK: 15}
 
 
@@ -298,8 +304,9 @@ def test_cancelled_disadvantage_leaves_the_allys_help(strike: Strike) -> None:
 
 
 def test_an_ally_does_not_waive_the_weapon(strike: Strike) -> None:
-    attacker, target = rogue(weapon=GREATSWORD, advantage=False), dummy()
+    attacker = rogue(weapon=GREATSWORD, advantage=False, strength=13)
+    target = dummy()
     flanked(attacker, target, cell=Cell(2, 0))
-    # Greatsword off Strength +0: 12 + 0 + 3 = 15 hits; 2 + 2 = 4 alone.
+    # Greatsword off Strength 13: 12 + 1 + 3 = 16 hits; 2 + 2 + 1 = 5 alone.
     struck = strike(attacker, target, [12, 2, 2])
-    assert struck.parts_by_source == {WEAPON: 4}
+    assert struck.parts_by_source == {WEAPON: 5}

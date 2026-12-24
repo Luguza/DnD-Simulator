@@ -8590,3 +8590,125 @@ Sources: `ROADMAP.md` `w3p`, § Sequencing principles, 10;
 "Invisible", "Frightened", "Truesight", "Creature Type"; "Combat" ->
 Opportunity Attacks, Ranged Attacks in Close Combat; § w1d, § w1h, § w2c,
 § w2f2, § w3d, § w3e.
+
+## w3q — what an attack, a save or a check is
+
+Debts #40, #89, #93 and #98, and the map's `WEAPON`, `MASTERY` and `SAVEWHY`.
+The row is the contract; this is why the facts sit where they do.
+
+**The row's Produces cell omitted three files** the clauses need:
+`creatures/stats.py` and `creatures/creature.py` for the grip, and
+`rules/constants.py` for Heavy's 13. Corrected in the same diff, since nothing
+about the task changes with it.
+
+### The declaration is the record
+
+Every later context of an attack carries `attack`, the `AttackDeclaredContext`
+it was declared on, closed by then. So one fact has one spelling
+(`ctx.attack.ability`, on the hit as on the damage) and a fact added to the
+declaration reaches all six without touching them.
+
+- **Copying the facts onto each context was rejected.** It is about ten
+  setters on each of six contexts for every attack, on the hot path, to answer
+  questions most attacks never ask.
+- **Its mutators raise `PhaseError`** from there on, since the declaration's
+  frame is closed; no read-only view was needed.
+- **It is safe under pooling** because it lives exactly as long as the contexts
+  that carry it: a pool serves one attack at a time, and a nested attack has a
+  pool, so a declaration, of its own (§ w1f, § w2c2).
+- **`AttackRollContext` lost `had_advantage` and `had_disadvantage`.** Kept, they
+  would be a second spelling, on one context of the six.
+- **`distance_ft`, `thrown` and `masteries` are computed when asked.** Nothing
+  moves either creature between the declaration and the end of its attack: a
+  push is an effect of the hit, and `w3t` drains follow-ups after the event.
+
+`IncomingDamageContext` has `attack` and `is_hit`, not `is_hit` alone. Damage on a miss
+(Graze) was dealt by an attack and is not a hit's; Uncanny Dodge says "hits
+you", so it now lets that damage through and keeps its Reaction.
+
+### A forced critical is declared, not turned
+
+`make_critical()` is on the declaration: "if this hits, it is a Critical Hit".
+On `on_hit_taken`, where the hit is known, it would come after the attacker's
+`on_hit` handlers had read `is_critical` and after the policy had been told
+`trigger.crit`, so a smite held for a critical would miss the one Paralyzed
+gives. Every feature the map lists under #40 that is about criticals knows it
+before the roll, save Stroke of Luck, which turns the roll itself into a 20 and
+is `w3r`'s. It decides nothing about whether the attack hits, like the
+threshold beside it (§ w1f).
+
+- **Prone's two arms and the two automatic criticals** ask `distance_ft <= 5`.
+  Unconscious, which is also Prone, is attacked from range with both Advantage
+  and Disadvantage: one d20.
+- **An attack within 5 feet on a character at 0 hit points is now a Critical
+  Hit**, so two failed death saves. That is Unconscious's clause doing what it
+  says, and the last strict xfail of § w3h's three.
+
+### Heavy
+
+The Disadvantage reads the ability *score*, Strength for a Melee weapon and
+Dexterity for a Ranged one, whatever ability the attack is made with. The
+spike's enemies swing a maul at Strength 12, so they go to 13: the same +1, and
+the benchmark's workload stays what it was.
+
+### The facts of `WEAPON`
+
+- **`ranged` is the attack's, not the weapon's.** A Thrown melee weapon makes a
+  ranged attack out of reach and a melee one within it (§ w2f2), and the
+  pipeline had already decided which.
+- **The Command says what it is part of**: `ATTACK_ACTION`, `OPPORTUNITY` and
+  `LIGHT` on the class, rather than reading `COST`. A Flurry of Blows is a Bonus
+  Action and no Light attack, and Nick makes the Light attack part of the
+  Attack action. A dummy's `Routine` is none of the three.
+- **`spell` is the spell, not a flag**, since Repelling Blast asks which cantrip.
+- **The grip is `Weapon.two_handed`**, off the die a Versatile weapon is held
+  with (§ w2k), which `hands_for()` already derived.
+
+### Masteries
+
+`masteries` is a set: the weapon's own, or what the latest `swap_mastery()` put
+in its place, beside everything `add_mastery()` added. Whether the wielder may
+use a mastery is `w4a`'s question, as it is for the weapon's own.
+
+### What a save is against
+
+`Against` names the effect, the conditions and the spell, all three because the
+features ask three different things: Fey Ancestry about a condition, Spell
+Resistance about any spell, Heightened Spell about this one.
+
+- **`conditions` is what succeeding avoids or ends**, those a condition brings
+  included (§ w3p), so a repeat save against Paralyzed is one against
+  Incapacitated too.
+- **A repeat save's is derived** from the effect it would end, so no author
+  writes it twice; `RepeatSave.spell` is there because an effect does not
+  record its spell until `w5a` (the map's `DISPEL`).
+- **The default names nothing**, and so do the Medicine check that stabilises,
+  a death save and a concentration check. No XPHB feature asks what those are
+  against.
+
+### Shove and Grapple force their save
+
+Through `force_save()`, so `on_forced_save` fires and a Rage is extended (#98).
+The escape DC is the save's as it was rolled against, a handler's bonus
+included: XPHB "Unarmed Strike" gives the two one number.
+
+### What it cost
+
+Over 300 of the spike's encounters under cProfile (seed 1, 9,000 resolutions)
+the calls go from 2,770,486 to 2,872,735 under `--no-provoking` (+3.7%) and from
+4,855,166 to 4,981,508 in the default configuration (+2.6%). The fight is the
+same one: both sides end on the same hit points and the generator on the same
+next die. Per attack the additions are clearing the declaration's two new
+ledgers (four calls), asking whether the weapon is Heavy and the wielder strong
+enough (four, two of them the enum's hash), and asking whether the critical was
+declared (two, on every roll below the threshold); the rebinding is a few setters. Six pairs of
+1,000 encounters, alternated with the milestone branch on one container, gave
+median rate ratios of 1.00 (pairs from 0.84 to 1.06) and 0.98 (0.86 to 1.06):
+a cost of a few percent at most, below what the pairs can resolve. If it has
+to come back, the ledgers are the piece to take: one shared by both claims is
+cleared once.
+
+Sources: `ROADMAP.md` `w3q`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB Rules Glossary "Paralyzed", "Prone",
+"Unconscious", "Unarmed Strike"; "Equipment" -> Weapon Properties, Heavy;
+§ w1f, § w2c2, § w2f2, § w2k, § w3d, § w3h, § w3p.

@@ -72,8 +72,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 38 | w3k — reviewer-pass harness | done | #116 |
 | 39 | w3e — paper pass 🚀 → 🔒 | done | |
 | 40 | w3p — who is where, and who sees whom 🔒 | done | |
-| 41 | w3q — what an attack, a save or a check is 🔒 | next | |
-| 42 | w3r — a d20 already rolled 🔒 | queued | |
+| 41 | w3q — what an attack, a save or a check is 🔒 | done | |
+| 42 | w3r — a d20 already rolled 🔒 | next | |
 | — | ⏸ plan review | queued | |
 | 43 | w3s — the damage already in the bag 🔒 | queued | |
 | 44 | w3t — a handler starts something 🔒 | queued | |

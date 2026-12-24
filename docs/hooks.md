@@ -171,7 +171,9 @@ Handed to `on_short_rest`, `on_long_rest`.
 
 `on_declare_attack` (SELF) and `on_incoming_attack_declared` (TARGET) — one attack, before the roll, seen from each end.
 
-`bonus` is added to the attack roll; `ac_bonus` to the defender's AC.
+`bonus` is added to the attack roll; `ac_bonus` to the defender's AC. `ranged` is whether this is a ranged attack, which a Thrown melee weapon makes too. `attack_action`, `opportunity` and `light` say it is part of the Attack action, an Opportunity Attack, and the Light property's extra attack; `spell` is the spell whose attack it is.
+
+Every later context of the same attack carries this one as `attack`, to read: its mutators raise `PhaseError` by then (`docs/decisions.md` § w3q).
 
 Handed to `on_declare_attack`, `on_incoming_attack_declared`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -183,13 +185,27 @@ A D20 Test: it also has every member of `D20TestContext`.
 | `defender` | `Combatant` |
 | `weapon` | `Weapon \| None` |
 | `ability` | `Ability` |
+| `ranged` | `bool` |
+| `attack_action` | `bool` |
+| `opportunity` | `bool` |
+| `light` | `bool` |
+| `spell` | `Spell \| None` |
 | `ac_bonus` | `ModifierBag` |
+
+- `add_mastery(mastery: Mastery) -> None` — Use `mastery` for this attack beside the weapon's own.
+- `critical_by: tuple[str, ...]`
+- `critical_if_hit: bool` — True once a handler has called `make_critical()`.
+- `distance_ft: int` — Feet between the attacker and the defender.
+- `make_critical(reason: str) -> None` — Make this attack a Critical Hit if it hits, whatever is rolled.
+- `masteries: frozenset[Mastery]` — The mastery properties this attack uses, the weapon's own included. Whether the attacker can use them is not asked.
+- `swap_mastery(mastery: Mastery) -> None` — Use `mastery` for this attack instead of the weapon's own.
+- `thrown: bool` — Whether the weapon is thrown.
 
 ### `AttackRollContext`
 
 `on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
 
-Read-only. `crit_threshold` is the attacker's derived stat and has no mutator (`docs/decisions.md` § w1a).
+Read-only; `attack` is its declaration. `crit_threshold` is the attacker's derived stat and has no mutator (`docs/decisions.md` § w1a).
 
 Handed to `on_attack_rolled`.
 
@@ -201,16 +217,15 @@ Handed to `on_attack_rolled`.
 | `natural` | `int` |
 | `total` | `int` |
 | `crit_threshold` | `int` |
-| `had_advantage` | `bool` |
-| `had_disadvantage` | `bool` |
+| `attack` | `AttackDeclaredContext` |
 
-- `is_critical: bool` — True when the natural roll met the attacker's critical threshold.
+- `is_critical: bool` — Whether this attack is a Critical Hit if it hits: the natural roll met the attacker's threshold, or a handler made it one.
 
 ### `HitContext`
 
 `on_hit` (SELF) and `on_hit_taken` (TARGET) — the attack landed.
 
-`damage` is the attack's own bag, handed in; a rider added here is rolled with the rest of the attack's damage.
+`damage` is the attack's own bag, handed in; a rider added here is rolled with the rest of the attack's damage. `attack` is its declaration.
 
 Handed to `on_hit`, `on_hit_taken`.
 
@@ -221,6 +236,7 @@ Handed to `on_hit`, `on_hit_taken`.
 | `weapon` | `Weapon \| None` |
 | `outcome` | `Outcome` |
 | `damage` | `DamageBag` |
+| `attack` | `AttackDeclaredContext` |
 
 - `is_critical: bool` — `outcome.is_critical`.
 
@@ -228,7 +244,7 @@ Handed to `on_hit`, `on_hit_taken`.
 
 `on_miss` — SELF: the attack did not land.
 
-`damage` is the attack's own bag, handed in, for damage dealt on a miss (`docs/decisions.md` § w1f).
+`damage` is the attack's own bag, handed in, for damage dealt on a miss (`docs/decisions.md` § w1f). `attack` is its declaration.
 
 Handed to `on_miss`.
 
@@ -239,10 +255,13 @@ Handed to `on_miss`.
 | `weapon` | `Weapon \| None` |
 | `outcome` | `Outcome` |
 | `damage` | `DamageBag` |
+| `attack` | `AttackDeclaredContext` |
 
 ### `AttackResolvedContext`
 
 `on_attack_resolved` — SELF: the attack is over, hit or miss.
+
+`attack` is its declaration.
 
 Handed to `on_attack_resolved`.
 
@@ -253,12 +272,13 @@ Handed to `on_attack_resolved`.
 | `weapon` | `Weapon \| None` |
 | `outcome` | `Outcome` |
 | `damage_dealt` | `int` |
+| `attack` | `AttackDeclaredContext` |
 
 ### `DamageRollContext`
 
 `on_damage_roll` — SELF: the attacker builds the damage.
 
-`is_critical` is for reading only: the engine doubles the dice of every part on a critical hit.
+`is_critical` is for reading only: the engine doubles the dice of every part on a critical hit. `attack` is the attack's declaration.
 
 Handed to `on_damage_roll`.
 
@@ -269,12 +289,13 @@ Handed to `on_damage_roll`.
 | `weapon` | `Weapon \| None` |
 | `is_critical` | `bool` |
 | `damage` | `DamageBag` |
+| `attack` | `AttackDeclaredContext` |
 
 ### `IncomingDamageContext`
 
 `on_incoming_damage` — TARGET: the victim's one chance to change it.
 
-`amounts` is the damage already rolled, per type. Everything a handler does here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f, § w1e).
+`amounts` is the damage already rolled, per type. Everything a handler does here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f, § w1e). `attack` is the declaration of the attack that dealt it, `None` for damage no attack roll dealt, and `is_hit` whether that attack hit: damage on a miss carries an `attack` and is not a hit's.
 
 Handed to `on_incoming_damage`.
 
@@ -283,6 +304,8 @@ Handed to `on_incoming_damage`.
 | `defender` | `Combatant` |
 | `attacker` | `Combatant \| None` |
 | `amounts` | `Mapping[DamageType, int]` |
+| `attack` | `AttackDeclaredContext \| None` |
+| `is_hit` | `bool` |
 
 - `add_immunity(damage_type: DamageType) -> None` — Take no damage of `damage_type` from this instance.
 - `add_resistance(damage_type: DamageType) -> None` — Resist `damage_type` for this instance of damage. Idempotent.
@@ -386,7 +409,7 @@ Handed to `on_stabilize`.
 
 `on_ability_check` — SELF: the owner makes an ability check.
 
-`skill` is the skill's name or `None` for a bare ability check; `dc` is `None` for a contested check, which has no fixed number to beat.
+`skill` is the skill's name or `None` for a bare ability check; `dc` is `None` for a contested check, which has no fixed number to beat; `against` is what it is made against.
 
 Handed to `on_ability_check`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -398,10 +421,11 @@ A D20 Test: it also has every member of `D20TestContext`.
 | `ability` | `Ability` |
 | `skill` | `str \| None` |
 | `dc` | `int \| None` |
+| `against` | `Against` |
 
 ### `ForcedSaveContext`
 
-`on_forced_save` — SELF: the owner is making somebody else save. `dc_bonus` is added to the DC.
+`on_forced_save` — SELF: the owner is making somebody else save. `dc_bonus` is added to the DC; `against` is what the save is against.
 
 Handed to `on_forced_save`.
 
@@ -411,11 +435,12 @@ Handed to `on_forced_save`.
 | `targets` | `tuple[Combatant, ...]` |
 | `ability` | `Ability` |
 | `dc` | `int` |
+| `against` | `Against` |
 | `dc_bonus` | `ModifierBag` |
 
 ### `SavingThrowContext`
 
-`on_saving_throw` — TARGET: the owner rolls the save.
+`on_saving_throw` — TARGET: the owner rolls the save, against what `against` names.
 
 Handed to `on_saving_throw`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -427,10 +452,11 @@ A D20 Test: it also has every member of `D20TestContext`.
 | `ability` | `Ability` |
 | `dc` | `int` |
 | `imposed_by` | `Combatant \| None` |
+| `against` | `Against` |
 
 ### `SaveResolvedContext`
 
-`on_save_resolved` — TARGET: the save has succeeded or failed; `succeed()` declares a success whatever was rolled.
+`on_save_resolved` — TARGET: the save against what `against` names has succeeded or failed; `succeed()` declares a success whatever was rolled.
 
 Handed to `on_save_resolved`.
 
@@ -441,6 +467,7 @@ Handed to `on_save_resolved`.
 | `dc` | `int` |
 | `total` | `int` |
 | `succeeded` | `bool` |
+| `against` | `Against` |
 
 - `forced_by: tuple[str, ...]`
 - `forced_success: bool`

@@ -23,6 +23,7 @@ from dndsim.core.errors import (
 )
 from dndsim.core.timeline import InitiativeKey, Reset, ResetManager, TimeKey, TurnPhase
 from dndsim.hooks.contexts import (
+    AttackDeclaredContext,
     AttackRollContext,
     Context,
     DamageBag,
@@ -39,7 +40,7 @@ from dndsim.hooks.definitions import (
 from dndsim.hooks.dispatch import Dispatcher
 from dndsim.hooks.registry import Phase, UnknownHookError
 from dndsim.hooks.source import HookSource
-from dndsim.rules.enums import ActionCost, DamageType, Outcome
+from dndsim.rules.enums import Ability, ActionCost, DamageType, Outcome
 
 
 def seat(n: int) -> InitiativeKey:
@@ -53,6 +54,16 @@ ATTACKER = FakeCreature("attacker", seat(0))
 DEFENDER = FakeCreature("defender", seat(1))
 
 
+def declared_context() -> AttackDeclaredContext:
+    return AttackDeclaredContext(
+        attacker=ATTACKER,
+        defender=DEFENDER,
+        weapon=None,
+        ability=Ability.STRENGTH,
+        ranged=False,
+    )
+
+
 def hit_context() -> HitContext:
     return HitContext(
         attacker=ATTACKER,
@@ -60,6 +71,7 @@ def hit_context() -> HitContext:
         weapon=None,
         outcome=Outcome.HIT,
         damage=DamageBag(),
+        attack=declared_context(),
     )
 
 
@@ -763,8 +775,7 @@ def test_one_source_may_handle_several_hooks() -> None:
             natural=15,
             total=20,
             crit_threshold=20,
-            had_advantage=False,
-            had_disadvantage=False,
+            attack=declared_context(),
         ),
     )
     dispatcher.dispatch(ON_HIT, hit_context())

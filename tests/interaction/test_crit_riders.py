@@ -16,18 +16,14 @@ The dummy has AC 15 and 60 hit points.
 
 from typing import Final
 
-import pytest
-
 from dndsim.conditions.paralyzed import Paralyzed
 from dndsim.conditions.poisoned import Poisoned
 from dndsim.conditions.prone import Prone
 from dndsim.conditions.restrained import Restrained
-from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
-from dndsim.engine.attack import resolve_attack
 from dndsim.engine.world import World
 from dndsim.rules.enums import ActionCost, DamageType, Outcome
-from golden_harness import Strike, TallyContexts
+from golden_harness import Strike
 from interaction_fixtures import (
     RAGING,
     SNEAK,
@@ -230,33 +226,19 @@ def test_damage_on_a_miss_is_resisted_by_rage(strike: Strike) -> None:
     assert struck.damage_dealt == 1
 
 
-def strike_unchecked(
-    attacker: Creature, defender: Creature, faces: list[int]
-) -> Outcome | None:
-    """One attack on dice nobody checks are spent, for a clause the engine
-    cannot write yet: its excess faces are not this test's failure."""
-    result = resolve_attack(
-        attacker, defender, rng=ScriptedRng(faces), contexts=TallyContexts()
-    )
-    return result.outcome
-
-
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="ROADMAP.md § The W0 debt register #40"
-)
-def test_a_hit_on_a_paralyzed_creature_within_5_feet_is_a_critical_hit() -> None:
+def test_a_hit_on_a_paralyzed_creature_within_5_feet_is_a_critical_hit(
+    strike: Strike,
+) -> None:
     target = dummy()
     target.effects.apply(Paralyzed(target))
     # max(12, 3) + 6 = 18 hits from 5 feet: XPHB "Paralyzed" makes it a crit.
-    assert strike_unchecked(rogue(advantage=False), target, [12, 3] + [1] * 8) is (
-        Outcome.CRITICAL_HIT
-    )
+    # Rapier 2d8 of 1s + 3 = 5; Sneak Attack 6d6 of 1s = 6.
+    struck = strike(rogue(advantage=False), target, [12, 3] + [1] * 8)
+    assert struck.outcome is Outcome.CRITICAL_HIT
+    assert struck.parts_by_source == {WEAPON: 5, SNEAK: 6}
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="ROADMAP.md § The W0 debt register #40"
-)
-def test_a_ranged_attack_on_a_prone_creature_has_disadvantage() -> None:
+def test_a_ranged_attack_on_a_prone_creature_has_disadvantage(strike: Strike) -> None:
     shooter = creature("Archer", dexterity=16, weapon=LONGBOW)
     target = creature("Dummy", cell=6)
     target.effects.apply(Prone(target))
@@ -264,5 +246,5 @@ def test_a_ranged_attack_on_a_prone_creature_has_disadvantage() -> None:
     world.seat(shooter, "archers")
     world.seat(target, "dummies")
     # From 30 feet XPHB "Prone" gives Disadvantage: min(15, 3) + 6 = 9 misses.
-    result = resolve_attack(shooter, target, rng=ScriptedRng([15, 3, 1]), world=world)
-    assert result.outcome is Outcome.MISS
+    struck = strike(shooter, target, [15, 3], world=world)
+    assert struck.outcome is Outcome.MISS

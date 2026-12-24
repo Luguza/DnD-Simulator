@@ -23,6 +23,7 @@ from dndsim.hooks.contexts import (
     ConditionContext,
     Context,
     EffectContext,
+    Spell,
 )
 from dndsim.hooks.definitions import (
     ON_CONDITION_GAINED,
@@ -120,11 +121,13 @@ class Roster(Protocol):
 
 class RepeatSave(NamedTuple):
     """A save-ends effect's saving throw: what is rolled against what, and at
-    which of the holder's turn boundaries (DESIGN.md § Buffs and debuffs)."""
+    which of the holder's turn boundaries (DESIGN.md § Buffs and debuffs).
+    `spell` is the spell whose save it is, when it is one's."""
 
     ability: Ability
     dc: int
     when: SaveRepeat
+    spell: Spell | None = None
 
 
 class Effect(HookSource):

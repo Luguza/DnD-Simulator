@@ -26,6 +26,8 @@ from dndsim.creatures.creature import Creature
 from dndsim.engine.d20 import modifier_total, roll_d20, settle
 from dndsim.engine.damage import FRESH_DAMAGE, DamageContexts, resolve_damage
 from dndsim.hooks.contexts import (
+    UNNAMED,
+    Against,
     ForcedSaveContext,
     SaveResolvedContext,
     SavingThrowContext,
@@ -96,16 +98,22 @@ def saving_throw(
     dc: int,
     rng: Rng,
     imposed_by: Creature | None = None,
+    against: Against = UNNAMED,
     log: EventLog | None = None,
 ) -> SaveResult:
     """Roll one saving throw for `creature` and return how it resolved.
 
     `imposed_by` is whoever forced it, for the handlers that read it; a save
     nothing in the encounter imposed — a trap, a hazard — passes `None`.
+    `against` is what the save is against, for the same handlers.
     `log`, when given, is written a `SAVE` record.
     """
     rolling = SavingThrowContext(
-        creature=creature, ability=ability, dc=dc, imposed_by=imposed_by
+        creature=creature,
+        ability=ability,
+        dc=dc,
+        imposed_by=imposed_by,
+        against=against,
     )
     creature.dispatch(ON_SAVING_THROW, rolling)
     settle(rolling, _refusal("on_saving_throw"), creature, imposed_by)
@@ -124,6 +132,7 @@ def saving_throw(
         dc=dc,
         total=total,
         succeeded=outcome is SaveOutcome.SUCCESS,
+        against=against,
     )
     creature.dispatch(ON_SAVE_RESOLVED, resolved)
     settle(resolved, _refusal("on_save_resolved"), creature, imposed_by)
@@ -143,6 +152,7 @@ def force_save(
     ability: Ability,
     dc: int,
     rng: Rng,
+    against: Against = UNNAMED,
     log: EventLog | None = None,
 ) -> tuple[SaveResult, ...]:
     """Make each of `targets` save against `dc`, and return one result each.
@@ -151,14 +161,19 @@ def force_save(
     and a bonus to the DC applies to every save; with no targets it does not
     fire at all.
     `dc` is the imposer's own — `save_dc()` derives a spellcaster's, and a
-    monster's is printed. `log` is handed to each `saving_throw()`.
+    monster's is printed. `against` is what the save is against.
+    `log` is handed to each `saving_throw()`.
     """
     if not targets:
         # Nobody is forced to save, so the imposer's hook does not fire: a
         # handler on it can carry a `once_per` budget or an action cost.
         return ()
     forced = ForcedSaveContext(
-        creature=imposer, targets=tuple(targets), ability=ability, dc=dc
+        creature=imposer,
+        targets=tuple(targets),
+        ability=ability,
+        dc=dc,
+        against=against,
     )
     imposer.dispatch(ON_FORCED_SAVE, forced)
     settle(forced, _refusal("on_forced_save"), imposer, *targets)
@@ -171,6 +186,7 @@ def force_save(
             dc=dc + dc_bonus,
             rng=rng,
             imposed_by=imposer,
+            against=against,
             log=log,
         )
         for target in targets

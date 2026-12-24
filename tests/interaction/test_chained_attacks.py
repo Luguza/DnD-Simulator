@@ -10,14 +10,11 @@ greatsword at +7 for 2d6 + 4 Slashing; on `HIT` (10, then 3 and 4) it hits AC
 15 or less for 11. Targets have 60 hit points unless they say otherwise.
 """
 
-import pytest
-
 from dndsim.conditions.poisoned import Poisoned
 from dndsim.conditions.restrained import Restrained
 from dndsim.conditions.stunned import Stunned
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
-from dndsim.engine.attack import resolve_attack
 from dndsim.engine.damage import resolve_damage
 from dndsim.rules.enums import ActionCost, DamageType, Outcome
 from golden_harness import Strike
@@ -197,18 +194,14 @@ def test_damage_at_0_hit_points_past_the_maximum_kills(strike: Strike) -> None:
     assert target.death_save_failures == 0
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="ROADMAP.md § The W0 debt register #40"
-)
 def test_a_hit_on_an_unconscious_character_within_5_feet_is_two_failures(
     strike: Strike,
 ) -> None:
     attacker = fighter()
     target = downed_hero(strike, attacker, hp=12)
     # max(3, 10) + 7 = 17 hits from 5 feet: XPHB "Unconscious" makes it a
-    # Critical Hit, which is two failures. The dice are not checked spent: the
-    # approximation rolls 2d6 where the rules roll 4d6.
-    resolve_attack(attacker, target, rng=ScriptedRng([3, 10, 1, 1, 1, 1]))
+    # Critical Hit, which is two failures: 4d6 of 1s + 4 = 8, short of 12.
+    strike(attacker, target, [3, 10, 1, 1, 1, 1])
     assert target.death_save_failures == 2
 
 

@@ -59,7 +59,7 @@ def seat(n: int) -> InitiativeKey:
 
 @dataclass(frozen=True, slots=True)
 class FakeWeapon:
-    """The narrowest thing that satisfies `Weapon`'s eight members."""
+    """The narrowest thing that satisfies `Weapon`'s nine members."""
 
     name: str
     damage: Dice = Dice(1, 4)
@@ -68,6 +68,7 @@ class FakeWeapon:
     reach_ft: int = 5
     range_ft: tuple[int, int] | None = None
     ranged: bool = False
+    two_handed: bool = False
     properties: frozenset[WeaponProperty] = frozenset({WeaponProperty.FINESSE})
 
     def has(self, prop: WeaponProperty) -> bool:
@@ -85,6 +86,13 @@ class FakeEffect:
 ROGUE = FakeCreature(name="rogue", initiative=seat(0))
 DUMMY = FakeCreature(name="dummy", initiative=seat(1))
 DAGGER = FakeWeapon(name="dagger")
+DECLARED = AttackDeclaredContext(
+    attacker=ROGUE,
+    defender=DUMMY,
+    weapon=DAGGER,
+    ability=Ability.DEXTERITY,
+    ranged=False,
+)
 
 
 def context_classes() -> dict[str, type[Context]]:
@@ -109,6 +117,7 @@ def a_hit(*, outcome: Outcome = Outcome.HIT) -> HitContext:
         weapon=DAGGER,
         outcome=outcome,
         damage=contexts_module.DamageBag(),
+        attack=DECLARED,
     )
     ctx.stamp("rogue.sneak_attack", Phase.NORMAL)
     return ctx
@@ -220,6 +229,7 @@ def test_mutating_an_unstamped_context_raises() -> None:
         weapon=DAGGER,
         outcome=Outcome.HIT,
         damage=contexts_module.DamageBag(),
+        attack=DECLARED,
     )
     with pytest.raises(PhaseError, match="nothing stamped"):
         ctx.damage.add(dice="1d6")
@@ -238,7 +248,11 @@ def test_mutating_a_closed_context_raises() -> None:
 def test_every_mutator_family_refuses_after_the_moment() -> None:
     """Not just damage: the seal is on the frame, so it covers all of them."""
     attack = AttackDeclaredContext(
-        attacker=ROGUE, defender=DUMMY, weapon=DAGGER, ability=Ability.DEXTERITY
+        attacker=ROGUE,
+        defender=DUMMY,
+        weapon=DAGGER,
+        ability=Ability.DEXTERITY,
+        ranged=False,
     )
     attack.stamp("barbarian.reckless_attack", Phase.EARLY)
     attack.close()
@@ -267,6 +281,7 @@ def test_reopen_rebinds_and_clears() -> None:
         weapon=DAGGER,
         outcome=Outcome.CRITICAL_HIT,
         damage=contexts_module.DamageBag(),
+        attack=DECLARED,
     )
 
     assert len(ctx.damage) == 0
@@ -290,7 +305,7 @@ def test_reopen_demands_every_field_the_context_does_not_default() -> None:
     """A pooled context rebound with a new attacker and no new defender would
     otherwise be an attack on the previous target."""
     ctx = a_hit()
-    with pytest.raises(TypeError, match="'defender' and 'damage'"):
+    with pytest.raises(TypeError, match="'defender', 'damage', and 'attack'"):
         ctx.reopen(attacker=DUMMY, weapon=DAGGER, outcome=Outcome.HIT)
 
 
@@ -318,6 +333,7 @@ def test_a_context_class_that_escaped_the_decorator_has_no_reopen() -> None:
         weapon=DAGGER,
         outcome=Outcome.HIT,
         damage=contexts_module.DamageBag(),
+        attack=DECLARED,
     )
     with pytest.raises(EngineAssemblyError, match="no compiled reopen"):
         ctx.reopen(
@@ -326,6 +342,7 @@ def test_a_context_class_that_escaped_the_decorator_has_no_reopen() -> None:
             weapon=DAGGER,
             outcome=Outcome.HIT,
             damage=contexts_module.DamageBag(),
+            attack=DECLARED,
         )
 
 
@@ -383,7 +400,11 @@ def test_a_modifier_has_no_crit_path_at_all() -> None:
 
 def make_attack() -> AttackDeclaredContext:
     ctx = AttackDeclaredContext(
-        attacker=ROGUE, defender=DUMMY, weapon=DAGGER, ability=Ability.DEXTERITY
+        attacker=ROGUE,
+        defender=DUMMY,
+        weapon=DAGGER,
+        ability=Ability.DEXTERITY,
+        ranged=False,
     )
     ctx.stamp("barbarian.reckless_attack", Phase.EARLY)
     return ctx
@@ -469,6 +490,7 @@ def test_a_bag_handed_on_follows_the_context_that_is_live() -> None:
         weapon=DAGGER,
         is_critical=False,
         damage=hit.damage,
+        attack=DECLARED,
     )
     roll.stamp("barbarian.rage", Phase.NORMAL)
     assert roll.damage.add(flat=2).source == "barbarian.rage"
@@ -489,6 +511,7 @@ def test_reopen_clears_what_it_owns_and_never_what_it_was_handed() -> None:
         weapon=DAGGER,
         is_critical=False,
         damage=handed,
+        attack=DECLARED,
     )
     roll.stamp("weapon.dagger", Phase.NORMAL)
     roll.damage.add(dice="1d4")
@@ -501,6 +524,7 @@ def test_reopen_clears_what_it_owns_and_never_what_it_was_handed() -> None:
         weapon=DAGGER,
         is_critical=True,
         damage=fresh,
+        attack=DECLARED,
     )
     assert len(handed) == 1, "the previous attack's damage was cleared by the pool"
     assert roll.damage is fresh

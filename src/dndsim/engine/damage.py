@@ -29,6 +29,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import apply_pending
 from dndsim.engine.dying import damaged_at_zero, dropped_to_zero
 from dndsim.hooks.contexts import (
+    AttackDeclaredContext,
     DamagePart,
     DamageTakenContext,
     IncomingDamageContext,
@@ -65,6 +66,8 @@ class DamageContexts(Protocol):
         defender: Creature,
         attacker: Creature | None,
         amounts: Mapping[DamageType, int],
+        attack: AttackDeclaredContext | None,
+        is_hit: bool,
     ) -> IncomingDamageContext: ...
 
     def taken(
@@ -88,9 +91,15 @@ class FreshDamageContexts:
         defender: Creature,
         attacker: Creature | None,
         amounts: Mapping[DamageType, int],
+        attack: AttackDeclaredContext | None,
+        is_hit: bool,
     ) -> IncomingDamageContext:
         return IncomingDamageContext(
-            defender=defender, attacker=attacker, amounts=amounts
+            defender=defender,
+            attacker=attacker,
+            amounts=amounts,
+            attack=attack,
+            is_hit=is_hit,
         )
 
     def taken(
@@ -243,6 +252,8 @@ def resolve_damage(
     contexts: DamageContexts = FRESH_DAMAGE,
     halved_by: str | None = None,
     critical: bool = False,
+    attack: AttackDeclaredContext | None = None,
+    is_hit: bool = False,
     log: EventLog | None = None,
 ) -> int:
     """Deal damage to `defender` and return what it took.
@@ -258,11 +269,18 @@ def resolve_damage(
 
     `critical` is whether the damage is a Critical Hit's (XPHB, "Dropping to 0
     Hit Points" -> Damage at 0 Hit Points; `docs/decisions.md` § w1j).
+    `attack` and `is_hit` are `IncomingDamageContext`'s.
 
     `log`, when given, is written a `DAMAGE` record of the total after every
     defence, temporary hit points included, whenever that total is above zero.
     """
-    incoming = contexts.incoming(defender=defender, attacker=attacker, amounts=amounts)
+    incoming = contexts.incoming(
+        defender=defender,
+        attacker=attacker,
+        amounts=amounts,
+        attack=attack,
+        is_hit=is_hit,
+    )
     if halved_by is not None:
         # Stamped, because a ledger mutator refuses an unattributed change;
         # seeded before the dispatch, so handlers read the ledger that is applied.
