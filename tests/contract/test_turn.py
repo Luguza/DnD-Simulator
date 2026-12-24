@@ -56,6 +56,7 @@ from dndsim.engine.turn import (
 )
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import (
+    AttackDeclaredContext,
     DamageBag,
     HitContext,
     InitiativeContext,
@@ -425,6 +426,13 @@ def offer_a_reaction(defender: Creature) -> None:
             weapon=None,
             outcome=Outcome.HIT,
             damage=DamageBag(),
+            attack=AttackDeclaredContext(
+                attacker=defender,
+                defender=defender,
+                weapon=None,
+                ability=Ability.STRENGTH,
+                ranged=False,
+            ),
         ),
     )
 

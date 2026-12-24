@@ -1,8 +1,7 @@
 """Uncanny Dodge (XPHB 129). `docs/decisions.md` § w3d."""
 
-from dndsim.creatures.creature import Creature
-from dndsim.features.base import NO_TABLES, Feature, Tables
-from dndsim.hooks.contexts import Combatant, HitContext, IncomingDamageContext
+from dndsim.features.base import Feature
+from dndsim.hooks.contexts import IncomingDamageContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import ActionCost
 
@@ -12,7 +11,7 @@ __all__ = ["UncannyDodge"]
 class UncannyDodge(Feature):
     """A Reaction that halves a hit's damage, when the owner's policy says so."""
 
-    __slots__ = ("hit_by",)
+    __slots__ = ()
 
     ID = "rogue.uncanny_dodge"
     CLASS = "Rogue"
@@ -23,31 +22,13 @@ class UncannyDodge(Feature):
         "take a Reaction to halve the attack's damage against you (round down).",
     )
 
-    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
-        super().__init__(owner, tables=tables)
-        # Trap: set by the hit because the damage does not say it is a hit's
-        # (#89); `forget()` clears it after that damage.
-        self.hit_by: Combatant | None = None
-
-    @hook("on_hit_taken")
-    def note_hit(self, ctx: HitContext) -> R:
-        """Remembers who hit the owner; changes nothing."""
-        self.hit_by = ctx.attacker
-        return R.SKIPPED
-
     @hook("on_incoming_damage", costs=ActionCost.REACTION, gate=ID)
     def dodge(self, ctx: IncomingDamageContext) -> R:
-        """Halves the damage of the hit just taken from an attacker in sight."""
+        """Halves the damage of a hit by an attacker in sight."""
         attacker = ctx.attacker
-        if attacker is None or attacker is not self.hit_by:
+        if attacker is None or not ctx.is_hit:
             return R.SKIPPED
         if not self.creature.can_see(attacker):
             return R.SKIPPED
         ctx.halve("Uncanny Dodge halves the attack's damage")
         return R.APPLIED
-
-    @hook("on_incoming_damage", order=1)
-    def forget(self, ctx: IncomingDamageContext) -> R:
-        """Clears `hit_by` once the damage it was set for has arrived."""
-        self.hit_by = None
-        return R.SKIPPED

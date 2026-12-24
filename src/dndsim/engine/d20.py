@@ -7,7 +7,13 @@ from dndsim.core.errors import FeatureContractError
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Holder, apply_pending
-from dndsim.hooks.contexts import AbilityCheckContext, Context, ModifierBag
+from dndsim.hooks.contexts import (
+    UNNAMED,
+    AbilityCheckContext,
+    Against,
+    Context,
+    ModifierBag,
+)
 from dndsim.hooks.definitions import ON_ABILITY_CHECK
 from dndsim.rules.enums import Ability
 
@@ -57,12 +63,16 @@ def ability_check(
     dc: int,
     rng: Rng,
     among: tuple[Holder | None, ...] = (),
+    against: Against = UNNAMED,
 ) -> int:
     """Roll one ability check for `creature` after `on_ability_check`, and
     return its total: the d20, the ability modifier, the Proficiency Bonus
     with a skill it has, and what handlers added. `among` is the event's other
-    participants, for `settle()`. Raises `FeatureContractError` on a veto."""
-    check = AbilityCheckContext(creature=creature, ability=ability, skill=skill, dc=dc)
+    participants, for `settle()`, and `against` what the check is against. Raises
+    `FeatureContractError` on a veto."""
+    check = AbilityCheckContext(
+        creature=creature, ability=ability, skill=skill, dc=dc, against=against
+    )
     creature.dispatch(ON_ABILITY_CHECK, check)
     settle(
         check,

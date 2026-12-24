@@ -538,11 +538,12 @@ def test_a_feats_weapon_training_counts_for_proficiency_and_mastery() -> None:
 def test_the_proficiency_bonus_is_added_only_with_a_trained_weapon() -> None:
     """Against the fighter's AC 16, a natural 15 with a Greatsword: the
     untrained rogue adds Strength 8's -1 only, 14, a miss; with the bonus
-    it would be 16, a hit. With its Rapier: 11 + Dexterity 3 + 2 = 16."""
+    it would be 16, a hit. Two d20s, the sword being Heavy.
+    With its Rapier: 11 + Dexterity 3 + 2 = 16."""
     target = fighter()
     clumsy = rogue(equipment={"weapon": "Greatsword"})
     assert GREATSWORD.name not in (clumsy.stats.trained_weapons or ())
-    miss = resolve_attack(clumsy, target, rng=ScriptedRng([15]))
+    miss = resolve_attack(clumsy, target, rng=ScriptedRng([15, 15]))
     assert miss.outcome is Outcome.MISS
     deft = rogue()
     hit = resolve_attack(deft, target, rng=ScriptedRng([11, 1]))
@@ -554,8 +555,8 @@ def test_a_creature_with_no_training_list_is_proficient_with_everything() -> Non
     assert stats.trained_weapons is None
     creature = Creature(name="m", stats=stats, position=Cell(1, 0), weapon=GREATSWORD)
     target = fighter()
-    # 14 + 0 + 2 = 16 against 16.
-    hit = resolve_attack(creature, target, rng=ScriptedRng([14, 1, 1]))
+    # 14 + 0 + 2 = 16 against 16, twice: the sword is Heavy and Strength is 10.
+    hit = resolve_attack(creature, target, rng=ScriptedRng([14, 14, 1, 1]))
     assert hit.outcome is Outcome.HIT
 
 

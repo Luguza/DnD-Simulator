@@ -47,7 +47,7 @@ here:
   a mixed-type hit in proportion (§ w1e).
 - A Critical Hit below 20 still has to hit; a veto is honoured at the
   declaration and raises after it; damage on a miss does not fire
-  `on_damage_roll`; `Weapon` has eight members (§ w1f, § w2f2).
+  `on_damage_roll`; `Weapon` has nine members (§ w1f, § w2f2, § w3q).
 - A queued effect lands only on the event's own participants, and an
   `EffectStore` keeps the clock it was last told (§ w1c).
 - A transaction announces only on the commit; an overdrawn pool raises
@@ -269,6 +269,7 @@ there is local to a module.
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
 | `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
+| what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
 | `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
 | `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |
 | `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |

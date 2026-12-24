@@ -114,7 +114,7 @@ def test_the_defenders_hit_points_are_readable_from_inside_an_event() -> None:
 
 
 def test_a_real_weapon_is_the_weapon_a_context_carries() -> None:
-    """`creatures/stats.Weapon` satisfies the eight-member `Weapon` protocol
+    """`creatures/stats.Weapon` satisfies the nine-member `Weapon` protocol
     (`docs/decisions.md` § w1f, § w2f2)."""
     weapon: WeaponProtocol = GREATSWORD
     assert protocol_members(WeaponProtocol) == {
@@ -125,6 +125,7 @@ def test_a_real_weapon_is_the_weapon_a_context_carries() -> None:
         "reach_ft",
         "range_ft",
         "ranged",
+        "two_handed",
         "has",
     }
     assert weapon.name == "Greatsword"

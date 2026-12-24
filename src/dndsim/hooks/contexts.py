@@ -37,8 +37,10 @@ from dndsim.rules.enums import (
 )
 
 __all__ = [
+    "UNNAMED",
     "AbilityCheckContext",
     "AdvantageLedger",
+    "Against",
     "AttackDeclaredContext",
     "AttackResolvedContext",
     "AttackRollContext",
@@ -65,6 +67,7 @@ __all__ = [
     "InitiativeContext",
     "KillContext",
     "LeaveReachContext",
+    "MasteryLedger",
     "MissContext",
     "MitigationLedger",
     "Modifier",
@@ -164,7 +167,8 @@ class Combatant(Protocol):
 
 class Weapon(Protocol):
     """The weapon an attack is made with: its damage, mastery, reach, range,
-    whether it is a Ranged weapon, and `has()` for one weapon property.
+    whether it is a Ranged weapon, whether it is held in two hands, and `has()`
+    for one weapon property.
 
     `damage` is a die, or an `int` for a flat amount with no die
     (`docs/decisions.md` § w1f, § w2f2)."""
@@ -190,6 +194,9 @@ class Weapon(Protocol):
     @property
     def ranged(self) -> bool: ...
 
+    @property
+    def two_handed(self) -> bool: ...
+
     def has(self, prop: WeaponProperty) -> bool: ...
 
 
@@ -201,6 +208,21 @@ class Spell(Protocol):
 
     @property
     def level(self) -> int: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Against:
+    """What a saving throw or an ability check is against: the `effect` that
+    calls for it, by its id; every condition succeeding avoids or ends; and
+    the spell, when it is a spell's (`docs/decisions.md` § w3q)."""
+
+    effect: str | None = None
+    conditions: frozenset[Condition] = frozenset()
+    spell: Spell | None = None
+
+
+UNNAMED: Final = Against()
+"""A save or a check that names nothing it is against."""
 
 
 class Effect(Protocol):
@@ -924,6 +946,38 @@ class OverrideLedger(_Bag):
         self._reasons.clear()
 
 
+class MasteryLedger(_Bag):
+    """What handlers did to the mastery property one attack uses.
+
+    A swap replaces the weapon's own, the latest one standing; an addition is
+    kept beside whichever that is, in either order.
+    """
+
+    __slots__ = ("_added", "_swapped")
+
+    def __init__(self) -> None:
+        _Bag.__init__(self)
+        self._added: list[Mastery] = []
+        self._swapped: Mastery | None = None
+
+    def swap(self, mastery: Mastery) -> None:
+        self._acting_source("ctx.swap_mastery()")
+        self._swapped = mastery
+
+    def add(self, mastery: Mastery) -> None:
+        self._acting_source("ctx.add_mastery()")
+        self._added.append(mastery)
+
+    def settled(self, own: Mastery | None) -> frozenset[Mastery]:
+        """The properties in use, for a weapon whose own is `own`."""
+        first = own if self._swapped is None else self._swapped
+        return frozenset(self._added if first is None else (first, *self._added))
+
+    def clear(self) -> None:
+        self._added.clear()
+        self._swapped = None
+
+
 # --- Timeline ---------------------------------------------------------------
 
 
@@ -978,21 +1032,74 @@ class AttackDeclaredContext(D20TestContext):
     one attack, before the roll, seen from each end.
 
     `bonus` is added to the attack roll; `ac_bonus` to the defender's AC.
+    `ranged` is whether this is a ranged attack, which a Thrown melee weapon
+    makes too. `attack_action`, `opportunity` and `light` say it is part of
+    the Attack action, an Opportunity Attack, and the Light property's extra
+    attack; `spell` is the spell whose attack it is.
+
+    Every later context of the same attack carries this one as `attack`, to
+    read: its mutators raise `PhaseError` by then (`docs/decisions.md` § w3q).
     """
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
     ability: Ability
+    ranged: bool
+    attack_action: bool = False
+    opportunity: bool = False
+    light: bool = False
+    spell: Spell | None = None
     ac_bonus: ModifierBag = field(default_factory=ModifierBag)
+    _critical: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+    _mastery: MasteryLedger = field(default_factory=MasteryLedger, repr=False)
+
+    def make_critical(self, reason: str) -> None:
+        """Make this attack a Critical Hit if it hits, whatever is rolled."""
+        self._critical.claim("ctx.make_critical()", reason)
+
+    def swap_mastery(self, mastery: Mastery) -> None:
+        """Use `mastery` for this attack instead of the weapon's own."""
+        self._mastery.swap(mastery)
+
+    def add_mastery(self, mastery: Mastery) -> None:
+        """Use `mastery` for this attack beside the weapon's own."""
+        self._mastery.add(mastery)
+
+    @property
+    def critical_if_hit(self) -> bool:
+        """True once a handler has called `make_critical()`."""
+        return self._critical.claimed
+
+    @property
+    def critical_by(self) -> tuple[str, ...]:
+        return self._critical.reasons
+
+    @property
+    def masteries(self) -> frozenset[Mastery]:
+        """The mastery properties this attack uses, the weapon's own included.
+        Whether the attacker can use them is not asked."""
+        weapon = self.weapon
+        return self._mastery.settled(None if weapon is None else weapon.mastery)
+
+    @property
+    def thrown(self) -> bool:
+        """Whether the weapon is thrown."""
+        weapon = self.weapon
+        return self.ranged and weapon is not None and weapon.has(WeaponProperty.THROWN)
+
+    @property
+    def distance_ft(self) -> int:
+        """Feet between the attacker and the defender."""
+        return self.attacker.distance_to(self.defender)
 
 
 @_context
 class AttackRollContext(Context):
     """`on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
 
-    Read-only. `crit_threshold` is the attacker's derived stat and has no
-    mutator (`docs/decisions.md` § w1a).
+    Read-only; `attack` is its declaration. `crit_threshold` is the attacker's
+    derived stat and has no mutator (`docs/decisions.md` § w1a).
     """
 
     attacker: Combatant
@@ -1001,13 +1108,13 @@ class AttackRollContext(Context):
     natural: int
     total: int
     crit_threshold: int
-    had_advantage: bool
-    had_disadvantage: bool
+    attack: AttackDeclaredContext
 
     @property
     def is_critical(self) -> bool:
-        """True when the natural roll met the attacker's critical threshold."""
-        return self.natural >= self.crit_threshold
+        """Whether this attack is a Critical Hit if it hits: the natural roll
+        met the attacker's threshold, or a handler made it one."""
+        return self.natural >= self.crit_threshold or self.attack.critical_if_hit
 
 
 @_context
@@ -1015,7 +1122,7 @@ class HitContext(Context):
     """`on_hit` (SELF) and `on_hit_taken` (TARGET) — the attack landed.
 
     `damage` is the attack's own bag, handed in; a rider added here is rolled
-    with the rest of the attack's damage.
+    with the rest of the attack's damage. `attack` is its declaration.
     """
 
     attacker: Combatant
@@ -1023,6 +1130,7 @@ class HitContext(Context):
     weapon: Weapon | None
     outcome: Outcome
     damage: DamageBag
+    attack: AttackDeclaredContext
 
     @property
     def is_critical(self) -> bool:
@@ -1035,7 +1143,7 @@ class MissContext(Context):
     """`on_miss` — SELF: the attack did not land.
 
     `damage` is the attack's own bag, handed in, for damage dealt on a miss
-    (`docs/decisions.md` § w1f).
+    (`docs/decisions.md` § w1f). `attack` is its declaration.
     """
 
     attacker: Combatant
@@ -1043,17 +1151,21 @@ class MissContext(Context):
     weapon: Weapon | None
     outcome: Outcome
     damage: DamageBag
+    attack: AttackDeclaredContext
 
 
 @_context
 class AttackResolvedContext(Context):
-    """`on_attack_resolved` — SELF: the attack is over, hit or miss."""
+    """`on_attack_resolved` — SELF: the attack is over, hit or miss.
+
+    `attack` is its declaration."""
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
     outcome: Outcome
     damage_dealt: int
+    attack: AttackDeclaredContext
 
 
 # --- Damage -----------------------------------------------------------------
@@ -1064,7 +1176,7 @@ class DamageRollContext(Context):
     """`on_damage_roll` — SELF: the attacker builds the damage.
 
     `is_critical` is for reading only: the engine doubles the dice of every
-    part on a critical hit.
+    part on a critical hit. `attack` is the attack's declaration.
     """
 
     attacker: Combatant
@@ -1072,6 +1184,7 @@ class DamageRollContext(Context):
     weapon: Weapon | None
     is_critical: bool
     damage: DamageBag
+    attack: AttackDeclaredContext
 
 
 @_context
@@ -1080,12 +1193,16 @@ class IncomingDamageContext(Context):
 
     `amounts` is the damage already rolled, per type. Everything a handler does
     here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f,
-    § w1e).
+    § w1e). `attack` is the declaration of the attack that dealt it, `None` for
+    damage no attack roll dealt, and `is_hit` whether that attack hit: damage
+    on a miss carries an `attack` and is not a hit's.
     """
 
     defender: Combatant
     attacker: Combatant | None
     amounts: Mapping[DamageType, int]
+    attack: AttackDeclaredContext | None = None
+    is_hit: bool = False
     _mitigation: MitigationLedger = field(default_factory=MitigationLedger, repr=False)
 
     def add_resistance(self, damage_type: DamageType) -> None:
@@ -1212,47 +1329,53 @@ class AbilityCheckContext(D20TestContext):
     """`on_ability_check` — SELF: the owner makes an ability check.
 
     `skill` is the skill's name or `None` for a bare ability check; `dc` is
-    `None` for a contested check, which has no fixed number to beat.
+    `None` for a contested check, which has no fixed number to beat; `against`
+    is what it is made against.
     """
 
     creature: Combatant
     ability: Ability
     skill: str | None = None
     dc: int | None = None
+    against: Against = UNNAMED
 
 
 @_context
 class ForcedSaveContext(Context):
     """`on_forced_save` — SELF: the owner is making somebody else save.
-    `dc_bonus` is added to the DC."""
+    `dc_bonus` is added to the DC; `against` is what the save is against."""
 
     creature: Combatant
     targets: tuple[Combatant, ...]
     ability: Ability
     dc: int
+    against: Against = UNNAMED
     dc_bonus: ModifierBag = field(default_factory=ModifierBag)
 
 
 @_context
 class SavingThrowContext(D20TestContext):
-    """`on_saving_throw` — TARGET: the owner rolls the save."""
+    """`on_saving_throw` — TARGET: the owner rolls the save, against what
+    `against` names."""
 
     creature: Combatant
     ability: Ability
     dc: int
     imposed_by: Combatant | None
+    against: Against = UNNAMED
 
 
 @_context
 class SaveResolvedContext(Context):
-    """`on_save_resolved` — TARGET: the save has succeeded or failed;
-    `succeed()` declares a success whatever was rolled."""
+    """`on_save_resolved` — TARGET: the save against what `against` names has
+    succeeded or failed; `succeed()` declares a success whatever was rolled."""
 
     creature: Combatant
     ability: Ability
     dc: int
     total: int
     succeeded: bool
+    against: Against = UNNAMED
     _override: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
 
     def succeed(self, reason: str) -> None:

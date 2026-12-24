@@ -23,7 +23,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 - Hooks and gaps are read off the rules text, not off an implementation: a row
   is where an author starts, and the quoted `SOURCE_REF` is what they answer to.
 - A hook a feature reads only to work round a gap gets no row, since closing the
-  gap removes it: Uncanny Dodge reads `on_hit_taken` until `#89` closes.
+  gap removes it, as closing `#89` did Uncanny Dodge's `on_hit_taken`.
 
 ## Gaps
 
@@ -96,15 +96,16 @@ The shape the pass was asked to confirm:
 - **`Combatant`** was short of what riders ask of the other creature. Most of
   the `COMBATANT` rows want its **size** (every push and Prone rider); the rest
   want its creature type, AC, conditions, or whether it has had a turn. It now
-  answers those, distance, side and sight (`docs/decisions.md` § w3p); the
-  distance an attack was made at is `#40`'s.
-- **`Weapon`** itself is enough: no feature needs a fact about the weapon that
-  it lacks. What is missing is about the **attack**, listed under `WEAPON`.
+  answers those, distance, side and sight (`docs/decisions.md` § w3p).
+- **`Weapon`** lacked only its grip. What was missing is about the **attack**,
+  listed under `WEAPON`, and every context of an attack now carries it
+  (`docs/decisions.md` § w3q).
   An Unarmed Strike needs no new fact: it arrives as `creatures.stats`'s
-  `UNARMED_STRIKE`. A spell attack does not exist yet, and nothing says how one
-  will be told from a weapon's.
-- **The contexts** end too early or carry too little: `#89` is three of them,
-  `SAVEWHY` and `HALFSAVE` the two save contexts, `D20` every D20 Test, whose
+  `UNARMED_STRIKE`. A spell attack does not exist yet; one will name its
+  spell.
+- **The contexts** end too early or carry too little: `#89` was three of them
+  and `SAVEWHY` the save and check contexts, both closed by `w3q`; `HALFSAVE`
+  is the two save contexts, `D20` every D20 Test, whose
   hook fires before the die or is read-only after it.
 
 ## Features

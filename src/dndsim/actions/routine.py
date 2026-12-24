@@ -19,6 +19,7 @@ from dndsim.engine.attack import resolve_attack, within_reach
 from dndsim.engine.query import enemies_of
 from dndsim.engine.saves import force_save, save_for_half
 from dndsim.engine.world import World
+from dndsim.hooks.contexts import Against
 from dndsim.rules.enums import ActionCost
 
 __all__ = ["Routine"]
@@ -108,7 +109,13 @@ class Routine(Action[int]):
             if ability is None or dc is None:
                 raise AssertionError(f"{entry} is neither an attack nor a save")
             results = force_save(
-                dummy, targets, ability=ability, dc=dc, rng=rng, log=log
+                dummy,
+                targets,
+                ability=ability,
+                dc=dc,
+                rng=rng,
+                against=Against(self.ID),
+                log=log,
             )
             for target, result in zip(targets, results, strict=True):
                 amount = entry.dice.roll(rng) + entry.flat

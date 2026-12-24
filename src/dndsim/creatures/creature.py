@@ -33,7 +33,6 @@ from dndsim.rules.enums import (
     Condition,
     CreatureType,
     Size,
-    WeaponProperty,
 )
 
 __all__ = ["HANDS", "UNSEATED", "Creature", "hands_for"]
@@ -53,15 +52,10 @@ such creature."""
 
 
 def hands_for(weapon: Weapon | None) -> int:
-    """How many hands holding `weapon` fills: two for a Two-Handed weapon and
-    for a Versatile one whose damage is its two-handed die, else one; none for
-    nothing."""
+    """How many hands holding `weapon` fills; none for nothing."""
     if weapon is None:
         return 0
-    if weapon.has(WeaponProperty.TWO_HANDED):
-        return 2
-    versatile = weapon.versatile_damage
-    return 2 if versatile is not None and weapon.damage == versatile else 1
+    return 2 if weapon.two_handed else 1
 
 
 class Creature:
