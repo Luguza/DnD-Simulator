@@ -241,7 +241,7 @@ one being hit), `OBSERVER` (owner merely perceives it), `GLOBAL`. In an
 `on_incoming_damage` handler `self.owner` is *the victim*, with no prose needed.
 No feature ever writes `if ctx.attacker is self.owner`.
 
-### The closed hook list — 39 points
+### The closed hook list — 40 points
 
 | Group | Hooks | Count |
 |---|---|---|
@@ -249,7 +249,7 @@ No feature ever writes `if ctx.attacker is self.owner`.
 | Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved` | 7 |
 | Damage | `on_damage_roll`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill` | 5 |
 | Healing & dying | `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 4 |
-| Checks & saves | `on_ability_check`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 4 |
+| Checks & saves | `on_ability_check`, `on_check_resolved`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 5 |
 | Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check` | 3 |
 | Effects | `on_condition_gained` / `_lost`, `on_effect_applied` / `_expired` | 4 |
 | Movement & resources | `on_move`, `on_leave_reach`, `on_resource_spent` | 3 |
@@ -1982,7 +1982,7 @@ information exists to check it. `FeatureContractError` is named for exactly that
 stops rather than absorbing it.
 
 **Import time:** unknown hook name; bad handler signature or context annotation;
-missing return annotation; duplicate/malformed feature id; missing `source_ref`
+missing return annotation; duplicate/malformed feature id; missing `SOURCE_REF`
 rulebook citation.
 
 **Load time:** unknown feature id (with suggestions); APL action id no attached
@@ -2030,7 +2030,7 @@ into a real check, and all three are enforced rather than encouraged:
    from the rules text and not from the implementation — as above. An author who
    cannot produce that line does not understand the feature, and the comment is
    what makes review a five-second read instead of a re-derivation.
-2. **`source_ref` carries the quoted rules sentence**, not just a citation (see
+2. **`SOURCE_REF` carries the quoted rules sentence**, not just a citation (see
    § The feature-authoring skill). A reviewer compares the quote to the
    assertion with no book open.
 3. **A read-only reviewer pass per batch** — an agent that sees the quoted rules
@@ -2073,11 +2073,11 @@ agent-authored content from drifting:
 | `LATE`/`FINAL` without a `# PHASE:` comment | Keeps the order-sensitive set enumerable by `rg` |
 | Access to `_`-prefixed attributes | The attribute lock is worthless if features reach around it |
 | `import random` outside `core/rng.py` | Determinism is structural |
-| Missing `source_ref`, or one without a quoted rules sentence | Makes review mechanical |
+| Missing `SOURCE_REF`, or one without a quoted rules sentence | Makes review mechanical |
 | `dndsim` imports inside an analytic expectation | Stops the oracle from becoming a tautology |
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
-| A feature file over **60 lines** | A feature needing more is a design smell; it goes back to the architect |
+| A feature file over **60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d) | A feature needing more is a design smell; it goes back to the architect |
 | A batch PR touching `hooks/`, `engine/`, `core/`, or any file outside its packet's allowlist | The freeze is structural or it is nothing |
 | A new third-party dependency in a content batch | — |
 
@@ -2130,9 +2130,10 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > fifth of the spike's rate per attack in the same container, so the minutes
 > above are the spike's and a comparison through the runner costs several
 > times more. The spike is pessimistic about an attack and optimistic about
-> the turn around it. `w3n` takes the runner's levers and gives `bench` the
-> runner's own measurement (`docs/decisions.md` § The M1 / W2 milestone review,
-> debt #85).
+> the turn around it. `w3n` took the levers that keep every fight identical,
+> about a tenth, and `dndsim bench` reports the runner's rate beside the
+> spike's; it is still about a fifth (`docs/decisions.md` § w3n), and whether it
+> gets a floor of its own is `docs/questions.md` #41.
 
 ### The spike must be pessimistic, or M0 proves nothing
 
@@ -2505,9 +2506,11 @@ documented harder.
 8. How to resolve `refSubclassFeature` / `refOptionalfeature` indirection in the
    source data.
 9. **The two escape valves.** A feature that cannot be expressed at all
-   declares `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED`. A
+   declares `NEEDS_HOOK = ("on_X: <description>",)` and returns `SKIPPED`. A
    feature that *can* be expressed but only approximately declares
-   `APPROXIMATED = "<what is lost, and why>"` and implements the approximation.
+   `APPROXIMATED = ("<what is lost, and why>",)` and implements the
+   approximation. Both are tuples, one entry per clause (`docs/decisions.md`
+   § w3d).
    A collection test fails listing both sets. Hook additions are batched into a
    deliberate core change.
 
@@ -2518,8 +2521,8 @@ documented harder.
    lands as "implemented", passes its golden, and is quietly wrong. Neither
    marker is a failure: **blocked-and-visible beats improvised-and-wrong, and
    lossy-and-declared beats lossy-and-silent.**
-10. **`source_ref` carries the quoted rules sentence**, not just a page
-    citation. `source_ref = ("XPHB 51", "If you're able to make an Attack roll
+10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
+    citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
     review a side-by-side read rather than 630 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
@@ -2529,7 +2532,7 @@ documented harder.
     proficiency bonus, level). It is the one oracle in the project an author
     cannot fake, and it stays that way only because importing `dndsim` inside one
     is a linter error rather than a review comment.
-12. Checklist: quoted `source_ref`, declared `expectation`, golden test with the
+12. Checklist: quoted `SOURCE_REF`, declared `expectation`, golden test with the
     arithmetic written out, `dndsim check`, disposition row.
 
 The skill deliberately teaches **the five shapes, not the pattern names** — an
@@ -2551,7 +2554,7 @@ closed tag vocabulary.
 ## The target dummy
 
 The only "monster" until W7, fully configurable in YAML: `ac`, `hp`, `count`,
-size, speed, grid placement; per-ability save bonuses and its own `save_dc`; a
+size, creature type, speed, grid placement; per-ability save bonuses and its own `save_dc`; a
 scripted `damage_per_round` routine (each entry an attack at its to-hit or a
 save at `save_dc`, with dice, targets and type) so the party actually takes
 attrition damage; resistances / immunities / vulnerabilities;
@@ -2580,7 +2583,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-89 tasks, their dependency edges, delegation modes and the task-packet template.
+98 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
@@ -2687,7 +2690,7 @@ more dangerous failure than a check that fails.
    unattributed shortfall is the argument that lowers it.
 2. **Goldens grade their own homework.** The agent that writes the feature writes
    its test; a green suite is evidence of self-consistency, not of correctness.
-   *Mitigated by:* hand-computed arithmetic in the golden, quoted `source_ref`, a
+   *Mitigated by:* hand-computed arithmetic in the golden, quoted `SOURCE_REF`, a
    read-only reviewer pass per batch, and — the only oracle an author cannot fake
    — the statistical harness, with expectations the linter forbids computing from
    engine code.
@@ -2746,7 +2749,7 @@ more dangerous failure than a check that fails.
    with a confidence column, human triage of the low-confidence and gap rows
    only, and the additive-vs-structural split that makes the hook-gap budget
    honest.
-6. **Review capacity, not agent throughput, is the constraint.** Roughly 182
+6. **Review capacity, not agent throughput, is the constraint.** Roughly 190
    nominal agent-days funnel through one person; every parallelism gain lands on
    the same desk. *Mitigated by:* designing artefacts to be reviewable in minutes
    — disposition tables, quoted citations, arithmetic in goldens, the file-size

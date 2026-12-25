@@ -1,7 +1,7 @@
 """The w0e contract: the hook list is closed, complete, and refuses a typo.
 
 - An unknown hook name raises (DESIGN.md § Hook system).
-- The list matches DESIGN.md § The closed hook list: 39 hooks in eight groups.
+- The list matches DESIGN.md § The closed hook list: 40 hooks in eight groups.
 - Importing the registry alone populates it.
 """
 
@@ -32,13 +32,13 @@ from dndsim.hooks.registry import (
     hook_named,
 )
 
-# The table in DESIGN.md § The closed hook list — 39 points, transcribed.
+# The table in DESIGN.md § The closed hook list — 40 points, transcribed.
 GROUP_SIZES = {
     HookGroup.TIMELINE: 9,
     HookGroup.ATTACK: 7,
     HookGroup.DAMAGE: 5,
     HookGroup.HEALING_AND_DYING: 4,
-    HookGroup.CHECKS_AND_SAVES: 4,
+    HookGroup.CHECKS_AND_SAVES: 5,
     HookGroup.CASTING: 3,
     HookGroup.EFFECTS: 4,
     HookGroup.MOVEMENT_AND_RESOURCES: 3,
@@ -46,8 +46,8 @@ GROUP_SIZES = {
 
 
 class TestTheClosedList:
-    def test_there_are_thirty_nine_hooks(self) -> None:
-        assert len(all_hooks()) == 39
+    def test_there_are_forty_hooks(self) -> None:
+        assert len(all_hooks()) == 40
 
     def test_the_groups_are_the_sizes_the_design_states(self) -> None:
         assert Counter(spec.group for spec in all_hooks()) == GROUP_SIZES
@@ -133,7 +133,7 @@ class TestPhase:
 class TestDefineHookRefusesBadDefinitions:
     """Every rejection below is a mistake made while editing `definitions.py`.
     They are tested against a throwaway registry so that proving the guard works
-    does not mean adding a fortieth hook to the real one."""
+    does not mean adding a forty-first hook to the real one."""
 
     def _define(self, registry: HookRegistry, **overrides: str) -> HookSpec:
         kwargs = {
@@ -213,12 +213,12 @@ class TestSpecsAreSingletons:
 
 class TestImportingTheRegistryIsEnough:
     def test_the_registry_is_populated_without_importing_definitions(self) -> None:
-        """A test module that imports only `registry` must still see 39 hooks;
+        """A test module that imports only `registry` must still see 40 hooks;
         otherwise `@hook("on_hitt")` would raise or not depending on which
         module pytest happened to collect first."""
         source = (
             "from dndsim.hooks.registry import all_hooks, hook_named\n"
-            "assert len(all_hooks()) == 39\n"
+            "assert len(all_hooks()) == 40\n"
             "assert hook_named('on_hit').name == 'on_hit'\n"
         )
         completed = subprocess.run(

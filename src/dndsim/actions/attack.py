@@ -61,6 +61,12 @@ class Attack(Action[AttackResult]):
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
     EQUIPS: ClassVar[bool] = True
     """Whether the attack may draw a weapon that is not thrown."""
+    ATTACK_ACTION: ClassVar[bool] = True
+    """Whether it is part of the Attack action."""
+    OPPORTUNITY: ClassVar[bool] = False
+    """Whether it is an Opportunity Attack."""
+    LIGHT: ClassVar[bool] = False
+    """Whether it is the Light property's extra attack."""
 
     def __init__(
         self,
@@ -194,7 +200,9 @@ class Attack(Action[AttackResult]):
             trigger=self.trigger,
             log=self.log,
             world=self.world,
-            light=self.COST is ActionCost.BONUS_ACTION,
+            attack_action=self.ATTACK_ACTION,
+            opportunity=self.OPPORTUNITY,
+            light=self.LIGHT,
         )
 
 
@@ -209,6 +217,8 @@ class LightAttack(Attack):
     ID: ClassVar[str] = "light_attack"
     COST: ClassVar[ActionCost | None] = ActionCost.BONUS_ACTION
     EQUIPS: ClassVar[bool] = False
+    ATTACK_ACTION: ClassVar[bool] = False
+    LIGHT: ClassVar[bool] = True
 
     def __init__(
         self,

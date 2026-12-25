@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any, Final, Protocol
 
 from dndsim.actions.attack import Attack, LightAttack
-from dndsim.actions.base import Action
+from dndsim.actions.base import Action, legal
 from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage
 from dndsim.actions.dodge import Dodge
@@ -32,12 +32,18 @@ from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.dummy import TargetDummy
 from dndsim.creatures.stats import Weapon
-from dndsim.engine.d20 import modifier_total, roll_d20, settle
+from dndsim.engine.d20 import check_resolved, settle, throw
 from dndsim.engine.dying import death_save, dying
 from dndsim.engine.query import allies_of, enemies_of
 from dndsim.engine.saves import saving_throw
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import InitiativeContext, TurnContext
+from dndsim.features.base import Feature
+from dndsim.hooks.contexts import (
+    Against,
+    CheckResolvedContext,
+    InitiativeContext,
+    TurnContext,
+)
 from dndsim.hooks.definitions import (
     ON_INITIATIVE_ROLL,
     ON_TURN_END,
@@ -95,10 +101,11 @@ def roll_initiative(
 ) -> InitiativeKey:
     """Roll `creature`'s initiative and return its place in the order.
 
-    A Dexterity check after `on_initiative_roll`, then one independent
-    uniform draw for the tiebreak, `(rng.roll(2**32) - 1) / 2**32` (DESIGN.md
-    § Initiative is a key, not an index). A `surprised` creature rolls with
-    Disadvantage (XPHB "Surprise"). Sets nothing on `creature`.
+    A Dexterity check between `on_initiative_roll` and `on_check_resolved`,
+    then one independent uniform draw for the tiebreak,
+    `(rng.roll(2**32) - 1) / 2**32` (DESIGN.md § Initiative is a key, not an
+    index). A `surprised` creature rolls with Disadvantage (XPHB "Surprise").
+    Sets nothing on `creature`.
     """
     rolling = InitiativeContext(creature=creature)
     if surprised:
@@ -113,12 +120,14 @@ def roll_initiative(
         "the roll grants advantage or adds to the total through ctx.bonus.",
         creature,
     )
-    advantage = rolling.had_advantage
-    disadvantage = rolling.had_disadvantage
-    bonus = modifier_total(rolling.bonus, rng)
-    rolling.close()
-    natural = roll_d20(rng, advantage=advantage, disadvantage=disadvantage)
-    total = natural + creature.modifier(Ability.DEXTERITY) + bonus
+    roll = throw(rolling, creature.modifier(Ability.DEXTERITY), rng)
+    check_resolved(
+        creature,
+        CheckResolvedContext(
+            creature=creature, ability=Ability.DEXTERITY, dc=None, roll=roll
+        ),
+    )
+    natural, total = roll.natural, roll.total
     tiebreak = (rng.roll(_TIEBREAK_FACES) - 1) / _TIEBREAK_FACES
     key = InitiativeKey(
         initiative=total,
@@ -139,8 +148,9 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     and a Light attack against each enemy with each weapon held or carried,
     the Unarmed Strike's options against each enemy, an escape from each
     grapple `actor` is held in and a release of each it holds, a pick-up of
-    each weapon dropped, and a target dummy's scripted `Routine` — then
-    filtered by `is_legal()`. Spends nothing.
+    each weapon dropped, and a target dummy's scripted `Routine` — and from
+    the `commands()` of each `Feature` attached to `actor`, in attachment
+    order; then filtered by `is_legal()`. Spends nothing.
     """
     log = world.log
     enemies = enemies_of(world, actor)
@@ -160,6 +170,9 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     attacks = len(candidates)
     if isinstance(actor, TargetDummy) and actor.spec.damage_per_round:
         candidates.append(Routine(actor, world=world, log=log))
+    for source in actor.dispatcher.sources():
+        if isinstance(source, Feature):
+            candidates.extend(source.commands(world))
     candidates.extend(Stabilize(actor, ally) for ally in allies_of(world, actor))
     candidates.extend((Dodge(actor), Disengage(actor), Dash(actor)))
     candidates.extend(
@@ -168,10 +181,10 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     candidates.extend(endings(world, actor))
     candidates.append(StandUp(actor))
     candidates.extend(Move(actor, enemy, world=world) for enemy in enemies)
-    offered = [command for command in candidates[:attacks] if command.is_legal()]
+    offered = legal(actor, candidates[:attacks])
     # Already asked: `unarmed_options()` returns only the legal ones.
     offered.extend(unarmed_options(world, actor, enemies))
-    offered.extend(command for command in candidates[attacks:] if command.is_legal())
+    offered.extend(legal(actor, candidates[attacks:]))
     return offered
 
 
@@ -205,6 +218,7 @@ def take_turn(
     clock = world.clock
     log = world.log
 
+    world.turn_begun(creature)
     clock.expire_before(start)
     if log is not None:
         log.write((TURN_START, round_number, creature.name))
@@ -307,6 +321,7 @@ def _repeat_saves(world: World, creature: Creature, when: SaveRepeat, rng: Rng) 
             dc=repeat.dc,
             rng=rng,
             imposed_by=imposer,
+            against=Against(effect.name, effect.CONDITIONS, repeat.spell),
             log=world.log,
         )
         if result.outcome is SaveOutcome.SUCCESS and any(

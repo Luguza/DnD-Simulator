@@ -1,13 +1,15 @@
 """The attack resolution order.
 
-**declare -> roll -> advantage -> hit/crit/miss -> damage -> resolved**, the
-damage resolved through `engine/damage.py`.
+**declare -> roll -> hit/crit/miss, each side answering once -> damage ->
+resolved**, the damage resolved through `engine/damage.py`.
 
 Sources:
 
 - a natural 20 hits and is a Critical Hit, a natural 1 misses — XPHB, "D20
   Tests" -> Attack Rolls, "Rolling 20 or 1" (`rules/constants.py`)
 - a Critical Hit below 20 still has to hit — `docs/decisions.md` § w1f
+- a miss turned into a hit, and a hit into a miss, before the hit's riders and
+  its damage — `docs/decisions.md` § w3r
 - Finesse — XPHB, "Equipment" -> Weapon Properties, Finesse; taking the better
   modifier is `docs/decisions.md` § w1f
 - damage on a miss is rolled without `on_damage_roll` — `docs/decisions.md`
@@ -19,13 +21,12 @@ Sources:
 
 - the proficiency bonus only with a weapon the attacker is proficient with —
   XPHB, "Equipment" -> Weapon Proficiency; `docs/decisions.md` § w2f
+- Heavy's Disadvantage — XPHB, "Equipment" -> Weapon Properties, Heavy
 - the Light property's extra attack adds the modifier only when negative —
   XPHB, "Equipment" -> Weapon Properties, Light; `docs/decisions.md` § w2k
 
-One gap, declared: close combat counts every enemy within 5 feet that is
-not Incapacitated, because nothing can yet be asked whether it can see the
-attacker (debt #39). What a weapon spends or leaves behind is the Command's,
-not this function's (`docs/decisions.md` § w2k).
+What a weapon spends or leaves behind is the Command's, not this function's
+(`docs/decisions.md` § w2k).
 """
 
 from collections.abc import Mapping
@@ -53,11 +54,13 @@ from dndsim.hooks.contexts import (
     AttackRollContext,
     Context,
     DamageBag,
+    DamagePart,
     DamageRollContext,
     DamageTakenContext,
     HitContext,
     IncomingDamageContext,
     MissContext,
+    Spell,
 )
 from dndsim.hooks.definitions import (
     ON_ATTACK_RESOLVED,
@@ -69,7 +72,12 @@ from dndsim.hooks.definitions import (
     ON_INCOMING_ATTACK_DECLARED,
     ON_MISS,
 )
-from dndsim.rules.constants import CELL_SIZE_FT, NATURAL_ONE, NATURAL_TWENTY
+from dndsim.rules.constants import (
+    CELL_SIZE_FT,
+    CLOSE_COMBAT,
+    HEAVY_MINIMUM_SCORE,
+    LONG_RANGE,
+)
 from dndsim.rules.enums import Ability, DamageType, Outcome, WeaponProperty
 
 __all__ = [
@@ -112,7 +120,8 @@ Names rather than objects; `outcome` is `None` for an attack that was vetoed."""
 
 ATTACK_ROLL: Final = "attack_roll"
 """`(ATTACK_ROLL, attacker, defender, natural, total, advantage, disadvantage)`,
-at `LogLevel.FULL` only."""
+at `LogLevel.FULL` only: as it was thrown, and once more if a handler changed
+its numbers before the attack was settled."""
 
 DAMAGE_ROLL: Final = "damage_roll"
 """`(DAMAGE_ROLL, attacker, defender, critical, ((type, amount), ...))`, at
@@ -137,6 +146,11 @@ class AttackContexts(Protocol):
         defender: Creature,
         weapon: Weapon,
         ability: Ability,
+        ranged: bool,
+        attack_action: bool,
+        opportunity: bool,
+        light: bool,
+        spell: Spell | None,
     ) -> AttackDeclaredContext: ...
 
     def rolled(
@@ -145,10 +159,7 @@ class AttackContexts(Protocol):
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        natural: int,
-        total: int,
-        had_advantage: bool,
-        had_disadvantage: bool,
+        attack: AttackDeclaredContext,
     ) -> AttackRollContext: ...
 
     def hit(
@@ -157,8 +168,8 @@ class AttackContexts(Protocol):
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        outcome: Outcome,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> HitContext: ...
 
     def missed(
@@ -167,8 +178,8 @@ class AttackContexts(Protocol):
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        outcome: Outcome,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> MissContext: ...
 
     def damage_roll(
@@ -179,6 +190,7 @@ class AttackContexts(Protocol):
         weapon: Weapon,
         is_critical: bool,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> DamageRollContext: ...
 
     def resolved(
@@ -189,6 +201,7 @@ class AttackContexts(Protocol):
         weapon: Weapon,
         outcome: Outcome,
         damage_dealt: int,
+        attack: AttackDeclaredContext,
     ) -> AttackResolvedContext: ...
 
     def bag(self) -> DamageBag: ...
@@ -199,6 +212,8 @@ class AttackContexts(Protocol):
         defender: Creature,
         attacker: Creature | None,
         amounts: Mapping[DamageType, int],
+        attack: AttackDeclaredContext | None,
+        is_hit: bool,
     ) -> IncomingDamageContext: ...
 
     def taken(
@@ -225,9 +240,22 @@ class FreshContexts(FreshDamageContexts):
         defender: Creature,
         weapon: Weapon,
         ability: Ability,
+        ranged: bool,
+        attack_action: bool,
+        opportunity: bool,
+        light: bool,
+        spell: Spell | None,
     ) -> AttackDeclaredContext:
         return AttackDeclaredContext(
-            attacker=attacker, defender=defender, weapon=weapon, ability=ability
+            attacker=attacker,
+            defender=defender,
+            weapon=weapon,
+            ability=ability,
+            ranged=ranged,
+            attack_action=attack_action,
+            opportunity=opportunity,
+            light=light,
+            spell=spell,
         )
 
     def rolled(
@@ -236,20 +264,15 @@ class FreshContexts(FreshDamageContexts):
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        natural: int,
-        total: int,
-        had_advantage: bool,
-        had_disadvantage: bool,
+        attack: AttackDeclaredContext,
     ) -> AttackRollContext:
         return AttackRollContext(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            natural=natural,
-            total=total,
+            roll=attack.roll,
             crit_threshold=attacker.crit_threshold,
-            had_advantage=had_advantage,
-            had_disadvantage=had_disadvantage,
+            attack=attack,
         )
 
     def hit(
@@ -258,15 +281,16 @@ class FreshContexts(FreshDamageContexts):
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        outcome: Outcome,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> HitContext:
         return HitContext(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            outcome=outcome,
+            roll=attack.roll,
             damage=damage,
+            attack=attack,
         )
 
     def missed(
@@ -275,15 +299,16 @@ class FreshContexts(FreshDamageContexts):
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        outcome: Outcome,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> MissContext:
         return MissContext(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            outcome=outcome,
+            roll=attack.roll,
             damage=damage,
+            attack=attack,
         )
 
     def damage_roll(
@@ -294,6 +319,7 @@ class FreshContexts(FreshDamageContexts):
         weapon: Weapon,
         is_critical: bool,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> DamageRollContext:
         return DamageRollContext(
             attacker=attacker,
@@ -301,6 +327,7 @@ class FreshContexts(FreshDamageContexts):
             weapon=weapon,
             is_critical=is_critical,
             damage=damage,
+            attack=attack,
         )
 
     def resolved(
@@ -311,6 +338,7 @@ class FreshContexts(FreshDamageContexts):
         weapon: Weapon,
         outcome: Outcome,
         damage_dealt: int,
+        attack: AttackDeclaredContext,
     ) -> AttackResolvedContext:
         return AttackResolvedContext(
             attacker=attacker,
@@ -318,6 +346,7 @@ class FreshContexts(FreshDamageContexts):
             weapon=weapon,
             outcome=outcome,
             damage_dealt=damage_dealt,
+            attack=attack,
         )
 
     def bag(self) -> DamageBag:
@@ -361,29 +390,31 @@ class PooledContexts:
             defender=defender,
             weapon=weapon,
             ability=Ability.STRENGTH,
+            ranged=False,
+            attack_action=False,
+            opportunity=False,
+            light=False,
+            spell=None,
         )
         self._rolled = fresh.rolled(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            natural=1,
-            total=1,
-            had_advantage=False,
-            had_disadvantage=False,
+            attack=self._declared,
         )
         self._hit = fresh.hit(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            outcome=Outcome.HIT,
             damage=self._bag,
+            attack=self._declared,
         )
         self._missed = fresh.missed(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            outcome=Outcome.MISS,
             damage=self._bag,
+            attack=self._declared,
         )
         self._roll = fresh.damage_roll(
             attacker=attacker,
@@ -391,6 +422,7 @@ class PooledContexts:
             weapon=weapon,
             is_critical=False,
             damage=self._bag,
+            attack=self._declared,
         )
         self._resolved = fresh.resolved(
             attacker=attacker,
@@ -398,9 +430,14 @@ class PooledContexts:
             weapon=weapon,
             outcome=Outcome.MISS,
             damage_dealt=0,
+            attack=self._declared,
         )
         self._incoming = fresh.incoming(
-            defender=defender, attacker=attacker, amounts={}
+            defender=defender,
+            attacker=attacker,
+            amounts={},
+            attack=None,
+            is_hit=False,
         )
         self._taken = fresh.taken(
             defender=defender,
@@ -416,6 +453,11 @@ class PooledContexts:
         defender: Creature,
         weapon: Weapon,
         ability: Ability,
+        ranged: bool,
+        attack_action: bool,
+        opportunity: bool,
+        light: bool,
+        spell: Spell | None,
     ) -> AttackDeclaredContext:
         if self._live:
             raise EngineAssemblyError(
@@ -428,7 +470,17 @@ class PooledContexts:
             )
         self._live = True
         ctx = self._declared
-        ctx.reopen(attacker=attacker, defender=defender, weapon=weapon, ability=ability)
+        ctx.reopen(
+            attacker=attacker,
+            defender=defender,
+            weapon=weapon,
+            ability=ability,
+            ranged=ranged,
+            attack_action=attack_action,
+            opportunity=opportunity,
+            light=light,
+            spell=spell,
+        )
         return ctx
 
     def rolled(
@@ -437,21 +489,16 @@ class PooledContexts:
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        natural: int,
-        total: int,
-        had_advantage: bool,
-        had_disadvantage: bool,
+        attack: AttackDeclaredContext,
     ) -> AttackRollContext:
         ctx = self._rolled
         ctx.reopen(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            natural=natural,
-            total=total,
+            roll=attack.roll,
             crit_threshold=attacker.crit_threshold,
-            had_advantage=had_advantage,
-            had_disadvantage=had_disadvantage,
+            attack=attack,
         )
         return ctx
 
@@ -461,16 +508,17 @@ class PooledContexts:
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        outcome: Outcome,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> HitContext:
         ctx = self._hit
         ctx.reopen(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            outcome=outcome,
+            roll=attack.roll,
             damage=damage,
+            attack=attack,
         )
         return ctx
 
@@ -480,16 +528,17 @@ class PooledContexts:
         attacker: Creature,
         defender: Creature,
         weapon: Weapon,
-        outcome: Outcome,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> MissContext:
         ctx = self._missed
         ctx.reopen(
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            outcome=outcome,
+            roll=attack.roll,
             damage=damage,
+            attack=attack,
         )
         return ctx
 
@@ -501,6 +550,7 @@ class PooledContexts:
         weapon: Weapon,
         is_critical: bool,
         damage: DamageBag,
+        attack: AttackDeclaredContext,
     ) -> DamageRollContext:
         ctx = self._roll
         ctx.reopen(
@@ -509,6 +559,7 @@ class PooledContexts:
             weapon=weapon,
             is_critical=is_critical,
             damage=damage,
+            attack=attack,
         )
         return ctx
 
@@ -520,6 +571,7 @@ class PooledContexts:
         weapon: Weapon,
         outcome: Outcome,
         damage_dealt: int,
+        attack: AttackDeclaredContext,
     ) -> AttackResolvedContext:
         ctx = self._resolved
         ctx.reopen(
@@ -528,6 +580,7 @@ class PooledContexts:
             weapon=weapon,
             outcome=outcome,
             damage_dealt=damage_dealt,
+            attack=attack,
         )
         return ctx
 
@@ -543,9 +596,17 @@ class PooledContexts:
         defender: Creature,
         attacker: Creature | None,
         amounts: Mapping[DamageType, int],
+        attack: AttackDeclaredContext | None,
+        is_hit: bool,
     ) -> IncomingDamageContext:
         ctx = self._incoming
-        ctx.reopen(defender=defender, attacker=attacker, amounts=amounts)
+        ctx.reopen(
+            defender=defender,
+            attacker=attacker,
+            amounts=amounts,
+            attack=attack,
+            is_hit=is_hit,
+        )
         return ctx
 
     def taken(
@@ -638,8 +699,9 @@ def within_range(attacker: Creature, defender: Creature, weapon: Weapon) -> bool
 
 def _ranged_disadvantage(
     attacker: Creature, defender: Creature, weapon: Weapon, world: World | None
-) -> str | None:
-    """Why a ranged attack has Disadvantage, or `None`.
+) -> tuple[str, ...]:
+    """Every reason a ranged attack has Disadvantage: one a feature ignores
+    leaves the other standing.
 
     Raises `ValueError` past the long range, and `EngineAssemblyError` with no
     `world` to find the enemies close combat asks about.
@@ -657,19 +719,31 @@ def _ranged_disadvantage(
             "world: close combat asks for the enemies around the attacker, and "
             "skipping the question would drop its Disadvantage. Pass the World."
         )
+    reasons = (LONG_RANGE,) if distance > range_ft[0] else ()
     for enemy in enemies_of(world, attacker):
         # The flag, not the condition: `engine/` names none (§ w2c).
-        if not any(effect.INCAPACITATES for effect in enemy.effects) and in_reach(
-            attacker.position,
-            enemy.position,
-            CELL_SIZE_FT,
-            origin_size=attacker.size,
-            destination_size=enemy.size,
+        if (
+            not any(effect.INCAPACITATES for effect in enemy.effects)
+            and in_reach(
+                attacker.position,
+                enemy.position,
+                CELL_SIZE_FT,
+                origin_size=attacker.size,
+                destination_size=enemy.size,
+            )
+            and enemy.can_see(attacker)
         ):
-            return f"ranged attack within 5 feet of {enemy.name}"
-    if distance > range_ft[0]:
-        return "long range"
-    return None
+            return (CLOSE_COMBAT, *reasons)
+    return reasons
+
+
+def _too_heavy(attacker: Creature, weapon: Weapon) -> bool:
+    """Whether `weapon` is Heavy and `attacker`'s score is below what the
+    property asks: Strength for a Melee weapon, Dexterity for a Ranged one."""
+    if WeaponProperty.HEAVY not in weapon.properties:
+        return False
+    ability = Ability.DEXTERITY if weapon.ranged else Ability.STRENGTH
+    return attacker.stats.abilities[ability] < HEAVY_MINIMUM_SCORE
 
 
 def _seal(ctx: Context, stage: str, attacker: Creature, defender: Creature) -> None:
@@ -692,6 +766,74 @@ def _seal(ctx: Context, stage: str, attacker: Creature, defender: Creature) -> N
     ctx.close()
 
 
+def _write_roll(log: EventLog, declared: AttackDeclaredContext) -> None:
+    roll = declared.roll
+    log.write(
+        (
+            ATTACK_ROLL,
+            declared.attacker.name,
+            declared.defender.name,
+            roll._natural,
+            roll._total,
+            roll._edge > 0,
+            roll._edge < 0,
+        )
+    )
+
+
+def _miss(
+    declared: AttackDeclaredContext,
+    attacker: Creature,
+    defender: Creature,
+    weapon: Weapon,
+    contexts: AttackContexts,
+) -> tuple[DamagePart, ...]:
+    """Offer the attacker its miss, and return the damage to deal if the
+    attack stays one. Whether it did is on the roll."""
+    miss = contexts.missed(
+        attacker=attacker,
+        defender=defender,
+        weapon=weapon,
+        damage=contexts.bag(),
+        attack=declared,
+    )
+    attacker.dispatcher.dispatch(ON_MISS, miss)
+    _seal(miss, "on_miss", attacker, defender)
+    return miss.damage.parts
+
+
+def _land(
+    declared: AttackDeclaredContext,
+    attacker: Creature,
+    defender: Creature,
+    weapon: Weapon,
+    modifier: int,
+    bag: DamageBag,
+    contexts: AttackContexts,
+) -> HitContext:
+    """The hit's context, with the weapon's own damage in `bag`."""
+    hit = contexts.hit(
+        attacker=attacker,
+        defender=defender,
+        weapon=weapon,
+        damage=bag,
+        attack=declared,
+    )
+    hit.stamp("engine.attack", None)
+    # The ability modifier goes in `flat`, which a crit never doubles
+    # (DESIGN.md § Structural prevention).
+    damage = weapon.damage
+    if isinstance(damage, Dice):
+        bag.add(dice=damage, flat=modifier, damage_type=weapon.damage_type)
+    else:
+        # Two parts: one flat of weapon and modifier could sum to 0, an
+        # empty contribution `add()` refuses (`docs/decisions.md` § w2f2).
+        bag.add(flat=damage, damage_type=weapon.damage_type)
+        if modifier:
+            bag.add(flat=modifier, damage_type=weapon.damage_type)
+    return hit
+
+
 def resolve_attack(
     attacker: Creature,
     defender: Creature,
@@ -703,7 +845,10 @@ def resolve_attack(
     trigger: Trigger | None = None,
     log: EventLog | None = None,
     world: World | None = None,
+    attack_action: bool = False,
+    opportunity: bool = False,
     light: bool = False,
+    spell: Spell | None = None,
 ) -> AttackResult:
     """Resolve one attack by `attacker` against `defender`.
 
@@ -713,9 +858,10 @@ def resolve_attack(
     offered immediately before each dispatch that can carry gated handlers.
     `log`, when given, is written the `ATTACK`, `ATTACK_ROLL` and `DAMAGE_ROLL`
     records above. `world` holds the enemies a ranged attack's close-combat
-    Disadvantage is asked about; a melee attack never reads it. `light` is
-    the Light property's extra attack, whose damage takes the ability
-    modifier only when it is negative.
+    Disadvantage is asked about; a melee attack never reads it.
+    `attack_action`, `opportunity`, `light` and `spell` are
+    `AttackDeclaredContext`'s; the damage of a `light` attack takes the
+    ability modifier only when it is negative.
 
     Raises `ValueError` when there is no weapon or the target is out of its
     reach or range, and `EngineAssemblyError` for a ranged attack with no
@@ -725,12 +871,14 @@ def resolve_attack(
         weapon = attacker.weapon
         if weapon is None:
             raise ValueError(f"{attacker.name} has no weapon to attack with")
+    ranged = True
+    disadvantages: tuple[str, ...] = ()
     if weapon.ranged:
-        disadvantage = _ranged_disadvantage(attacker, defender, weapon, world)
+        disadvantages = _ranged_disadvantage(attacker, defender, weapon, world)
     elif within_reach(attacker, defender, weapon):
-        disadvantage = None
+        ranged = False
     elif weapon.has(WeaponProperty.THROWN):
-        disadvantage = _ranged_disadvantage(attacker, defender, weapon, world)
+        disadvantages = _ranged_disadvantage(attacker, defender, weapon, world)
     else:
         raise ValueError(
             f"{attacker.name} at {attacker.position} cannot reach {defender.name} "
@@ -746,11 +894,22 @@ def resolve_attack(
     if trigger is not None:
         trigger.bind()
     declared = contexts.declared(
-        attacker=attacker, defender=defender, weapon=weapon, ability=ability
+        attacker=attacker,
+        defender=defender,
+        weapon=weapon,
+        ability=ability,
+        ranged=ranged,
+        attack_action=attack_action,
+        opportunity=opportunity,
+        light=light,
+        spell=spell,
     )
-    if disadvantage is not None:
+    for reason in disadvantages:
         declared.stamp("engine.attack", None)
-        declared.impose_disadvantage(disadvantage)
+        declared.impose_disadvantage(reason)
+    if _too_heavy(attacker, weapon):
+        declared.stamp("engine.attack", None)
+        declared.impose_disadvantage(f"{weapon.name} is Heavy")
     strike(ON_DECLARE_ATTACK, declared)
     parry(ON_INCOMING_ATTACK_DECLARED, declared)
     if declared._pending:
@@ -761,8 +920,6 @@ def resolve_attack(
         if log is not None:
             log.write((ATTACK, attacker.name, defender.name, weapon.name, None, 0))
         return PREVENTED
-    had_advantage = declared.had_advantage
-    had_disadvantage = declared.had_disadvantage
     attack_bonus = modifier_total(declared.bonus, rng)
     # Rolled here rather than at the comparison below, which a natural 1 or 20
     # never reaches: a die drawn on some paths and not others would make the
@@ -770,81 +927,73 @@ def resolve_attack(
     ac_bonus = modifier_total(declared.ac_bonus, rng)
     declared.close()
 
-    if had_advantage:
-        natural = max(rng.roll(20), rng.roll(20))
-    elif had_disadvantage:
-        natural = min(rng.roll(20), rng.roll(20))
-    else:
-        natural = rng.roll(20)
     trained = attacker.stats.trained_weapons
     if trained is None or weapon.name in trained:
         attack_bonus += attacker.proficiency_bonus
-    total = natural + attacker.modifier(ability) + attack_bonus
+    modifier = attacker.modifier(ability)
+    roll = declared.roll
+    roll.throw(rng, declared._advantage, modifier + attack_bonus)
 
     rolled = contexts.rolled(
-        attacker=attacker,
-        defender=defender,
-        weapon=weapon,
-        natural=natural,
-        total=total,
-        had_advantage=had_advantage,
-        had_disadvantage=had_disadvantage,
+        attacker=attacker, defender=defender, weapon=weapon, attack=declared
     )
-    if log is not None and log.full:
-        log.write(
-            (
-                ATTACK_ROLL,
-                attacker.name,
-                defender.name,
-                natural,
-                total,
-                had_advantage,
-                had_disadvantage,
-            )
-        )
+    full = log is not None and log.full
+    natural, total = roll._natural, roll._total
+    if log is not None and full:
+        _write_roll(log, declared)
     strike(ON_ATTACK_ROLLED, rolled)
-    met_crit_threshold = rolled.is_critical
     _seal(rolled, "on_attack_rolled", attacker, defender)
+    roll.compare(
+        defender.armour_class + ac_bonus,
+        crit_threshold=attacker.crit_threshold,
+        critical=bool(declared._critical._reasons),
+    )
 
-    if natural == NATURAL_ONE:
-        outcome = Outcome.CRITICAL_MISS
-    elif natural == NATURAL_TWENTY or total >= defender.armour_class + ac_bonus:
-        # The threshold decides whether a hit is a critical one. It never
-        # decides whether the roll hit (`docs/decisions.md` § w1f).
-        outcome = Outcome.CRITICAL_HIT if met_crit_threshold else Outcome.HIT
-    else:
-        outcome = Outcome.MISS
+    # Each side answers once, and before the riders of a hit are spent on it:
+    # the attacker a miss, then the defender a hit (`docs/decisions.md` § w3r).
+    missed: tuple[DamagePart, ...] | None = None
+    hit: HitContext | None = None
+    bag: DamageBag | None = None
+    offered_crit = False
+    if light and modifier > 0:
+        modifier = 0
+    # Off the slot, for the hot path; every change to the roll keeps it true.
+    outcome = roll._outcome
+    if not outcome.is_hit:
+        missed = _miss(declared, attacker, defender, weapon, contexts)
+        outcome = roll._outcome
+    if outcome.is_hit:
+        offered_crit = outcome.is_critical
+        if trigger is not None:
+            trigger.bind(crit=offered_crit)
+        bag = contexts.bag()
+        hit = _land(declared, attacker, defender, weapon, modifier, bag, contexts)
+        parry(ON_HIT_TAKEN, hit)
+        landed, outcome = outcome, roll._outcome
+        if outcome is not landed and not outcome.is_hit:
+            _seal(hit, "on_hit_taken", attacker, defender)
+            hit = None
+            if missed is None:
+                offered_crit = False
+                if trigger is not None:
+                    trigger.bind()
+                missed = _miss(declared, attacker, defender, weapon, contexts)
+                outcome = roll._outcome
+                if outcome.is_hit:
+                    bag = contexts.bag()
+                    hit = _land(
+                        declared, attacker, defender, weapon, modifier, bag, contexts
+                    )
+    roll.settle()
+    if log is not None and full and (roll._natural != natural or roll._total != total):
+        _write_roll(log, declared)
 
     damage_dealt = 0
-    if outcome.is_hit:
+    if hit is not None and bag is not None:
         critical = outcome.is_critical
-        bag = contexts.bag()
-        if trigger is not None:
+        if trigger is not None and critical is not offered_crit:
             trigger.bind(crit=critical)
-        hit = contexts.hit(
-            attacker=attacker,
-            defender=defender,
-            weapon=weapon,
-            outcome=outcome,
-            damage=bag,
-        )
-        hit.stamp("engine.attack", None)
-        # The ability modifier goes in `flat`, which a crit never doubles
-        # (DESIGN.md § Structural prevention).
-        damage = weapon.damage
-        modifier = attacker.modifier(ability)
-        if light and modifier > 0:
-            modifier = 0
-        if isinstance(damage, Dice):
-            bag.add(dice=damage, flat=modifier, damage_type=weapon.damage_type)
-        else:
-            # Two parts: one flat of weapon and modifier could sum to 0, an
-            # empty contribution `add()` refuses (`docs/decisions.md` § w2f2).
-            bag.add(flat=damage, damage_type=weapon.damage_type)
-            if modifier:
-                bag.add(flat=modifier, damage_type=weapon.damage_type)
         strike(ON_HIT, hit)
-        parry(ON_HIT_TAKEN, hit)
         _seal(hit, "on_hit or on_hit_taken", attacker, defender)
 
         damage_roll = contexts.damage_roll(
@@ -853,6 +1002,7 @@ def resolve_attack(
             weapon=weapon,
             is_critical=critical,
             damage=bag,
+            attack=declared,
         )
         strike(ON_DAMAGE_ROLL, damage_roll)
         _seal(damage_roll, "on_damage_roll", attacker, defender)
@@ -860,7 +1010,7 @@ def resolve_attack(
         amounts = roll_damage(
             bag.parts, rng=rng, base_type=weapon.damage_type, critical=critical
         )
-        if log is not None and log.full:
+        if log is not None and full:
             log.write(
                 (
                     DAMAGE_ROLL,
@@ -881,39 +1031,35 @@ def resolve_attack(
             attacker=attacker,
             contexts=contexts,
             critical=critical,
+            attack=declared,
+            is_hit=True,
         )
-    else:
-        miss = contexts.missed(
-            attacker=attacker,
-            defender=defender,
-            weapon=weapon,
-            outcome=outcome,
-            damage=contexts.bag(),
-        )
-        strike(ON_MISS, miss)
-        _seal(miss, "on_miss", attacker, defender)
+    elif missed:
         # Damage added on a miss is resolved like a hit's, without
         # `on_damage_roll` (`docs/decisions.md` § w1f).
-        parts = miss.damage.parts
-        if parts:
-            amounts = roll_damage(
-                parts, rng=rng, base_type=weapon.damage_type, critical=False
-            )
-            if log is not None and log.full:
-                log.write(
-                    (
-                        DAMAGE_ROLL,
-                        attacker.name,
-                        defender.name,
-                        False,
-                        tuple(amounts.items()),
-                    )
+        amounts = roll_damage(
+            missed, rng=rng, base_type=weapon.damage_type, critical=False
+        )
+        if log is not None and full:
+            log.write(
+                (
+                    DAMAGE_ROLL,
+                    attacker.name,
+                    defender.name,
+                    False,
+                    tuple(amounts.items()),
                 )
-            if trigger is not None:
-                trigger.bind(damage_estimate=sum(amounts.values()))
-            damage_dealt = resolve_damage(
-                defender, amounts, rng=rng, attacker=attacker, contexts=contexts
             )
+        if trigger is not None:
+            trigger.bind(damage_estimate=sum(amounts.values()))
+        damage_dealt = resolve_damage(
+            defender,
+            amounts,
+            rng=rng,
+            attacker=attacker,
+            contexts=contexts,
+            attack=declared,
+        )
 
     resolved = contexts.resolved(
         attacker=attacker,
@@ -921,6 +1067,7 @@ def resolve_attack(
         weapon=weapon,
         outcome=outcome,
         damage_dealt=damage_dealt,
+        attack=declared,
     )
     strike(ON_ATTACK_RESOLVED, resolved)
     _seal(resolved, "on_attack_resolved", attacker, defender)

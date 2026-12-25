@@ -11,18 +11,20 @@ from typing import Final, NamedTuple
 
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
-from dndsim.engine.d20 import ability_check, modifier_total, roll_d20, settle
+from dndsim.engine.d20 import ability_check, settle, throw
 from dndsim.engine.healing import Downed, heal
 from dndsim.hooks.contexts import (
     DeathSaveContext,
     KillContext,
     ReducedToZeroContext,
+    SaveResolvedContext,
     StabilizeContext,
 )
 from dndsim.hooks.definitions import (
     ON_DEATH_SAVE,
     ON_KILL,
     ON_REDUCED_TO_ZERO,
+    ON_SAVE_RESOLVED,
     ON_STABILIZE,
 )
 from dndsim.rules.constants import (
@@ -161,28 +163,36 @@ def death_save(creature: Creature, *, rng: Rng) -> DeathSaveResult:
         ),
         creature,
     )
-    had_advantage = rolling.had_advantage
-    had_disadvantage = rolling.had_disadvantage
-    bonus = modifier_total(rolling.bonus, rng)
-    rolling.close()
+    roll = throw(rolling, 0, rng)
+    resolved = SaveResolvedContext(
+        creature=creature, ability=None, dc=DEATH_SAVE_DC, roll=roll
+    )
+    creature.dispatch(ON_SAVE_RESOLVED, resolved)
+    settle(
+        resolved,
+        _refusal(
+            "on_save_resolved",
+            "A feature that means to change a death saving throw changes "
+            "ctx.roll or declares the result.",
+        ),
+        creature,
+    )
+    roll.settle()
+    resolved.close()
 
-    natural = roll_d20(rng, advantage=had_advantage, disadvantage=had_disadvantage)
-    total = natural + bonus
+    natural = roll.natural
     successes = creature.death_save_successes
     failures = creature.death_save_failures
-    if natural == NATURAL_TWENTY:
+    if natural == NATURAL_TWENTY and not resolved.forced_failure:
         heal(creature, rng=rng, flat=1)
-    elif natural == NATURAL_ONE:
-        creature.fail_death_save(2)
-        failures = creature.death_save_failures
-    elif total >= DEATH_SAVE_DC:
+    elif resolved.succeeded:
         successes += 1
         if creature.succeed_death_save():
             _announce_stable(creature)
     else:
-        creature.fail_death_save()
+        creature.fail_death_save(2 if natural == NATURAL_ONE else 1)
         failures = creature.death_save_failures
-    return DeathSaveResult(natural, total, successes, failures)
+    return DeathSaveResult(natural, roll.total, successes, failures)
 
 
 def stabilize(helper: Creature, creature: Creature, *, rng: Rng) -> bool:
@@ -193,7 +203,7 @@ def stabilize(helper: Creature, creature: Creature, *, rng: Rng) -> bool:
     """
     if not dying(creature):
         raise ValueError(f"{creature!r} is not dying and cannot be stabilised")
-    total = ability_check(
+    check = ability_check(
         helper,
         Ability.WISDOM,
         skill=MEDICINE,
@@ -201,7 +211,7 @@ def stabilize(helper: Creature, creature: Creature, *, rng: Rng) -> bool:
         rng=rng,
         among=(creature,),
     )
-    if total < STABILIZE_DC:
+    if not check.succeeded:
         return False
     creature.stabilize()
     _announce_stable(creature)

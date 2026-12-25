@@ -1,0 +1,34 @@
+"""Uncanny Dodge (XPHB 129). `docs/decisions.md` § w3d."""
+
+from dndsim.features.base import Feature
+from dndsim.hooks.contexts import IncomingDamageContext
+from dndsim.hooks.decorator import R, hook
+from dndsim.rules.enums import ActionCost
+
+__all__ = ["UncannyDodge"]
+
+
+class UncannyDodge(Feature):
+    """A Reaction that halves a hit's damage, when the owner's policy says so."""
+
+    __slots__ = ()
+
+    ID = "rogue.uncanny_dodge"
+    CLASS = "Rogue"
+    LEVEL = 5
+    SOURCE_REF = (
+        "XPHB 129",
+        "When an attacker that you can see hits you with an attack roll, you can "
+        "take a Reaction to halve the attack's damage against you (round down).",
+    )
+
+    @hook("on_incoming_damage", costs=ActionCost.REACTION, gate=ID)
+    def dodge(self, ctx: IncomingDamageContext) -> R:
+        """Halves the damage of a hit by an attacker in sight."""
+        attacker = ctx.attacker
+        if attacker is None or not ctx.is_hit:
+            return R.SKIPPED
+        if not self.creature.can_see(attacker):
+            return R.SKIPPED
+        ctx.halve("Uncanny Dodge halves the attack's damage")
+        return R.APPLIED

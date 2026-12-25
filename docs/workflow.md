@@ -12,6 +12,14 @@ the loop and recorded in `docs/questions.md` (§ Questions for the human). Only
 two things still reach them: a `held` row, and a milestone PR the loop could not
 merge (§ Plan reviews).
 
+**The owner is asked only about D&D rules** (their ruling, 2026-12-20). The
+rules text is followed where it is clear, and a reading it leaves open is a
+`docs/questions.md` row. Every other choice — process, tooling, the code's
+shape, a review that will not converge — is the loop's to take and record in
+`docs/decisions.md`. It is never put to the owner. A row is `held` for them
+only on a D&D-rules question that no reading is safe to proceed on, a
+`.github/workflows/` edit, or a merge refused for a permission the loop lacks.
+
 ## The milestone branch
 
 Each ROADMAP milestone (M0–M5) has one branch, `milestone/<name>`, cut from
@@ -87,8 +95,10 @@ every finding **CONFIRMED** or **PLAUSIBLE**. It reviews on two axes
   Otherwise, with a **CONFIRMED** finding still open, it pushes the fixes
   for the open **CONFIRMED** findings alone, once, and nothing after, and the next
   verdict is final: if every **CONFIRMED** finding is then fixed and CI is
-  green it merges as above, and if not it sets the row to `held` and notifies
-  the human. Both holds of the W2 mid-wave stretch (#62, #67) sat until the
+  green it merges as above. If not, it decides the open findings itself, as
+  the watchdog clears a hold (below), and does not notify the human unless what
+  is open is a D&D-rules question (§ the owner is asked only about D&D rules,
+  above). Both holds of the W2 mid-wave stretch (#62, #67) sat until the
   owner said to do exactly that (`docs/decisions.md` § The W2 mid-wave
   review). PR #19 took 27 pushes; the cap is what catches that.
 - **The cap counts the PR's verdicts, not the session's.** A session that

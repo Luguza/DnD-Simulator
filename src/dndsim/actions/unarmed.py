@@ -24,14 +24,14 @@ from dndsim.creatures.creature import HANDS, Creature
 from dndsim.creatures.effects import Effect, Stacking
 from dndsim.creatures.stats import UNARMED_STRIKE
 from dndsim.engine.d20 import ability_check, check_bonus
-from dndsim.engine.saves import save_bonus, save_dc, saving_throw
+from dndsim.engine.saves import force_save, save_bonus, save_dc
 from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import ConditionContext, ReducedToZeroContext
+from dndsim.hooks.contexts import Against, ConditionContext, ReducedToZeroContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
 from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER, SIZE_WIDTH_CELLS
-from dndsim.rules.enums import Ability, ActionCost, SaveOutcome
+from dndsim.rules.enums import Ability, ActionCost, Condition, SaveOutcome
 
 __all__ = [
     "EscapeGrapple",
@@ -51,6 +51,10 @@ _TAN_22_5 = math.sqrt(2) - 1
 """Where the nearest compass direction turns from straight to diagonal."""
 
 _ESCAPE_SKILLS = ((Ability.STRENGTH, "athletics"), (Ability.DEXTERITY, "acrobatics"))
+
+_GRAPPLED = frozenset({Condition.GRAPPLED})
+_HOLD = Against(Grappled.ID, _GRAPPLED)
+"""What a check to escape a grapple is against."""
 
 
 class UnarmedStrike(Attack):
@@ -118,6 +122,8 @@ class _Option(Action[SaveOutcome | None]):
     __slots__ = ("log", "target", "world")
 
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    AGAINST: ClassVar[Against]
+    """What the target's save is against."""
 
     def __init__(self, actor: Creature, target: Creature, *, world: World) -> None:
         super().__init__(actor)
@@ -141,11 +147,19 @@ class _Option(Action[SaveOutcome | None]):
             (Ability.STRENGTH, Ability.DEXTERITY),
             key=lambda each: save_bonus(target, each),
         )
-        result = saving_throw(
-            target, ability=ability, dc=dc, rng=rng, imposed_by=actor, log=self.log
+        (result,) = force_save(
+            actor,
+            (target,),
+            ability=ability,
+            dc=dc,
+            rng=rng,
+            against=self.AGAINST,
+            log=self.log,
         )
         if result.outcome is SaveOutcome.FAILURE:
-            self._land(dc)
+            # The save's DC, which a handler may have raised, is the escape
+            # DC too (XPHB "Unarmed Strike", Grapple).
+            self._land(result.dc)
         return result.outcome
 
     @abstractmethod
@@ -162,6 +176,7 @@ class Grapple(_Option):
     __slots__ = ()
 
     ID: ClassVar[str] = "grapple"
+    AGAINST: ClassVar[Against] = Against(ID, _GRAPPLED)
 
     def _own(self) -> bool:
         actor, target = self.actor, self.target
@@ -182,6 +197,7 @@ class ShoveDown(_Option):
     __slots__ = ()
 
     ID: ClassVar[str] = "shove_prone"
+    AGAINST: ClassVar[Against] = Against(ID, frozenset({Condition.PRONE}))
 
     def _land(self, dc: int) -> None:
         self.target.effects.apply(Prone(self.target))
@@ -194,6 +210,7 @@ class ShovePush(_Option):
     __slots__ = ()
 
     ID: ClassVar[str] = "shove_push"
+    AGAINST: ClassVar[Against] = Against(ID)
 
     def _own(self) -> bool:
         return self._square() is not None
@@ -270,13 +287,18 @@ class EscapeGrapple(Action[bool]):
         )
         dc = save_dc(grappler, Ability.STRENGTH) if hold is None else hold.escape_dc
         ability, skill = max(_ESCAPE_SKILLS, key=lambda pair: check_bonus(actor, *pair))
-        total = ability_check(
-            actor, ability, skill=skill, dc=dc, rng=rng, among=(grappler,)
+        check = ability_check(
+            actor,
+            ability,
+            skill=skill,
+            dc=dc,
+            rng=rng,
+            among=(grappler,),
+            against=_HOLD,
         )
-        escaped = total >= dc
-        if escaped:
+        if check.succeeded:
             end_grapple(grappler, actor)
-        return escaped
+        return check.succeeded
 
     def __repr__(self) -> str:
         return f"<{self.ID} by {self.actor.name} from {self.grappler.name}>"

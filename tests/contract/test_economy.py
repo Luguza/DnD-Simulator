@@ -9,13 +9,14 @@ from typing import Final
 
 import pytest
 
+from combatant_fixtures import attack_roll
 from dndsim.conditions.stunned import Stunned
 from dndsim.core.errors import EconomyError
 from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.economy import ActionEconomy
 from dndsim.creatures.stats import StatBlock
-from dndsim.hooks.contexts import DamageBag, HitContext
+from dndsim.hooks.contexts import AttackDeclaredContext, DamageBag, HitContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.definitions import ON_HIT
 from dndsim.hooks.dispatch import Economy
@@ -51,8 +52,15 @@ def hit_on(defender: Creature) -> HitContext:
         attacker=defender,
         defender=defender,
         weapon=None,
-        outcome=Outcome.HIT,
+        roll=attack_roll(Outcome.HIT),
         damage=DamageBag(),
+        attack=AttackDeclaredContext(
+            attacker=defender,
+            defender=defender,
+            weapon=None,
+            ability=Ability.STRENGTH,
+            ranged=False,
+        ),
     )
 
 

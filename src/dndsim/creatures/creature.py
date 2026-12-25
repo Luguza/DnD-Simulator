@@ -12,13 +12,13 @@ are plain attributes with no damage arithmetic here (`docs/decisions.md`
 from collections.abc import Mapping
 from typing import Final
 
-from dndsim.core.geometry import Cell, in_reach
+from dndsim.core.geometry import Cell, distance_ft, in_reach
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.economy import ActionEconomy
 from dndsim.creatures.effects import Effect, EffectStore
 from dndsim.creatures.resources import Resources
 from dndsim.creatures.stats import UNARMOURED, Armour, StatBlock, Weapon
-from dndsim.hooks.contexts import Context
+from dndsim.hooks.contexts import Combatant, Context
 from dndsim.hooks.dispatch import Dispatcher
 from dndsim.hooks.registry import HookSpec
 from dndsim.hooks.source import HookSource
@@ -28,7 +28,12 @@ from dndsim.rules.constants import (
     DEATH_SAVE_SUCCESSES_TO_STABILIZE,
     SHIELD_AC_BONUS,
 )
-from dndsim.rules.enums import Ability, Condition, Size, WeaponProperty
+from dndsim.rules.enums import (
+    Ability,
+    Condition,
+    CreatureType,
+    Size,
+)
 
 __all__ = ["HANDS", "UNSEATED", "Creature", "hands_for"]
 
@@ -37,6 +42,7 @@ HANDS: Final = 2
 
 _GRASP_FT: Final = 5
 
+_NO_CONDITIONS: Final[frozenset[Condition]] = frozenset()
 
 UNSEATED: Final = InitiativeKey(
     initiative=0, dexterity=10, player_character=False, tiebreak=0.0
@@ -46,15 +52,10 @@ such creature."""
 
 
 def hands_for(weapon: Weapon | None) -> int:
-    """How many hands holding `weapon` fills: two for a Two-Handed weapon and
-    for a Versatile one whose damage is its two-handed die, else one; none for
-    nothing."""
+    """How many hands holding `weapon` fills; none for nothing."""
     if weapon is None:
         return 0
-    if weapon.has(WeaponProperty.TWO_HANDED):
-        return 2
-    versatile = weapon.versatile_damage
-    return 2 if versatile is not None and weapon.damage == versatile else 1
+    return 2 if weapon.two_handed else 1
 
 
 class Creature:
@@ -82,6 +83,7 @@ class Creature:
         "_death_save_successes",
         "_stable",
         "_unconscious",
+        "blindsight_ft",
         "dispatcher",
         "economy",
         "effects",
@@ -92,6 +94,7 @@ class Creature:
         "player_character",
         "position",
         "resources",
+        "sees_invisible_ft",
         "temp_hp",
         "weapon",
     )
@@ -147,6 +150,10 @@ class Creature:
         # Where this creature's attacks start critting; a feature that lowers
         # it sets it here (`docs/decisions.md` § w1a).
         self.crit_threshold = CRITICAL_HIT_THRESHOLD
+        # The senses it always has; a feature that grants one sets it here, and
+        # one that lasts a while is an effect's (`docs/decisions.md` § w3p).
+        self.blindsight_ft = 0
+        self.sees_invisible_ft = 0
         # How many Unconscious effects are attached, which the Shield's bonus
         # lapses under (`docs/decisions.md` § w2j).
         self._unconscious = 0
@@ -204,12 +211,90 @@ class Creature:
     def size(self) -> Size:
         return self._stats.size
 
+    @property
+    def creature_type(self) -> CreatureType:
+        return self._stats.creature_type
+
+    @property
+    def level(self) -> int:
+        return self._stats.level
+
+    @property
+    def conditions(self) -> frozenset[Condition]:
+        """Every condition this creature has, including those another
+        condition brings with it."""
+        if not self.effects:
+            return _NO_CONDITIONS
+        return _NO_CONDITIONS.union(*(effect.CONDITIONS for effect in self.effects))
+
     def _is_incapacitated(self) -> bool:
         return self.incapacitated
 
     def modifier(self, ability: Ability) -> int:
         """The modifier for one ability score."""
         return self._modifiers[ability]
+
+    # -- where it stands to another creature ------------------------------------
+    # Asked of the encounter it is seated in, which a creature in none answers
+    # for itself (`docs/decisions.md` § w3p).
+
+    @property
+    def has_taken_turn(self) -> bool:
+        """Whether a turn of this creature's has begun in this encounter."""
+        roster = self.effects.roster
+        return roster is not None and roster.has_taken_turn(self)
+
+    def distance_to(self, other: Combatant) -> int:
+        """Feet between the two creatures' footprints."""
+        return distance_ft(
+            self.position,
+            other.position,
+            origin_size=self.size,
+            destination_size=other.size,
+        )
+
+    def within(self, distance_ft: int) -> tuple[Combatant, ...]:
+        """Every other living creature in this encounter within `distance_ft`
+        of this one, on any side, in seating order."""
+        roster = self.effects.roster
+        return () if roster is None else roster.near(self, distance_ft)
+
+    def is_ally_of(self, other: Combatant) -> bool:
+        """Whether `other` is a different creature on this one's side."""
+        roster = self.effects.roster
+        return (
+            other is not self
+            and roster is not None
+            and roster.allied(self, other) is True
+        )
+
+    def is_enemy_of(self, other: Combatant) -> bool:
+        """Whether `other` is on another side of this creature's encounter."""
+        roster = self.effects.roster
+        return roster is not None and roster.allied(self, other) is False
+
+    def can_see(self, other: Combatant) -> bool:
+        """Whether this creature can see `other`: nothing opaque stands
+        between, and Blinded and Invisible do not hide it from the senses this
+        creature has. A creature can always see itself."""
+        if other is self:
+            return True
+        blinded = Condition.BLINDED in self.conditions
+        if blinded or Condition.INVISIBLE in other.conditions:
+            effects = self.effects
+            sight = max([self.blindsight_ft, *(e.blindsight_ft for e in effects)])
+            if not blinded:
+                sight = max(
+                    [
+                        sight,
+                        self.sees_invisible_ft,
+                        *(e.sees_invisible_ft for e in effects),
+                    ]
+                )
+            if not sight or self.distance_to(other) > sight:
+                return False
+        roster = self.effects.roster
+        return roster is None or roster.in_line_of_sight(self, other)
 
     # -- what it is wearing, and the AC that follows ---------------------------
 

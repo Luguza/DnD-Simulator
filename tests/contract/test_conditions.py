@@ -171,7 +171,7 @@ IS_ATTACKED_WITH_ADVANTAGE: Final = [
     Blinded,  # "Attack rolls against you have Advantage"
     Paralyzed,  # "Attack rolls against you have Advantage"
     Prone,  # "An attack roll against you has Advantage if the attacker is
-    # within 5 feet of you" — the arm Prone.APPROXIMATED gives everyone
+    # within 5 feet of you"
     Restrained,  # "Attack rolls against you have Advantage"
     Stunned,  # "Attack rolls against you have Advantage"
     Unconscious,  # "Attack rolls against you have Advantage"
@@ -207,16 +207,18 @@ def test_an_attack_on_the_afflicted_creature_has_advantage(
     condition: type[Condition],
 ) -> None:
     """Scripted 3 then 17 resolves on the 17: 17 + 7 = 24 against AC 15 hits,
-    where the 3 alone would total 10 and miss. 2d6 (5 + 4 = 9) + 4 = 13."""
+    where the 3 alone would total 10 and miss. 2d6 (5 + 4 = 9) + 4 = 13, and
+    from 5 feet Paralyzed and Unconscious make it a Critical Hit: 4d6 + 4 = 22."""
     swinger, target = combatant("swinger"), combatant("target", cell=EAST)
     impose(target, condition(target))
-    rng = ScriptedRng([LOW, HIGH, 5, 4])
+    critical = condition in (Paralyzed, Unconscious)
+    rng = ScriptedRng([LOW, HIGH, *(5, 4) * (2 if critical else 1)])
 
     outcome, damage = resolve_attack(swinger, target, rng=rng)
 
-    assert outcome is Outcome.HIT
-    assert damage == DAMAGE
-    assert target.hp == HP - DAMAGE
+    assert outcome is (Outcome.CRITICAL_HIT if critical else Outcome.HIT)
+    assert damage == (22 if critical else DAMAGE)
+    assert target.hp == HP - damage
     assert rng.exhausted
 
 
@@ -699,17 +701,12 @@ def test_a_healed_character_picks_its_weapon_up_and_swings_it() -> None:
 
 def test_deafened_changes_nothing_a_combat_round_can_see() -> None:
     """Deafened's one clause is an ability check that requires hearing, and
-    nothing in a combat round is decided by hearing — so the condition carries
-    no handler and declares the gap instead.
+    nothing in a combat round is decided by hearing.
 
-    The attack is the behavioural half: one d20, natural 10 + 7 = 17 against
-    AC 15, and 2d6 (5 + 4) + 4 = 13.
+    One d20, natural 10 + 7 = 17 against AC 15, and 2d6 (5 + 4) + 4 = 13.
     """
     victim, target = combatant("victim"), combatant("target", cell=EAST)
     impose(victim, Deafened(victim))
-
-    assert Deafened.HANDLERS == ()
-    assert len(Deafened.NEEDS_HOOK) == 1
 
     rng = ScriptedRng([HIT, 5, 4])
     assert resolve_attack(victim, target, rng=rng) == (Outcome.HIT, DAMAGE)
@@ -789,9 +786,7 @@ def test_a_composed_condition_inherits_its_bases_declared_gaps() -> None:
         assert set(Incapacitated.NEEDS_HOOK) <= set(composed.NEEDS_HOOK)
     assert set(Prone.NEEDS_HOOK) <= set(Unconscious.NEEDS_HOOK)
     assert set(Prone.APPROXIMATED) <= set(Unconscious.APPROXIMATED)
-    assert Incapacitated.NEEDS_HOOK and Paralyzed.NEEDS_HOOK != (
-        Incapacitated.NEEDS_HOOK
-    )
+    assert Incapacitated.NEEDS_HOOK
 
 
 # --- No condition named in the engine ---------------------------------------
@@ -951,3 +946,9 @@ def test_the_speed_and_incapacitation_gaps_are_no_longer_declared() -> None:
     for condition in CONDITIONS.values():
         for entry in condition.NEEDS_HOOK + condition.APPROXIMATED:
             assert "#41" not in entry and "#47" not in entry, (condition, entry)
+
+
+def test_the_automatic_failures_are_no_longer_declared_gaps() -> None:
+    for condition in CONDITIONS.values():
+        for entry in condition.NEEDS_HOOK:
+            assert "#37" not in entry and "#38" not in entry, (condition, entry)

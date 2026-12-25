@@ -1,7 +1,5 @@
 """Prone (XPHB, Rules Glossary). See `docs/decisions.md` § w1h."""
 
-from typing import ClassVar
-
 from dndsim.conditions.base import Condition
 from dndsim.hooks.contexts import AttackDeclaredContext
 from dndsim.hooks.decorator import R, hook
@@ -18,14 +16,6 @@ class Prone(Condition):
 
     CONDITION = enums.Condition.PRONE
     CRAWLS = True
-    APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "an attack on a prone creature is always given Advantage, where "
-        '"An attack roll against you has Advantage if the attacker is within 5 '
-        'feet of you. Otherwise, that attack roll has Disadvantage" — the '
-        "attacker's distance is not on the context, so a shot from across the "
-        "room gets the melee answer "
-        "(ROADMAP.md § The W0 debt register #40)",
-    )
 
     @hook("on_declare_attack")
     def prone_own_attacks(self, ctx: AttackDeclaredContext) -> R:
@@ -35,7 +25,10 @@ class Prone(Condition):
 
     @hook("on_incoming_attack_declared")
     def prone_incoming_attacks(self, ctx: AttackDeclaredContext) -> R:
-        """The within-5-feet arm of the clause `APPROXIMATED` quotes, given to
-        every attacker."""
-        ctx.grant_advantage(self.name)
+        """Gives "An attack roll against you has Advantage if the attacker is
+        within 5 feet of you. Otherwise, that attack roll has Disadvantage"."""
+        if ctx.distance_ft <= 5:
+            ctx.grant_advantage(self.name)
+        else:
+            ctx.impose_disadvantage(self.name)
         return R.APPLIED

@@ -5,13 +5,14 @@ and does it. `docs/decisions.md` § w2b; DESIGN.md § The APL.
 """
 
 from abc import ABC, abstractmethod
-from typing import ClassVar, Generic, TypeVar
+from collections.abc import Iterable
+from typing import Any, ClassVar, Generic, TypeVar
 
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.rules.enums import ActionCost
 
-__all__ = ["Action"]
+__all__ = ["Action", "legal"]
 
 _Result = TypeVar("_Result")
 
@@ -74,3 +75,36 @@ class Action(ABC, Generic[_Result]):
 
     def __repr__(self) -> str:
         return f"<{self.ID} by {self.actor.name}>"
+
+
+def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]:
+    """Those of `commands`, each `actor`'s, whose `is_legal()` is true, in
+    their order, with `Action.is_legal()`'s actor half asked once and each
+    cost's affordability once. A Command that overrides `is_legal()` is asked
+    it. Changes nothing."""
+    able = not (actor.dead or actor.is_down or actor.incapacitated)
+    economy = actor.economy
+    affordable: dict[ActionCost, bool] = {}
+    found: list[Action[Any]] = []
+    for command in commands:
+        # Trap: a copy of `is_legal()`'s first half;
+        # `test_legal_is_exactly_is_legal` holds the two equal.
+        if type(command).is_legal is not _IS_LEGAL:
+            if command.is_legal():
+                found.append(command)
+            continue
+        if not able:
+            continue
+        cost = command.COST
+        if cost is not None:
+            payable = affordable.get(cost)
+            if payable is None:
+                payable = affordable[cost] = economy.can_spend(cost)
+            if not payable:
+                continue
+        if command._permits():
+            found.append(command)
+    return found
+
+
+_IS_LEGAL = Action.is_legal

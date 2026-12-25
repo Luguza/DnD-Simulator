@@ -22,6 +22,7 @@ from dndsim.rules.constants import (
 )
 from dndsim.rules.enums import (
     Ability,
+    CreatureType,
     DamageType,
     Mastery,
     Size,
@@ -80,6 +81,15 @@ class Weapon:
                 "the Ammunition property"
             )
 
+    @property
+    def two_handed(self) -> bool:
+        """Whether it is held in two hands: a Two-Handed weapon, or a
+        Versatile one whose damage is its two-handed die."""
+        versatile = self.versatile_damage
+        return WeaponProperty.TWO_HANDED in self.properties or (
+            versatile is not None and self.damage == versatile
+        )
+
     def has(self, prop: WeaponProperty) -> bool:
         """Whether this weapon has a property."""
         return prop in self.properties
@@ -117,6 +127,7 @@ class StatBlock:
     level: int = 1
     speed_ft: int = 30
     size: Size = Size.MEDIUM
+    creature_type: CreatureType = CreatureType.HUMANOID
     saving_throws: frozenset[Ability] = frozenset()
     skills: frozenset[str] = frozenset()
     trained_weapons: frozenset[str] | None = None

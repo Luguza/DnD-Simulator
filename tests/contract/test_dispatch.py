@@ -12,10 +12,9 @@
   the event that applied it.
 """
 
-from dataclasses import dataclass
-
 import pytest
 
+from combatant_fixtures import FakeCreature, attack_roll
 from dndsim.core.errors import (
     EngineAssemblyError,
     FeatureContractError,
@@ -24,6 +23,7 @@ from dndsim.core.errors import (
 )
 from dndsim.core.timeline import InitiativeKey, Reset, ResetManager, TimeKey, TurnPhase
 from dndsim.hooks.contexts import (
+    AttackDeclaredContext,
     AttackRollContext,
     Context,
     DamageBag,
@@ -40,7 +40,7 @@ from dndsim.hooks.definitions import (
 from dndsim.hooks.dispatch import Dispatcher
 from dndsim.hooks.registry import Phase, UnknownHookError
 from dndsim.hooks.source import HookSource
-from dndsim.rules.enums import ActionCost, DamageType, Outcome
+from dndsim.rules.enums import Ability, ActionCost, DamageType, Outcome
 
 
 def seat(n: int) -> InitiativeKey:
@@ -50,19 +50,18 @@ def seat(n: int) -> InitiativeKey:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class FakeCreature:
-    """The narrowest thing that satisfies `Combatant`; its hit points default."""
-
-    name: str
-    initiative: InitiativeKey = seat(0)
-    hp: int = 20
-    max_hp: int = 20
-    temp_hp: int = 0
-
-
 ATTACKER = FakeCreature("attacker", seat(0))
 DEFENDER = FakeCreature("defender", seat(1))
+
+
+def declared_context() -> AttackDeclaredContext:
+    return AttackDeclaredContext(
+        attacker=ATTACKER,
+        defender=DEFENDER,
+        weapon=None,
+        ability=Ability.STRENGTH,
+        ranged=False,
+    )
 
 
 def hit_context() -> HitContext:
@@ -70,8 +69,9 @@ def hit_context() -> HitContext:
         attacker=ATTACKER,
         defender=DEFENDER,
         weapon=None,
-        outcome=Outcome.HIT,
+        roll=attack_roll(Outcome.HIT),
         damage=DamageBag(),
+        attack=declared_context(),
     )
 
 
@@ -772,11 +772,9 @@ def test_one_source_may_handle_several_hooks() -> None:
             attacker=ATTACKER,
             defender=DEFENDER,
             weapon=None,
-            natural=15,
-            total=20,
+            roll=attack_roll(Outcome.HIT),
             crit_threshold=20,
-            had_advantage=False,
-            had_disadvantage=False,
+            attack=declared_context(),
         ),
     )
     dispatcher.dispatch(ON_HIT, hit_context())

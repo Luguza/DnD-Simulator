@@ -1,4 +1,4 @@
-"""The 31 Parameter Objects the 39 hooks hand to a handler, the contributions
+"""The 32 Parameter Objects the 40 hooks hand to a handler, the contributions
 and ledgers a handler appends to, and the participant protocols they carry.
 
 Every context is attribute-locked: assigning a field raises `AttributeError`,
@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import (
     ClassVar,
     Final,
+    NamedTuple,
     NoReturn,
     Protocol,
     TypeVar,
@@ -22,30 +23,43 @@ from typing import (
 
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EngineAssemblyError, PhaseError
+from dndsim.core.geometry import Cell as Square
+from dndsim.core.rng import Rng
 from dndsim.core.timeline import InitiativeKey, TimeKey
 from dndsim.hooks.registry import Phase
+from dndsim.rules.constants import NATURAL_ONE, NATURAL_TWENTY
 from dndsim.rules.enums import (
     Ability,
     Condition,
+    CreatureType,
+    DamageShare,
     DamageType,
     Mastery,
     Outcome,
+    Sense,
+    Size,
     WeaponProperty,
 )
 
 __all__ = [
+    "UNNAMED",
     "AbilityCheckContext",
     "AdvantageLedger",
+    "Against",
     "AttackDeclaredContext",
     "AttackResolvedContext",
+    "AttackRoll",
     "AttackRollContext",
     "CastSpellContext",
     "Cell",
+    "CheckResolvedContext",
     "Combatant",
     "ConcentrationCheckContext",
     "ConcentrationContext",
     "ConditionContext",
     "Context",
+    "D20ResolvedContext",
+    "D20Roll",
     "D20TestContext",
     "DamageBag",
     "DamagePart",
@@ -55,6 +69,7 @@ __all__ = [
     "Effect",
     "EffectContext",
     "EncounterContext",
+    "Favour",
     "ForcedSaveContext",
     "HealContext",
     "HitContext",
@@ -62,6 +77,7 @@ __all__ = [
     "InitiativeContext",
     "KillContext",
     "LeaveReachContext",
+    "MasteryLedger",
     "MissContext",
     "MitigationLedger",
     "Modifier",
@@ -87,11 +103,13 @@ __all__ = [
 
 
 class Combatant(Protocol):
-    """A creature as a context needs to know it: a name, a place in the
-    initiative order, and its hit points.
+    """A creature as a handler may ask about it: what it is, its hit points,
+    where it stands, and how it stands to another creature.
 
     `hp` excludes `temp_hp`: Bloodied reads `hp` alone, and `hp + temp_hp` is
-    the pool a hit is spent against (`docs/decisions.md` § w1a).
+    the pool a hit is spent against (`docs/decisions.md` § w1a). Every member
+    answers for a creature in no encounter: it has no allies, no enemies and
+    nobody near it, and nothing blocks its sight (`docs/decisions.md` § w3p).
     """
 
     @property
@@ -109,10 +127,58 @@ class Combatant(Protocol):
     @property
     def temp_hp(self) -> int: ...
 
+    @property
+    def size(self) -> Size: ...
+
+    @property
+    def creature_type(self) -> CreatureType: ...
+
+    @property
+    def armour_class(self) -> int: ...
+
+    @property
+    def level(self) -> int: ...
+
+    @property
+    def conditions(self) -> frozenset[Condition]:
+        """Every condition it has, the ones another condition brings included:
+        a Paralyzed creature has Incapacitated too."""
+        ...
+
+    @property
+    def has_taken_turn(self) -> bool:
+        """Whether a turn of its has begun in this encounter."""
+        ...
+
+    @property
+    def position(self) -> Square: ...
+
+    def distance_to(self, other: "Combatant") -> int:
+        """Feet between the two creatures' spaces."""
+        ...
+
+    def within(self, distance_ft: int) -> "tuple[Combatant, ...]":
+        """Every other living creature in its encounter within `distance_ft`
+        of it, on any side, in seating order."""
+        ...
+
+    def is_ally_of(self, other: "Combatant") -> bool:
+        """Whether the two are different creatures on one side."""
+        ...
+
+    def is_enemy_of(self, other: "Combatant") -> bool:
+        """Whether the two are on different sides."""
+        ...
+
+    def can_see(self, other: "Combatant") -> bool:
+        """Whether it can see `other`. A creature can always see itself."""
+        ...
+
 
 class Weapon(Protocol):
     """The weapon an attack is made with: its damage, mastery, reach, range,
-    whether it is a Ranged weapon, and `has()` for one weapon property.
+    whether it is a Ranged weapon, whether it is held in two hands, and `has()`
+    for one weapon property.
 
     `damage` is a die, or an `int` for a flat amount with no die
     (`docs/decisions.md` § w1f, § w2f2)."""
@@ -138,6 +204,9 @@ class Weapon(Protocol):
     @property
     def ranged(self) -> bool: ...
 
+    @property
+    def two_handed(self) -> bool: ...
+
     def has(self, prop: WeaponProperty) -> bool: ...
 
 
@@ -151,11 +220,32 @@ class Spell(Protocol):
     def level(self) -> int: ...
 
 
+@dataclass(frozen=True, slots=True)
+class Against:
+    """What a saving throw or an ability check is against: the `effect` that
+    calls for it, by its id; every condition succeeding avoids or ends; and
+    the spell, when it is a spell's (`docs/decisions.md` § w3q)."""
+
+    effect: str | None = None
+    conditions: frozenset[Condition] = frozenset()
+    spell: Spell | None = None
+
+
+UNNAMED: Final = Against()
+"""A save or a check that names nothing it is against."""
+
+
 class Effect(Protocol):
-    """An effect on its way onto a creature."""
+    """An effect on its way onto a creature: its name, the creature that made
+    it, and whether it requires its target to be seen."""
+
+    REQUIRES_SIGHT: ClassVar[bool]
 
     @property
     def name(self) -> str: ...
+
+    @property
+    def caster(self) -> Combatant | None: ...
 
 
 class Cell(Protocol):
@@ -227,6 +317,10 @@ class _Bag:
     """
 
     __slots__ = ("_frame",)
+
+    TRAVELS: ClassVar[bool] = False
+    """Whether later contexts are handed this bag, so that the context which
+    owns it has to bind it again on `reopen()`."""
 
     def __init__(self) -> None:
         self._frame: _Frame | None = None
@@ -368,57 +462,390 @@ class ModifierBag(_Bag):
 
 
 class AdvantageLedger(_Bag):
-    """Who asked for advantage and who imposed disadvantage, by name.
+    """Who asked for advantage and who imposed disadvantage, by name, and what
+    takes either away.
 
-    Two collections rather than a boolean; `had_advantage` and
-    `had_disadvantage` derive the result with cancellation applied (DESIGN.md
-    § Structural prevention over testing).
+    Collections rather than a boolean; `edge()` derives the result with
+    cancellation applied, so no handler's order matters (DESIGN.md
+    § Structural prevention over testing; `docs/decisions.md` § w3r).
     """
 
-    __slots__ = ("_advantage", "_disadvantage")
+    __slots__ = (
+        "_advantage",
+        "_disadvantage",
+        "_forbids_advantage",
+        "_forbids_disadvantage",
+        "_ignored_advantage",
+        "_ignored_disadvantage",
+        "_taken_away",
+    )
 
     def __init__(self) -> None:
         _Bag.__init__(self)
-        self._advantage: list[str] = []
-        self._disadvantage: list[str] = []
+        self._advantage: list[tuple[str, str]] = []
+        self._disadvantage: list[tuple[str, str]] = []
+        self._ignored_advantage: list[str] = []
+        self._ignored_disadvantage: list[str] = []
+        self._forbids_advantage = False
+        self._forbids_disadvantage = False
+        # Whether any of the four above is set. Few rolls have one, and this is
+        # cleared and asked once an attack (`docs/decisions.md` § w3r).
+        self._taken_away = False
 
     def grant(self, reason: str) -> None:
         """Record one source of advantage."""
-        self._advantage.append(f"{self._acting_source('grant_advantage()')}: {reason}")
+        self._advantage.append((self._acting_source("grant_advantage()"), reason))
 
     def impose(self, reason: str) -> None:
         """Record one source of disadvantage."""
         self._disadvantage.append(
-            f"{self._acting_source('impose_disadvantage()')}: {reason}"
+            (self._acting_source("impose_disadvantage()"), reason)
         )
+
+    def forbid_advantage(self) -> None:
+        self._acting_source("forbid_advantage()")
+        self._forbids_advantage = self._taken_away = True
+
+    def forbid_disadvantage(self) -> None:
+        self._acting_source("forbid_disadvantage()")
+        self._forbids_disadvantage = self._taken_away = True
+
+    def ignore_advantage(self, cause: str) -> None:
+        self._acting_source("ignore_advantage()")
+        self._ignored_advantage.append(cause)
+        self._taken_away = True
+
+    def ignore_disadvantage(self, cause: str) -> None:
+        self._acting_source("ignore_disadvantage()")
+        self._ignored_disadvantage.append(cause)
+        self._taken_away = True
 
     @property
     def advantage_sources(self) -> tuple[str, ...]:
-        return tuple(self._advantage)
+        return tuple(f"{source}: {reason}" for source, reason in self._advantage)
 
     @property
     def disadvantage_sources(self) -> tuple[str, ...]:
-        return tuple(self._disadvantage)
+        return tuple(f"{source}: {reason}" for source, reason in self._disadvantage)
 
-    @property
-    def had_advantage(self) -> bool:
-        """True when the roll is made with advantage, cancellation applied."""
-        return bool(self._advantage) and not self._disadvantage
-
-    @property
-    def had_disadvantage(self) -> bool:
-        """True when the roll is made with disadvantage, cancellation applied."""
-        return bool(self._disadvantage) and not self._advantage
+    def edge(self, *, granted: bool = False) -> int:
+        """1 when the roll is made with advantage, -1 with disadvantage, 0 with
+        neither or both. `granted` counts one more source of advantage."""
+        if not self._taken_away:
+            return (granted or self._advantage != []) - (self._disadvantage != [])
+        for_it = not self._forbids_advantage and (
+            granted or _stands(self._advantage, self._ignored_advantage)
+        )
+        against_it = not self._forbids_disadvantage and _stands(
+            self._disadvantage, self._ignored_disadvantage
+        )
+        return for_it - against_it
 
     def clear(self) -> None:
         self._advantage.clear()
         self._disadvantage.clear()
+        if self._taken_away:
+            self._ignored_advantage.clear()
+            self._ignored_disadvantage.clear()
+            self._forbids_advantage = False
+            self._forbids_disadvantage = False
+            self._taken_away = False
 
     def __repr__(self) -> str:
         return (
-            f"AdvantageLedger(advantage={self._advantage!r}, "
-            f"disadvantage={self._disadvantage!r})"
+            f"AdvantageLedger(advantage={self.advantage_sources!r}, "
+            f"disadvantage={self.disadvantage_sources!r})"
         )
+
+
+def _stands(claims: list[tuple[str, str]], ignored: list[str]) -> bool:
+    """Whether any claim is left once those whose source or reason is in
+    `ignored` are taken out."""
+    return any(
+        source not in ignored and reason not in ignored for source, reason in claims
+    )
+
+
+class D20Roll(_Bag):
+    """The d20 of one D20 Test, before it is thrown and after.
+
+    One roll goes through every hook of its test. Before the throw a handler
+    may `floor()` or `replace()` it; after it, also `reroll()` it, `add()` to
+    it or `subtract()` from it, and the next handler reads the roll as it now
+    is. The dice come from the encounter's own generator, never from the
+    handler. Once the test's outcome is settled every mutator raises
+    `PhaseError` (`docs/decisions.md` § w3r).
+    """
+
+    __slots__ = (
+        "_changes",
+        "_dice",
+        "_edge",
+        "_floor",
+        "_ledger",
+        "_modifier",
+        "_natural",
+        "_replaced",
+        "_rng",
+        "_settled",
+        "_total",
+    )
+
+    TRAVELS: ClassVar[bool] = True
+
+    def __init__(self) -> None:
+        _Bag.__init__(self)
+        self._changes: list[str] = []
+        self._ledger: AdvantageLedger | None = None
+        self._modifier = 0
+        self._dice: tuple[int, ...] = ()
+        self._edge = 0
+        self._natural = 0
+        self._total = 0
+        self.clear()
+
+    def clear(self) -> None:
+        self._changes.clear()
+        self._rng: Rng | None = None
+        self._replaced: int | None = None
+        self._floor = 0
+        self._settled = False
+
+    # -- the engine's side ---------------------------------------------------
+
+    def throw(self, rng: Rng, ledger: AdvantageLedger, modifier: int) -> None:
+        """Roll the die under `ledger`'s advantage or disadvantage and add
+        `modifier`. A roll already replaced rolls nothing."""
+        self._rng = rng
+        self._ledger = ledger
+        self._modifier = modifier
+        replaced = self._replaced
+        if replaced is None:
+            self._edge = edge = ledger.edge()
+            natural = rng.roll(20)
+            if edge:
+                second = rng.roll(20)
+                self._dice = (natural, second)
+                if second > natural if edge > 0 else second < natural:
+                    natural = second
+            else:
+                self._dice = (natural,)
+        else:
+            self._edge = 0
+            self._dice = (replaced,)
+            natural = replaced
+        if natural < self._floor:
+            natural = self._floor
+        self._natural = natural
+        self._total = natural + modifier
+
+    def settle(self) -> None:
+        """Take no more changes: the outcome has been read off the roll."""
+        self._settled = True
+
+    def _read(self) -> None:
+        """Bring `natural` and `total` up to date with the dice."""
+        dice = self._dice
+        natural = max(dice) if self._edge > 0 else min(dice)
+        if natural < self._floor:
+            natural = self._floor
+        self._natural = natural
+        self._total = natural + self._modifier
+
+    # -- what a feature may do -----------------------------------------------
+
+    def reroll(self, *, advantage: bool = False) -> int:
+        """Roll again, and return the new `natural`.
+
+        Of two dice only the lower is rolled again (XPHB, "D20 Tests" ->
+        Advantage/Disadvantage, on rerolls). `advantage=True` is a new roll of
+        the whole test with one more source of advantage.
+        """
+        source, rng = self._after("ctx.roll.reroll()")
+        before = self._natural
+        ledger = self._ledger
+        if advantage and ledger is not None:
+            self._edge = ledger.edge(granted=True)
+            self._dice = tuple(rng.roll(20) for _ in range(2 if self._edge else 1))
+        else:
+            self._dice = (*sorted(self._dice)[1:], rng.roll(20))
+        self._read()
+        self._changes.append(f"{source}: rerolled {before} as {self._natural}")
+        return self._natural
+
+    def replace(self, natural: int) -> None:
+        """Make the roll a `natural`, whatever was or would be rolled, two
+        dice included."""
+        source = self._before("ctx.roll.replace()")
+        if not NATURAL_ONE <= natural <= NATURAL_TWENTY:
+            raise ValueError(f"{source} replaced a d20 with {natural}")
+        self._changes.append(f"{source}: replaced with {natural}")
+        self._replaced = natural
+        if self._rng is not None:
+            self._edge = 0
+            self._dice = (natural,)
+            self._read()
+
+    def floor(self, natural: int) -> None:
+        """Treat a d20 below `natural` as `natural`, a later reroll's too."""
+        source = self._before("ctx.roll.floor()")
+        self._changes.append(f"{source}: no lower than {natural}")
+        self._floor = max(self._floor, natural)
+        if self._rng is not None:
+            self._read()
+
+    def add(self, *, dice: str | Dice | None = None, flat: int = 0) -> int:
+        """Add to the total after the throw, rolling `dice` now, and return
+        what was added. Before the throw, use `ctx.bonus`."""
+        return self._shift("ctx.roll.add()", dice, flat, 1)
+
+    def subtract(self, *, dice: str | Dice | None = None, flat: int = 0) -> int:
+        """Take from the total after the throw, and return what was taken. AC
+        raised once an attack has hit is this too: the comparison is the
+        same."""
+        return self._shift("ctx.roll.subtract()", dice, flat, -1)
+
+    def _shift(self, action: str, dice: str | Dice | None, flat: int, sign: int) -> int:
+        source, rng = self._after(action)
+        rolled = _as_dice(dice)
+        if rolled is None and flat == 0:
+            raise ValueError(f"{source} changed the roll by nothing")
+        amount = flat if rolled is None else flat + rolled.roll(rng)
+        self._changes.append(f"{source}: {sign * amount:+d}")
+        self._modifier += sign * amount
+        self._read()
+        return amount
+
+    def _before(self, action: str) -> str:
+        """Who is acting, at any time until the outcome is settled."""
+        source = self._acting_source(action)
+        if self._settled:
+            raise PhaseError(
+                f"{source} called {action} on a roll whose outcome is settled: "
+                "what follows from it has begun. An attack's roll is changed at "
+                "on_attack_rolled, on_miss or on_hit_taken, not at on_hit."
+            )
+        return source
+
+    def _after(self, action: str) -> tuple[str, Rng]:
+        """Who is acting on a roll already thrown, and what it was thrown
+        with."""
+        source = self._before(action)
+        return source, self._thrown(action)
+
+    def _thrown(self, action: str) -> Rng:
+        rng = self._rng
+        if rng is None:
+            raise PhaseError(
+                f"{action} on a d20 that has not been rolled yet. Before the "
+                "roll a handler grants advantage, adds to ctx.bonus, or calls "
+                "ctx.roll.floor() or ctx.roll.replace()."
+            )
+        return rng
+
+    # -- what anyone may read ------------------------------------------------
+
+    @property
+    def dice(self) -> tuple[int, ...]:
+        """The faces on the table: two under advantage or disadvantage."""
+        self._thrown("ctx.roll.dice")
+        return self._dice
+
+    @property
+    def natural(self) -> int:
+        """The d20 as it counts, floored or replaced."""
+        if self._rng is None:
+            self._thrown("ctx.roll.natural")
+        return self._natural
+
+    @property
+    def total(self) -> int:
+        """The d20 and everything added to it."""
+        if self._rng is None:
+            self._thrown("ctx.roll.total")
+        return self._total
+
+    @property
+    def changes(self) -> tuple[str, ...]:
+        """What handlers did to the roll, and who, in order."""
+        return tuple(self._changes)
+
+    def __repr__(self) -> str:
+        if self._rng is None:
+            return f"{type(self).__name__}(not rolled)"
+        return f"{type(self).__name__}({self._dice} -> {self._total})"
+
+
+class AttackRoll(D20Roll):
+    """An attack's d20, which also says what it did once the defender's AC is
+    known: `outcome` follows every change to the roll."""
+
+    __slots__ = ("_armour_class", "_critical", "_crit_threshold", "_outcome", "_turned")
+
+    def clear(self) -> None:
+        # `D20Roll.clear()` written out: the hot path clears one an attack.
+        self._changes.clear()
+        self._rng = None
+        self._replaced = None
+        self._floor = 0
+        self._settled = False
+        self._armour_class: int | None = None
+        self._turned: bool | None = None
+
+    def compare(
+        self, armour_class: int, *, crit_threshold: int, critical: bool
+    ) -> None:
+        """Hold the roll against `armour_class`. `critical` makes any hit a
+        Critical Hit."""
+        self._armour_class = armour_class
+        self._crit_threshold = crit_threshold
+        self._critical = critical
+        self._judge(armour_class)
+
+    def _read(self) -> None:
+        super()._read()
+        if self._armour_class is not None:
+            self._judge(self._armour_class)
+
+    def _judge(self, armour_class: int) -> None:
+        natural = self._natural
+        hits = self._turned
+        if hits is None:
+            hits = natural == NATURAL_TWENTY or (
+                natural != NATURAL_ONE and self._total >= armour_class
+            )
+        if hits:
+            # This decides whether a hit is a critical one. It never decides
+            # whether the roll hit (`docs/decisions.md` § w1f).
+            self._outcome = (
+                Outcome.CRITICAL_HIT
+                if self._critical or natural >= self._crit_threshold
+                else Outcome.HIT
+            )
+        else:
+            self._outcome = (
+                Outcome.CRITICAL_MISS if natural == NATURAL_ONE else Outcome.MISS
+            )
+
+    def _turn(self, *, hits: bool, action: str, reason: str) -> None:
+        source, _ = self._after(action)
+        armour_class = self._armour_class
+        if armour_class is None:
+            raise PhaseError(f"{action} on an attack not yet compared to an AC")
+        self._changes.append(f"{source}: {reason}")
+        self._turned = hits
+        self._judge(armour_class)
+
+    @property
+    def outcome(self) -> Outcome:
+        """How the attack resolves as the roll now stands."""
+        if self._armour_class is None:
+            raise PhaseError(
+                "ctx.roll.outcome on an attack roll not yet compared to an AC: "
+                "on_attack_rolled comes first, and a handler there changes the "
+                "roll without knowing whether it hits."
+            )
+        return self._outcome
 
 
 def _as_dice(dice: str | Dice | None) -> Dice | None:
@@ -511,6 +938,7 @@ def _context(cls: type[_T]) -> type[_T]:
     made._field_names = frozenset(f.name for f in fields)  # type: ignore[attr-defined]
     bags: list[str] = []
     owned: list[str] = []
+    travelling: list[str] = []
     required: list[str] = []
     defaults: list[tuple[str, object]] = []
     for spec in fields:
@@ -521,6 +949,8 @@ def _context(cls: type[_T]) -> type[_T]:
         if isinstance(factory, type) and issubclass(factory, _Bag):
             bags.append(spec.name)
             owned.append(spec.name)
+            if factory.TRAVELS:
+                travelling.append(spec.name)
         elif isinstance(annotation, type) and issubclass(annotation, _Bag):
             # A bag with nowhere to come from is one this context does not own.
             bags.append(spec.name)
@@ -536,7 +966,12 @@ def _context(cls: type[_T]) -> type[_T]:
     made._required_fields = tuple(required)  # type: ignore[attr-defined]
     made._defaulted_fields = tuple(defaults)  # type: ignore[attr-defined]
     made.reopen = _make_reopen(  # type: ignore[attr-defined]
-        made, required, defaults, owned, [b for b in bags if b in required]
+        made,
+        required,
+        defaults,
+        owned,
+        [b for b in bags if b in required],
+        travelling,
     )
     return made
 
@@ -547,6 +982,7 @@ def _make_reopen(
     defaults: Sequence[tuple[str, object]],
     owned_bags: Sequence[str],
     handed_bags: Sequence[str],
+    travelling_bags: Sequence[str],
 ) -> Callable[..., None]:
     """Compile this context class's `reopen()` — see `Context.reopen`.
 
@@ -575,6 +1011,8 @@ def _make_reopen(
         lines.append(f"    {name}._bind(frame)")
     for name in owned_bags:
         lines.append(f"    self.{name}.clear()")
+    for name in travelling_bags:
+        lines.append(f"    self.{name}._bind(frame)")
     # `RoundContext` and its kin carry one field or none, and `def f(self, *,)`
     # is a syntax error rather than an empty keyword list.
     signature = "self, *, " + ", ".join(parameters) if parameters else "self"
@@ -721,10 +1159,12 @@ class Context:
 @_context
 class D20TestContext(Context):
     """A context for a D20 Test: attack, check, save, initiative, death save,
-    concentration. Carries advantage and a `bonus` to the total."""
+    concentration. Carries advantage, a `bonus` to the total, and the `roll`
+    itself, which has not been thrown yet."""
 
     _advantage: AdvantageLedger = field(default_factory=AdvantageLedger, repr=False)
     bonus: ModifierBag = field(default_factory=ModifierBag)
+    roll: D20Roll = field(default_factory=D20Roll)
 
     def grant_advantage(self, reason: str) -> None:
         """Ask for advantage on this roll. Idempotent and order-independent."""
@@ -734,24 +1174,46 @@ class D20TestContext(Context):
         """Impose disadvantage on this roll. Cancels any advantage, once."""
         self._advantage.impose(reason)
 
+    def forbid_advantage(self) -> None:
+        """Let no source, present or later, give this roll advantage: for a
+        roll that cannot have it, and for a roller who forgoes it."""
+        self._advantage.forbid_advantage()
+
+    def forbid_disadvantage(self) -> None:
+        """Let no source, present or later, give this roll disadvantage."""
+        self._advantage.forbid_disadvantage()
+
+    def ignore_advantage(self, cause: str) -> None:
+        """Take one source of advantage off this roll, whenever it is granted.
+        `cause` is the source's id or the reason it gave."""
+        self._advantage.ignore_advantage(cause)
+
+    def ignore_disadvantage(self, cause: str) -> None:
+        """Take one source of disadvantage off this roll, whenever it is
+        imposed. `cause` is the source's id or the reason it gave; the
+        engine's own reasons are in `rules/constants.py`."""
+        self._advantage.ignore_disadvantage(cause)
+
     @property
     def had_advantage(self) -> bool:
         """True when the roll is made with advantage, cancellation applied."""
-        return self._advantage.had_advantage
+        return self._advantage.edge() > 0
 
     @property
     def had_disadvantage(self) -> bool:
         """True when the roll is made with disadvantage, cancellation applied."""
-        return self._advantage.had_disadvantage
+        return self._advantage.edge() < 0
 
     @property
     def advantage_sources(self) -> tuple[str, ...]:
-        """Every reason advantage was granted, for the log."""
+        """Every reason advantage was granted, those taken away included, for
+        the log."""
         return self._advantage.advantage_sources
 
     @property
     def disadvantage_sources(self) -> tuple[str, ...]:
-        """Every reason disadvantage was imposed, for the log."""
+        """Every reason disadvantage was imposed, those taken away included,
+        for the log."""
         return self._advantage.disadvantage_sources
 
 
@@ -866,6 +1328,38 @@ class OverrideLedger(_Bag):
         self._reasons.clear()
 
 
+class MasteryLedger(_Bag):
+    """What handlers did to the mastery property one attack uses.
+
+    A swap replaces the weapon's own, the latest one standing; an addition is
+    kept beside whichever that is, in either order.
+    """
+
+    __slots__ = ("_added", "_swapped")
+
+    def __init__(self) -> None:
+        _Bag.__init__(self)
+        self._added: list[Mastery] = []
+        self._swapped: Mastery | None = None
+
+    def swap(self, mastery: Mastery) -> None:
+        self._acting_source("ctx.swap_mastery()")
+        self._swapped = mastery
+
+    def add(self, mastery: Mastery) -> None:
+        self._acting_source("ctx.add_mastery()")
+        self._added.append(mastery)
+
+    def settled(self, own: Mastery | None) -> frozenset[Mastery]:
+        """The properties in use, for a weapon whose own is `own`."""
+        first = own if self._swapped is None else self._swapped
+        return frozenset(self._added if first is None else (first, *self._added))
+
+    def clear(self) -> None:
+        self._added.clear()
+        self._swapped = None
+
+
 # --- Timeline ---------------------------------------------------------------
 
 
@@ -878,7 +1372,8 @@ class EncounterContext(Context):
 
 @_context
 class InitiativeContext(D20TestContext):
-    """`on_initiative_roll` — SELF: the owner rolls for its seat."""
+    """`on_initiative_roll` — SELF: the owner rolls for its seat. The roll is
+    then handed to `on_check_resolved`."""
 
     creature: Combatant
 
@@ -920,82 +1415,168 @@ class AttackDeclaredContext(D20TestContext):
     one attack, before the roll, seen from each end.
 
     `bonus` is added to the attack roll; `ac_bonus` to the defender's AC.
+    `ranged` is whether this is a ranged attack, which a Thrown melee weapon
+    makes too. `attack_action`, `opportunity` and `light` say it is part of
+    the Attack action, an Opportunity Attack, and the Light property's extra
+    attack; `spell` is the spell whose attack it is.
+
+    Every later context of the same attack carries this one as `attack`, to
+    read: its mutators raise `PhaseError` by then (`docs/decisions.md` § w3q).
     """
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
     ability: Ability
+    ranged: bool
+    attack_action: bool = False
+    opportunity: bool = False
+    light: bool = False
+    spell: Spell | None = None
+    roll: AttackRoll = field(default_factory=AttackRoll)
     ac_bonus: ModifierBag = field(default_factory=ModifierBag)
+    _critical: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+    _mastery: MasteryLedger = field(default_factory=MasteryLedger, repr=False)
+
+    def make_critical(self, reason: str) -> None:
+        """Make this attack a Critical Hit if it hits, whatever is rolled."""
+        self._critical.claim("ctx.make_critical()", reason)
+
+    def swap_mastery(self, mastery: Mastery) -> None:
+        """Use `mastery` for this attack instead of the weapon's own."""
+        self._mastery.swap(mastery)
+
+    def add_mastery(self, mastery: Mastery) -> None:
+        """Use `mastery` for this attack beside the weapon's own."""
+        self._mastery.add(mastery)
+
+    @property
+    def critical_if_hit(self) -> bool:
+        """True once a handler has called `make_critical()`."""
+        return self._critical.claimed
+
+    @property
+    def critical_by(self) -> tuple[str, ...]:
+        return self._critical.reasons
+
+    @property
+    def masteries(self) -> frozenset[Mastery]:
+        """The mastery properties this attack uses, the weapon's own included.
+        Whether the attacker can use them is not asked."""
+        weapon = self.weapon
+        return self._mastery.settled(None if weapon is None else weapon.mastery)
+
+    @property
+    def thrown(self) -> bool:
+        """Whether the weapon is thrown."""
+        weapon = self.weapon
+        return self.ranged and weapon is not None and weapon.has(WeaponProperty.THROWN)
+
+    @property
+    def distance_ft(self) -> int:
+        """Feet between the attacker and the defender."""
+        return self.attacker.distance_to(self.defender)
 
 
 @_context
 class AttackRollContext(Context):
     """`on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
 
-    Read-only. `crit_threshold` is the attacker's derived stat and has no
-    mutator (`docs/decisions.md` § w1a).
+    `roll` can still be changed; `attack` is its declaration.
+    `crit_threshold` is the attacker's derived stat and has no mutator
+    (`docs/decisions.md` § w1a).
     """
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
-    natural: int
-    total: int
+    roll: AttackRoll
     crit_threshold: int
-    had_advantage: bool
-    had_disadvantage: bool
+    attack: AttackDeclaredContext
 
     @property
     def is_critical(self) -> bool:
-        """True when the natural roll met the attacker's critical threshold."""
-        return self.natural >= self.crit_threshold
+        """Whether this attack is a Critical Hit if it hits: the natural roll
+        met the attacker's threshold, or a handler made it one."""
+        return self.roll.natural >= self.crit_threshold or self.attack.critical_if_hit
 
 
 @_context
 class HitContext(Context):
-    """`on_hit` (SELF) and `on_hit_taken` (TARGET) — the attack landed.
+    """`on_hit_taken` (TARGET), then `on_hit` (SELF) — the attack landed.
+
+    The defender answers first and may still turn the hit into a miss, through
+    `make_miss()` or by lowering `roll`; `on_hit` then does not run, and
+    `on_miss` does if it has not. By `on_hit` the roll is settled.
 
     `damage` is the attack's own bag, handed in; a rider added here is rolled
-    with the rest of the attack's damage.
+    with the rest of the attack's damage, and only if the attack still hits.
+    `attack` is its declaration.
     """
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
-    outcome: Outcome
+    roll: AttackRoll
     damage: DamageBag
+    attack: AttackDeclaredContext
+
+    def make_miss(self, reason: str) -> None:
+        """Make this attack miss instead, whatever was rolled."""
+        self.roll._turn(hits=False, action="ctx.make_miss()", reason=reason)
+
+    @property
+    def outcome(self) -> Outcome:
+        """How the attack resolves as it now stands: a miss once a handler has
+        turned it."""
+        return self.roll.outcome
 
     @property
     def is_critical(self) -> bool:
         """`outcome.is_critical`."""
-        return self.outcome.is_critical
+        return self.roll.outcome.is_critical
 
 
 @_context
 class MissContext(Context):
     """`on_miss` — SELF: the attack did not land.
 
-    `damage` is the attack's own bag, handed in, for damage dealt on a miss
-    (`docs/decisions.md` § w1f).
+    A handler may still turn it into a hit, through `make_hit()` or by raising
+    `roll`. `damage` is the attack's own bag, handed in, for damage dealt on a
+    miss (`docs/decisions.md` § w1f); what is added here is dealt only if the
+    attack ends as a miss. `attack` is its declaration.
     """
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
-    outcome: Outcome
+    roll: AttackRoll
     damage: DamageBag
+    attack: AttackDeclaredContext
+
+    def make_hit(self, reason: str) -> None:
+        """Make this attack hit instead, whatever was rolled."""
+        self.roll._turn(hits=True, action="ctx.make_hit()", reason=reason)
+
+    @property
+    def outcome(self) -> Outcome:
+        """How the attack resolves as it now stands: a hit once a handler has
+        turned it."""
+        return self.roll.outcome
 
 
 @_context
 class AttackResolvedContext(Context):
-    """`on_attack_resolved` — SELF: the attack is over, hit or miss."""
+    """`on_attack_resolved` — SELF: the attack is over, hit or miss.
+
+    `attack` is its declaration."""
 
     attacker: Combatant
     defender: Combatant
     weapon: Weapon | None
     outcome: Outcome
     damage_dealt: int
+    attack: AttackDeclaredContext
 
 
 # --- Damage -----------------------------------------------------------------
@@ -1006,7 +1587,7 @@ class DamageRollContext(Context):
     """`on_damage_roll` — SELF: the attacker builds the damage.
 
     `is_critical` is for reading only: the engine doubles the dice of every
-    part on a critical hit.
+    part on a critical hit. `attack` is the attack's declaration.
     """
 
     attacker: Combatant
@@ -1014,6 +1595,7 @@ class DamageRollContext(Context):
     weapon: Weapon | None
     is_critical: bool
     damage: DamageBag
+    attack: AttackDeclaredContext
 
 
 @_context
@@ -1022,12 +1604,16 @@ class IncomingDamageContext(Context):
 
     `amounts` is the damage already rolled, per type. Everything a handler does
     here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f,
-    § w1e).
+    § w1e). `attack` is the declaration of the attack that dealt it, `None` for
+    damage no attack roll dealt, and `is_hit` whether that attack hit: damage
+    on a miss carries an `attack` and is not a hit's.
     """
 
     defender: Combatant
     attacker: Combatant | None
     amounts: Mapping[DamageType, int]
+    attack: AttackDeclaredContext | None = None
+    is_hit: bool = False
     _mitigation: MitigationLedger = field(default_factory=MitigationLedger, repr=False)
 
     def add_resistance(self, damage_type: DamageType) -> None:
@@ -1134,7 +1720,8 @@ class TempHpContext(Context):
 
 @_context
 class DeathSaveContext(D20TestContext):
-    """`on_death_save` — SELF: the owner rolls a death saving throw."""
+    """`on_death_save` — SELF: the owner rolls a death saving throw. The roll
+    is then handed to `on_save_resolved`."""
 
     creature: Combatant
 
@@ -1154,60 +1741,234 @@ class AbilityCheckContext(D20TestContext):
     """`on_ability_check` — SELF: the owner makes an ability check.
 
     `skill` is the skill's name or `None` for a bare ability check; `dc` is
-    `None` for a contested check, which has no fixed number to beat.
+    `None` for a contested check, which has no fixed number to beat; `against`
+    is what it is made against, and `requires` the sense it cannot be made
+    without.
     """
 
     creature: Combatant
     ability: Ability
     skill: str | None = None
     dc: int | None = None
+    against: Against = UNNAMED
+    requires: Sense | None = None
+
+
+class Favour(NamedTuple):
+    """Advantage, or Disadvantage, that the creature forcing a save gave one
+    target of it, and the source that gave it."""
+
+    target: Combatant
+    source: str
+    reason: str
+    advantage: bool
+
+
+class FavourLedger(_Bag):
+    """Which targets of a forced save were given Advantage or Disadvantage."""
+
+    __slots__ = ("_favours",)
+
+    def __init__(self) -> None:
+        _Bag.__init__(self)
+        self._favours: list[Favour] = []
+
+    def give(
+        self, action: str, target: Combatant, reason: str, *, advantage: bool
+    ) -> None:
+        source = self._acting_source(action)
+        self._favours.append(Favour(target, source, reason, advantage))
+
+    @property
+    def favours(self) -> tuple[Favour, ...]:
+        return tuple(self._favours)
+
+    def clear(self) -> None:
+        self._favours.clear()
 
 
 @_context
 class ForcedSaveContext(Context):
     """`on_forced_save` — SELF: the owner is making somebody else save.
-    `dc_bonus` is added to the DC."""
+    `dc_bonus` is added to the DC; `against` is what the save is against, and
+    `halves_damage` whether a success halves the damage of what forces it."""
 
     creature: Combatant
     targets: tuple[Combatant, ...]
     ability: Ability
     dc: int
+    against: Against = UNNAMED
+    halves_damage: bool = False
     dc_bonus: ModifierBag = field(default_factory=ModifierBag)
+    _favours: FavourLedger = field(default_factory=FavourLedger, repr=False)
+
+    def grant_advantage(self, target: Combatant, reason: str) -> None:
+        """Give `target`, one of `targets`, Advantage on its save."""
+        self._favour("ctx.grant_advantage()", target, reason, advantage=True)
+
+    def impose_disadvantage(self, target: Combatant, reason: str) -> None:
+        """Give `target`, one of `targets`, Disadvantage on its save."""
+        self._favour("ctx.impose_disadvantage()", target, reason, advantage=False)
+
+    def _favour(
+        self, action: str, target: Combatant, reason: str, *, advantage: bool
+    ) -> None:
+        if not any(target is each for each in self.targets):
+            raise ValueError(f"{action} on {target.name}, who is not making the save")
+        self._favours.give(action, target, reason, advantage=advantage)
+
+    @property
+    def favours(self) -> tuple[Favour, ...]:
+        """What each target was given, for the engine to apply."""
+        return self._favours.favours
 
 
 @_context
 class SavingThrowContext(D20TestContext):
-    """`on_saving_throw` — TARGET: the owner rolls the save."""
+    """`on_saving_throw` — TARGET: the owner rolls the save, against what
+    `against` names. `halves_damage` is whether a success halves the damage of
+    what forced it."""
 
     creature: Combatant
     ability: Ability
     dc: int
     imposed_by: Combatant | None
+    against: Against = UNNAMED
+    halves_damage: bool = False
 
 
 @_context
-class SaveResolvedContext(Context):
-    """`on_save_resolved` — TARGET: the save has succeeded or failed;
-    `succeed()` declares a success whatever was rolled."""
+class D20ResolvedContext(Context):
+    """A context for a check or a saving throw once it is rolled: `roll` can
+    still be changed, and the result declared either way.
+
+    `succeeded` and `failed` follow every change, so a handler that spends
+    something on a failure asks `failed` first. A test with no `dc` neither
+    succeeds nor fails.
+    """
 
     creature: Combatant
-    ability: Ability
-    dc: int
-    total: int
-    succeeded: bool
-    _override: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+    dc: int | None
+    roll: D20Roll
+    against: Against = UNNAMED
+    _success: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+    _failure: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
 
     def succeed(self, reason: str) -> None:
-        """Declare this save a success regardless of what was rolled."""
-        self._override.claim("ctx.succeed()", reason)
+        """Declare a success, whatever was rolled and whoever declared a
+        failure (`docs/questions.md` #49)."""
+        self._success.claim("ctx.succeed()", reason)
+
+    def fail(self, reason: str) -> None:
+        """Declare a failure, whatever was rolled: "you automatically fail"."""
+        self._failure.claim("ctx.fail()", reason)
+
+    @property
+    def succeeded(self) -> bool:
+        """Whether it succeeds as it now stands."""
+        if self._success.claimed:
+            return True
+        return not self._failure.claimed and self._made()
+
+    @property
+    def failed(self) -> bool:
+        """Whether it fails as it now stands."""
+        if self._success.claimed:
+            return False
+        return self._failure.claimed or (self.dc is not None and not self._made())
+
+    def _made(self) -> bool:
+        """Whether the roll alone makes the DC."""
+        dc = self.dc
+        return dc is not None and self.roll.total >= dc
 
     @property
     def forced_success(self) -> bool:
-        return self._override.claimed
+        """Whether a handler declared a success."""
+        return self._success.claimed
+
+    @property
+    def forced_failure(self) -> bool:
+        """Whether it fails by declaration, which no change to the roll helps:
+        a handler declared a failure and none a success."""
+        return self._failure.claimed and not self._success.claimed
 
     @property
     def forced_by(self) -> tuple[str, ...]:
-        return self._override.reasons
+        """Who declared the success, and why."""
+        return self._success.reasons
+
+    @property
+    def failed_by(self) -> tuple[str, ...]:
+        """Who declared the failure, and why."""
+        return self._failure.reasons
+
+
+@_context
+class CheckResolvedContext(D20ResolvedContext):
+    """`on_check_resolved` — SELF: the owner's ability check is rolled.
+
+    `skill`, `against` and `requires` are `AbilityCheckContext`'s. An
+    Initiative roll arrives here too, as a Dexterity check with no `dc`.
+    """
+
+    ability: Ability
+    skill: str | None = None
+    requires: Sense | None = None
+
+
+@_context
+class SaveResolvedContext(D20ResolvedContext):
+    """`on_save_resolved` — TARGET: the owner's save against what `against`
+    names is rolled.
+
+    A death saving throw arrives here too, with `ability` `None`: a natural 20
+    succeeds and a natural 1 fails, whatever the total. `halves_damage` is
+    whether a success halves the damage of what forced the save, and
+    `damage_share` how much of it the owner takes as the save now stands.
+    """
+
+    ability: Ability | None
+    halves_damage: bool = False
+    _unhurt: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+    _halved: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+
+    def take_none_on_success(self, reason: str) -> None:
+        """Take no damage if this save succeeds, where half is the rule.
+        Raises `ValueError` for a save that does not halve damage."""
+        self._halves("ctx.take_none_on_success()")
+        self._unhurt.claim("ctx.take_none_on_success()", reason)
+
+    def take_half_on_failure(self, reason: str) -> None:
+        """Take half the damage if this save fails, where all of it is the
+        rule. Raises `ValueError` for a save that does not halve damage."""
+        self._halves("ctx.take_half_on_failure()")
+        self._halved.claim("ctx.take_half_on_failure()", reason)
+
+    def _halves(self, action: str) -> None:
+        if not self.halves_damage:
+            raise ValueError(
+                f"{action} on a save that does not halve damage; ask "
+                "ctx.halves_damage first"
+            )
+
+    @property
+    def damage_share(self) -> DamageShare | None:
+        """How much of the damage the owner takes, or `None` for a save that
+        does not halve damage."""
+        if not self.halves_damage:
+            return None
+        if self.succeeded:
+            return DamageShare.NONE if self._unhurt.claimed else DamageShare.HALF
+        return DamageShare.HALF if self._halved.claimed else DamageShare.ALL
+
+    def _made(self) -> bool:
+        if self.ability is None:
+            natural = self.roll.natural
+            if natural in (NATURAL_ONE, NATURAL_TWENTY):
+                return natural == NATURAL_TWENTY
+        # Not zero-argument `super()`: see `Context.__init_subclass__`.
+        return D20ResolvedContext._made(self)
 
 
 # --- Casting ----------------------------------------------------------------
@@ -1239,7 +2000,8 @@ class ConcentrationContext(Context):
 class ConcentrationCheckContext(D20TestContext):
     """`on_concentration_check` — SELF: the owner rolls to keep concentrating.
 
-    `damage_taken` is what set the DC.
+    `damage_taken` is what set the DC. The roll is then handed to
+    `on_save_resolved`.
     """
 
     creature: Combatant
