@@ -8721,9 +8721,12 @@ its done-when has to change. Nothing about the task changes with them.
 - **`rules/enums.py`**: "a check says which sense it needs" and "its result can
   change the fraction" each need a closed set of names, and rules vocabulary
   lives there (`DESIGN.md`).
-- **`rules/constants.py`**: removing one source of Disadvantage means naming it,
-  and the engine's own two are strings in `engine/attack.py`, which a feature
-  may not import.
+- **`rules/constants.py`**: removing one source of Disadvantage means naming it.
+  The features that do (Crossbow Expert, Sharpshooter, Spell Sniper) remove
+  close combat or long range, and both are strings in `engine/attack.py`, which
+  a feature may not import. The engine's other reasons, Heavy there and
+  Surprised in `engine/turn.py`, stay where they are: the map has no feature
+  that removes either.
 - **`actions/`**: `actions/unarmed.py` compares a check's total to the DC
   itself, which a check made to fail would get past, and `actions/routine.py`
   is the one caller that halves damage on a save.
