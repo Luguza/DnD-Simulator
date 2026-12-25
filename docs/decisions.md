@@ -8712,3 +8712,25 @@ Sources: `ROADMAP.md` `w3q`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB Rules Glossary "Paralyzed", "Prone",
 "Unconscious", "Unarmed Strike"; "Equipment" -> Weapon Properties, Heavy;
 § w1f, § w2c2, § w2f2, § w2k, § w3d, § w3h, § w3p.
+
+## The `w3r` spec correction — the files its clauses reach
+
+`w3r`'s Produces cell named the contexts and the engine and omitted four places
+its done-when has to change. Nothing about the task changes with them.
+
+- **`rules/enums.py`**: "a check says which sense it needs" and "its result can
+  change the fraction" each need a closed set of names, and rules vocabulary
+  lives there (`DESIGN.md`).
+- **`rules/constants.py`**: removing one source of Disadvantage means naming it.
+  The features that do (Crossbow Expert, Sharpshooter, Spell Sniper) remove
+  close combat or long range, and both are strings in `engine/attack.py`, which
+  a feature may not import. The engine's other reasons, Heavy there and
+  Surprised in `engine/turn.py`, stay where they are: the map has no feature
+  that removes either.
+- **`actions/`**: `actions/unarmed.py` compares a check's total to the DC
+  itself, which a check made to fail would get past, and `actions/routine.py`
+  is the one caller that halves damage on a save.
+- **`creatures/dummy.py`**: Legendary Resistance reads the save's result, and
+  must read the one other handlers have changed.
+
+Sources: `ROADMAP.md` `w3r`; `docs/workflow.md` § When the spec is wrong.
