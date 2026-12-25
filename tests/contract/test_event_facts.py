@@ -80,6 +80,7 @@ from dndsim.rules.enums import (
     Ability,
     ActionCost,
     Condition,
+    DamageShare,
     DamageType,
     Mastery,
     Outcome,
@@ -122,8 +123,8 @@ GLAIVE: Final = Weapon(
 PART_OF: Final = ("attack_action", "opportunity", "light")
 HIT_HOOKS: Final = (
     "on_attack_rolled",
-    "on_hit",
     "on_hit_taken",
+    "on_hit",
     "on_damage_roll",
     "on_incoming_damage",
     "on_attack_resolved",
@@ -452,7 +453,7 @@ def test_a_second_attack_keeps_nothing_of_the_first(pooled: bool) -> None:
 @pytest.mark.parametrize("pooled", [False, True])
 def test_a_nested_attack_leaves_the_outer_declaration_alone(pooled: bool) -> None:
     """The foe ripostes at 10 + 6 = 16 for 1d8 (5) + 3 = 8 between the outer
-    hit and its damage."""
+    roll and its hit, which the foe answers first."""
     hero = creature("Hero", strength=16, weapon=GREATSWORD)
     foe = creature("Foe", cell=1, dexterity=16, weapon=RAPIER)
     hero.attach(Unseen(hero))
@@ -470,9 +471,9 @@ def test_a_nested_attack_leaves_the_outer_declaration_alone(pooled: bool) -> Non
     inner = (foe, RAPIER, DEX, False, True)
     assert seen == [
         ("on_attack_rolled", outer),
-        ("on_hit", outer),
         ("on_hit_taken", inner),
         ("on_incoming_damage", inner),
+        ("on_hit", outer),
         ("on_damage_roll", outer),
         ("on_attack_resolved", outer),
     ]
@@ -524,9 +525,10 @@ def test_a_saves_damage_is_no_attacks() -> None:
     foe.economy.grant(ActionCost.REACTION)
 
     rng = ScriptedRng([10])
-    (result,) = force_save(hero, [foe], ability=DEX, dc=14, rng=rng)
+    (result,) = force_save(hero, [foe], ability=DEX, dc=14, rng=rng, halves_damage=True)
+    assert result.damage_share is DamageShare.ALL
     save_for_half(
-        foe, {DamageType.FIRE: 9}, rng=rng, outcome=result.outcome, attacker=hero
+        foe, {DamageType.FIRE: 9}, rng=rng, share=result.damage_share, attacker=hero
     )
 
     assert at(seen, "on_incoming_damage") == [(True, True), (False, False)]

@@ -9,6 +9,7 @@ from typing import Final
 
 import pytest
 
+from combatant_fixtures import attack_roll
 from dndsim.conditions.stunned import Stunned
 from dndsim.core.errors import EconomyError
 from dndsim.core.geometry import Cell
@@ -51,7 +52,7 @@ def hit_on(defender: Creature) -> HitContext:
         attacker=defender,
         defender=defender,
         weapon=None,
-        outcome=Outcome.HIT,
+        roll=attack_roll(Outcome.HIT),
         damage=DamageBag(),
         attack=AttackDeclaredContext(
             attacker=defender,

@@ -19,6 +19,7 @@ from typing import Any, Final
 
 import pytest
 
+from combatant_fixtures import attack_roll
 from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.dodge import Dodge
@@ -424,7 +425,7 @@ def offer_a_reaction(defender: Creature) -> None:
             attacker=defender,
             defender=defender,
             weapon=None,
-            outcome=Outcome.HIT,
+            roll=attack_roll(Outcome.HIT),
             damage=DamageBag(),
             attack=AttackDeclaredContext(
                 attacker=defender,

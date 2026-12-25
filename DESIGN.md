@@ -241,7 +241,7 @@ one being hit), `OBSERVER` (owner merely perceives it), `GLOBAL`. In an
 `on_incoming_damage` handler `self.owner` is *the victim*, with no prose needed.
 No feature ever writes `if ctx.attacker is self.owner`.
 
-### The closed hook list — 39 points
+### The closed hook list — 40 points
 
 | Group | Hooks | Count |
 |---|---|---|
@@ -249,7 +249,7 @@ No feature ever writes `if ctx.attacker is self.owner`.
 | Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved` | 7 |
 | Damage | `on_damage_roll`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill` | 5 |
 | Healing & dying | `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 4 |
-| Checks & saves | `on_ability_check`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 4 |
+| Checks & saves | `on_ability_check`, `on_check_resolved`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 5 |
 | Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check` | 3 |
 | Effects | `on_condition_gained` / `_lost`, `on_effect_applied` / `_expired` | 4 |
 | Movement & resources | `on_move`, `on_leave_reach`, `on_resource_spent` | 3 |

@@ -4,9 +4,10 @@ which need something to hand a context and nothing about a creature."""
 from dataclasses import dataclass
 
 from dndsim.core.geometry import Cell
+from dndsim.core.rng import ScriptedRng
 from dndsim.core.timeline import InitiativeKey
-from dndsim.hooks.contexts import Combatant
-from dndsim.rules.enums import Condition, CreatureType, Size
+from dndsim.hooks.contexts import AdvantageLedger, AttackRoll, Combatant
+from dndsim.rules.enums import Condition, CreatureType, Outcome, Size
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,3 +46,21 @@ class FakeCreature:
 
     def can_see(self, other: Combatant) -> bool:
         return True
+
+
+_FACES = {
+    Outcome.CRITICAL_MISS: 1,
+    Outcome.MISS: 9,
+    Outcome.HIT: 10,
+    Outcome.CRITICAL_HIT: 20,
+}
+
+
+def attack_roll(outcome: Outcome) -> AttackRoll:
+    """An attack's d20 thrown at AC 10 with no modifier, and come out as
+    `outcome`."""
+    roll = AttackRoll()
+    roll.throw(ScriptedRng([_FACES[outcome]]), AdvantageLedger(), 0)
+    roll.compare(10, crit_threshold=20, critical=False)
+    assert roll.outcome is outcome
+    return roll

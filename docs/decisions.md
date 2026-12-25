@@ -8734,3 +8734,120 @@ its done-when has to change. Nothing about the task changes with them.
   must read the one other handlers have changed.
 
 Sources: `ROADMAP.md` `w3r`; `docs/workflow.md` § When the spec is wrong.
+
+## w3r — a d20 already rolled
+
+Debts #37 and #38, and the map's `D20`, `ADV` and `HALFSAVE`. The row is the
+contract; this is why the answers have the shape they do.
+
+### One roll, handed on
+
+`D20Roll` is the die itself, and `ctx.roll` is the same object at every hook of
+its test: before the throw, on the resolved context, and on an attack's roll,
+miss and hit. That is the row's "one mutator shape on all of them", and a floor
+set before the throw is still there after it and after a later reroll.
+
+- **A change takes effect when it is made.** The alternative, a ledger the
+  engine applies after the dispatch, keeps every handler blind to the one before
+  it: Indomitable would be spent on a save Bardic Inspiration had just turned
+  into a success. "The die is expended only if the roll then succeeds" (Psi-Bolstered
+  Knack, Homing Strikes, Tactical Mind) also needs the answer inside the
+  handler. So order matters here, and is meant to: the phase bands say who
+  spends first.
+- **The engine still rolls.** The object holds the encounter's `Rng` and the
+  handler never sees it; `reroll()` and `add(dice=...)` are requests with a
+  number for an answer.
+- **A reroll of two dice rerolls the lower one.** XPHB, "D20 Tests" ->
+  Advantage/Disadvantage lets one die be rerolled, the roller's choice, and the
+  lower is never the worse choice for the roller. Countercharm rerolls the
+  *save* and adds Advantage, so `reroll(advantage=True)` throws again.
+- **A replacement is the whole roll** (`docs/questions.md` #50), and a roll
+  replaced before the throw draws no die.
+- **AC raised after a hit is `subtract()`**, since a natural 20 hits and a
+  natural 1 misses either way. A second mutator for the other side of one
+  comparison would be a second spelling.
+
+### The one new hook, and where three other rolls arrive
+
+`on_check_resolved` is the fortieth hook. Initiative is a Dexterity check, so it
+arrives there; a death save is a saving throw and arrives at `on_save_resolved`,
+and `w5a`'s concentration check, a Constitution save, will. Indomitable and Dark
+One's Own Luck say "a saving throw" and "an ability check", so a feature written
+once covers all of them, where a resolved hook for each would ask every such
+feature for three handlers. A death save says so by having no `ability`, and
+Initiative by having no `dc`, which neither succeeds nor fails.
+
+### The order of an attack
+
+**roll → `on_attack_rolled` → AC → `on_miss` or `on_hit_taken` → `on_hit` →
+damage.**
+
+- **`on_hit_taken` now runs before `on_hit`.** The other way round, a Sneak
+  Attack's turn budget and a smite's slot were spent on a hit that Defensive
+  Duelist then turned away. The defender therefore no longer sees the riders in
+  the bag; nothing read them there, and mitigation is `on_incoming_damage`'s.
+- **Each hook fires at most once an attack**, so two features that each undo the
+  other cannot loop. A miss turned into a hit still offers the defender its
+  answer; a hit turned into a miss offers the attacker its own, if `on_miss` has
+  not run; and there it ends.
+- **Damage added on `on_miss` is dealt if the attack ends as a miss.** Graze
+  need not ask what a later handler, or the defender, did to the roll.
+- **A declared hit or miss stands over the arithmetic**, and the latest
+  declaration over an earlier one: AC raised after "you can hit instead" (Boon
+  of Combat Prowess) does not turn that hit away, and Illusory Self's "the attack
+  automatically misses" does.
+- **The roll is settled before `on_hit`**, and changing it from there raises.
+
+### Forced results
+
+`succeed()` and `fail()` are both claims, and a success stands over a failure
+(`docs/questions.md` #49). The four conditions' automatic failure is one handler
+on `Helpless`, a base they share that is not itself a condition, in `EARLY`, so
+that `forced_failure` can stop a later handler spending on a roll that no longer
+decides anything. `succeeded` now follows the claims, where it was the roll's
+own verdict: a handler asks one property, and `ctx.roll.total` still says what
+was rolled.
+
+### Advantage taken away
+
+A forbidden or ignored source is recorded beside the grants and applied when
+the roll is thrown, which is what makes the order of handlers irrelevant.
+
+- **Forgoing and forbidding are one mutator.** Brutal Strike and Elusive differ
+  in who asks, not in what happens to the roll.
+- **One source is named by its id or its reason**, so the two such features
+  name are constants, and a ranged attack in close combat at long range now records
+  both: it recorded the first, which Crossbow Expert would have ignored along
+  with the other.
+- **`on_forced_save` gives it per target** and the engine puts it on that
+  target's save before the target's own handlers run, under the giver's name.
+
+### Half damage
+
+A save says `halves_damage`, and its result carries a `DamageShare`.
+`save_for_half()` takes the share instead of the outcome, so a caller cannot
+halve what Evasion took to nothing. Two mutators rather than one "Evasion":
+Shield Master, Careful Spell and Sculpt Spells change only the success. On a
+save that does not halve damage they raise, since an Evasion that forgot to ask
+is an author's mistake.
+
+### What it cost
+
+Over 300 of the spike's encounters under cProfile (seed 1, 9,000 resolutions)
+the calls go from 2,878,047 to 2,932,024 under `--no-provoking` (+1.9%) and from
+4,987,040 to 5,055,823 in the default configuration (+1.4%). It is the same
+fight: the hero ends on the same hit points and the generator on the same next
+die. The rate falls a little more than the calls do: 40 and 24 alternated pairs
+of 100 encounters, on CPU time, against the milestone branch give median ratios
+of 0.967 (quartiles 0.941 to 0.990) and 0.987 (0.958 to 1.026).
+
+Per attack that is clearing, binding and throwing the roll, and holding it
+against the AC. The first cut cost +10% of the calls; what took it back was
+reading the outcome off its slot, one flag for the ledger's four rare fields,
+and `D20Roll.clear()` written out in `AttackRoll`. Six pairs of whole-process
+runs spread from 0.66 to 1.17 on the same container: two processes kept alive
+and alternated in short runs is the steadier way to price a change this small.
+
+Sources: `ROADMAP.md` `w3r`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "D20 Tests"; the feature texts named
+above; § w1f, § w1g, § w1h, § w3e, § w3q.

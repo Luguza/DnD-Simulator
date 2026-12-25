@@ -14,7 +14,7 @@
 
 import pytest
 
-from combatant_fixtures import FakeCreature
+from combatant_fixtures import FakeCreature, attack_roll
 from dndsim.core.errors import (
     EngineAssemblyError,
     FeatureContractError,
@@ -69,7 +69,7 @@ def hit_context() -> HitContext:
         attacker=ATTACKER,
         defender=DEFENDER,
         weapon=None,
-        outcome=Outcome.HIT,
+        roll=attack_roll(Outcome.HIT),
         damage=DamageBag(),
         attack=declared_context(),
     )
@@ -772,8 +772,7 @@ def test_one_source_may_handle_several_hooks() -> None:
             attacker=ATTACKER,
             defender=DEFENDER,
             weapon=None,
-            natural=15,
-            total=20,
+            roll=attack_roll(Outcome.HIT),
             crit_threshold=20,
             attack=declared_context(),
         ),

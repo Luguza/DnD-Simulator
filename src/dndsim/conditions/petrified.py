@@ -1,6 +1,6 @@
 """Petrified (XPHB, Rules Glossary). See `docs/decisions.md` § w1h."""
 
-from dndsim.conditions.incapacitated import Incapacitated
+from dndsim.conditions.incapacitated import Helpless
 from dndsim.conditions.poisoned import Poisoned
 from dndsim.hooks.contexts import (
     AttackDeclaredContext,
@@ -14,7 +14,7 @@ from dndsim.rules import enums
 __all__ = ["Petrified"]
 
 
-class Petrified(Incapacitated):
+class Petrified(Helpless):
     """Turned to stone: Incapacitated and rooted, attacked with Advantage,
     resistant to everything and immune to the Poisoned condition."""
 
@@ -22,12 +22,6 @@ class Petrified(Incapacitated):
 
     CONDITION = enums.Condition.PETRIFIED
     SPEED_ZERO = True
-    NEEDS_HOOK = (
-        "SaveResolvedContext has succeed() and no counterpart, so a save "
-        'cannot be made to fail: "You automatically fail Strength and '
-        'Dexterity saving throws." '
-        "(ROADMAP.md § The W0 debt register #37)",
-    )
     APPROXIMATED = (
         "a creature already Poisoned when it is Petrified stays Poisoned, where "
         '"You have Immunity to the Poisoned condition" means the condition '

@@ -311,11 +311,7 @@ class LegendaryResistance(HookSource):
     def succeed_instead(self, ctx: SaveResolvedContext) -> R:
         """Spends a use to turn a failed save into a success."""
         resources = self._creature.resources
-        if (
-            ctx.succeeded
-            or ctx.forced_success
-            or not resources.can_spend(LEGENDARY_RESISTANCE)
-        ):
+        if not ctx.failed or not resources.can_spend(LEGENDARY_RESISTANCE):
             return R.SKIPPED
         resources.spend(LEGENDARY_RESISTANCE)
         ctx.succeed("a use spent")
