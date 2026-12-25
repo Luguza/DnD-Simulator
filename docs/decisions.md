@@ -8713,14 +8713,32 @@ Sources: `ROADMAP.md` `w3q`, § Sequencing principles, 10;
 "Unconscious", "Unarmed Strike"; "Equipment" -> Weapon Properties, Heavy;
 § w1f, § w2c2, § w2f2, § w2k, § w3d, § w3h, § w3p.
 
+## The `w3r` spec correction — the files its clauses reach
+
+`w3r`'s Produces cell named the contexts and the engine and omitted four places
+its done-when has to change. Nothing about the task changes with them.
+
+- **`rules/enums.py`**: "a check says which sense it needs" and "its result can
+  change the fraction" each need a closed set of names, and rules vocabulary
+  lives there (`DESIGN.md`).
+- **`rules/constants.py`**: removing one source of Disadvantage means naming it.
+  The features that do (Crossbow Expert, Sharpshooter, Spell Sniper) remove
+  close combat or long range, and both are strings in `engine/attack.py`, which
+  a feature may not import. The engine's other reasons, Heavy there and
+  Surprised in `engine/turn.py`, stay where they are: the map has no feature
+  that removes either.
+- **`actions/`**: `actions/unarmed.py` compares a check's total to the DC
+  itself, which a check made to fail would get past, and `actions/routine.py`
+  is the one caller that halves damage on a save.
+- **`creatures/dummy.py`**: Legendary Resistance reads the save's result, and
+  must read the one other handlers have changed.
+
+Sources: `ROADMAP.md` `w3r`; `docs/workflow.md` § When the spec is wrong.
+
 ## w3r — a d20 already rolled
 
 Debts #37 and #38, and the map's `D20`, `ADV` and `HALFSAVE`. The row is the
 contract; this is why the answers have the shape they do.
-
-**The row's Produces cell omitted** `rules/enums.py`, `rules/constants.py`,
-`actions/` and `creatures/dummy.py`, which the clauses reach. Corrected in the
-same diff, since nothing about the task changes with it.
 
 ### One roll, handed on
 
@@ -8797,8 +8815,8 @@ the roll is thrown, which is what makes the order of handlers irrelevant.
 
 - **Forgoing and forbidding are one mutator.** Brutal Strike and Elusive differ
   in who asks, not in what happens to the roll.
-- **One source is named by its id or its reason**, so the engine's two reasons
-  are constants, and a ranged attack in close combat at long range now records
+- **One source is named by its id or its reason**, so the two such features
+  name are constants, and a ranged attack in close combat at long range now records
   both: it recorded the first, which Crossbow Expert would have ignored along
   with the other.
 - **`on_forced_save` gives it per target** and the engine puts it on that
