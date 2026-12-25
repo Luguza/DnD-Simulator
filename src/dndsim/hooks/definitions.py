@@ -1,4 +1,4 @@
-"""The 39 hooks: the closed list every feature plugs into.
+"""The 40 hooks: the closed list every feature plugs into.
 
 Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`);
 feature authors write the name (`@hook("on_hit")`). A reaction with no hook here
@@ -16,6 +16,7 @@ __all__ = [
     "ON_ATTACK_RESOLVED",
     "ON_ATTACK_ROLLED",
     "ON_CAST_SPELL",
+    "ON_CHECK_RESOLVED",
     "ON_CONCENTRATION_CHECK",
     "ON_CONCENTRATION_START",
     "ON_CONDITION_GAINED",
@@ -140,7 +141,8 @@ ON_ATTACK_ROLLED: Final[HookSpec] = define_hook(
     scope=Scope.SELF,
     group=HookGroup.ATTACK,
     context="AttackRollContext",
-    summary="The owner's attack roll is made but not yet compared to AC.",
+    summary="The owner's attack roll is made but not yet compared to AC "
+    "(a rerolled natural 1).",
 )
 ON_HIT: Final[HookSpec] = define_hook(
     "on_hit",
@@ -154,14 +156,16 @@ ON_HIT_TAKEN: Final[HookSpec] = define_hook(
     scope=Scope.TARGET,
     group=HookGroup.ATTACK,
     context="HitContext",
-    summary="The owner is hit, before damage is rolled (Heavy Armor Master).",
+    summary="The owner is hit, before the attacker's on_hit, and may turn it "
+    "into a miss (Defensive Duelist).",
 )
 ON_MISS: Final[HookSpec] = define_hook(
     "on_miss",
     scope=Scope.SELF,
     group=HookGroup.ATTACK,
     context="MissContext",
-    summary="The owner's attack misses (Graze, Great Weapon Fighting rerolls).",
+    summary="The owner's attack misses, and may be turned into a hit (Graze, "
+    "Precision Attack).",
 )
 ON_ATTACK_RESOLVED: Final[HookSpec] = define_hook(
     "on_attack_resolved",
@@ -242,7 +246,7 @@ ON_STABILIZE: Final[HookSpec] = define_hook(
     summary="The owner stops dying without regaining hit points.",
 )
 
-# --- Checks & saves (4) -----------------------------------------------------
+# --- Checks & saves (5) -----------------------------------------------------
 
 ON_ABILITY_CHECK: Final[HookSpec] = define_hook(
     "on_ability_check",
@@ -250,6 +254,14 @@ ON_ABILITY_CHECK: Final[HookSpec] = define_hook(
     group=HookGroup.CHECKS_AND_SAVES,
     context="AbilityCheckContext",
     summary="The owner makes an ability check (Reliable Talent, Jack of All Trades).",
+)
+ON_CHECK_RESOLVED: Final[HookSpec] = define_hook(
+    "on_check_resolved",
+    scope=Scope.SELF,
+    group=HookGroup.CHECKS_AND_SAVES,
+    context="CheckResolvedContext",
+    summary="The owner's ability check or Initiative is rolled, and can still "
+    "change (Tactical Mind, Stroke of Luck).",
 )
 ON_FORCED_SAVE: Final[HookSpec] = define_hook(
     "on_forced_save",
@@ -270,7 +282,8 @@ ON_SAVE_RESOLVED: Final[HookSpec] = define_hook(
     scope=Scope.TARGET,
     group=HookGroup.CHECKS_AND_SAVES,
     context="SaveResolvedContext",
-    summary="The owner's save has succeeded or failed (Legendary Resistance, Evasion).",
+    summary="The owner's save, a death save included, is rolled, and can still "
+    "change (Indomitable, Legendary Resistance, Evasion).",
 )
 
 # --- Casting (3) ------------------------------------------------------------

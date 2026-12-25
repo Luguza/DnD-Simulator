@@ -320,7 +320,7 @@ class VexSpender(Fixture):
 
     @hook("on_attack_rolled")
     def spend(self, ctx: AttackRollContext) -> R:
-        if ctx.natural < 10:
+        if ctx.roll.natural < 10:
             return R.SKIPPED
         self.tally += 1
         return R.APPLIED

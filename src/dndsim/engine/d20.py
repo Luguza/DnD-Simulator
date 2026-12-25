@@ -1,7 +1,9 @@
-"""What the engine's D20 Tests share: the bag of modifiers summed, the d20 rolled
-under advantage or disadvantage, and a dispatch settled. Why these are
-extracted, and which copy stays inline, is `docs/decisions.md` § w1j.
+"""What the engine's D20 Tests share: the bag of modifiers summed, the d20
+thrown, a dispatch settled, and the ability check. Why these are extracted, and
+which copy stays inline, is `docs/decisions.md` § w1j.
 """
+
+from typing import NamedTuple
 
 from dndsim.core.errors import FeatureContractError
 from dndsim.core.rng import Rng
@@ -11,13 +13,31 @@ from dndsim.hooks.contexts import (
     UNNAMED,
     AbilityCheckContext,
     Against,
+    CheckResolvedContext,
     Context,
+    D20Roll,
+    D20TestContext,
     ModifierBag,
 )
-from dndsim.hooks.definitions import ON_ABILITY_CHECK
-from dndsim.rules.enums import Ability
+from dndsim.hooks.definitions import ON_ABILITY_CHECK, ON_CHECK_RESOLVED
+from dndsim.rules.enums import Ability, Sense
 
-__all__ = ["ability_check", "check_bonus", "modifier_total", "roll_d20", "settle"]
+__all__ = [
+    "CheckResult",
+    "ability_check",
+    "check_bonus",
+    "check_resolved",
+    "modifier_total",
+    "settle",
+    "throw",
+]
+
+
+class CheckResult(NamedTuple):
+    """What one ability check did: whether it succeeded, and its total."""
+
+    succeeded: bool
+    total: int
 
 
 def modifier_total(bag: ModifierBag, rng: Rng) -> int:
@@ -31,15 +51,16 @@ def modifier_total(bag: ModifierBag, rng: Rng) -> int:
     return total
 
 
-def roll_d20(rng: Rng, *, advantage: bool, disadvantage: bool) -> int:
-    """The natural roll: the higher of two with advantage, the lower of two with
-    disadvantage, one otherwise. The two flags are the ledger's, after
-    cancellation, so at most one is true."""
-    if advantage:
-        return max(rng.roll(20), rng.roll(20))
-    if disadvantage:
-        return min(rng.roll(20), rng.roll(20))
-    return rng.roll(20)
+def throw(test: D20TestContext, modifier: int, rng: Rng) -> D20Roll:
+    """Throw the d20 of a test whose hook before the roll has been settled,
+    with `modifier` and what its handlers added, and close `test`.
+
+    The bonus dice are drawn before the d20."""
+    bonus = modifier_total(test.bonus, rng)
+    test.close()
+    roll = test.roll
+    roll.throw(rng, test._advantage, modifier + bonus)
+    return roll
 
 
 def settle(ctx: Context, refusal: str, *among: Holder | None) -> None:
@@ -64,14 +85,23 @@ def ability_check(
     rng: Rng,
     among: tuple[Holder | None, ...] = (),
     against: Against = UNNAMED,
-) -> int:
-    """Roll one ability check for `creature` after `on_ability_check`, and
-    return its total: the d20, the ability modifier, the Proficiency Bonus
-    with a skill it has, and what handlers added. `among` is the event's other
-    participants, for `settle()`, and `against` what the check is against. Raises
+    requires: Sense | None = None,
+) -> CheckResult:
+    """Roll one ability check for `creature`, between `on_ability_check` and
+    `on_check_resolved`.
+
+    The total is the d20, the ability modifier, the Proficiency Bonus with a
+    skill it has, and what handlers added. `among` is the event's other
+    participants, for `settle()`, `against` what the check is against, and
+    `requires` the sense it cannot be made without. Raises
     `FeatureContractError` on a veto."""
     check = AbilityCheckContext(
-        creature=creature, ability=ability, skill=skill, dc=dc, against=against
+        creature=creature,
+        ability=ability,
+        skill=skill,
+        dc=dc,
+        against=against,
+        requires=requires,
     )
     creature.dispatch(ON_ABILITY_CHECK, check)
     settle(
@@ -82,12 +112,36 @@ def ability_check(
         creature,
         *among,
     )
-    had_advantage = check.had_advantage
-    had_disadvantage = check.had_disadvantage
-    bonus = modifier_total(check.bonus, rng)
-    check.close()
-    natural = roll_d20(rng, advantage=had_advantage, disadvantage=had_disadvantage)
-    return natural + check_bonus(creature, ability, skill) + bonus
+    roll = throw(check, check_bonus(creature, ability, skill), rng)
+    resolved = CheckResolvedContext(
+        creature=creature,
+        ability=ability,
+        skill=skill,
+        dc=dc,
+        roll=roll,
+        against=against,
+        requires=requires,
+    )
+    check_resolved(creature, resolved, *among)
+    return CheckResult(resolved.succeeded, roll.total)
+
+
+def check_resolved(
+    creature: Creature, resolved: CheckResolvedContext, *among: Holder | None
+) -> None:
+    """Dispatch `on_check_resolved` over a check's or an Initiative's roll,
+    and settle it."""
+    creature.dispatch(ON_CHECK_RESOLVED, resolved)
+    settle(
+        resolved,
+        "vetoed at on_check_resolved, which cannot be called off: the roll has "
+        "been made. A feature that means to change it does so through "
+        "ctx.roll, or declares ctx.succeed() or ctx.fail().",
+        creature,
+        *among,
+    )
+    resolved.roll.settle()
+    resolved.close()
 
 
 def check_bonus(creature: Creature, ability: Ability, skill: str) -> int:

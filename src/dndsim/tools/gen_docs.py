@@ -37,7 +37,9 @@ _BANNER: Final = (
     "     Do not edit: CI fails a copy that differs from the generator's. -->\n"
 )
 
-_ENGINE_SIDE: Final = frozenset({"stamp", "stamped", "close", "reopen", "clear"})
+_ENGINE_SIDE: Final = frozenset(
+    {"clear", "close", "compare", "reopen", "settle", "stamp", "stamped", "throw"}
+)
 """Members only the engine calls, left out of the docs."""
 
 

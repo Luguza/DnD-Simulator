@@ -20,6 +20,7 @@ from dndsim.rules.enums import CasterProgression, DamageType, Size
 __all__ = [
     "BASE_ARMOUR_CLASS",
     "CELL_SIZE_FT",
+    "CLOSE_COMBAT",
     "CRITICAL_HIT_THRESHOLD",
     "DEATH_SAVE_DC",
     "DEATH_SAVE_FAILURES_TO_DIE",
@@ -27,6 +28,7 @@ __all__ = [
     "FULL_CASTER_SLOTS",
     "HALF_CASTER_SLOTS",
     "HEAVY_MINIMUM_SCORE",
+    "LONG_RANGE",
     "MAX_CHARACTER_LEVEL",
     "MAX_SPELL_LEVEL",
     "MEDIUM_ARMOUR_DEX_CAP",
@@ -70,6 +72,14 @@ of a creature's derived `crit_threshold` (`docs/decisions.md` § w1a)."""
 HEAVY_MINIMUM_SCORE: Final = 13
 """The Strength or Dexterity score below which a Heavy weapon attacks with
 Disadvantage. XPHB "Equipment" -> Weapon Properties, Heavy."""
+
+CLOSE_COMBAT: Final = "ranged attack within 5 feet of an enemy"
+"""The reason a ranged attack in close combat has Disadvantage, for a feature
+that ignores it. XPHB "Combat" -> Ranged Attacks in Close Combat."""
+
+LONG_RANGE: Final = "long range"
+"""The reason a ranged attack past its normal range has Disadvantage, for a
+feature that ignores it. XPHB "Equipment" -> Weapon Properties, Range."""
 
 NATURAL_TWENTY: Final = 20
 NATURAL_ONE: Final = 1

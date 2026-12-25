@@ -7,7 +7,7 @@ Which hook each XPHB feature plugs into, and what the closed registry
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 865 rows, and 164 are excluded, each with its reason. 187 of
+have 862 rows, and 164 are excluded, each with its reason. 187 of
 the 536 need nothing that is missing; 349 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
@@ -105,8 +105,9 @@ The shape the pass was asked to confirm:
   spell.
 - **The contexts** end too early or carry too little: `#89` was three of them
   and `SAVEWHY` the save and check contexts, both closed by `w3q`; `HALFSAVE`
-  is the two save contexts, `D20` every D20 Test, whose
-  hook fires before the die or is read-only after it.
+  was the two save contexts and `D20` every D20 Test, closed by `w3r`: a roll
+  is changed through `ctx.roll`, and one thrown is met at `on_attack_rolled`,
+  `on_miss`, `on_hit_taken`, `on_save_resolved` or `on_check_resolved`.
 
 ## Features
 
@@ -144,7 +145,7 @@ The shape the pass was asked to confirm:
 | barbarian.persistent_rage | on_initiative_roll | self | normal | - | long_rest | medium | structural | RESTORE | regains all Rage uses at Initiative, gated by the policy |
 | barbarian.persistent_rage | on_condition_gained | self | normal | - | - | medium | structural | DUR | Rage effect becomes indefinite and ends on Unconscious, not Incapacitated |
 | barbarian.indomitable_might | on_save_resolved | target | normal | - | - | high | - | - | succeed() when the Strength score meets the DC |
-| barbarian.indomitable_might | on_ability_check | self | final | - | - | high | structural | D20 | check total cannot be seen or floored after the roll |
+| barbarian.indomitable_might | on_check_resolved | self | final | - | - | high | structural | D20 | check total cannot be seen or floored after the roll |
 | barbarian.primal_champion | build | - | - | - | - | high | - | - | - |
 | barbarian.berserker.frenzy | on_hit | self | normal | - | own_turn | high | structural | #89 | needs the ability used by the attack |
 | barbarian.berserker.mindless_rage | on_effect_applied | self | early | - | - | high | structural | RIDER | the Rage Command removes the ones already held |
@@ -182,7 +183,7 @@ The shape the pass was asked to confirm:
 | bard.bardic_inspiration | command | - | - | bonus_action+bardic_inspiration | - | high | - | - | - |
 | bard.bardic_inspiration | on_save_resolved | target | normal | - | - | high | structural | D20 | die is added to a failed save after the roll |
 | bard.bardic_inspiration | on_miss | self | normal | - | - | high | structural | D20 | die is added to a missed attack roll, may turn it to a hit |
-| bard.bardic_inspiration | on_ability_check | self | normal | - | - | medium | structural | D20 | only after the check has failed; no hook follows a check's roll |
+| bard.bardic_inspiration | on_check_resolved | self | normal | - | - | medium | structural | D20 | after the check has failed |
 | bard.spellcasting | build | - | - | slot | - | high | - | - | - |
 | bard.jack_of_all_trades | on_ability_check | self | normal | - | - | high | - | - | - |
 | bard.font_of_inspiration | on_short_rest | self | normal | - | - | high | - | - | - |
@@ -214,7 +215,7 @@ The shape the pass was asked to confirm:
 | bard.lore.cutting_words | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-TEST D20 #39 #90 | subtracts from another creature's successful ability check |
 | bard.lore.magical_discoveries | build | - | - | - | - | high | - | - | - |
 | bard.lore.peerless_skill | on_miss | self | normal | bardic_inspiration | - | high | structural | D20 | added after the miss; die is kept if it still fails |
-| bard.lore.peerless_skill | on_ability_check | self | normal | bardic_inspiration | - | medium | structural | D20 | only after the check has failed; no hook follows a check's roll |
+| bard.lore.peerless_skill | on_check_resolved | self | normal | bardic_inspiration | - | medium | structural | D20 | after the check has failed |
 | bard.valor.combat_inspiration | on_hit | self | normal | - | - | high | - | - | - |
 | bard.valor.combat_inspiration | on_hit_taken | target | early | reaction | - | high | structural | D20 | die added to AC after the hit, may turn it to a miss |
 | bard.valor.combat_inspiration | command | - | - | bonus_action+bardic_inspiration | - | high | - | - | - |
@@ -345,7 +346,7 @@ The shape the pass was asked to confirm:
 | fighter.second_wind | command | - | - | bonus_action+second_wind | - | high | - | - | - |
 | fighter.weapon_mastery | build | - | - | - | - | high | - | - | - |
 | fighter.action_surge | command | - | - | action_surge | own_turn | medium | structural | ACTION | the extra action cannot be barred from being a Magic action |
-| fighter.tactical_mind | on_ability_check | self | late | second_wind | - | high | structural | D20 | adds 1d10 after a failure is seen, and refunds the use if still failing |
+| fighter.tactical_mind | on_check_resolved | self | late | second_wind | - | high | structural | D20 | adds 1d10 after a failure is seen, and refunds the use if still failing |
 | fighter.extra_attack | build | - | - | - | - | high | - | - | - |
 | fighter.tactical_shift | command | - | - | - | - | medium | structural | RIDER | non-provoking half-Speed move inside the Second Wind Command |
 | fighter.indomitable | on_save_resolved | target | late | indomitable | - | high | structural | D20 | reroll with a bonus after failing |
@@ -367,7 +368,8 @@ The shape the pass was asked to confirm:
 | fighter.champion.heroic_warrior | on_save_resolved | target | late | heroic_inspiration | - | medium | structural | D20 | spending Inspiration rerolls the die |
 | fighter.champion.superior_critical | build | - | - | - | - | high | - | - | - |
 | fighter.champion.survivor | on_turn_start | self | normal | - | - | high | structural | FOLLOW | handler cannot heal its owner |
-| fighter.champion.survivor | on_death_save | self | normal | - | - | high | structural | D20 | Advantage is expressible; treating 18-20 as a 20 is not |
+| fighter.champion.survivor | on_save_resolved | target | normal | - | - | high | structural | D20 | an 18-20 on a death save counts as a 20 |
+| fighter.champion.survivor | on_death_save | self | normal | - | - | high | - | - | the Advantage |
 | fighter.eldritch_knight.spellcasting | build | - | - | - | - | high | - | - | - |
 | fighter.eldritch_knight.war_bond | command | - | - | bonus_action | - | medium | structural | NO-DISARM | summoning works; nothing lets a feature refuse being disarmed of the bonded weapon |
 | fighter.eldritch_knight.war_magic | command | - | - | - | - | high | structural | ACTION | a cantrip replaces one attack of the Attack action |
@@ -543,7 +545,7 @@ The shape the pass was asked to confirm:
 | ranger.roving | build | - | - | - | - | high | - | - | - |
 | ranger.tireless | command | - | - | action+tireless | - | high | - | - | - |
 | ranger.tireless | on_short_rest | self | normal | - | - | high | - | - | - |
-| ranger.relentless_hunter | on_concentration_check | self | early | - | - | medium | structural | D20 SPELLINFO | cannot declare the check a success, and the context does not name the spell held |
+| ranger.relentless_hunter | on_save_resolved | target | early | - | - | medium | structural | D20 SPELLINFO | cannot declare the check a success, and the context does not name the spell held |
 | ranger.natures_veil | command | - | - | bonus_action+natures_veil | - | high | - | - | - |
 | ranger.precise_hunter | on_declare_attack | self | normal | - | - | medium | - | - | Works only if Hunter's Mark keeps its target on the ranger; a mark held only by the defender is unreadable |
 | ranger.feral_senses | build | - | - | - | - | medium | structural | #39 | Blindsight has no effect until sight is modelled |
@@ -611,8 +613,7 @@ The shape the pass was asked to confirm:
 | rogue.elusive | on_incoming_attack_declared | target | final | - | - | high | structural | ADV | No mutator removes or forbids Advantage; imposing Disadvantage is not the same |
 | rogue.stroke_of_luck | on_miss | self | late | stroke_of_luck | short_rest | high | structural | D20 #40 | A 20 on an attack is also a critical hit |
 | rogue.stroke_of_luck | on_save_resolved | target | late | stroke_of_luck | short_rest | high | structural | D20 | - |
-| rogue.stroke_of_luck | on_ability_check | self | late | stroke_of_luck | short_rest | high | structural | D20 | Hook fires before the roll |
-| rogue.stroke_of_luck | on_death_save | self | late | stroke_of_luck | short_rest | high | structural | D20 | Hook fires before the roll |
+| rogue.stroke_of_luck | on_check_resolved | self | late | stroke_of_luck | short_rest | high | structural | D20 | - |
 | rogue.arcane_trickster.mage_hand_legerdemain | command | - | - | bonus_action | - | medium | structural | ACTION PLACED | Matters only by placing the hand for Versatile Trickster |
 | rogue.arcane_trickster.spellcasting | build | - | - | slot | - | high | - | - | - |
 | rogue.arcane_trickster.magical_ambush | on_cast_spell | self | normal | - | - | medium | - | - | - |
@@ -632,7 +633,7 @@ The shape the pass was asked to confirm:
 | rogue.soulknife.psionic_power | on_short_rest | self | normal | - | - | medium | - | - | - |
 | rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon; its traits table is missing from the text |
 | rogue.soulknife.psychic_blades | command | - | - | bonus_action | own_turn | high | - | - | - |
-| rogue.soulknife.psi_bolstered_knack | on_ability_check | self | normal | psionic_energy_die | - | high | structural | D20 | Added after failure is known; hook fires before the roll |
+| rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | normal | psionic_energy_die | - | high | structural | D20 | Added after failure is known |
 | rogue.soulknife.homing_strikes | on_miss | self | late | psionic_energy_die | - | high | structural | D20 | Turns a miss into a hit; die spent only if it works |
 | rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | - | - | - |
 | rogue.soulknife.psychic_veil | command | - | - | psychic_veil+psionic_energy_die+action | - | high | - | - | - |
@@ -726,11 +727,8 @@ The shape the pass was asked to confirm:
 | warlock.fiend.dark_ones_blessing | on_kill | self | normal | - | - | high | - | - | `grant_temp_hp()` on the owner takes no dice |
 | warlock.fiend.dark_ones_blessing | none | - | - | - | - | high | additive+structural | OBS-TEST #90 | Someone else reduces an enemy within 10 ft to 0; also needs side and distance |
 | warlock.fiend.fiend_spells | build | - | - | - | - | high | - | - | - |
-| warlock.fiend.dark_ones_own_luck | on_saving_throw | target | normal | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
-| warlock.fiend.dark_ones_own_luck | on_ability_check | self | normal | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
-| warlock.fiend.dark_ones_own_luck | on_initiative_roll | self | normal | dark_ones_own_luck | - | medium | structural | D20 | 1d10 is added after seeing the roll |
-| warlock.fiend.dark_ones_own_luck | on_concentration_check | self | normal | dark_ones_own_luck | - | medium | structural | D20 | 1d10 is added after seeing the roll |
-| warlock.fiend.dark_ones_own_luck | on_death_save | self | normal | dark_ones_own_luck | - | medium | structural | D20 | 1d10 is added after seeing the roll |
+| warlock.fiend.dark_ones_own_luck | on_save_resolved | target | normal | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
+| warlock.fiend.dark_ones_own_luck | on_check_resolved | self | normal | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
 | warlock.fiend.fiendish_resilience | on_incoming_damage | target | normal | - | - | high | - | - | Resistance |
 | warlock.fiend.hurl_through_hell | on_hit | self | normal | hurl_through_hell | turn | high | structural | FOLLOW COMBATANT OFF-BOARD | Save, then damage; Fiend creature type unknown; target leaves the grid until end of next turn. A slot restores the use |
 | warlock.great_old_one.great_old_one_spells | build | - | - | - | - | high | - | - | - |
@@ -888,7 +886,7 @@ The shape the pass was asked to confirm:
 | feat.boon_of_energy_resistance | on_damage_taken | target | normal | reaction | - | high | structural | FOLLOW #90 | Forces a save and deals damage to another creature, chosen within 60 ft, who is no participant |
 | feat.boon_of_fate | on_attack_rolled | self | normal | improve_fate | - | medium | structural | D20 #92 | 2d4 bonus or penalty after the result is known; pool also returns on rolling Initiative |
 | feat.boon_of_fate | on_save_resolved | target | normal | improve_fate | - | medium | structural | D20 | Own save, after the result is known |
-| feat.boon_of_fate | on_ability_check | self | normal | improve_fate | - | medium | structural | D20 | Own check; the hook fires before the result is known |
+| feat.boon_of_fate | on_check_resolved | self | normal | improve_fate | - | medium | structural | D20 | Own check |
 | feat.boon_of_fate | none | - | - | improve_fate | - | high | additive+structural | OBS-ATTACK OBS-TEST #90 D20 | Another creature's attack, check or save within 60 ft, altered after the result |
 | feat.boon_of_fortitude | on_heal | target | normal | - | own_turn | high | - | - | - |
 | feat.boon_of_fortitude | build | - | - | - | - | high | - | - | - |
@@ -1052,8 +1050,8 @@ The shape the pass was asked to confirm:
 | species.halfling.brave | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Frightened |
 | species.halfling.halfling_nimbleness | none | - | - | - | - | high | structural | SPEED | Moving through a larger creature's space |
 | species.halfling.luck | on_attack_rolled | self | late | - | - | high | structural | D20 | Rerolls a natural 1 |
-| species.halfling.luck | on_saving_throw | target | normal | - | - | high | structural | D20 | Hook fires before the roll; no natural is shown and no reroll exists |
-| species.halfling.luck | on_ability_check | self | normal | - | - | high | structural | D20 | Hook fires before the roll; same for Initiative, concentration and death saves |
+| species.halfling.luck | on_save_resolved | target | normal | - | - | high | structural | D20 | rerolls a natural 1 |
+| species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 | Initiative too; concentration and death saves arrive as saves |
 | species.halfling.naturally_stealthy | none | - | - | - | - | medium | structural | #39 #90 COMBATANT | Hiding behind a larger creature: who obscures whom, and its size |
 | species.human.resourceful | on_long_rest | self | normal | - | - | high | - | - | - |
 | species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |

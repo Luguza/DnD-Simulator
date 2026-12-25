@@ -14,7 +14,7 @@ from typing import ClassVar
 
 import pytest
 
-from combatant_fixtures import FakeCreature
+from combatant_fixtures import FakeCreature, attack_roll
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EngineAssemblyError, PhaseError
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
@@ -44,10 +44,11 @@ from dndsim.rules.enums import (
     WeaponProperty,
 )
 
-# The two bases are context classes that no hook hands out: `Context` is the
-# shared lifecycle and `D20TestContext` the advantage machinery every roll of
-# the d20 shares. Everything else in the module must be somebody's.
-BASE_CONTEXTS = {"Context", "D20TestContext"}
+# The three bases are context classes that no hook hands out: `Context` is the
+# shared lifecycle, `D20TestContext` what every d20 shares before its roll, and
+# `D20ResolvedContext` what a check and a save share after it. Everything else
+# in the module must be somebody's.
+BASE_CONTEXTS = {"Context", "D20ResolvedContext", "D20TestContext"}
 
 
 def seat(n: int) -> InitiativeKey:
@@ -115,7 +116,7 @@ def a_hit(*, outcome: Outcome = Outcome.HIT) -> HitContext:
         attacker=ROGUE,
         defender=DUMMY,
         weapon=DAGGER,
-        outcome=outcome,
+        roll=attack_roll(outcome),
         damage=contexts_module.DamageBag(),
         attack=DECLARED,
     )
@@ -143,10 +144,10 @@ def test_every_context_class_is_handed_out_by_some_hook() -> None:
     assert not orphans, f"context classes no hook names: {sorted(orphans)}"
 
 
-def test_thirty_nine_hooks_share_thirty_one_contexts() -> None:
-    """Eight context types are named by two hooks each; 23 have one apiece.
+def test_forty_hooks_share_thirty_two_contexts() -> None:
+    """Eight context types are named by two hooks each; 24 have one apiece.
 
-    16 + 23 = 39 hooks over 31 types; the eight are pinned by name
+    16 + 24 = 40 hooks over 32 types; the eight are pinned by name
     (`docs/decisions.md` § w0f).
     """
     shared = Counter(spec.context for spec in all_hooks())
@@ -161,8 +162,8 @@ def test_thirty_nine_hooks_share_thirty_one_contexts() -> None:
         "TurnContext",
     }
     assert max(shared.values()) == 2, "no context is named by three hooks"
-    assert len(all_hooks()) == 39
-    assert len(shared) == 31
+    assert len(all_hooks()) == 40
+    assert len(shared) == 32
 
 
 def test_every_context_is_slotted_and_locked() -> None:
@@ -227,7 +228,7 @@ def test_mutating_an_unstamped_context_raises() -> None:
         attacker=ROGUE,
         defender=DUMMY,
         weapon=DAGGER,
-        outcome=Outcome.HIT,
+        roll=attack_roll(Outcome.HIT),
         damage=contexts_module.DamageBag(),
         attack=DECLARED,
     )
@@ -279,7 +280,7 @@ def test_reopen_rebinds_and_clears() -> None:
         attacker=DUMMY,
         defender=ROGUE,
         weapon=DAGGER,
-        outcome=Outcome.CRITICAL_HIT,
+        roll=attack_roll(Outcome.CRITICAL_HIT),
         damage=contexts_module.DamageBag(),
         attack=DECLARED,
     )
@@ -306,7 +307,7 @@ def test_reopen_demands_every_field_the_context_does_not_default() -> None:
     otherwise be an attack on the previous target."""
     ctx = a_hit()
     with pytest.raises(TypeError, match="'defender', 'damage', and 'attack'"):
-        ctx.reopen(attacker=DUMMY, weapon=DAGGER, outcome=Outcome.HIT)
+        ctx.reopen(attacker=DUMMY, weapon=DAGGER, roll=attack_roll(Outcome.HIT))
 
 
 def test_reopen_resets_a_defaulted_field_that_is_not_named() -> None:
@@ -331,7 +332,7 @@ def test_a_context_class_that_escaped_the_decorator_has_no_reopen() -> None:
         attacker=ROGUE,
         defender=DUMMY,
         weapon=DAGGER,
-        outcome=Outcome.HIT,
+        roll=attack_roll(Outcome.HIT),
         damage=contexts_module.DamageBag(),
         attack=DECLARED,
     )
@@ -340,7 +341,7 @@ def test_a_context_class_that_escaped_the_decorator_has_no_reopen() -> None:
             attacker=DUMMY,
             defender=ROGUE,
             weapon=DAGGER,
-            outcome=Outcome.HIT,
+            roll=attack_roll(Outcome.HIT),
             damage=contexts_module.DamageBag(),
             attack=DECLARED,
         )
@@ -601,15 +602,14 @@ def test_a_save_can_be_declared_a_success() -> None:
         creature=DUMMY,
         ability=Ability.DEXTERITY,
         dc=15,
-        total=9,
-        succeeded=False,
+        roll=attack_roll(Outcome.MISS),
     )
     ctx.stamp("dragon.legendary_resistance", Phase.LATE)
-    before = ctx.forced_success
+    before = ctx.succeeded
     ctx.succeed("legendary resistance")
-    assert (before, ctx.forced_success) == (False, True)
+    assert (before, ctx.succeeded) == (False, True)
     # The roll itself is a fact: the override is recorded beside it, not over it.
-    assert not ctx.succeeded
+    assert ctx.roll.total == 9
 
 
 def test_two_features_can_keep_the_same_creature_up() -> None:

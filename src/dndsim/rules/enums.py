@@ -16,6 +16,7 @@ __all__ = [
     "ActionCost",
     "CasterProgression",
     "Condition",
+    "DamageShare",
     "DamageType",
     "Mastery",
     "Outcome",
@@ -23,6 +24,7 @@ __all__ = [
     "SaveOutcome",
     "SaveRepeat",
     "School",
+    "Sense",
     "Size",
     "WeaponProperty",
 ]
@@ -194,6 +196,25 @@ class SaveOutcome(Enum):
 
     FAILURE = "failure"
     SUCCESS = "success"
+
+
+@unique
+class DamageShare(Enum):
+    """How much of an effect's damage a creature takes once it has saved
+    against it."""
+
+    NONE = "none"
+    HALF = "half"
+    ALL = "all"
+
+
+@unique
+class Sense(Enum):
+    """A sense an ability check can require (XPHB Rules Glossary "Blinded",
+    "Deafened")."""
+
+    SIGHT = "sight"
+    HEARING = "hearing"
 
 
 @unique

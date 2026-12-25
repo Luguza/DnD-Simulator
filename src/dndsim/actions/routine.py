@@ -115,15 +115,19 @@ class Routine(Action[int]):
                 dc=dc,
                 rng=rng,
                 against=Against(self.ID),
+                halves_damage=True,
                 log=log,
             )
             for target, result in zip(targets, results, strict=True):
+                share = result.damage_share
+                if share is None:
+                    raise AssertionError(f"{entry}'s save did not halve its damage")
                 amount = entry.dice.roll(rng) + entry.flat
                 dealt += save_for_half(
                     target,
                     {entry.damage_type: amount},
                     rng=rng,
-                    outcome=result.outcome,
+                    share=share,
                     attacker=dummy,
                     log=log,
                 )

@@ -701,17 +701,12 @@ def test_a_healed_character_picks_its_weapon_up_and_swings_it() -> None:
 
 def test_deafened_changes_nothing_a_combat_round_can_see() -> None:
     """Deafened's one clause is an ability check that requires hearing, and
-    nothing in a combat round is decided by hearing — so the condition carries
-    no handler and declares the gap instead.
+    nothing in a combat round is decided by hearing.
 
-    The attack is the behavioural half: one d20, natural 10 + 7 = 17 against
-    AC 15, and 2d6 (5 + 4) + 4 = 13.
+    One d20, natural 10 + 7 = 17 against AC 15, and 2d6 (5 + 4) + 4 = 13.
     """
     victim, target = combatant("victim"), combatant("target", cell=EAST)
     impose(victim, Deafened(victim))
-
-    assert Deafened.HANDLERS == ()
-    assert len(Deafened.NEEDS_HOOK) == 1
 
     rng = ScriptedRng([HIT, 5, 4])
     assert resolve_attack(victim, target, rng=rng) == (Outcome.HIT, DAMAGE)
@@ -791,9 +786,7 @@ def test_a_composed_condition_inherits_its_bases_declared_gaps() -> None:
         assert set(Incapacitated.NEEDS_HOOK) <= set(composed.NEEDS_HOOK)
     assert set(Prone.NEEDS_HOOK) <= set(Unconscious.NEEDS_HOOK)
     assert set(Prone.APPROXIMATED) <= set(Unconscious.APPROXIMATED)
-    assert Incapacitated.NEEDS_HOOK and Paralyzed.NEEDS_HOOK != (
-        Incapacitated.NEEDS_HOOK
-    )
+    assert Incapacitated.NEEDS_HOOK
 
 
 # --- No condition named in the engine ---------------------------------------
@@ -953,3 +946,9 @@ def test_the_speed_and_incapacitation_gaps_are_no_longer_declared() -> None:
     for condition in CONDITIONS.values():
         for entry in condition.NEEDS_HOOK + condition.APPROXIMATED:
             assert "#41" not in entry and "#47" not in entry, (condition, entry)
+
+
+def test_the_automatic_failures_are_no_longer_declared_gaps() -> None:
+    for condition in CONDITIONS.values():
+        for entry in condition.NEEDS_HOOK:
+            assert "#37" not in entry and "#38" not in entry, (condition, entry)

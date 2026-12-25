@@ -18,7 +18,7 @@ from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
 from dndsim.engine.damage import resolve_damage
 from dndsim.engine.saves import save_for_half, saving_throw
-from dndsim.rules.enums import Ability, ActionCost, DamageType, SaveOutcome
+from dndsim.rules.enums import Ability, ActionCost, DamageShare, DamageType
 from golden_harness import Strike
 from interaction_fixtures import (
     HIT,
@@ -149,12 +149,12 @@ def test_two_halvings_both_halve(strike: Strike) -> None:
 
 
 @pytest.mark.parametrize(
-    ("outcome", "taken"), [(SaveOutcome.SUCCESS, 3), (SaveOutcome.FAILURE, 6)]
+    ("share", "taken"), [(DamageShare.HALF, 3), (DamageShare.ALL, 6)]
 )
-def test_save_for_half_then_rage_resistance(outcome: SaveOutcome, taken: int) -> None:
+def test_save_for_half_then_rage_resistance(share: DamageShare, taken: int) -> None:
     target = rager()
     # 13 Slashing: halved 6 and resisted 3 on a success; resisted 6 on a failure.
-    dealt = save_for_half(target, {SLASHING: 13}, rng=ScriptedRng([]), outcome=outcome)
+    dealt = save_for_half(target, {SLASHING: 13}, rng=ScriptedRng([]), share=share)
     assert dealt == taken
 
 
@@ -163,7 +163,7 @@ def test_save_for_half_then_vulnerability() -> None:
     target.attach(Vulnerable(target, FIRE))
     # 13 Fire halved 6, doubled 12.
     taken = save_for_half(
-        target, {FIRE: 13}, rng=ScriptedRng([]), outcome=SaveOutcome.SUCCESS
+        target, {FIRE: 13}, rng=ScriptedRng([]), share=DamageShare.HALF
     )
     assert taken == 12
 
@@ -184,9 +184,16 @@ def test_rages_strength_save_advantage_feeds_save_for_half(
     # Strength save +3 +3 = +6 against DC 15. Raging: Advantage, max(4, 9) + 6 =
     # 15 succeeds, 13 Slashing halved 6, resisted 3. Not raging: 4 + 6 = 10
     # fails, 13 taken whole.
-    save = saving_throw(target, ability=Ability.STRENGTH, dc=15, rng=ScriptedRng(faces))
+    save = saving_throw(
+        target,
+        ability=Ability.STRENGTH,
+        dc=15,
+        rng=ScriptedRng(faces),
+        halves_damage=True,
+    )
+    assert save.damage_share is not None
     dealt = save_for_half(
-        target, {SLASHING: 13}, rng=ScriptedRng([]), outcome=save.outcome
+        target, {SLASHING: 13}, rng=ScriptedRng([]), share=save.damage_share
     )
     assert dealt == taken
 

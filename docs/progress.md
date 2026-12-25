@@ -73,8 +73,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 39 | w3e — paper pass 🚀 → 🔒 | done | |
 | 40 | w3p — who is where, and who sees whom 🔒 | done | |
 | 41 | w3q — what an attack, a save or a check is 🔒 | done | |
-| 42 | w3r — a d20 already rolled 🔒 | next | |
-| — | ⏸ plan review | queued | |
+| 42 | w3r — a d20 already rolled 🔒 | done | |
+| — | ⏸ plan review | next | |
 | 43 | w3s — the damage already in the bag 🔒 | queued | |
 | 44 | w3t — a handler starts something 🔒 | queued | |
 | 45 | w3u — what the policy chose, Commands that change 🔒 | queued | |

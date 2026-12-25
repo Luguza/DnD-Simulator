@@ -287,7 +287,7 @@ class EscapeGrapple(Action[bool]):
         )
         dc = save_dc(grappler, Ability.STRENGTH) if hold is None else hold.escape_dc
         ability, skill = max(_ESCAPE_SKILLS, key=lambda pair: check_bonus(actor, *pair))
-        total = ability_check(
+        check = ability_check(
             actor,
             ability,
             skill=skill,
@@ -296,10 +296,9 @@ class EscapeGrapple(Action[bool]):
             among=(grappler,),
             against=_HOLD,
         )
-        escaped = total >= dc
-        if escaped:
+        if check.succeeded:
             end_grapple(grappler, actor)
-        return escaped
+        return check.succeeded
 
     def __repr__(self) -> str:
         return f"<{self.ID} by {self.actor.name} from {self.grappler.name}>"

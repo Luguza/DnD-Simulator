@@ -3,7 +3,7 @@
 
 # Hooks
 
-The 39 hooks: the closed list every feature plugs into.
+The 40 hooks: the closed list every feature plugs into.
 
 Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`); feature authors write the name (`@hook("on_hit")`). A reaction with no hook here is a `NEEDS_HOOK` (ROADMAP § Standing rules). The scope of each hook, and the four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; the list itself is DESIGN.md § The closed hook list.
 
@@ -27,10 +27,10 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 |---|---|---|---|
 | `on_declare_attack` | `SELF` | [`AttackDeclaredContext`](#attackdeclaredcontext) | The owner declares an attack, before the roll (Reckless Attack). |
 | `on_incoming_attack_declared` | `TARGET` | [`AttackDeclaredContext`](#attackdeclaredcontext) | The owner is attacked, before the roll (Shield, cover, Dodge). |
-| `on_attack_rolled` | `SELF` | [`AttackRollContext`](#attackrollcontext) | The owner's attack roll is made but not yet compared to AC. |
+| `on_attack_rolled` | `SELF` | [`AttackRollContext`](#attackrollcontext) | The owner's attack roll is made but not yet compared to AC (a rerolled natural 1). |
 | `on_hit` | `SELF` | [`HitContext`](#hitcontext) | The owner's attack hits (Sneak Attack, Divine Smite, masteries). |
-| `on_hit_taken` | `TARGET` | [`HitContext`](#hitcontext) | The owner is hit, before damage is rolled (Heavy Armor Master). |
-| `on_miss` | `SELF` | [`MissContext`](#misscontext) | The owner's attack misses (Graze, Great Weapon Fighting rerolls). |
+| `on_hit_taken` | `TARGET` | [`HitContext`](#hitcontext) | The owner is hit, before the attacker's on_hit, and may turn it into a miss (Defensive Duelist). |
+| `on_miss` | `SELF` | [`MissContext`](#misscontext) | The owner's attack misses, and may be turned into a hit (Graze, Precision Attack). |
 | `on_attack_resolved` | `SELF` | [`AttackResolvedContext`](#attackresolvedcontext) | The owner's attack is over, hit or miss; the place to spend or count. |
 
 ## Damage
@@ -57,9 +57,10 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | Hook | Scope | Context | When |
 |---|---|---|---|
 | `on_ability_check` | `SELF` | [`AbilityCheckContext`](#abilitycheckcontext) | The owner makes an ability check (Reliable Talent, Jack of All Trades). |
+| `on_check_resolved` | `SELF` | [`CheckResolvedContext`](#checkresolvedcontext) | The owner's ability check or Initiative is rolled, and can still change (Tactical Mind, Stroke of Luck). |
 | `on_forced_save` | `SELF` | [`ForcedSaveContext`](#forcedsavecontext) | The owner forces another creature to save; the DC's side of the roll. |
 | `on_saving_throw` | `TARGET` | [`SavingThrowContext`](#savingthrowcontext) | The owner rolls a saving throw (Danger Sense, Aura of Protection). |
-| `on_save_resolved` | `TARGET` | [`SaveResolvedContext`](#saveresolvedcontext) | The owner's save has succeeded or failed (Legendary Resistance, Evasion). |
+| `on_save_resolved` | `TARGET` | [`SaveResolvedContext`](#saveresolvedcontext) | The owner's save, a death save included, is rolled, and can still change (Indomitable, Legendary Resistance, Evasion). |
 
 ## Casting
 
@@ -102,13 +103,17 @@ What every hook hands its handlers: the lifecycle every mutator is checked again
 
 ### `D20TestContext`
 
-A context for a D20 Test: attack, check, save, initiative, death save, concentration. Carries advantage and a `bonus` to the total.
+A context for a D20 Test: attack, check, save, initiative, death save, concentration. Carries advantage, a `bonus` to the total, and the `roll` itself, which has not been thrown yet.
 
-- `advantage_sources: tuple[str, ...]` — Every reason advantage was granted, for the log.
-- `disadvantage_sources: tuple[str, ...]` — Every reason disadvantage was imposed, for the log.
+- `advantage_sources: tuple[str, ...]` — Every reason advantage was granted, those taken away included, for the log.
+- `disadvantage_sources: tuple[str, ...]` — Every reason disadvantage was imposed, those taken away included, for the log.
+- `forbid_advantage() -> None` — Let no source, present or later, give this roll advantage: for a roll that cannot have it, and for a roller who forgoes it.
+- `forbid_disadvantage() -> None` — Let no source, present or later, give this roll disadvantage.
 - `grant_advantage(reason: str) -> None` — Ask for advantage on this roll. Idempotent and order-independent.
 - `had_advantage: bool` — True when the roll is made with advantage, cancellation applied.
 - `had_disadvantage: bool` — True when the roll is made with disadvantage, cancellation applied.
+- `ignore_advantage(cause: str) -> None` — Take one source of advantage off this roll, whenever it is granted. `cause` is the source's id or the reason it gave.
+- `ignore_disadvantage(cause: str) -> None` — Take one source of disadvantage off this roll, whenever it is imposed. `cause` is the source's id or the reason it gave; the engine's own reasons are in `rules/constants.py`.
 - `impose_disadvantage(reason: str) -> None` — Impose disadvantage on this roll. Cancels any advantage, once.
 
 ### `EncounterContext`
@@ -123,7 +128,7 @@ Handed to `on_encounter_start`, `on_encounter_end`.
 
 ### `InitiativeContext`
 
-`on_initiative_roll` — SELF: the owner rolls for its seat.
+`on_initiative_roll` — SELF: the owner rolls for its seat. The roll is then handed to `on_check_resolved`.
 
 Handed to `on_initiative_roll`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -131,6 +136,7 @@ A D20 Test: it also has every member of `D20TestContext`.
 | Field | Type |
 |---|---|
 | `bonus` | `ModifierBag` |
+| `roll` | `D20Roll` |
 | `creature` | `Combatant` |
 
 ### `RoundContext`
@@ -181,6 +187,7 @@ A D20 Test: it also has every member of `D20TestContext`.
 | Field | Type |
 |---|---|
 | `bonus` | `ModifierBag` |
+| `roll` | `AttackRoll` |
 | `attacker` | `Combatant` |
 | `defender` | `Combatant` |
 | `weapon` | `Weapon \| None` |
@@ -205,7 +212,7 @@ A D20 Test: it also has every member of `D20TestContext`.
 
 `on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
 
-Read-only; `attack` is its declaration. `crit_threshold` is the attacker's derived stat and has no mutator (`docs/decisions.md` § w1a).
+`roll` can still be changed; `attack` is its declaration. `crit_threshold` is the attacker's derived stat and has no mutator (`docs/decisions.md` § w1a).
 
 Handed to `on_attack_rolled`.
 
@@ -214,8 +221,7 @@ Handed to `on_attack_rolled`.
 | `attacker` | `Combatant` |
 | `defender` | `Combatant` |
 | `weapon` | `Weapon \| None` |
-| `natural` | `int` |
-| `total` | `int` |
+| `roll` | `AttackRoll` |
 | `crit_threshold` | `int` |
 | `attack` | `AttackDeclaredContext` |
 
@@ -223,9 +229,11 @@ Handed to `on_attack_rolled`.
 
 ### `HitContext`
 
-`on_hit` (SELF) and `on_hit_taken` (TARGET) — the attack landed.
+`on_hit_taken` (TARGET), then `on_hit` (SELF) — the attack landed.
 
-`damage` is the attack's own bag, handed in; a rider added here is rolled with the rest of the attack's damage. `attack` is its declaration.
+The defender answers first and may still turn the hit into a miss, through `make_miss()` or by lowering `roll`; `on_hit` then does not run, and `on_miss` does if it has not. By `on_hit` the roll is settled.
+
+`damage` is the attack's own bag, handed in; a rider added here is rolled with the rest of the attack's damage, and only if the attack still hits. `attack` is its declaration.
 
 Handed to `on_hit`, `on_hit_taken`.
 
@@ -234,17 +242,19 @@ Handed to `on_hit`, `on_hit_taken`.
 | `attacker` | `Combatant` |
 | `defender` | `Combatant` |
 | `weapon` | `Weapon \| None` |
-| `outcome` | `Outcome` |
+| `roll` | `AttackRoll` |
 | `damage` | `DamageBag` |
 | `attack` | `AttackDeclaredContext` |
 
 - `is_critical: bool` — `outcome.is_critical`.
+- `make_miss(reason: str) -> None` — Make this attack miss instead, whatever was rolled.
+- `outcome: Outcome` — How the attack resolves as it now stands: a miss once a handler has turned it.
 
 ### `MissContext`
 
 `on_miss` — SELF: the attack did not land.
 
-`damage` is the attack's own bag, handed in, for damage dealt on a miss (`docs/decisions.md` § w1f). `attack` is its declaration.
+A handler may still turn it into a hit, through `make_hit()` or by raising `roll`. `damage` is the attack's own bag, handed in, for damage dealt on a miss (`docs/decisions.md` § w1f); what is added here is dealt only if the attack ends as a miss. `attack` is its declaration.
 
 Handed to `on_miss`.
 
@@ -253,9 +263,12 @@ Handed to `on_miss`.
 | `attacker` | `Combatant` |
 | `defender` | `Combatant` |
 | `weapon` | `Weapon \| None` |
-| `outcome` | `Outcome` |
+| `roll` | `AttackRoll` |
 | `damage` | `DamageBag` |
 | `attack` | `AttackDeclaredContext` |
+
+- `make_hit(reason: str) -> None` — Make this attack hit instead, whatever was rolled.
+- `outcome: Outcome` — How the attack resolves as it now stands: a hit once a handler has turned it.
 
 ### `AttackResolvedContext`
 
@@ -385,7 +398,7 @@ Handed to `on_temp_hp_gained`.
 
 ### `DeathSaveContext`
 
-`on_death_save` — SELF: the owner rolls a death saving throw.
+`on_death_save` — SELF: the owner rolls a death saving throw. The roll is then handed to `on_save_resolved`.
 
 Handed to `on_death_save`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -393,6 +406,7 @@ A D20 Test: it also has every member of `D20TestContext`.
 | Field | Type |
 |---|---|
 | `bonus` | `ModifierBag` |
+| `roll` | `D20Roll` |
 | `creature` | `Combatant` |
 
 ### `StabilizeContext`
@@ -409,7 +423,7 @@ Handed to `on_stabilize`.
 
 `on_ability_check` — SELF: the owner makes an ability check.
 
-`skill` is the skill's name or `None` for a bare ability check; `dc` is `None` for a contested check, which has no fixed number to beat; `against` is what it is made against.
+`skill` is the skill's name or `None` for a bare ability check; `dc` is `None` for a contested check, which has no fixed number to beat; `against` is what it is made against, and `requires` the sense it cannot be made without.
 
 Handed to `on_ability_check`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -417,15 +431,44 @@ A D20 Test: it also has every member of `D20TestContext`.
 | Field | Type |
 |---|---|
 | `bonus` | `ModifierBag` |
+| `roll` | `D20Roll` |
 | `creature` | `Combatant` |
 | `ability` | `Ability` |
 | `skill` | `str \| None` |
 | `dc` | `int \| None` |
 | `against` | `Against` |
+| `requires` | `Sense \| None` |
+
+### `CheckResolvedContext`
+
+`on_check_resolved` — SELF: the owner's ability check is rolled.
+
+`skill`, `against` and `requires` are `AbilityCheckContext`'s. An Initiative roll arrives here too, as a Dexterity check with no `dc`.
+
+Handed to `on_check_resolved`.
+
+| Field | Type |
+|---|---|
+| `creature` | `Combatant` |
+| `dc` | `int \| None` |
+| `roll` | `D20Roll` |
+| `against` | `Against` |
+| `ability` | `Ability` |
+| `skill` | `str \| None` |
+| `requires` | `Sense \| None` |
+
+- `fail(reason: str) -> None` — Declare a failure, whatever was rolled: "you automatically fail".
+- `failed: bool` — Whether it fails as it now stands.
+- `failed_by: tuple[str, ...]` — Who declared the failure, and why.
+- `forced_by: tuple[str, ...]` — Who declared the success, and why.
+- `forced_failure: bool` — Whether it fails by declaration, which no change to the roll helps: a handler declared a failure and none a success.
+- `forced_success: bool` — Whether a handler declared a success.
+- `succeed(reason: str) -> None` — Declare a success, whatever was rolled and whoever declared a failure (`docs/questions.md` #49).
+- `succeeded: bool` — Whether it succeeds as it now stands.
 
 ### `ForcedSaveContext`
 
-`on_forced_save` — SELF: the owner is making somebody else save. `dc_bonus` is added to the DC; `against` is what the save is against.
+`on_forced_save` — SELF: the owner is making somebody else save. `dc_bonus` is added to the DC; `against` is what the save is against, and `halves_damage` whether a success halves the damage of what forces it.
 
 Handed to `on_forced_save`.
 
@@ -436,11 +479,16 @@ Handed to `on_forced_save`.
 | `ability` | `Ability` |
 | `dc` | `int` |
 | `against` | `Against` |
+| `halves_damage` | `bool` |
 | `dc_bonus` | `ModifierBag` |
+
+- `favours: tuple[Favour, ...]` — What each target was given, for the engine to apply.
+- `grant_advantage(target: Combatant, reason: str) -> None` — Give `target`, one of `targets`, Advantage on its save.
+- `impose_disadvantage(target: Combatant, reason: str) -> None` — Give `target`, one of `targets`, Disadvantage on its save.
 
 ### `SavingThrowContext`
 
-`on_saving_throw` — TARGET: the owner rolls the save, against what `against` names.
+`on_saving_throw` — TARGET: the owner rolls the save, against what `against` names. `halves_damage` is whether a success halves the damage of what forced it.
 
 Handed to `on_saving_throw`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -448,30 +496,42 @@ A D20 Test: it also has every member of `D20TestContext`.
 | Field | Type |
 |---|---|
 | `bonus` | `ModifierBag` |
+| `roll` | `D20Roll` |
 | `creature` | `Combatant` |
 | `ability` | `Ability` |
 | `dc` | `int` |
 | `imposed_by` | `Combatant \| None` |
 | `against` | `Against` |
+| `halves_damage` | `bool` |
 
 ### `SaveResolvedContext`
 
-`on_save_resolved` — TARGET: the save against what `against` names has succeeded or failed; `succeed()` declares a success whatever was rolled.
+`on_save_resolved` — TARGET: the owner's save against what `against` names is rolled.
+
+A death saving throw arrives here too, with `ability` `None`: a natural 20 succeeds and a natural 1 fails, whatever the total. `halves_damage` is whether a success halves the damage of what forced the save, and `damage_share` how much of it the owner takes as the save now stands.
 
 Handed to `on_save_resolved`.
 
 | Field | Type |
 |---|---|
 | `creature` | `Combatant` |
-| `ability` | `Ability` |
-| `dc` | `int` |
-| `total` | `int` |
-| `succeeded` | `bool` |
+| `dc` | `int \| None` |
+| `roll` | `D20Roll` |
 | `against` | `Against` |
+| `ability` | `Ability \| None` |
+| `halves_damage` | `bool` |
 
-- `forced_by: tuple[str, ...]`
-- `forced_success: bool`
-- `succeed(reason: str) -> None` — Declare this save a success regardless of what was rolled.
+- `damage_share: DamageShare | None` — How much of the damage the owner takes, or `None` for a save that does not halve damage.
+- `take_half_on_failure(reason: str) -> None` — Take half the damage if this save fails, where all of it is the rule. Raises `ValueError` for a save that does not halve damage.
+- `take_none_on_success(reason: str) -> None` — Take no damage if this save succeeds, where half is the rule. Raises `ValueError` for a save that does not halve damage.
+- `fail(reason: str) -> None` — Declare a failure, whatever was rolled: "you automatically fail".
+- `failed: bool` — Whether it fails as it now stands.
+- `failed_by: tuple[str, ...]` — Who declared the failure, and why.
+- `forced_by: tuple[str, ...]` — Who declared the success, and why.
+- `forced_failure: bool` — Whether it fails by declaration, which no change to the roll helps: a handler declared a failure and none a success.
+- `forced_success: bool` — Whether a handler declared a success.
+- `succeed(reason: str) -> None` — Declare a success, whatever was rolled and whoever declared a failure (`docs/questions.md` #49).
+- `succeeded: bool` — Whether it succeeds as it now stands.
 
 ### `CastSpellContext`
 
@@ -504,7 +564,7 @@ Handed to `on_concentration_start`.
 
 `on_concentration_check` — SELF: the owner rolls to keep concentrating.
 
-`damage_taken` is what set the DC.
+`damage_taken` is what set the DC. The roll is then handed to `on_save_resolved`.
 
 Handed to `on_concentration_check`.
 A D20 Test: it also has every member of `D20TestContext`.
@@ -512,6 +572,7 @@ A D20 Test: it also has every member of `D20TestContext`.
 | Field | Type |
 |---|---|
 | `bonus` | `ModifierBag` |
+| `roll` | `D20Roll` |
 | `creature` | `Combatant` |
 | `dc` | `int` |
 | `damage_taken` | `int` |
@@ -588,6 +649,37 @@ Handed to `on_resource_spent`.
 | `amount` | `int` |
 
 ## Bags
+
+### `AttackRoll`
+
+An attack's d20, which also says what it did once the defender's AC is known: `outcome` follows every change to the roll.
+
+- `outcome: Outcome` — How the attack resolves as the roll now stands.
+- `add(*, dice: str | Dice | None = None, flat: int = 0) -> int` — Add to the total after the throw, rolling `dice` now, and return what was added. Before the throw, use `ctx.bonus`.
+- `changes: tuple[str, ...]` — What handlers did to the roll, and who, in order.
+- `dice: tuple[int, ...]` — The faces on the table: two under advantage or disadvantage.
+- `floor(natural: int) -> None` — Treat a d20 below `natural` as `natural`, a later reroll's too.
+- `natural: int` — The d20 as it counts, floored or replaced.
+- `replace(natural: int) -> None` — Make the roll a `natural`, whatever was or would be rolled, two dice included.
+- `reroll(*, advantage: bool = False) -> int` — Roll again, and return the new `natural`. Of two dice only the lower is rolled again (XPHB, "D20 Tests" -> Advantage/Disadvantage, on rerolls). `advantage=True` is a new roll of the whole test with one more source of advantage.
+- `subtract(*, dice: str | Dice | None = None, flat: int = 0) -> int` — Take from the total after the throw, and return what was taken. AC raised once an attack has hit is this too: the comparison is the same.
+- `total: int` — The d20 and everything added to it.
+
+### `D20Roll`
+
+The d20 of one D20 Test, before it is thrown and after.
+
+One roll goes through every hook of its test. Before the throw a handler may `floor()` or `replace()` it; after it, also `reroll()` it, `add()` to it or `subtract()` from it, and the next handler reads the roll as it now is. The dice come from the encounter's own generator, never from the handler. Once the test's outcome is settled every mutator raises `PhaseError` (`docs/decisions.md` § w3r).
+
+- `add(*, dice: str | Dice | None = None, flat: int = 0) -> int` — Add to the total after the throw, rolling `dice` now, and return what was added. Before the throw, use `ctx.bonus`.
+- `changes: tuple[str, ...]` — What handlers did to the roll, and who, in order.
+- `dice: tuple[int, ...]` — The faces on the table: two under advantage or disadvantage.
+- `floor(natural: int) -> None` — Treat a d20 below `natural` as `natural`, a later reroll's too.
+- `natural: int` — The d20 as it counts, floored or replaced.
+- `replace(natural: int) -> None` — Make the roll a `natural`, whatever was or would be rolled, two dice included.
+- `reroll(*, advantage: bool = False) -> int` — Roll again, and return the new `natural`. Of two dice only the lower is rolled again (XPHB, "D20 Tests" -> Advantage/Disadvantage, on rerolls). `advantage=True` is a new roll of the whole test with one more source of advantage.
+- `subtract(*, dice: str | Dice | None = None, flat: int = 0) -> int` — Take from the total after the throw, and return what was taken. AC raised once an attack has hit is this too: the comparison is the same.
+- `total: int` — The d20 and everything added to it.
 
 ### `DamageBag`
 

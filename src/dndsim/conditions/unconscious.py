@@ -1,6 +1,6 @@
 """Unconscious (XPHB, Rules Glossary). See `docs/decisions.md` § w1h."""
 
-from dndsim.conditions.incapacitated import Incapacitated
+from dndsim.conditions.incapacitated import Helpless
 from dndsim.conditions.prone import Prone
 from dndsim.hooks.contexts import (
     AttackDeclaredContext,
@@ -13,7 +13,7 @@ from dndsim.rules import enums
 __all__ = ["Unconscious"]
 
 
-class Unconscious(Incapacitated, Prone):
+class Unconscious(Helpless, Prone):
     """Out cold: Incapacitated and Prone, rooted, attacked with Advantage and
     automatic critical hits, and still Prone when it ends."""
 
@@ -21,12 +21,6 @@ class Unconscious(Incapacitated, Prone):
 
     CONDITION = enums.Condition.UNCONSCIOUS
     SPEED_ZERO = True
-    NEEDS_HOOK = (
-        "SaveResolvedContext has succeed() and no counterpart, so a save "
-        'cannot be made to fail: "You automatically fail Strength and '
-        'Dexterity saving throws." '
-        "(ROADMAP.md § The W0 debt register #37)",
-    )
 
     @hook("on_incoming_attack_declared")
     def unconscious_incoming_attacks(self, ctx: AttackDeclaredContext) -> R:
