@@ -158,6 +158,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--launches", type=int, default=LAUNCHES)
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.launches < 2:
+        parser.error("--launches needs at least 2, to have quartiles")
     if args.serve:
         _serve(args.base)
         return

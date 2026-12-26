@@ -151,27 +151,11 @@ def test_every_debt_rows_files_are_in_its_owners_row() -> None:
     assert not missing
 
 
-_UNITS = [
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-]
-_TENS = {"ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50}
-
-
 def test_the_registers_tally_is_its_tables() -> None:
     """`docs/decisions.md` § The plan review after w3r."""
     text = ROADMAP.read_text(encoding="utf-8")
     register = text.split("## The W0 debt register", 1)[1].split("\n## ", 1)[0]
     rows = len(re.findall(r"^\| \d+ \|", register, re.M))
-    stated = re.search(r"the table stands at ([a-z]+)(?:-([a-z]+))?", register)
+    stated = re.search(r"the table stands at (\d+)", register)
     assert stated is not None
-    tens, unit = stated.groups(default="zero")
-    assert _TENS[tens] + _UNITS.index(unit) == rows
+    assert int(stated.group(1)) == rows
