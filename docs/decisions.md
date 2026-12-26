@@ -8851,3 +8851,113 @@ and alternated in short runs is the steadier way to price a change this small.
 Sources: `ROADMAP.md` `w3r`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "D20 Tests"; the feature texts named
 above; § w1f, § w1g, § w1h, § w3e, § w3q.
+
+## The plan review after w3r
+
+Over `w3o`, `w3h`, `w3i`, `w3k`, `w3e`, `w3p`, `w3q` and `w3r`, with three spec
+corrections (PRs #110, #111, #113, #115–#122). The five questions, then the retro.
+
+### A number moved: the hook rows cost the attack 8%, and the records said about 3%
+
+Each of the last three rows was priced against the row before it, and none of
+the three records is alarming alone. Nothing had added them up. Measured with
+`tests/bench/pair.py` (below), medians over sixteen launches, the same fight in
+every pair:
+
+| Pair | `--no-provoking`: calls | Rate (quartiles) | Default: calls | Rate (quartiles) |
+|---|---|---|---|---|
+| before `w3p` (`6fa127d`) / `3804f05` | +4.7% | 0.904 (0.877–0.926) | +2.8% | 0.930 (0.901–0.953) |
+| `w3p` / before it | +0.0% | 0.993 (0.974–1.029) | +0.9% | 0.997 (0.980–1.014) |
+| `w3q` / `w3p` | +3.8% | 0.972 (0.950–0.994) | +2.7% | 0.972 (0.964–0.981) |
+| `w3r` / `w3q` | +2.1% | 0.960 (0.951–0.972) | +1.5% | 0.963 (0.950–0.973) |
+| `w3r` / before `w3p` | +6.0% | 0.915 (0.904–0.924) | +5.2% | 0.938 (0.921–0.945) |
+| `w3r` / `3804f05` | +11.0% | **0.828** (0.813–0.836) | +8.2% | 0.868 (0.846–0.883) |
+| `w3r` / itself | 0 | 1.000 (0.993–1.011) | 0 | 1.002 (0.994–1.011) |
+
+The floor is 0.94 of `3804f05` on `--no-provoking` (§ w2i2), so the spike is
+about an eighth under it, where the last milestone review had it a point under.
+The 0.904 of the first line is lower than the 0.93 that review read, and the
+table does not say how much of that is the protocol and how much the W3 rows
+before `w3p`.
+
+By profile, the time `w3p`–`w3r` added sits in throwing and judging the
+`D20Roll`, clearing the declaration's two ledgers and the roll, `_too_heavy()`
+on every swing, and `_land()` and `_miss()` as calls of their own.
+
+- **`w3x` is a row for it**, and #67 moves to it from the milestone review.
+  Five more priced rows stand between here and the freeze, and the review that
+  owned #67 is after it, when the shape of a context is what every feature is
+  written against and the largest levers are gone. After `w3w` rather than now,
+  because `w3s`–`w3w` widen the same contexts, and a lever pulled before them is
+  pulled twice.
+- **The floor does not move.** The shortfall is attributed, which is what
+  CLAUDE.md asks before anyone revises it, but it has not been fought yet.
+- **The benchmark gate's reference does not move either.** § w3i says to
+  re-record it when a cost is accepted, and this one is not. The default
+  configuration has used about six of the gate's ten points, so a run on this
+  branch can go red before `w3x`; the CI step is a draft of the owner's (#112)
+  and does not block.
+
+### What the next rows had wrong
+
+- **`w3s` could not do what its done-when says with the files it named.** "A
+  damage die can be rerolled after it is seen" needs a handler of the attacker's
+  that runs after the throw, and `on_damage_roll` fires before it; the first hook
+  after is the defender's `on_incoming_damage`. Heroic Inspiration, Piercer and
+  Empowered Spell all look first. So the row registers a hook, as `w3r` did for
+  checks, and names the files that state the count. The rest of `DICE` ("treat a
+  1 or 2 as a 3") needs no look.
+- **`w3s` also omitted `engine/saves.py` and `engine/d20.py`.** Envenom Weapons
+  and Poisoner ignore Resistance on a *save's* damage, which reaches
+  `resolve_damage()` through `save_for_half()`; and healing's dice are rolled by
+  `modifier_total()`.
+- **`ABSORB` adds to `pool(t)`.** DESIGN.md defines the estimator's pool as
+  temporary hit points and hit points *because* that is what the resolver
+  spends. A ward the resolver spends and the definition omits is the divergence
+  the property test is there to catch, so the row that builds the one corrects
+  the other.
+- **`w3w`** hands the healer and the caster what `w3s` gives the attacker; the row
+  now says so, for #17 and `SPELLDMG`.
+- **`w3t` and `w3u`** were read against the code and stand.
+
+### Obligations and seams
+
+- **The register's tally had missed `w3r`**, which retired #37 and #38: it said
+  twenty-nine with twenty-seven rows. A test holds it to the table now.
+- What `w3p`–`w3r` left to later tasks (`can_see()` for a damaging spell, the
+  spell an effect records, the concentration check's hook, a mastery's right of
+  use) is in a later row or the map's `w5a` codes, but for the first and the
+  last, which only the records named. `w5a`'s and `w4a`'s rows now carry them.
+- No contradiction with DESIGN.md: the attack's new order (§ w3r) is stated
+  nowhere there. No seam is uncut; the `Perturbation` vocabulary is still `w3f`'s.
+- Debts #91, #94 and #97 stay with the M2 / W3 milestone review.
+
+### Retro
+
+- **Pricing: `tests/bench/pair.py`.** The three rows used three home-made
+  protocols, and `w3q`'s, six pairs of whole runs spread from 0.84 to 1.06, read
+  1.00 for a change that costs about 3%. `w3r`'s two long-lived processes were
+  steadier and still wrong in a way their quartiles hide: relaunched twelve times
+  on the same two commits, the same comparison gave medians from 0.81 to 0.88,
+  because a process keeps the speed it started with. This review's first
+  reading was off by three points for that reason. The script relaunches both
+  sides and takes the median over launches; both configurations take about a
+  minute, and `ROADMAP.md` § Sequencing principles, 10 names it.
+- **A Produces cell was short in four rows** (`w3o`, `w3p`,
+  `w3q`, `w3r`). `w3p` and `w3q` corrected theirs in the same diff; `w3r` did the
+  same, the reviewer objected, and it cost a spec PR (#122) and a round in
+  mid-review, for four file names. `docs/workflow.md` § When the spec is wrong
+  now draws the line at the done-when: a file it forces is added in place, and
+  anything that changes it, a dependency or a row in flight is a spec PR. The
+  reviewer's skill says the same.
+- **Debt #87 is retired** with it, being the same bullets of the same file: a
+  spec PR's spec is the gap its body states, checked against the row on the
+  base.
+- **PR #116 took eighteen commits** on a script whose inputs are open-ended, each
+  round confirming a new shape. What ended it, a stated limit and a refusal of
+  what is not covered, is already written down (§ w3k, the coverage limit; #94),
+  and `docs/workflow.md` already has the ruling that came of it.
+
+Sources: `ROADMAP.md` § Sequencing principles, 10, `w3s`–`w3x`, § The W0 debt
+register; `docs/feature-hook-map.md` § Gaps; PRs #110–#122; § w2i2, § w3i,
+§ w3k, § w3p, § w3q, § w3r.

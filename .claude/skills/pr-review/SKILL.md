@@ -29,10 +29,9 @@ The task id is in the branch name, `claude/task-<id>`,
 - A task: `grep -n "^| <id> " ROADMAP.md` — scope, depends, produces,
   done-when — plus the debt-register rows naming `<id>`
   (`ROADMAP.md` § The W0 debt register).
-- A spec PR (`-spec`): the row it corrects is the spec, read as above, and
-  `docs/workflow.md` § When the spec is wrong.
+- A spec PR (`-spec`): the gap its body states is the spec, checked against the
+  row as it stands on the base, and `docs/workflow.md` § When the spec is wrong.
 - A `⏸` gate: `.claude/commands/plan-review.md` is the spec.
-- A spec PR: the gap the PR body states is the spec.
 - Anything else: say "no spec" and review the Standards axis only.
 
 ## 3. Review each axis
@@ -45,7 +44,9 @@ cannot (CI denies `Agent`), do Standards, then Spec, and keep the notes apart.
   quoting the rule. Skip anything ruff, mypy or a test already enforces.
 - **Spec:** (a) a done-when or debt obligation missing or partial; (b) behaviour
   no row asked for (scope creep); (c) a requirement that looks implemented but
-  wrongly. Quote the row for each.
+  wrongly. Quote the row for each. A file added to the row's own Produces cell
+  is not a finding when the done-when forces it and is itself unchanged
+  (`docs/workflow.md` § When the spec is wrong).
 
 ## 4. Report
 
