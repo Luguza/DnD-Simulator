@@ -74,19 +74,20 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 40 | w3p — who is where, and who sees whom 🔒 | done | |
 | 41 | w3q — what an attack, a save or a check is 🔒 | done | |
 | 42 | w3r — a d20 already rolled 🔒 | done | |
-| — | ⏸ plan review | next | |
-| 43 | w3s — the damage already in the bag 🔒 | queued | |
+| — | ⏸ plan review | done | |
+| 43 | w3s — the damage already in the bag 🔒 | next | |
 | 44 | w3t — a handler starts something 🔒 | queued | |
 | 45 | w3u — what the policy chose, Commands that change 🔒 | queued | |
 | — | ⏸ plan review | queued | |
 | 46 | w3v — how long an effect lasts, and movement 🔒 | queued | |
 | 47 | w3w — the new hooks 🔒 | queued | |
-| 48 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | queued | |
+| 48 | w3x — the levers of the hook rows 🔒 | queued | |
+| 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | queued | |
 | — | ⏸ plan review | queued | |
-| 49 | w3g — the feature-authoring skill 🔒 | queued | |
-| 50 | w3b — feature linter, no-op detector, `check` | queued | |
-| 51 | w3l — statistical harness | queued | |
-| 52 | w3j — the canary batch 🚀 | queued | |
+| 50 | w3g — the feature-authoring skill 🔒 | queued | |
+| 51 | w3b — feature linter, no-op detector, `check` | queued | |
+| 52 | w3l — statistical harness | queued | |
+| 53 | w3j — the canary batch 🚀 | queued | |
 | — | ⏸ **M2 / W3 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
@@ -120,4 +121,6 @@ the skill, then `w3g`, `w3b`, `w3l` and the canary `w3j`, which measures M2
 `w3g` are written against (`docs/decisions.md` § The plan review after w3d).
 `w3f`'s spec correction split the gaps the paper pass found off it as
 `w3p`–`w3w`, ahead of it, with a gate after every third row
-(`docs/decisions.md` § The `w3f` spec correction).
+(`docs/decisions.md` § The `w3f` spec correction). The plan review after `w3r`
+put `w3x` between them and the freeze: what they add to the hot path is taken
+back once, on the finished shape (`docs/decisions.md` § The plan review after w3r).

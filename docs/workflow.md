@@ -240,6 +240,12 @@ is not a gap. What the plan says is irrelevant if the features are correct: the
 implementing PR builds what the quoted rules say and corrects the row in the
 same diff (`docs/questions.md` #5, answered).
 
+Nor is a Produces cell that omits a file the done-when forces, as `w3o`'s,
+`w3p`'s and `w3q`'s did: the implementing PR adds the file to the row in the same
+diff and its decision record says which clause needs it. It is a gap, for a spec
+PR, once the done-when itself, the row's dependencies or another row in flight
+would have to change.
+
 ## Plan reviews
 
 A `⏸` row runs `/plan-review` instead: re-read `ROADMAP.md` and `DESIGN.md`

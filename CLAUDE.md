@@ -24,7 +24,9 @@ and `reporting/` (the Monte Carlo runner and `SimResult`), `api.py`, and
 attack resolutions/sec/core** on `w0i`'s hostile configuration, which since
 `w2c2` is the spike's `--no-provoking`; its default adds the enemies'
 opportunity attacks and a skirmisher the hero chases, at about 0.56 of that
-rate. The budget was 50k until the
+rate. It is not met: `w3r` left the spike at about 0.83 of its reference, where
+the floor is 0.94, and `w3x` is the row that takes it back (debt #67; § The plan
+review after w3r). The budget was 50k until the
 W0 spike (§ w0i), then 30k until the human accepted the rate `w2i` re-measured
 (`docs/questions.md` #10; § The W2 mid-wave review). Only ratios travel between
 containers: read § w2i and § w2c2 before pricing anything against it. The
@@ -84,6 +86,7 @@ uv run pytest                        # tests (wall-clock benchmarks deselected)
 uv run pytest -m bench               # the M0 budget, asked deliberately
 uv run pytest tests/path/test_x.py::test_name   # single test
 uv run python -m dndsim.tools.spike --startup   # the spike, with worker cost
+uv run python tests/bench/pair.py <worktree>    # price a change against it
 uv run python -m dndsim.tools.gen_docs          # regenerate docs/hooks.md, docs/apl.md
 uv run pre-commit run --all-files    # every hook over the whole repo
 uv run --frozen ruff check --fix     # lint (same invocation the hook uses)
@@ -288,10 +291,10 @@ there is local to a module.
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
 | `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
-| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
+| `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n |
 | `docs/feature-hook-map.md`, which hook a feature needs, a gap code | § w3e |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d |
-| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r |
+| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r |
 | `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
@@ -327,7 +330,7 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 98 tasks across waves W0–W8 with explicit dependency edges;
+`ROADMAP.md` has 99 tasks across waves W0–W8 with explicit dependency edges;
 `tests/contract/test_roadmap.py` checks each names a task and each cross-wave
 edge is drawn in its wave graph.
 Three constraints dominate:
