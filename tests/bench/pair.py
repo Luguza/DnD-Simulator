@@ -4,9 +4,9 @@
     uv run python tests/bench/pair.py ../base
 
 Two processes, one per checkout, take turns on their own CPU time, and a fresh
-two are launched `LAUNCHES` times, because a process keeps the speed it started
-with. It prints the call counts and whether the two fought the same fight, then
-the median ratio over the launches and its quartiles.
+two are launched `LAUNCHES` times. It prints the call counts and whether the two
+fought the same fight, then the median ratio over the launches and its
+quartiles.
 
 `ROADMAP.md` § Sequencing principles, 10; `docs/decisions.md` § The plan review
 after w3r.
