@@ -104,16 +104,24 @@ class ResourcePool:
     A counter only; it announces nothing (`Resources` does).
     """
 
-    __slots__ = ("_current", "maximum", "spec")
+    __slots__ = ("_current", "_maximum", "spec")
 
     def __init__(self, spec: ResourceSpec, stats: StatBlock) -> None:
+        maximum = spec.maximum_for(stats)
+        if maximum < 0:
+            raise ValueError(f"{spec.label} has a maximum of {maximum}, below 0")
         self.spec = spec
-        self.maximum = spec.maximum_for(stats)
-        self._current = self.maximum
+        self._maximum = maximum
+        self._current = maximum
 
     @property
     def key(self) -> str:
         return self.spec.key
+
+    @property
+    def maximum(self) -> int:
+        """The most it can hold, settled when the pool is made."""
+        return self._maximum
 
     @property
     def current(self) -> int:
@@ -143,7 +151,7 @@ class ResourcePool:
         before = self._current
         for recovery in self.spec.recovery:
             if recovery.trigger is trigger:
-                self._current = min(self._current + recovery.amount, self.maximum)
+                self._current = min(self._current + recovery.amount, self._maximum)
         return self._current - before
 
     def _take(self, amount: int) -> None:
@@ -163,7 +171,7 @@ class ResourcePool:
         self._current -= amount
 
     def _refund(self, amount: int) -> None:
-        self._current = min(self._current + amount, self.maximum)
+        self._current = min(self._current + amount, self._maximum)
 
     def __repr__(self) -> str:
         return f"<{self.key} {self.current}/{self.maximum}>"
