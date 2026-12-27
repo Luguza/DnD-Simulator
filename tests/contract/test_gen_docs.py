@@ -25,7 +25,8 @@ def test_check_finds_a_hand_edit_and_a_missing_file(tmp_path: Path) -> None:
     assert main(["--root", str(tmp_path), "--check"]) == 0
 
     hooks = tmp_path / "docs" / "hooks.md"
-    hooks.write_text(hooks.read_text(encoding="utf-8") + "hand edit\n")
+    edited = hooks.read_text(encoding="utf-8") + "hand edit\n"
+    hooks.write_text(edited, encoding="utf-8")
     (tmp_path / "docs" / "apl.md").unlink()
     assert stale(tmp_path) == ["docs/hooks.md", "docs/apl.md"]
     assert main(["--root", str(tmp_path), "--check"]) == 1

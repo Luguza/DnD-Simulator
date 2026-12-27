@@ -1585,8 +1585,9 @@ design:
   **That competence arrives with `w8b`, not with W2.** `w2e` reserves the id and
   `w2f` makes `apl:` optional with this as the default, so the shape is in place
   before the scorer exists and the two layers compose with no migration when it
-  does; in between, `best_scored` offers nothing and such a build falls through
-  to the Null Object with `APL_FALLTHROUGH` ticking. One consequence binds W2:
+  does; in between, `best_scored` offers nothing, so such a build loads and
+  `sim/scenario.py` refuses to simulate it (`ROADMAP.md` § The W0 debt register
+  #99). One consequence binds W2:
   the load-time check *APL action id no attached feature provides* (§ Failing
   loudly) **exempts the reserved id**, or the loader would refuse the default
   policy it was just given.
@@ -1600,10 +1601,9 @@ design:
 - **`APL_FALLTHROUGH` sharpens** — once the scorer exists. With `best_scored`
   implemented and present, falling through is nearly impossible; a build that
   still does is one where the *search chose to exclude the scorer*, which is a
-  far more informative signal than the old counter. Between `w2f` and `w8b` the
-  same counter reads the other way, high for every build authored without an
-  `apl:` block, and that is the honest reading: no policy has been written and
-  none has been derived yet.
+  far more informative signal than the old counter. Until `w8b` a build
+  authored without an `apl:` block never reaches the counter: it is refused
+  before its first turn (`ROADMAP.md` § The W0 debt register #99).
 - **The grammar does not change.** `best_scored` is an action id, so the AST
   whitelist, the three clauses and the loader are all untouched — but the action
   vocabulary is closed, which is why `w2e` must reserve the id now. Adding it
