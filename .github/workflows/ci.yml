@@ -54,6 +54,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run --frozen pytest
 
+      # The import's dataset test (docs/questions.md #20, answered A; debt #77).
+      # The SHA is the 5etools commit the content tests were last run against;
+      # `content fetch` with no argument would take upstream HEAD, which moves.
+      - name: Fetch the 5etools data
+        if: ${{ !cancelled() }}
+        run: uv run --frozen python -m dndsim.content.fetch 59e39dfbedd660ddaa044eed05972fe52c1b1f0c
+
+      - name: pytest -m content
+        if: ${{ !cancelled() }}
+        run: uv run --frozen pytest -m content
+
   # Which PRs the task loop may merge itself (docs/workflow.md § Merge
   # authority). Red here is not a defect — it is this job's only way of saying
   # "a human merges this one", which is why it is named for what it wants
