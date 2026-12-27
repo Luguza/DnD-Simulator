@@ -193,6 +193,24 @@ def test_what_is_left_cannot_be_assigned() -> None:
         hero.resources["rage"].current = 99  # type: ignore[misc]
 
 
+def test_the_maximum_cannot_be_assigned() -> None:
+    """Three Rages at level 5, and a Long Rest gives back no more."""
+    hero = creature(level=5)
+    hero.resources.add(RAGE)
+    rage = hero.resources["rage"]
+    with pytest.raises(AttributeError):
+        rage.maximum = 99  # type: ignore[misc]
+    hero.resources.spend("rage")
+    hero.resources.recover(LONG_REST)
+    assert rage.current == rage.maximum == 3
+
+
+def test_a_pool_with_a_negative_maximum_is_refused() -> None:
+    debt = ResourceSpec(key="debt", label="Debt", maximum=lambda stats: -1)
+    with pytest.raises(ValueError, match="Debt has a maximum of -1"):
+        ResourcePool(debt, creature().stats)
+
+
 # --- Recovery ---------------------------------------------------------------
 
 
