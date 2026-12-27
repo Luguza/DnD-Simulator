@@ -9058,7 +9058,10 @@ is more than its parts now.
 By `tests/bench/pair.py` against the milestone branch, the calls go from
 2,931,941 to 3,018,321 under `--no-provoking` (+2.9%) and from 5,061,665 to
 5,158,273 in the default configuration (+1.9%), over the same fight; the rate is
-1.023 (quartiles 0.991 to 1.071) and 0.998 (0.983 to 1.036). Of the
+1.023 (quartiles 0.991 to 1.071) and 0.998 (0.983 to 1.036), and two repeats
+gave medians of 1.025 and 1.002, and 0.993 and 0.991. The benchmark gate read
+12% under its reference once, on a run whose repeats spread by 39%; five
+alternated runs of a quarter its length put the two checkouts level. Of the
 86,000 calls added under `--no-provoking`, 59,000 are the constructor of a
 `DamagePart`, 29,500 parts at two calls each. Most of that is the count and not
 the work: the profiler merges every generated `__init__` under one label, so the
