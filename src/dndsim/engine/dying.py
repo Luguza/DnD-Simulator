@@ -97,7 +97,7 @@ def dropped_to_zero(
     """Settle a creature that damage has just reduced to 0 hit points.
 
     `overflow` is the damage left after its hit points ran out. Called by
-    `resolve_damage()` with the creature's hit points already at 0, which is
+    `land_damage()` with the creature's hit points already at 0, which is
     what `on_reduced_to_zero` handlers read; `ctx.prevent()` leaves it with
     hit points instead, and then nothing below happens.
     """

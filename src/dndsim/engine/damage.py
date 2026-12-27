@@ -312,8 +312,8 @@ def land_damage(
     log: EventLog | None = None,
 ) -> int:
     """Deal damage to `defender` and return what it came to after every
-    defence, what a ward absorbed included. For a caller with an event open;
-    `resolve_damage()` opens one.
+    defence, what a ward absorbed included. For a caller that holds an event
+    open.
 
     A veto from an `EARLY` or `FINAL` handler stops the whole event: nothing is
     spent and the return is zero. `on_damage_taken` does not fire when nothing

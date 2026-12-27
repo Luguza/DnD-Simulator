@@ -7,13 +7,14 @@ dead target or an attack out of reach, does nothing. `docs/decisions.md` § w3t.
 from typing import ClassVar, assert_never
 
 from dndsim.actions.attack import Attack
+from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.actions.unarmed import loosen_grapples
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.geometry import Cell
-from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.creatures.stats import Weapon
+from dndsim.engine.attack import Trigger
 from dndsim.engine.damage import resolve_damage
 from dndsim.engine.dying import slay
 from dndsim.engine.forced_movement import pull, push, teleport
@@ -51,22 +52,20 @@ class FollowUpAttack(Attack):
     ATTACK_ACTION: ClassVar[bool] = False
 
 
-def resolve_follow_up(
-    world: World, source: str, request: FollowUp, *, rng: Rng
-) -> None:
+def resolve_follow_up(world: World, source: str, request: FollowUp) -> None:
     """Carry out `request`, which `source` asked for, on `world`'s creatures.
 
     Raises `EngineAssemblyError` for a creature that is not seated in `world`.
     """
     match request:
         case ForceSave():
-            _force_save(world, source, request, rng)
+            _force_save(world, source, request)
         case MakeAttack():
-            _attack(world, source, request, rng)
+            _attack(world, source, request)
         case _:
             target = _seated(world, request.target)
             if not target.dead:
-                _affect(world, source, request, target, rng)
+                _affect(world, source, request, target)
 
 
 def _affect(
@@ -81,11 +80,11 @@ def _affect(
     | Teleport
     | Kill,
     target: Creature,
-    rng: Rng,
 ) -> None:
     """Do to the living `target` what `request` asks."""
     match request:
         case DealDamage():
+            rng = world.aftermath.generator()
             resolve_damage(
                 target,
                 {request.damage_type: request.amount.roll(rng)},
@@ -98,13 +97,14 @@ def _affect(
             amount = request.amount
             heal(
                 target,
-                rng=rng,
+                rng=world.aftermath.generator(),
                 dice=amount.dice,
                 flat=amount.flat,
                 healer=_seated_or_none(world, request.by),
             )
         case GiveTempHp():
-            grant_temp_hp(target, max(request.amount.roll(rng), 0))
+            amount = request.amount
+            grant_temp_hp(target, max(amount.roll(world.aftermath.generator()), 0))
         case GiveEffect(effect=effect):
             if not isinstance(effect, Effect):
                 raise FeatureContractError(
@@ -122,12 +122,14 @@ def _affect(
             loosen_grapples(world, target)
         case Kill():
             slay(target)
+            loosen_grapples(world, target)
         case _:
             assert_never(request)
 
 
-def _force_save(world: World, source: str, request: ForceSave, rng: Rng) -> None:
+def _force_save(world: World, source: str, request: ForceSave) -> None:
     """Roll the save for each living target, and queue what its result does."""
+    rng = world.aftermath.generator()
     seated = (_seated(world, target) for target in request.targets)
     targets = [target for target in seated if not target.dead]
     imposer = _seated_or_none(world, request.by)
@@ -160,21 +162,32 @@ def _force_save(world: World, source: str, request: ForceSave, rng: Rng) -> None
             world.aftermath.ask(source, consequence)
 
 
-def _attack(world: World, source: str, request: MakeAttack, rng: Rng) -> None:
+def _attack(world: World, source: str, request: MakeAttack) -> None:
     weapon = request.weapon
     if weapon is not None and not isinstance(weapon, Weapon):
         raise FeatureContractError(
             f"{source} asked for an attack with {weapon.name}, which is not a Weapon"
         )
+    attacker = _seated(world, request.attacker)
     attack = FollowUpAttack(
-        _seated(world, request.attacker),
+        attacker,
         _seated(world, request.target),
         weapon=weapon,
+        trigger=_trigger(attacker),
         log=world.log,
         world=world,
     )
     if attack.is_legal():
-        attack.execute(rng=rng)
+        attack.execute(rng=world.aftermath.generator())
+
+
+def _trigger(attacker: Creature) -> Trigger | None:
+    """The `trigger.*` root `attacker`'s policy reads, off its opportunity
+    attack, whose policy is the same; `None` for a creature without one."""
+    for source in attacker.dispatcher.sources():
+        if isinstance(source, OpportunityAttacks):
+            return source.trigger
+    return None
 
 
 def _seated(world: World, combatant: Combatant) -> Creature:

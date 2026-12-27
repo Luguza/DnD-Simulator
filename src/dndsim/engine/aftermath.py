@@ -73,6 +73,8 @@ class Aftermath:
             self.end()
         else:
             self._depth -= 1
+            if not self._depth:
+                self._asked.clear()
 
     def ask(self, source: str, request: FollowUp) -> None:
         """Queue `request`, which `source` asked for."""
@@ -80,7 +82,7 @@ class Aftermath:
 
     def roll(self, source: str, dice: Dice) -> int:
         """Throw `dice` for `source`, which reads the total."""
-        total = dice.roll(self._generator())
+        total = dice.roll(self.generator())
         log = self._world.log
         if log is not None and log.full:
             log.write((HANDLER_ROLL, source, str(dice), total))
@@ -92,7 +94,6 @@ class Aftermath:
         from dndsim.engine.follow_ups import resolve_follow_up
 
         asked = self._asked
-        rng = self._generator()
         resolved = 0
         # Open for the whole drain, so that a follow-up's own events do not
         # drain what is behind it in the queue.
@@ -108,12 +109,13 @@ class Aftermath:
                         "answers its own kind of event declares a once_per or a cost."
                     )
                 resolved += 1
-                resolve_follow_up(self._world, source, request, rng=rng)
+                resolve_follow_up(self._world, source, request)
         finally:
             self._depth -= 1
             asked.clear()
 
-    def _generator(self) -> Rng:
+    def generator(self) -> Rng:
+        """`rng`, or `EngineAssemblyError` when the encounter has none."""
         rng = self.rng
         if rng is None:
             raise EngineAssemblyError(

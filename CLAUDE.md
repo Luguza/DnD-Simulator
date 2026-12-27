@@ -274,6 +274,7 @@ there is local to a module.
 | `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
 | what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
 | damage changed in the bag (`ctx.damage`), rolled dice (`ctx.thrown`), `on_damage_rolled`, a defence ignored, a reduction by type, a ward, `prevent()`'s hit points | § w3s |
+| `ctx.follow_up()`, `ctx.roll_dice()`, `World.aftermath`, `one_event()`, a push or teleport, `restore()` | § w3t |
 | the rolled d20 (`ctx.roll`), a reroll, a hit or miss turned, Advantage forbidden or ignored, `on_check_resolved`, a save's `damage_share` | § w3r |
 | `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
 | `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |

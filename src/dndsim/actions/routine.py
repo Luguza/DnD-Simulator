@@ -96,6 +96,9 @@ class Routine(Action[int]):
                 for target in targets:
                     if _stopped(dummy):
                         break
+                    # What followed from the last attack can move either one.
+                    if target.dead or not within_reach(dummy, target, weapon):
+                        continue
                     dealt += resolve_attack(
                         dummy,
                         target,

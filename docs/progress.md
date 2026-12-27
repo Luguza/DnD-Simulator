@@ -76,8 +76,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 42 | w3r — a d20 already rolled 🔒 | done | |
 | — | ⏸ plan review | done | |
 | 43 | w3s — the damage already in the bag 🔒 | done | |
-| 44 | w3t — a handler starts something 🔒 | next | |
-| 45 | w3u — what the policy chose, Commands that change 🔒 | queued | |
+| 44 | w3t — a handler starts something 🔒 | done | |
+| 45 | w3u — what the policy chose, Commands that change 🔒 | next | |
 | — | ⏸ plan review | queued | |
 | 46 | w3v — how long an effect lasts, and movement 🔒 | queued | |
 | 47 | w3w — the new hooks 🔒 | queued | |

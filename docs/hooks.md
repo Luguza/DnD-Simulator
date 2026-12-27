@@ -97,7 +97,7 @@ What every hook hands its handlers: the lifecycle every mutator is checked again
 **Effects are queued, not applied.** `ctx.apply_effect(...)` appends; the engine drains the queue after the dispatch, so an effect applied during a hook never runs in that hook — the snapshot rule (`docs/decisions.md` § w0g, § w1c).
 
 - `apply_effect(target: Combatant, effect: Effect) -> None` — Queue an effect to be applied to `target` once this event is over.
-- `follow_up(request: DealDamage | Heal | GiveTempHp | GiveEffect | Push | Pull | Teleport | MakeAttack | Kill | ForceSave) -> None` — Ask the engine to do `request` once this event is over. Follow-ups happen once each, in the order asked. One that is no longer possible by then does nothing.
+- `follow_up(request: DealDamage | Heal | GiveTempHp | GiveEffect | Push | Pull | Teleport | MakeAttack | Kill | ForceSave) -> None` — Ask the engine to do `request` once this event is over. Follow-ups happen once each, in the order asked. One that is no longer possible by then does nothing; one that names a creature outside the encounter raises `EngineAssemblyError`.
 - `pending_effects: tuple[tuple[Combatant, Effect], ...]` — The effects queued during this event, for the engine to apply.
 - `roll_dice(dice: str | Dice) -> int` — Throw `dice` now, on the encounter's generator, and return the total. The throw is logged.
 - `veto(reason: str) -> None` — Halt the chain: this event does not happen. Raises `PhaseError` from any band but `EARLY` or `FINAL` (DESIGN.md § Ordering).

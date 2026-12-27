@@ -222,10 +222,12 @@ def fight(loaded: Loaded, *, rng: Rng, log: EventLog) -> Outcome:
             number = record[1]  # type: ignore[assignment]
         # A vetoed attack is logged with no outcome and resolved nothing.
         elif kind == ATTACK and record[1] in ours and record[4] is not None:
-            attacks[number - 1] += 1
+            # One a handler started before the first round is in none.
+            if number:
+                attacks[number - 1] += 1
             if record[2] not in ours:
                 damage += record[5]  # type: ignore[operator]
-        # An attack hands `resolve_damage()` no log, so the two never count
+        # An attack hands `land_damage()` no log, so the two never count
         # one instance twice (`docs/decisions.md` § w2g).
         elif kind == DAMAGE and record[1] in ours and record[2] not in ours:
             damage += record[3]  # type: ignore[operator]

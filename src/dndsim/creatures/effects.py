@@ -351,8 +351,8 @@ class EffectStore:
     One per creature. Attaching and detaching go through the holder, so its
     ownership check applies to an effect too (`docs/decisions.md` § w1c).
     `log`, `roster` and `follow_ups` are `None` unless set: what it writes to,
-    where it finds a creature an event does not carry, and what the encounter
-    does after one.
+    where it finds a creature an event does not carry, and the queue its own
+    events hold open.
     """
 
     __slots__ = ("_clock", "_held", "_holder", "follow_ups", "log", "roster")
@@ -575,15 +575,23 @@ def apply_pending(ctx: Context, *among: Holder | None) -> None:
     # The private list: `ctx.pending_effects` builds a tuple per call, and most
     # calls find the queue empty.
     pending = ctx._pending
+    follow_ups = next(
+        (
+            one.effects.follow_ups
+            for one in among
+            if one is not None and one.effects.follow_ups is not None
+        ),
+        None,
+    )
     if pending:
-        _apply_queued(ctx, among)
-    for one in among:
-        if one is not None and one.effects.follow_ups is not None:
-            one.effects.follow_ups.settle()
-            return
+        with nullcontext() if follow_ups is None else follow_ups:
+            _apply_queued(ctx, among)
+    if follow_ups is not None:
+        follow_ups.settle()
 
 
 def _apply_queued(ctx: Context, among: tuple[Holder | None, ...]) -> None:
+    """Apply `ctx`'s queued effects, as one event."""
     pending = ctx._pending
     for target, queued in pending:
         holder = next((one for one in among if one is target), None)

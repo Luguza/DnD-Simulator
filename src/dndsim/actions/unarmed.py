@@ -360,9 +360,10 @@ def end_grapple(grappler: Creature, target: Creature) -> None:
     for effect in tuple(target.effects):
         if isinstance(effect, Grappled) and effect.caster is grappler:
             target.effects.remove(effect)
-    for effect in tuple(grappler.effects):
-        if isinstance(effect, Grappling) and effect.target is target:
-            grappler.effects.remove(effect)
+    with one_event(grappler):
+        for effect in tuple(grappler.effects):
+            if isinstance(effect, Grappling) and effect.target is target:
+                grappler.effects.remove(effect)
 
 
 def loosen_grapples(world: World, creature: Creature) -> None:

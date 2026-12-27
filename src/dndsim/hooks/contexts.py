@@ -1618,7 +1618,8 @@ class Context:
         """Ask the engine to do `request` once this event is over.
 
         Follow-ups happen once each, in the order asked. One that is no longer
-        possible by then does nothing.
+        possible by then does nothing; one that names a creature outside the
+        encounter raises `EngineAssemblyError`.
         """
         source = _acting_source(self._frame, "ctx.follow_up()")
         self._referee("ctx.follow_up()").ask(source, request)

@@ -18,7 +18,7 @@ from typing import Final
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EconomyError, FeatureContractError
 from dndsim.core.log import EventLog
-from dndsim.creatures.effects import Holder, apply_pending
+from dndsim.creatures.effects import Holder, apply_pending, one_event
 from dndsim.creatures.stats import StatBlock
 from dndsim.hooks.contexts import ResourceSpentContext
 from dndsim.hooks.definitions import ON_RESOURCE_SPENT
@@ -377,8 +377,9 @@ class Transaction:
             for key, amount in taken.items():
                 resources[key]._refund(amount)
             return
-        for key, amount in taken.items():
-            resources._announce(key, amount)
+        with one_event(resources._holder):
+            for key, amount in taken.items():
+                resources._announce(key, amount)
 
 
 class SpellSlots:
