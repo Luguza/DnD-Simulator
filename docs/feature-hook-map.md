@@ -37,7 +37,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius |
 | OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending |
 | OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting |
-| FOLLOW | structural | 95 | w3t | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
+| FOLLOW | structural | 93 | w3t | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
 | #90 | structural | 57 | w3p | who stands near whom, and on which side |
 | #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler |
 | DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes |
@@ -64,6 +64,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | HALFSAVE | structural | 6 | w3r | a save does not say it halves damage, and no result can change the fraction |
 | PIERCE | structural | 5 | w3s | damage cannot ignore Resistance or Immunity |
 | ABSORB | structural | 2 | w3s | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them |
+| #100 | structural | 2 | w3w | a saving throw answered while the event it decides is still open |
 | #49 | structural | 2 | w3v | an immunity does not suppress a condition already held |
 | GRANT | structural | 2 | declare | an effect offering another creature a Command |
 | MASTERY | structural | 2 | w3q | a mastery swapped or added for one attack |
@@ -141,7 +142,7 @@ The shape the pass was asked to confirm:
 | barbarian.instinctive_pounce | command | - | - | - | - | medium | structural | RIDER | movement granted inside the Rage Command, which must know the owner has this feature |
 | barbarian.brutal_strike | on_hit | self | normal | - | own_turn | medium | structural | #92 FOLLOW | 1d10 is easy; effect option chosen is unknown, push 15 ft and own half-Speed move are follow-ups |
 | barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
-| barbarian.relentless_rage | on_reduced_to_zero | target | normal | relentless_rage | - | medium | structural | FOLLOW PREVENT-HP | handler cannot roll the owner's Con save; prevent() leaves 1 HP, not twice level |
+| barbarian.relentless_rage | on_reduced_to_zero | target | normal | relentless_rage | - | medium | structural | #100 PREVENT-HP | handler cannot roll the owner's Con save; prevent() leaves 1 HP, not twice level |
 | barbarian.improved_brutal_strike | on_hit | self | normal | - | own_turn | high | structural | #92 | which two effect options were chosen is unknown to the handler |
 | barbarian.improved_brutal_strike | on_saving_throw | target | normal | - | - | high | - | - | - |
 | barbarian.improved_brutal_strike | on_leave_reach | observer | early | - | - | high | - | - | Staggering effect on the target vetoes its own Opportunity Attack |
@@ -213,7 +214,7 @@ The shape the pass was asked to confirm:
 | bard.glamour.mantle_of_majesty | on_forced_save | self | normal | - | - | high | structural | #37 COMBATANT SAVEWHY | missing fact: target's Charmed condition and its source |
 | bard.glamour.mantle_of_majesty | build | - | - | - | - | high | - | - | - |
 | bard.glamour.unbreakable_majesty | command | - | - | bonus_action | short_rest | high | structural | DUR | 1 minute |
-| bard.glamour.unbreakable_majesty | on_hit_taken | target | early | - | turn | high | structural | FOLLOW D20 | forces attacker's save, then hit becomes miss; budget is once per turn per attacker, not overall |
+| bard.glamour.unbreakable_majesty | on_hit_taken | target | early | - | turn | high | structural | #100 D20 | forces attacker's save, then hit becomes miss; budget is once per turn per attacker, not overall |
 | bard.glamour.unbreakable_majesty | on_condition_gained | self | normal | - | - | medium | - | - | ends the presence on Incapacitated |
 | bard.lore.cutting_words | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-ATTACK D20 #39 #90 | subtracts from another creature's successful attack roll or its damage roll within 60 ft |
 | bard.lore.cutting_words | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-TEST D20 #39 #90 | subtracts from another creature's successful ability check |
