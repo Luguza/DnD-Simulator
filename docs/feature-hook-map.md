@@ -108,6 +108,10 @@ The shape the pass was asked to confirm:
   was the two save contexts and `D20` every D20 Test, closed by `w3r`: a roll
   is changed through `ctx.roll`, and one thrown is met at `on_attack_rolled`,
   `on_miss`, `on_hit_taken`, `on_save_resolved` or `on_check_resolved`.
+- **The damage** could only be added to. `BAG`, `DICE` and `PIERCE` are now
+  mutators of `ctx.damage`, and dice already on the table are met at
+  `on_damage_rolled`; `ABSORB`, `PREVENT-HP` and `#23` are the victim's, at
+  `on_incoming_damage` and `on_reduced_to_zero` (`docs/decisions.md` § w3s).
 
 ## Features
 
@@ -195,7 +199,7 @@ The shape the pass was asked to confirm:
 | bard.words_of_creation | build | - | - | - | - | high | - | - | - |
 | bard.words_of_creation | on_cast_spell | self | normal | - | - | medium | structural | SPELLINFO #90 | cannot add a second target; nor see who is within 10 ft of the first |
 | bard.dance.agile_strikes | on_resource_spent | self | normal | - | - | high | structural | FOLLOW | makes an Unarmed Strike; context also does not say whether an action, Bonus Action or Reaction spent the die |
-| bard.dance.bardic_damage | build | - | - | - | - | medium | - | - | assumes the unarmed profile (Dex, Bardic die) is fixed at construction; as a handler the append-only bag could not replace damage |
+| bard.dance.bardic_damage | build | - | - | - | - | medium | - | - | assumes the unarmed profile (Dex, Bardic die) is fixed at construction |
 | bard.dance.unarmored_defense | build | - | - | - | - | high | - | - | - |
 | bard.dance.inspiring_movement | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-TURN #90 #39 FOLLOW | no hook sees another creature's turn end; then moves owner and an ally (its Reaction) without provoking |
 | bard.dance.tandem_footwork | on_encounter_start | global | normal | bardic_inspiration | - | medium | structural | #90 ROLL | cannot pick allies within 30 ft, nor roll one die and share its number |
@@ -308,7 +312,7 @@ The shape the pass was asked to confirm:
 | druid.moon.circle_forms | command | - | - | wild_shape+bonus_action | - | high | structural | FORM | Modifies Wild Shape: higher CR, AC floor of 13 + Wisdom, triple temp HP |
 | druid.moon.circle_of_the_moon_spells | build | - | - | - | - | high | - | - | - |
 | druid.moon.circle_of_the_moon_spells | on_cast_spell | self | early | - | - | medium | structural | FORM | Exempts these spells from Wild Shape's casting veto |
-| druid.moon.improved_circle_forms | on_hit | self | late | - | - | medium | structural | BAG FORM | Replaces the attack's own damage type with Radiant; DamageBag is append-only |
+| druid.moon.improved_circle_forms | on_hit | self | late | - | - | medium | structural | BAG FORM | Replaces the attack's own damage type with Radiant |
 | druid.moon.improved_circle_forms | on_saving_throw | target | normal | - | - | high | structural | FORM | +Wisdom to Constitution saves, only while in a form |
 | druid.moon.improved_circle_forms | on_concentration_check | self | normal | - | - | medium | structural | FORM | Same bonus; Concentration is a Constitution save on its own hook |
 | druid.moon.moonlight_step | command | - | - | moonlight_step+bonus_action | - | high | structural | RESTORE | Teleport is expressible; buying uses back with a level 2+ slot is not |
@@ -414,7 +418,7 @@ The shape the pass was asked to confirm:
 | monk.extra_attack | build | - | - | - | - | high | - | - | - |
 | monk.stunning_strike | on_hit | self | normal | focus_point | turn | high | structural | FOLLOW | forces a save |
 | monk.stunning_strike | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
-| monk.empowered_strikes | on_damage_roll | self | late | - | - | medium | structural | BAG #92 | the bag is append-only: the base damage type cannot be changed |
+| monk.empowered_strikes | on_damage_roll | self | late | - | - | medium | structural | BAG #92 | the base damage type changed |
 | monk.evasion | on_save_resolved | target | late | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
 | monk.heightened_focus | command | - | - | focus_point+bonus_action | - | high | - | - | - |
 | monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED | Step of the Wind carries a willing ally along the owner's later moves |
@@ -500,7 +504,7 @@ The shape the pass was asked to confirm:
 | paladin.devotion.oath_of_devotion_spells | build | - | - | - | - | high | - | - | - |
 | paladin.devotion.sacred_weapon | command | - | - | channel_divinity | - | medium | structural | DUR | a free option just before the Attack action |
 | paladin.devotion.sacred_weapon | on_declare_attack | self | normal | - | - | high | - | - | - |
-| paladin.devotion.sacred_weapon | on_hit | self | late | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit; the damage bag is append-only |
+| paladin.devotion.sacred_weapon | on_hit | self | late | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit |
 | paladin.devotion.aura_of_devotion | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
 | paladin.devotion.aura_of_devotion | none | - | - | - | - | high | structural | #90 #49 | Allies in the aura are immune, and a Charmed condition already held is suppressed only while inside |
 | paladin.devotion.smite_of_protection | on_cast_spell | self | normal | - | - | high | structural | #90 | Effect on self works, matching Divine Smite by name; allies in the aura cannot be reached |
@@ -954,7 +958,7 @@ The shape the pass was asked to confirm:
 | feat.musician | on_short_rest | self | normal | - | - | high | structural | #90 | Heroic Inspiration to allies, who are not participants in the rest event |
 | feat.musician | on_long_rest | self | normal | - | - | high | structural | #90 | Same as on_short_rest |
 | feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
-| feat.piercer | on_damage_roll | self | late | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
+| feat.piercer | on_damage_rolled | self | late | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
 | feat.piercer | on_hit | self | normal | - | - | high | structural | BAG | One additional die on a critical hit; any dice added to the bag are doubled |
 | feat.poisoner | command | - | - | poison_dose+bonus_action | - | high | structural | DUR | Coating lasts 1 minute or until it deals damage |
 | feat.poisoner | on_attack_resolved | self | normal | - | - | high | structural | FOLLOW | Coated weapon's damage forces a Constitution save, then deals 2d8 Poison and Poisoned |
@@ -965,7 +969,7 @@ The shape the pass was asked to confirm:
 | feat.protection | on_incoming_attack_declared | target | normal | - | - | high | structural | #90 | Effect on the protected ally; holds only while the owner remains within 5 ft |
 | feat.resilient | build | - | - | - | - | high | - | - | - |
 | feat.ritual_caster | build | - | - | - | - | high | - | - | - |
-| feat.savage_attacker | on_damage_roll | self | late | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
+| feat.savage_attacker | on_damage_rolled | self | late | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
 | feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else |
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
@@ -990,7 +994,7 @@ The shape the pass was asked to confirm:
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |
 | feat.two_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
-| feat.unarmed_fighting | on_damage_roll | self | late | - | - | medium | structural | BAG | 1d6, or 1d8 with empty hands, replaces the strike's normal damage at the roll; the bag is append-only |
+| feat.unarmed_fighting | on_damage_roll | self | late | - | - | medium | structural | BAG | 1d6, or 1d8 with empty hands, replaces the strike's normal damage at the roll |
 | feat.unarmed_fighting | on_turn_start | self | normal | - | own_turn | high | structural | FOLLOW #90 | Deals 1d4 to a creature Grappled by the owner, who is not a participant |
 | feat.war_caster | on_concentration_check | self | normal | - | - | high | - | - | - |
 | feat.war_caster | on_leave_reach | observer | normal | reaction | - | high | structural | FOLLOW ACTION | Casts a one-action, single-target spell in place of the Opportunity Attack |

@@ -11,7 +11,7 @@ from typing import NamedTuple
 from dndsim.core.dice import Dice
 from dndsim.core.rng import Rng, ScriptedRng
 from dndsim.engine.attack import FreshContexts
-from dndsim.hooks.contexts import DamageBag, DamagePart
+from dndsim.hooks.contexts import DamageBag, DamagePart, DamageThrow
 from dndsim.rules.enums import DamageType, Outcome
 
 __all__ = ["ScriptedRngFactory", "Strike", "Struck", "TallyContexts"]
@@ -68,13 +68,19 @@ class _TallyDice(Dice):
 
 
 class _TallyBag(DamageBag):
-    """A `DamageBag` whose parts' dice report what they roll."""
+    """A `DamageBag` whose parts' dice report what they roll. One rolled as a
+    `DamageThrow` keeps it instead, since its dice can still change."""
 
-    __slots__ = ("_tally",)
+    __slots__ = ("_tally", "thrown")
 
     def __init__(self, tally: dict[str, int]) -> None:
         super().__init__()
         self._tally = tally
+        self.thrown: DamageThrow | None = None
+
+    def throw(self, rng: Rng, *, critical: bool) -> DamageThrow:
+        self.thrown = super().throw(rng, critical=critical)
+        return self.thrown
 
     def add(
         self,
@@ -82,15 +88,15 @@ class _TallyBag(DamageBag):
         dice: str | Dice | None = None,
         flat: int = 0,
         damage_type: DamageType | None = None,
+        doubles: bool = True,
     ) -> DamagePart:
-        part = super().add(dice=dice, flat=flat, damage_type=damage_type)
+        part = super().add(
+            dice=dice, flat=flat, damage_type=damage_type, doubles=doubles
+        )
         if part.dice is not None:
             dice_ = part.dice
-            part = DamagePart(
-                _TallyDice(dice_.count, dice_.sides, part.source, self._tally),
-                part.flat,
-                part.damage_type,
-                part.source,
+            part = part._replace(
+                dice=_TallyDice(dice_.count, dice_.sides, part.source, self._tally)
             )
             self._parts[-1] = part
         return part
@@ -103,7 +109,7 @@ class TallyContexts(FreshContexts):
 
     def __init__(self) -> None:
         super().__init__()
-        self.bags: list[DamageBag] = []
+        self.bags: list[_TallyBag] = []
         self.tally: defaultdict[str, int] = defaultdict(int)
 
     def bag(self) -> DamageBag:
@@ -112,10 +118,14 @@ class TallyContexts(FreshContexts):
         return bag
 
     def parts_by_source(self) -> dict[str, int]:
-        """Dice rolled plus flat added, per source, over every bag kept
+        """What each source's parts came to, over every bag kept
         (`docs/decisions.md` § w3a)."""
         totals = defaultdict(int, self.tally)
         for bag in self.bags:
+            if bag.thrown is not None:
+                for part, amount in bag.thrown.came_to():
+                    totals[part.source] += amount
+                continue
             for part in bag:
                 totals[part.source] += part.flat
         return dict(totals)

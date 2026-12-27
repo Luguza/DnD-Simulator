@@ -144,10 +144,10 @@ def test_every_context_class_is_handed_out_by_some_hook() -> None:
     assert not orphans, f"context classes no hook names: {sorted(orphans)}"
 
 
-def test_forty_hooks_share_thirty_two_contexts() -> None:
-    """Eight context types are named by two hooks each; 24 have one apiece.
+def test_forty_one_hooks_share_thirty_three_contexts() -> None:
+    """Eight context types are named by two hooks each; 25 have one apiece.
 
-    16 + 24 = 40 hooks over 32 types; the eight are pinned by name
+    16 + 25 = 41 hooks over 33 types; the eight are pinned by name
     (`docs/decisions.md` § w0f).
     """
     shared = Counter(spec.context for spec in all_hooks())
@@ -162,8 +162,8 @@ def test_forty_hooks_share_thirty_two_contexts() -> None:
         "TurnContext",
     }
     assert max(shared.values()) == 2, "no context is named by three hooks"
-    assert len(all_hooks()) == 40
-    assert len(shared) == 32
+    assert len(all_hooks()) == 41
+    assert len(shared) == 33
 
 
 def test_every_context_is_slotted_and_locked() -> None:

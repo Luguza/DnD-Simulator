@@ -9,7 +9,7 @@ A Monte Carlo D&D 5e (2024 / XPHB) combat simulator — "SimC for D&D". The repo
 holds the design (`DESIGN.md`), the dependency-ordered build plan
 (`ROADMAP.md`), the uv/pre-commit toolchain, CI, and the domain core W0 and W1
 built: `rules/` (the vocabulary), `core/` (randomness, dice, the clock, the
-grid, the event log, the error hierarchy), `hooks/` (the closed registry of 40
+grid, the event log, the error hierarchy), `hooks/` (the closed registry of 41
 extension points, their contexts, and the dispatcher), `creatures/`
 (`Creature`, `StatBlock`, `Armour`, the action economy, resources, effects,
 the target dummy and the `Character` Builder), `conditions/` (the 15
@@ -109,7 +109,7 @@ single file.
 
 **Everything hangs off the hook pipeline.** ~630 content implementations (~400
 class/subclass/feat features + ~18 species traits + 212 combat spells) plug into
-a closed registry of 40 hooks. Features never drive the engine; the engine
+a closed registry of 41 hooks. Features never drive the engine; the engine
 dispatches to them. `Effect`, `Condition`, `Feature` and magic items are all
 `HookSource` subclasses with one identical API shape, so learning one teaches
 all four.
@@ -128,8 +128,8 @@ authors cannot make the common mistakes:
 - Advantage is a collection of sources appended via `grant_advantage()`, never a
   boolean — so it is idempotent and order-independent.
 - Damage resolution order lives in exactly one file, `engine/damage.py`:
-  immunity → flat reductions → halvings → resistance → vulnerability → temp HP →
-  HP. The adjustments-then-resistance-then-vulnerability run is quoted from the
+  immunity → flat reductions → halvings → resistance → vulnerability → wards →
+  temp HP → HP. The adjustments-then-resistance-then-vulnerability run is quoted from the
   XPHB, not a house ruling; resistance and vulnerability therefore do **not**
   cancel exactly on odd damage.
 - Contexts are attribute-locked Parameter Objects. Features call mutators
@@ -221,7 +221,7 @@ save DC vs save bonus, summed over targets); `engine/damage.py` resolves it. If
 they disagree about the crit dice/flat split or the defence order, the scorer's
 fit absorbs the discrepancy into a coefficient and hides it, and nothing goes
 red. It computes **two** quantities: `Ê_raw = E[X]`, the damage dealt, and
-`Ê_eff = E[min(X, pool)]`, the *pool* removed (temp HP, then hit points, in the
+`Ê_eff = E[min(X, pool)]`, the *pool* removed (wards, temp HP, then hit points, in the
 order `engine/damage.py` spends them) — the score's damage term uses `Ê_eff`,
 which is what stops a 40-damage nova being scored as 40 against a 5-hp enemy.
 The property test binds **both** to 10⁵ real resolutions, and that split is why:
@@ -273,6 +273,7 @@ there is local to a module.
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
 | `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
 | what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
+| damage changed in the bag (`ctx.damage`), rolled dice (`ctx.thrown`), `on_damage_rolled`, a defence ignored, a reduction by type, a ward, `prevent()`'s hit points | § w3s |
 | the rolled d20 (`ctx.roll`), a reroll, a hit or miss turned, Advantage forbidden or ignored, `on_check_resolved`, a save's `damage_share` | § w3r |
 | `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
 | `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |

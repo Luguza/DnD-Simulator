@@ -191,6 +191,11 @@ class Creature:
         return self._stats.max_hp
 
     @property
+    def ward_hp(self) -> int:
+        """What is left in its pools that absorb damage."""
+        return sum(pool.current for pool in self.resources if pool.absorbs)
+
+    @property
     def speed_ft(self) -> int:
         """Speed now: 0 while an effect sets it so, otherwise the stat block's
         less what effects take off it, never below 0 (`docs/decisions.md`

@@ -3,7 +3,7 @@
 
 # Hooks
 
-The 40 hooks: the closed list every feature plugs into.
+The 41 hooks: the closed list every feature plugs into.
 
 Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`); feature authors write the name (`@hook("on_hit")`). A reaction with no hook here is a `NEEDS_HOOK` (ROADMAP § Standing rules). The scope of each hook, and the four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; the list itself is DESIGN.md § The closed hook list.
 
@@ -37,7 +37,8 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 
 | Hook | Scope | Context | When |
 |---|---|---|---|
-| `on_damage_roll` | `SELF` | [`DamageRollContext`](#damagerollcontext) | The owner rolls damage (Rage damage, Savage Attacker, brutal dice). |
+| `on_damage_roll` | `SELF` | [`DamageRollContext`](#damagerollcontext) | The owner rolls damage (Rage damage, Great Weapon Fighting). |
+| `on_damage_rolled` | `SELF` | [`DamageRolledContext`](#damagerolledcontext) | The dice of the owner's hit are rolled, and can still be rerolled (Piercer, Savage Attacker). |
 | `on_incoming_damage` | `TARGET` | [`IncomingDamageContext`](#incomingdamagecontext) | The owner is about to take damage (Uncanny Dodge, resistance grants). |
 | `on_damage_taken` | `TARGET` | [`DamageTakenContext`](#damagetakencontext) | The owner has taken damage, after the resolution order ran. |
 | `on_reduced_to_zero` | `TARGET` | [`ReducedToZeroContext`](#reducedtozerocontext) | The owner drops to 0 hit points (Relentless Endurance, Undead Fortitude). |
@@ -304,6 +305,23 @@ Handed to `on_damage_roll`.
 | `damage` | `DamageBag` |
 | `attack` | `AttackDeclaredContext` |
 
+### `DamageRolledContext`
+
+`on_damage_rolled` — SELF: the attacker's damage dice are on the table.
+
+`thrown` holds them, to reroll; what the damage is made of was settled at `on_damage_roll`. `attack` is the attack's declaration.
+
+Handed to `on_damage_rolled`.
+
+| Field | Type |
+|---|---|
+| `attacker` | `Combatant` |
+| `defender` | `Combatant` |
+| `weapon` | `Weapon \| None` |
+| `is_critical` | `bool` |
+| `thrown` | `DamageThrow` |
+| `attack` | `AttackDeclaredContext` |
+
 ### `IncomingDamageContext`
 
 `on_incoming_damage` — TARGET: the victim's one chance to change it.
@@ -320,17 +338,18 @@ Handed to `on_incoming_damage`.
 | `attack` | `AttackDeclaredContext \| None` |
 | `is_hit` | `bool` |
 
+- `absorb(ward: Ward) -> None` — Let `ward` take what is left of this damage after every defence, before the owner's temporary hit points. A second ward takes what the first could not.
 - `add_immunity(damage_type: DamageType) -> None` — Take no damage of `damage_type` from this instance.
 - `add_resistance(damage_type: DamageType) -> None` — Resist `damage_type` for this instance of damage. Idempotent.
 - `add_vulnerability(damage_type: DamageType) -> None` — Take double `damage_type` damage from this instance.
 - `halve(reason: str) -> None` — Record a halving of the whole hit (`docs/decisions.md` § w1e).
 - `mitigation: MitigationLedger` — What the handlers recorded, for the engine to apply.
-- `reduce(*, dice: str | Dice | None = None, flat: int = 0) -> Modifier` — Record a reduction of the whole hit, untyped (`docs/decisions.md` § w1e).
+- `reduce(*, dice: str | Dice | None = None, flat: int = 0, types: Collection[DamageType] | None = None) -> Reduction` — Record a reduction of the whole hit, or of the damage of `types` alone (`docs/decisions.md` § w1e, § w3s).
 - `total: int` — The sum of `amounts`, before any mitigation.
 
 ### `DamageTakenContext`
 
-`on_damage_taken` — TARGET: what actually landed, after the order ran.
+`on_damage_taken` — TARGET: what actually landed, after the order ran. What a ward absorbed is not in `amount`.
 
 Handed to `on_damage_taken`.
 
@@ -355,7 +374,8 @@ Handed to `on_reduced_to_zero`.
 | `attacker` | `Combatant \| None` |
 | `overflow` | `int` |
 
-- `prevent(reason: str) -> None` — Stay up at 1 hit point instead of dropping.
+- `hit_points_left: int` — What a handler kept the creature up at, or 0.
+- `prevent(reason: str, *, hit_points: int = 1) -> None` — Stay up at `hit_points` instead of dropping. Of several, the most stands, and no more than the owner's maximum.
 - `prevented: bool` — True when a handler kept the creature up.
 - `prevented_by: tuple[str, ...]`
 
@@ -380,7 +400,7 @@ Handed to `on_heal`.
 |---|---|
 | `creature` | `Combatant` |
 | `healer` | `Combatant \| None` |
-| `healing` | `ModifierBag` |
+| `healing` | `HealingBag` |
 
 ### `TempHpContext`
 
@@ -685,10 +705,46 @@ One roll goes through every hook of its test. Before the throw a handler may `fl
 
 The damage an event has accumulated so far. `ctx.damage.add(...)`.
 
-Append-only: a feature contributes a part and can read the whole. Nothing here rolls or totals the dice.
+A feature contributes a part, reads the whole, and changes what is there. Nothing here rolls or totals the dice.
 
-- `add(*, dice: str | Dice | None = None, flat: int = 0, damage_type: DamageType | None = None) -> DamagePart` — Contribute damage. `dice` doubles on a crit; `flat` never does. `damage_type=None` inherits the type of the attack this rides on. Raises `ValueError` when both `dice` and `flat` are empty.
+- `add(*, dice: str | Dice | None = None, flat: int = 0, damage_type: DamageType | None = None, doubles: bool = True) -> DamagePart` — Contribute damage. `dice` doubles on a crit; `flat` never does. `damage_type=None` inherits the type of the attack this rides on. `doubles=False` is for a die the rules add to a Critical Hit's own ("roll one additional damage die"). Raises `ValueError` when both `dice` and `flat` are empty.
+- `bypass: Bypass` — The defences this damage ignores.
+- `ignore_immunity(*damage_types: DamageType) -> None` — Let this damage ignore Immunity to `damage_types`. Resistance is `ignore_resistance()`'s.
+- `ignore_resistance(*damage_types: DamageType) -> None` — Let this damage ignore Resistance to `damage_types`.
+- `multiply(factor: int, part: DamagePart | None = None) -> None` — Multiply the whole damage by `factor`, what is added later included, or `part` alone.
 - `parts: tuple[DamagePart, ...]` — Every contribution, in the order it was made.
+- `replace(part: DamagePart, *, dice: str | Dice | None = None, flat: int = 0) -> DamagePart` — Put `dice` + `flat` in the place of what `part` deals, and return the part that now stands there, still under its own source.
+- `retype(damage_type: DamageType, part: DamagePart | None = None) -> None` — Make the attack deal `damage_type` instead of its own, every part that inherits its type included, or `part` alone deal it.
+- `types: frozenset[DamageType]` — Every damage type here, as it now stands.
+- `weapon: DamagePart | None` — The weapon's own damage, or `None` on a miss: its dice with the ability modifier, or the flat damage of a weapon with no die, whose modifier is a part of its own.
+- `floor_dice(face: int) -> None` — Treat every die below `face` as `face`: "treat any 1 or 2 on a damage die as a 3" is `floor_dice(3)`.
+- `maximise_dice() -> None` — Use the highest number of every die instead of rolling it.
+- `reroll_dice(face: int) -> None` — Roll every die that shows `face` or less again, once, and use the new roll: "reroll the die if it rolls a 1" is `reroll_dice(1)`.
+
+### `DamageThrow`
+
+A `DamageBag` rolled: the dice on the table, before any defence.
+
+A handler rerolls through it, and the next one reads the dice as they now are. The dice come from the encounter's own generator, never from the handler, and the bag's rules for its dice hold for a reroll too.
+
+- `amounts() -> dict[DamageType, int]` — The damage per type, in the order each type was first added.
+- `came_to() -> tuple[tuple[DamagePart, int], ...]` — Each part and what it deals, multiplied out.
+- `dice: tuple[DamageDie, ...]` — Every die, in the order thrown.
+- `reroll(die: DamageDie) -> int` — Roll one of `dice` again, and return the new face, which counts.
+- `roll_twice(part: DamagePart) -> None` — Roll all of one part's dice again, and keep whichever roll came to more.
+- `weapon: DamagePart | None` — The weapon's own damage, as `DamageBag.weapon`.
+
+### `HealingBag`
+
+The healing an event has accumulated: a `ModifierBag` whose dice a handler can say how to read.
+
+- `rules: DiceRules` — How the dice are read, for the engine to roll them.
+- `floor_dice(face: int) -> None` — Treat every die below `face` as `face`: "treat any 1 or 2 on a damage die as a 3" is `floor_dice(3)`.
+- `maximise_dice() -> None` — Use the highest number of every die instead of rolling it.
+- `reroll_dice(face: int) -> None` — Roll every die that shows `face` or less again, once, and use the new roll: "reroll the die if it rolls a 1" is `reroll_dice(1)`.
+- `add(*, dice: str | Dice | None = None, flat: int = 0) -> Modifier` — Contribute a modifier.
+- `flat_total: int` — The flat contributions summed. The dice are the engine's to roll.
+- `parts: tuple[Modifier, ...]` — Every contribution, in the order it was made.
 
 ### `ModifierBag`
 

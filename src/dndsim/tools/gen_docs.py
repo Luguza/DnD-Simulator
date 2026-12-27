@@ -114,6 +114,8 @@ def _signature(name: str, function: Callable[..., object]) -> str:
             written.append("*")
             starred = True
         text = parameter.name
+        if parameter.kind is parameter.VAR_POSITIONAL:
+            text, starred = f"*{text}", True
         if parameter.name in hints:
             text += f": {_type(hints[parameter.name])}"
         if parameter.default is not parameter.empty:

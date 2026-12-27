@@ -241,13 +241,13 @@ one being hit), `OBSERVER` (owner merely perceives it), `GLOBAL`. In an
 `on_incoming_damage` handler `self.owner` is *the victim*, with no prose needed.
 No feature ever writes `if ctx.attacker is self.owner`.
 
-### The closed hook list — 40 points
+### The closed hook list — 41 points
 
 | Group | Hooks | Count |
 |---|---|---|
 | Timeline | `on_encounter_start` / `_end`, `on_initiative_roll`, `on_round_start` / `_end`, `on_turn_start` / `_end`, `on_short_rest`, `on_long_rest` | 9 |
 | Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved` | 7 |
-| Damage | `on_damage_roll`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill` | 5 |
+| Damage | `on_damage_roll`, `on_damage_rolled`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill` | 6 |
 | Healing & dying | `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 4 |
 | Checks & saves | `on_ability_check`, `on_check_resolved`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 5 |
 | Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check` | 3 |
@@ -321,8 +321,8 @@ work that would otherwise be procedural code an author could misplace:
 - **Resistance.** `_resist` is a `set`, so a type can't be resisted twice.
 - **Damage resolution order** lives in exactly one file, `engine/damage.py` — a
   **Policy object owned by the engine, not by features**: immunity → flat
-  reductions → halvings (Uncanny Dodge) → resistance → vulnerability → temp HP →
-  HP. Documented verbatim in the skill doc. The middle of that sequence is a
+  reductions → halvings (Uncanny Dodge) → resistance → vulnerability → wards
+  (Arcane Ward) → temp HP → HP. Documented verbatim in the skill doc. The middle of that sequence is a
   **quotation, not a ruling**: *"Modifiers to damage are applied in the following
   order: adjustments such as bonuses, penalties, or multipliers are applied
   first; Resistance is applied second; and Vulnerability is applied third"*
@@ -740,7 +740,7 @@ score(a, T) =   w[a]     · Ê_eff(a, T)                       # damage now
 ```
 
 `pool_r` is the resource's own capacity, and it is the one place in this document
-where `pool` does not mean a target's temporary plus current hit points.
+where `pool` does not mean a target's wards, temporary and current hit points.
 
 Both `ΔÊ` terms carry the horizon and the landing probability **inside** their
 per-target sums, because an area effect rolls a separate save against a separate
@@ -834,9 +834,10 @@ absorb it, so the estimator computes both:
 Ê_eff(a, t)  =  E[min(X, pool(t))]   expected pool removed
 ```
 
-where `pool(t)` is the target's temporary hit points plus its remaining HP, in
-that order because that is the order `engine/damage.py` spends them: temporary
-hit points absorb what they can and hit points take the rest. **The score's
+where `pool(t)` is what the target's wards hold (`ward_hp`), plus its temporary
+hit points, plus its remaining HP, in that order because that is the order
+`engine/damage.py` spends them: a ward absorbs what it can, then temporary hit
+points, and hit points take the rest. **The score's
 damage term uses `Ê_eff`**; `Ê_raw` exists because it is what the resolver's
 damage roll produces and therefore what the property test can bind.
 
@@ -846,7 +847,7 @@ with 5 temporary hit points and 10 hit points, a 12-damage hit leaves
 `min(X, pool) = 12`, of which the resolver puts 5 into temporary hit points and 7
 into hit points. The quantity the scorer wants is the 12 — that is what the
 target no longer has to spend — so the empirical side of the binding measures
-temporary hit points depleted **plus** hit points lost. Binding `Ê_eff` to hit
+wards and temporary hit points depleted **plus** hit points lost. Binding `Ê_eff` to hit
 points alone would fail by construction on every target carrying temporary hit
 points.
 
@@ -2262,9 +2263,10 @@ its variance is known, then turn on the failure.
 
 **When it does fire, the levers are ordered and the order is a decision, not a
 preference.** M0 spent the cheap ones already (see `docs/decisions.md` § w0i);
-what is left in reserve is the *shape* of `DamagePart` and `Modifier` — a
+`w3s` spent half of the next one, the *shape* of `DamagePart`, which is now a
+`NamedTuple` (§ w3s there), and what is left in reserve is `Modifier`'s — a
 `NamedTuple` constructs in ~0.38 µs and a plain slotted class in ~0.28 µs
-against a frozen dataclass's ~0.9 µs, and there are six of them per hit. What is
+against a frozen dataclass's ~0.9 µs. What is
 **not** in reserve is the object model: collapsing an attack's contexts into one
 or dropping per-part provenance buys real time and costs `parts_by_source`, the
 no-op detector and the trace, which are what make ~630 agent-written features

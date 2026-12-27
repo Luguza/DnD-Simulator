@@ -12,8 +12,8 @@ Sources:
   its damage — `docs/decisions.md` § w3r
 - Finesse — XPHB, "Equipment" -> Weapon Properties, Finesse; taking the better
   modifier is `docs/decisions.md` § w1f
-- damage on a miss is rolled without `on_damage_roll` — `docs/decisions.md`
-  § w1f
+- damage on a miss is rolled without `on_damage_roll` or `on_damage_rolled` —
+  `docs/decisions.md` § w1f, § w3s
 - the ability, range and Thrown — XPHB, "Equipment" -> Weapon Properties,
   Range and Thrown; "Combat" -> Making an Attack; `docs/decisions.md` § w2f2
 - long range and close combat — XPHB, "Combat" -> Ranged Attacks, "Ranged
@@ -49,13 +49,14 @@ from dndsim.engine.damage import (
 from dndsim.engine.query import enemies_of
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import (
+    WEAPON_SOURCE,
     AttackDeclaredContext,
     AttackResolvedContext,
     AttackRollContext,
     Context,
     DamageBag,
-    DamagePart,
     DamageRollContext,
+    DamageRolledContext,
     DamageTakenContext,
     HitContext,
     IncomingDamageContext,
@@ -66,6 +67,7 @@ from dndsim.hooks.definitions import (
     ON_ATTACK_RESOLVED,
     ON_ATTACK_ROLLED,
     ON_DAMAGE_ROLL,
+    ON_DAMAGE_ROLLED,
     ON_DECLARE_ATTACK,
     ON_HIT,
     ON_HIT_TAKEN,
@@ -102,8 +104,9 @@ class AttackResult(NamedTuple):
     """What one attack did: how it resolved, and what the defender lost.
 
     `outcome` is `None` for an attack an `EARLY` handler vetoed before the roll
-    (`docs/decisions.md` § w1f). `damage_dealt` is what the defender took: 0 on
-    a miss that dealt no damage, and 0 on a hit that landed on an immunity.
+    (`docs/decisions.md` § w1f). `damage_dealt` is what `resolve_damage()`
+    returned: 0 on a miss that dealt no damage, and 0 on a hit that landed on an
+    immunity.
     """
 
     outcome: Outcome | None
@@ -125,7 +128,8 @@ its numbers before the attack was settled."""
 
 DAMAGE_ROLL: Final = "damage_roll"
 """`(DAMAGE_ROLL, attacker, defender, critical, ((type, amount), ...))`, at
-`LogLevel.FULL` only: what `roll_damage()` rolled, before any defence."""
+`LogLevel.FULL` only: what the dice came to once every handler
+had seen them, before any defence."""
 
 
 class Trigger(Protocol):
@@ -205,6 +209,8 @@ class AttackContexts(Protocol):
     ) -> AttackResolvedContext: ...
 
     def bag(self) -> DamageBag: ...
+
+    def miss_bag(self) -> DamageBag: ...
 
     def incoming(
         self,
@@ -352,6 +358,9 @@ class FreshContexts(FreshDamageContexts):
     def bag(self) -> DamageBag:
         return DamageBag()
 
+    def miss_bag(self) -> DamageBag:
+        return self.bag()
+
     def release(self) -> None:
         """Nothing to release: every context this source hands out is its own."""
 
@@ -374,6 +383,7 @@ class PooledContexts:
         "_hit",
         "_incoming",
         "_live",
+        "_miss_bag",
         "_missed",
         "_resolved",
         "_roll",
@@ -385,6 +395,7 @@ class PooledContexts:
         fresh = FreshContexts()
         self._live = False
         self._bag = DamageBag()
+        self._miss_bag = DamageBag()
         self._declared = fresh.declared(
             attacker=attacker,
             defender=defender,
@@ -413,7 +424,7 @@ class PooledContexts:
             attacker=attacker,
             defender=defender,
             weapon=weapon,
-            damage=self._bag,
+            damage=self._miss_bag,
             attack=self._declared,
         )
         self._roll = fresh.damage_roll(
@@ -585,8 +596,15 @@ class PooledContexts:
         return ctx
 
     def bag(self) -> DamageBag:
-        """The one bag, emptied; the hit, the miss and the damage roll share it."""
+        """The hit's bag, emptied; the damage roll shares it."""
         bag = self._bag
+        bag.clear()
+        return bag
+
+    def miss_bag(self) -> DamageBag:
+        """The miss's bag, emptied. Its own, because a miss turned into a hit
+        and back deals what was added to it."""
+        bag = self._miss_bag
         bag.clear()
         return bag
 
@@ -787,19 +805,21 @@ def _miss(
     defender: Creature,
     weapon: Weapon,
     contexts: AttackContexts,
-) -> tuple[DamagePart, ...]:
+) -> DamageBag:
     """Offer the attacker its miss, and return the damage to deal if the
     attack stays one. Whether it did is on the roll."""
+    bag = contexts.miss_bag()
+    bag._type = weapon.damage_type
     miss = contexts.missed(
         attacker=attacker,
         defender=defender,
         weapon=weapon,
-        damage=contexts.bag(),
+        damage=bag,
         attack=declared,
     )
     attacker.dispatcher.dispatch(ON_MISS, miss)
     _seal(miss, "on_miss", attacker, defender)
-    return miss.damage.parts
+    return bag
 
 
 def _land(
@@ -819,18 +839,19 @@ def _land(
         damage=bag,
         attack=declared,
     )
-    hit.stamp("engine.attack", None)
+    hit.stamp(WEAPON_SOURCE, None)
+    bag._type = weapon.damage_type
     # The ability modifier goes in `flat`, which a crit never doubles
     # (DESIGN.md § Structural prevention).
     damage = weapon.damage
     if isinstance(damage, Dice):
-        bag.add(dice=damage, flat=modifier, damage_type=weapon.damage_type)
+        bag.add(dice=damage, flat=modifier)
     else:
         # Two parts: one flat of weapon and modifier could sum to 0, an
         # empty contribution `add()` refuses (`docs/decisions.md` § w2f2).
-        bag.add(flat=damage, damage_type=weapon.damage_type)
+        bag.add(flat=damage)
         if modifier:
-            bag.add(flat=modifier, damage_type=weapon.damage_type)
+            bag.add(flat=modifier)
     return hit
 
 
@@ -905,10 +926,10 @@ def resolve_attack(
         spell=spell,
     )
     for reason in disadvantages:
-        declared.stamp("engine.attack", None)
+        declared.stamp(WEAPON_SOURCE, None)
         declared.impose_disadvantage(reason)
     if _too_heavy(attacker, weapon):
-        declared.stamp("engine.attack", None)
+        declared.stamp(WEAPON_SOURCE, None)
         declared.impose_disadvantage(f"{weapon.name} is Heavy")
     strike(ON_DECLARE_ATTACK, declared)
     parry(ON_INCOMING_ATTACK_DECLARED, declared)
@@ -951,7 +972,7 @@ def resolve_attack(
 
     # Each side answers once, and before the riders of a hit are spent on it:
     # the attacker a miss, then the defender a hit (`docs/decisions.md` § w3r).
-    missed: tuple[DamagePart, ...] | None = None
+    missed: DamageBag | None = None
     hit: HitContext | None = None
     bag: DamageBag | None = None
     offered_crit = False
@@ -1007,9 +1028,26 @@ def resolve_attack(
         strike(ON_DAMAGE_ROLL, damage_roll)
         _seal(damage_roll, "on_damage_roll", attacker, defender)
 
-        amounts = roll_damage(
-            bag.parts, rng=rng, base_type=weapon.damage_type, critical=critical
-        )
+        if attacker.dispatcher.handlers(ON_DAMAGE_ROLLED):
+            thrown = bag.throw(rng, critical=critical)
+            if trigger is not None:
+                trigger.bind(
+                    crit=critical, damage_estimate=sum(thrown.amounts().values())
+                )
+            # Not pooled: only an attacker that listens is handed one.
+            damage_rolled = DamageRolledContext(
+                attacker=attacker,
+                defender=defender,
+                weapon=weapon,
+                is_critical=critical,
+                thrown=thrown,
+                attack=declared,
+            )
+            strike(ON_DAMAGE_ROLLED, damage_rolled)
+            _seal(damage_rolled, "on_damage_rolled", attacker, defender)
+            amounts = thrown.amounts()
+        else:
+            amounts = roll_damage(bag, rng=rng, critical=critical)
         if log is not None and full:
             log.write(
                 (
@@ -1033,13 +1071,12 @@ def resolve_attack(
             critical=critical,
             attack=declared,
             is_hit=True,
+            bypass=bag._bypass,
         )
     elif missed:
-        # Damage added on a miss is resolved like a hit's, without
-        # `on_damage_roll` (`docs/decisions.md` § w1f).
-        amounts = roll_damage(
-            missed, rng=rng, base_type=weapon.damage_type, critical=False
-        )
+        # Damage added on a miss is resolved like a hit's, without the damage
+        # roll's two hooks (`docs/decisions.md` § w1f, § w3s).
+        amounts = roll_damage(missed, rng=rng, critical=False)
         if log is not None and full:
             log.write(
                 (
@@ -1059,6 +1096,7 @@ def resolve_attack(
             attacker=attacker,
             contexts=contexts,
             attack=declared,
+            bypass=missed._bypass,
         )
 
     resolved = contexts.resolved(

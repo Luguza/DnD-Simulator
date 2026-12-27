@@ -1,7 +1,7 @@
 """The damage resolution order.
 
 **immunity -> flat reductions -> halvings -> resistance -> vulnerability ->
-temporary hit points -> hit points.** Features contribute to a
+wards -> temporary hit points -> hit points.** Features contribute to a
 `MitigationLedger`; this module is the only code that acts on it.
 
 Sources:
@@ -14,26 +14,30 @@ Sources:
   clause (`docs/decisions.md` § w1e)
 - immunity first, flat reductions before halvings, and the proportional spend
   of an untyped adjustment across a mixed-type hit — `docs/decisions.md` § w1e
-
-A reduction carries no damage type and is spent across every surviving type:
-debt #23.
+- a ward after Vulnerability — XPHB, Wizard (Abjurer), "Arcane Ward"; before
+  temporary hit points, and a reduction of certain types before one of any —
+  `docs/decisions.md` § w3s
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Protocol
 
+from dndsim.core.errors import EngineAssemblyError
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import apply_pending
 from dndsim.engine.dying import damaged_at_zero, dropped_to_zero
 from dndsim.hooks.contexts import (
+    NO_BYPASS,
     AttackDeclaredContext,
-    DamagePart,
+    Bypass,
+    DamageBag,
     DamageTakenContext,
     IncomingDamageContext,
     MitigationLedger,
+    Reduction,
 )
 from dndsim.hooks.definitions import ON_DAMAGE_TAKEN, ON_INCOMING_DAMAGE
 from dndsim.rules.enums import DamageType
@@ -122,23 +126,22 @@ FRESH_DAMAGE: Final[DamageContexts] = FreshDamageContexts()
 """The default source. Stateless, so one instance serves every caller."""
 
 
-def roll_damage(
-    parts: Iterable[DamagePart],
-    *,
-    rng: Rng,
-    base_type: DamageType,
-    critical: bool,
-) -> dict[DamageType, int]:
-    """Roll the contributions a `DamageBag` collected into an amount per type.
+def roll_damage(bag: DamageBag, *, rng: Rng, critical: bool) -> dict[DamageType, int]:
+    """Roll the contributions `bag` collected into an amount per type.
 
     Applies the crit dice/flat split (DESIGN.md § Structural prevention) and
     resolves `damage_type=None` to the attack's type (`docs/decisions.md`
     § w0f). The doubling is inlined rather than routed through
-    `DamagePart.on_crit()` (`docs/decisions.md` § w0i).
+    `DamagePart.on_crit()` (`docs/decisions.md` § w0i); a bag a handler
+    changed is rolled as a `DamageThrow`, which draws the same dice in the same
+    order (§ w3s).
     """
+    if bag._altered:
+        return bag.throw(rng, critical=critical).amounts()
+    base_type = bag._type
     amounts: dict[DamageType, int] = {}
     get = amounts.get
-    for part in parts:
+    for part in bag._parts:
         dice = part.dice
         if dice is None:
             amount = part.flat
@@ -147,6 +150,8 @@ def roll_damage(
                 dice = dice.doubled()
             amount = dice.roll(rng) + part.flat
         damage_type = part.damage_type or base_type
+        if damage_type is None:
+            raise EngineAssemblyError(f"{part} has no damage type to inherit")
         amounts[damage_type] = get(damage_type, 0) + amount
     return amounts
 
@@ -195,13 +200,20 @@ def _apportion(amounts: Mapping[DamageType, int], target: int) -> dict[DamageTyp
     return shares
 
 
+def _breadth(reduction: Reduction) -> int:
+    """How many damage types a reduction reaches."""
+    return len(DamageType if reduction.types is None else reduction.types)
+
+
 def mitigate(
     amounts: Mapping[DamageType, int],
     ledger: MitigationLedger,
     *,
     rng: Rng,
+    bypass: Bypass = NO_BYPASS,
 ) -> Mitigated:
-    """Run the resolution order over what the victim's handlers recorded.
+    """Run the resolution order over what the victim's handlers recorded, as
+    far as the wards, less the defences `bypass` says the damage ignores.
 
     Pure: it reads a ledger and returns numbers, touching no creature.
 
@@ -217,14 +229,23 @@ def mitigate(
     surviving = {
         damage_type: amount
         for damage_type, amount in amounts.items()
-        if damage_type not in ledger.immunities
+        if damage_type not in ledger.immunities or damage_type in bypass.immunity
     }
+    # The fewer types a reduction is limited to the earlier it is spent, so
+    # that one of any type does not eat what a limited one could have.
+    untyped = 0
+    for reduction in sorted(ledger.reductions, key=_breadth):
+        amount = 0 if reduction.dice is None else reduction.dice.roll(rng)
+        amount += reduction.flat
+        if reduction.types is None:
+            untyped += amount
+            continue
+        within = {t: n for t, n in surviving.items() if t in reduction.types}
+        if within:
+            surviving |= _apportion(within, sum(within.values()) - amount)
     total = sum(surviving.values())
 
-    adjusted = total
-    for reduction in ledger.reductions:
-        rolled = 0 if reduction.dice is None else reduction.dice.roll(rng)
-        adjusted -= rolled + reduction.flat
+    adjusted = total - untyped
     if adjusted < 0:
         adjusted = 0  # before the halvings, because -7 // 2 is -4
     for _ in ledger.halvings:
@@ -234,7 +255,7 @@ def mitigate(
 
     landed: dict[DamageType, int] = {}
     for damage_type, amount in surviving.items():
-        if damage_type in ledger.resistances:
+        if damage_type in ledger.resistances and damage_type not in bypass.resistance:
             amount //= 2
         if damage_type in ledger.vulnerabilities:
             amount *= 2
@@ -254,14 +275,16 @@ def resolve_damage(
     critical: bool = False,
     attack: AttackDeclaredContext | None = None,
     is_hit: bool = False,
+    bypass: Bypass = NO_BYPASS,
     log: EventLog | None = None,
 ) -> int:
-    """Deal damage to `defender` and return what it took.
+    """Deal damage to `defender` and return what it came to after every
+    defence, what a ward absorbed included.
 
     A veto from an `EARLY` or `FINAL` handler stops the whole event: nothing is
     spent and the return is zero. `on_damage_taken` does not fire when nothing
-    landed, but does fire for a hit temporary hit points absorbed whole
-    (`docs/decisions.md` § w0g2).
+    landed or a ward absorbed it all, but does fire for a hit temporary hit
+    points absorbed whole (`docs/decisions.md` § w0g2, § w3s).
 
     `halved_by` is a halving the caller supplies, as the reason it is halved;
     it runs in the halvings step with every other halving (`docs/decisions.md`
@@ -269,7 +292,8 @@ def resolve_damage(
 
     `critical` is whether the damage is a Critical Hit's (XPHB, "Dropping to 0
     Hit Points" -> Damage at 0 Hit Points; `docs/decisions.md` § w1j).
-    `attack` and `is_hit` are `IncomingDamageContext`'s.
+    `attack` and `is_hit` are `IncomingDamageContext`'s. `bypass` is the
+    defences the damage ignores.
 
     `log`, when given, is written a `DAMAGE` record of the total after every
     defence, temporary hit points included, whenever that total is above zero.
@@ -292,14 +316,23 @@ def resolve_damage(
     if incoming.vetoed:
         incoming.close()
         return 0
-    mitigated = mitigate(amounts, incoming.mitigation, rng=rng)
+    ledger = incoming.mitigation
+    mitigated = mitigate(amounts, ledger, rng=rng, bypass=bypass)
     incoming.close()
 
     if not mitigated.total:
         return 0
-    absorbed = min(defender.temp_hp, mitigated.total)
+    taking = mitigated.total
+    if ledger._wards:
+        for ward in ledger._wards:
+            taking -= ward.absorb(taking)
+        if not taking:
+            if log is not None:
+                _write_damage(log, attacker, defender, mitigated.total)
+            return mitigated.total
+    absorbed = min(defender.temp_hp, taking)
     defender.temp_hp -= absorbed
-    landed = mitigated.total - absorbed
+    landed = taking - absorbed
     hp = defender.hp
     if not hp:
         if landed:
@@ -312,22 +345,23 @@ def resolve_damage(
             defender.hp = 0
             dropped_to_zero(defender, attacker=attacker, overflow=-hp)
     if log is not None:
-        log.write(
-            (
-                DAMAGE,
-                None if attacker is None else attacker.name,
-                defender.name,
-                mitigated.total,
-            )
-        )
+        _write_damage(log, attacker, defender, mitigated.total)
 
     taken = contexts.taken(
         defender=defender,
         attacker=attacker,
-        amount=mitigated.total,
+        amount=taking,
         damage_types=mitigated.types,
     )
     defender.dispatch(ON_DAMAGE_TAKEN, taken)
     apply_pending(taken, defender, attacker)
     taken.close()
     return mitigated.total
+
+
+def _write_damage(
+    log: EventLog, attacker: Creature | None, defender: Creature, total: int
+) -> None:
+    log.write(
+        (DAMAGE, None if attacker is None else attacker.name, defender.name, total)
+    )

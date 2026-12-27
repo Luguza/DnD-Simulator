@@ -13,7 +13,7 @@ from dndsim.core.dice import Dice
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import apply_pending
-from dndsim.engine.d20 import modifier_total, settle
+from dndsim.engine.d20 import settle
 from dndsim.hooks.contexts import HealContext, TempHpContext
 from dndsim.hooks.definitions import ON_HEAL, ON_TEMP_HP_GAINED
 
@@ -64,7 +64,11 @@ def heal(
     if ctx.vetoed:
         ctx.close()
         return 0
-    amount = modifier_total(ctx.healing, rng)
+    healing = ctx.healing
+    amount = healing.flat_total
+    for part in healing:
+        if part.dice is not None:
+            amount += sum(part.dice.throw(rng, healing.rules))
     ctx.close()
 
     was_down = creature.hp <= 0

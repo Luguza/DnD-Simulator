@@ -26,8 +26,10 @@ from dndsim.creatures.creature import Creature
 from dndsim.engine.d20 import modifier_total, settle, throw
 from dndsim.engine.damage import FRESH_DAMAGE, DamageContexts, resolve_damage
 from dndsim.hooks.contexts import (
+    NO_BYPASS,
     UNNAMED,
     Against,
+    Bypass,
     Favour,
     ForcedSaveContext,
     SaveResolvedContext,
@@ -222,13 +224,15 @@ def save_for_half(
     share: DamageShare,
     attacker: Creature | None = None,
     contexts: DamageContexts = FRESH_DAMAGE,
+    bypass: Bypass = NO_BYPASS,
     log: EventLog | None = None,
 ) -> int:
     """Deal the `share` of `amounts` that `defender`'s save left it.
 
     A share of `NONE` is no damage at all, so nothing is dispatched. The
     halving is applied in `engine/damage.py`'s halvings step
-    (`docs/decisions.md` § w1g). `log` is handed to `resolve_damage()`.
+    (`docs/decisions.md` § w1g). `bypass`, the defences the damage ignores, and
+    `log` are handed to `resolve_damage()`.
     """
     if share is DamageShare.NONE:
         return 0
@@ -239,6 +243,7 @@ def save_for_half(
         attacker=attacker,
         contexts=contexts,
         halved_by=HALVED_BY_SAVE if share is DamageShare.HALF else None,
+        bypass=bypass,
         log=log,
     )
 
