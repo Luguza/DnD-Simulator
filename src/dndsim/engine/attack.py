@@ -43,7 +43,7 @@ from dndsim.creatures.stats import Weapon
 from dndsim.engine.d20 import modifier_total
 from dndsim.engine.damage import (
     FreshDamageContexts,
-    resolve_damage,
+    land_damage,
     roll_damage,
 )
 from dndsim.engine.query import enemies_of
@@ -104,7 +104,7 @@ class AttackResult(NamedTuple):
     """What one attack did: how it resolved, and what the defender lost.
 
     `outcome` is `None` for an attack an `EARLY` handler vetoed before the roll
-    (`docs/decisions.md` § w1f). `damage_dealt` is what `resolve_damage()`
+    (`docs/decisions.md` § w1f). `damage_dealt` is what `land_damage()`
     returned: 0 on a miss that dealt no damage, and 0 on a hit that landed on an
     immunity.
     """
@@ -887,6 +887,9 @@ def resolve_attack(
     Raises `ValueError` when there is no weapon or the target is out of its
     reach or range, and `EngineAssemblyError` for a ranged attack with no
     `world`. Legality and cost are not asked.
+
+    The attack is one event: what handlers ask for in it is resolved once it is
+    over, before this returns, unless a wider event is open.
     """
     if weapon is None:
         weapon = attacker.weapon
@@ -912,6 +915,11 @@ def resolve_attack(
     strike = attacker.dispatcher.dispatch
     parry = defender.dispatcher.dispatch
 
+    # Not a `with` block, for the hot path; like `release()`, not reached when
+    # an exception escapes.
+    follow_ups = attacker.effects.follow_ups
+    if follow_ups is not None:
+        follow_ups.begin()
     if trigger is not None:
         trigger.bind()
     declared = contexts.declared(
@@ -940,6 +948,8 @@ def resolve_attack(
         contexts.release()
         if log is not None:
             log.write((ATTACK, attacker.name, defender.name, weapon.name, None, 0))
+        if follow_ups is not None:
+            follow_ups.end()
         return PREVENTED
     attack_bonus = modifier_total(declared.bonus, rng)
     # Rolled here rather than at the comparison below, which a natural 1 or 20
@@ -1062,7 +1072,7 @@ def resolve_attack(
             # `bind()` replaces the offer, so `crit` is re-bound with the
             # estimate (`docs/decisions.md` § w1f).
             trigger.bind(crit=critical, damage_estimate=sum(amounts.values()))
-        damage_dealt = resolve_damage(
+        damage_dealt = land_damage(
             defender,
             amounts,
             rng=rng,
@@ -1089,7 +1099,7 @@ def resolve_attack(
             )
         if trigger is not None:
             trigger.bind(damage_estimate=sum(amounts.values()))
-        damage_dealt = resolve_damage(
+        damage_dealt = land_damage(
             defender,
             amounts,
             rng=rng,
@@ -1114,5 +1124,7 @@ def resolve_attack(
         log.write(
             (ATTACK, attacker.name, defender.name, weapon.name, outcome, damage_dealt)
         )
+    if follow_ups is not None:
+        follow_ups.end()
 
     return AttackResult(outcome, damage_dealt)

@@ -27,7 +27,7 @@ from dndsim.core.errors import EngineAssemblyError
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import apply_pending
+from dndsim.creatures.effects import apply_pending, one_event
 from dndsim.engine.dying import damaged_at_zero, dropped_to_zero
 from dndsim.hooks.contexts import (
     NO_BYPASS,
@@ -47,6 +47,7 @@ __all__ = [
     "DamageContexts",
     "FreshDamageContexts",
     "Mitigated",
+    "land_damage",
     "mitigate",
     "resolve_damage",
     "roll_damage",
@@ -278,8 +279,41 @@ def resolve_damage(
     bypass: Bypass = NO_BYPASS,
     log: EventLog | None = None,
 ) -> int:
+    """`land_damage()` as an event of its own: what handlers ask for in it is
+    resolved before this returns, unless a wider event is open."""
+    with one_event(defender):
+        return land_damage(
+            defender,
+            amounts,
+            rng=rng,
+            attacker=attacker,
+            contexts=contexts,
+            halved_by=halved_by,
+            critical=critical,
+            attack=attack,
+            is_hit=is_hit,
+            bypass=bypass,
+            log=log,
+        )
+
+
+def land_damage(
+    defender: Creature,
+    amounts: Mapping[DamageType, int],
+    *,
+    rng: Rng,
+    attacker: Creature | None = None,
+    contexts: DamageContexts = FRESH_DAMAGE,
+    halved_by: str | None = None,
+    critical: bool = False,
+    attack: AttackDeclaredContext | None = None,
+    is_hit: bool = False,
+    bypass: Bypass = NO_BYPASS,
+    log: EventLog | None = None,
+) -> int:
     """Deal damage to `defender` and return what it came to after every
-    defence, what a ward absorbed included.
+    defence, what a ward absorbed included. For a caller with an event open;
+    `resolve_damage()` opens one.
 
     A veto from an `EARLY` or `FINAL` handler stops the whole event: nothing is
     spent and the return is zero. `on_damage_taken` does not fire when nothing
@@ -312,7 +346,8 @@ def resolve_damage(
         incoming.halve(halved_by)
         incoming.stamp(None, None)
     defender.dispatch(ON_INCOMING_DAMAGE, incoming)
-    apply_pending(incoming, defender, attacker)
+    if incoming._pending:
+        apply_pending(incoming, defender, attacker)
     if incoming.vetoed:
         incoming.close()
         return 0
@@ -354,7 +389,8 @@ def resolve_damage(
         damage_types=mitigated.types,
     )
     defender.dispatch(ON_DAMAGE_TAKEN, taken)
-    apply_pending(taken, defender, attacker)
+    if taken._pending:
+        apply_pending(taken, defender, attacker)
     taken.close()
     return mitigated.total
 

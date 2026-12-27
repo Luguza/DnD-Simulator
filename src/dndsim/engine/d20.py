@@ -8,7 +8,7 @@ from typing import NamedTuple
 from dndsim.core.errors import FeatureContractError
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import Holder, apply_pending
+from dndsim.creatures.effects import Holder, apply_pending, one_event
 from dndsim.hooks.contexts import (
     UNNAMED,
     AbilityCheckContext,
@@ -95,35 +95,36 @@ def ability_check(
     participants, for `settle()`, `against` what the check is against, and
     `requires` the sense it cannot be made without. Raises
     `FeatureContractError` on a veto."""
-    check = AbilityCheckContext(
-        creature=creature,
-        ability=ability,
-        skill=skill,
-        dc=dc,
-        against=against,
-        requires=requires,
-    )
-    creature.dispatch(ON_ABILITY_CHECK, check)
-    settle(
-        check,
-        "vetoed at on_ability_check, which cannot be called off. A feature "
-        "that means to change a check grants advantage or adds to the total "
-        "through ctx.bonus.",
-        creature,
-        *among,
-    )
-    roll = throw(check, check_bonus(creature, ability, skill), rng)
-    resolved = CheckResolvedContext(
-        creature=creature,
-        ability=ability,
-        skill=skill,
-        dc=dc,
-        roll=roll,
-        against=against,
-        requires=requires,
-    )
-    check_resolved(creature, resolved, *among)
-    return CheckResult(resolved.succeeded, roll.total)
+    with one_event(creature):
+        check = AbilityCheckContext(
+            creature=creature,
+            ability=ability,
+            skill=skill,
+            dc=dc,
+            against=against,
+            requires=requires,
+        )
+        creature.dispatch(ON_ABILITY_CHECK, check)
+        settle(
+            check,
+            "vetoed at on_ability_check, which cannot be called off. A feature "
+            "that means to change a check grants advantage or adds to the total "
+            "through ctx.bonus.",
+            creature,
+            *among,
+        )
+        roll = throw(check, check_bonus(creature, ability, skill), rng)
+        resolved = CheckResolvedContext(
+            creature=creature,
+            ability=ability,
+            skill=skill,
+            dc=dc,
+            roll=roll,
+            against=against,
+            requires=requires,
+        )
+        check_resolved(creature, resolved, *among)
+        return CheckResult(resolved.succeeded, roll.total)
 
 
 def check_resolved(

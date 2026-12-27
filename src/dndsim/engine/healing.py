@@ -12,7 +12,7 @@ from dndsim.conditions.unconscious import Unconscious
 from dndsim.core.dice import Dice
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import apply_pending
+from dndsim.creatures.effects import apply_pending, one_event
 from dndsim.engine.d20 import settle
 from dndsim.hooks.contexts import HealContext, TempHpContext
 from dndsim.hooks.definitions import ON_HEAL, ON_TEMP_HP_GAINED
@@ -55,6 +55,17 @@ def heal(
     """
     if creature.dead:
         return 0
+    with one_event(creature):
+        return _heal(creature, rng, dice, flat, healer)
+
+
+def _heal(
+    creature: Creature,
+    rng: Rng,
+    dice: Dice | str | None,
+    flat: int,
+    healer: Creature | None,
+) -> int:
     ctx = HealContext(creature=creature, healer=healer)
     ctx.stamp("engine.healing", None)
     ctx.healing.add(dice=dice, flat=flat)

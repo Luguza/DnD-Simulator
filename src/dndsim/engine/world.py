@@ -1,8 +1,9 @@
 """`World` — every creature in one encounter, the side each fights on, the clock
 their stores share, and the log the fight is written to.
 
-Seating a creature is what hands its effect store and its resources the
-encounter's clock, log and roster (`docs/decisions.md` § w2c).
+Seating a creature is what hands its effect store, its resources and its
+dispatcher the encounter's clock, log, roster and follow-ups
+(`docs/decisions.md` § w2c, § w3t).
 """
 
 from collections.abc import Iterator
@@ -10,9 +11,11 @@ from collections.abc import Set as AbstractSet
 
 from dndsim.core.geometry import Cell, footprint, has_line_of_sight
 from dndsim.core.log import EventLog
+from dndsim.core.rng import Rng
 from dndsim.core.timeline import TimeKey, TurnPhase
 from dndsim.creatures.creature import UNSEATED, Creature
 from dndsim.creatures.effects import Clock
+from dndsim.engine.aftermath import Aftermath
 from dndsim.hooks.contexts import Combatant
 
 __all__ = ["World"]
@@ -24,22 +27,34 @@ class World:
     Satisfies `creatures/effects.py`'s `Roster`. `side` is any label; two
     creatures with the same one are allies. `seating` counts every `seat()`
     and `leave()`, so a reader can cache who sits where until it moves.
-    `opaque` is the squares sight does not pass, none unless given.
+    `opaque` is the squares sight does not pass, none unless given. `rng` is
+    the generator handlers roll on and follow-ups are resolved with; an
+    `Encounter` over the world gives it its own.
     """
 
-    __slots__ = ("_begun", "_seating", "_sides", "clock", "log", "opaque")
+    __slots__ = (
+        "_begun",
+        "_seating",
+        "_sides",
+        "aftermath",
+        "clock",
+        "log",
+        "opaque",
+    )
 
     def __init__(
         self,
         *,
         log: EventLog | None = None,
         opaque: AbstractSet[Cell] = frozenset(),
+        rng: Rng | None = None,
     ) -> None:
         self.clock = Clock(TimeKey(1, UNSEATED, TurnPhase.START))
         self.log = log
         self._sides: dict[Creature, str] = {}
         self._seating = 0
         self.opaque = opaque
+        self.aftermath = Aftermath(self, rng)
         # Whose turn has begun at least once since they were seated.
         self._begun: set[Creature] = set()
 
@@ -54,6 +69,8 @@ class World:
         effects.join(self.clock)
         effects.roster = self
         effects.log = self.log
+        effects.follow_ups = self.aftermath
+        creature.dispatcher.referee = self.aftermath
         creature.resources.log = self.log
 
     def leave(self, creature: Creature) -> None:
@@ -66,6 +83,8 @@ class World:
         effects.join(Clock(self.clock.now))
         effects.roster = None
         effects.log = None
+        effects.follow_ups = None
+        creature.dispatcher.referee = None
         creature.resources.log = None
 
     def __contains__(self, creature: object) -> bool:

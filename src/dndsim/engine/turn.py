@@ -31,6 +31,7 @@ from dndsim.core.rng import Rng
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.dummy import TargetDummy
+from dndsim.creatures.effects import one_event
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.d20 import check_resolved, settle, throw
 from dndsim.engine.dying import death_save, dying
@@ -315,16 +316,17 @@ def _repeat_saves(world: World, creature: Creature, when: SaveRepeat, rng: Rng) 
             continue
         caster = effect.caster
         imposer = None if caster is None else world.holder(caster)
-        result = saving_throw(
-            creature,
-            ability=repeat.ability,
-            dc=repeat.dc,
-            rng=rng,
-            imposed_by=imposer,
-            against=Against(effect.name, effect.CONDITIONS, repeat.spell),
-            log=world.log,
-        )
-        if result.outcome is SaveOutcome.SUCCESS and any(
-            held is effect for held in effects
-        ):
-            effects.remove(effect)
+        with one_event(creature):
+            result = saving_throw(
+                creature,
+                ability=repeat.ability,
+                dc=repeat.dc,
+                rng=rng,
+                imposed_by=imposer,
+                against=Against(effect.name, effect.CONDITIONS, repeat.spell),
+                log=world.log,
+            )
+            if result.outcome is SaveOutcome.SUCCESS and any(
+                held is effect for held in effects
+            ):
+                effects.remove(effect)
