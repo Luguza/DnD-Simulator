@@ -9094,7 +9094,7 @@ omitted four places its done-when has to change. Its clauses stand.
   records, and `trace` names what it renders.
 - **`docs/hooks.md`** is generated from the contexts the row changes.
 
-**One need the map files under `FOLLOW` is not a follow-up**, and is debt #100.
+**One need the map filed under `FOLLOW` is not a follow-up**, and is debt #100.
 Relentless Rage's saving throw decides whether its owner drops, and Unbreakable
 Majesty's whether the attack hits, so the answer is wanted while the event is
 open, and the queue is drained after it. The row says "after it", and the rest
