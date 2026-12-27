@@ -9077,3 +9077,26 @@ shape, and that half is `w3x`'s.
 Sources: `ROADMAP.md` `w3s`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Damage and Healing" and the feature
 texts named above; § w0i, § w1e, § w1f, § w3a, § w3r.
+
+## The `w3t` spec correction — the files its clauses reach
+
+`w3t`'s Produces cell named the contexts, the dispatcher and the engine and
+omitted three places its done-when has to change. Its clauses stand.
+
+- **`actions/unarmed.py`**: Shove already pushes a creature 5 feet directly
+  away, with the compass direction and the search for a clear square written
+  there. A follow-up that pushes needs the same two in `engine/`, and a second
+  copy would drift from the first.
+- **`reporting/render_trace.py`**: a handler's roll and a use given back are
+  records, and `trace` names what it renders.
+- **`docs/hooks.md`** is generated from the contexts the row changes.
+
+**One need the map files under `FOLLOW` is not a follow-up**, and is debt #100.
+Relentless Rage's saving throw decides whether its owner drops, and Unbreakable
+Majesty's whether the attack hits, so the answer is wanted while the event is
+open, and the queue is drained after it. The row says "after it", and the rest
+of the map's `FOLLOW` rows want that: a push in the middle of an attack would
+move the target out from under its own damage.
+
+Sources: `ROADMAP.md` `w3t`; `docs/feature-hook-map.md` § Gaps;
+`docs/workflow.md` § When the spec is wrong.
