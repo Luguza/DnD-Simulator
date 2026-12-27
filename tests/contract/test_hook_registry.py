@@ -32,7 +32,7 @@ from dndsim.hooks.registry import (
     hook_named,
 )
 
-# The table in DESIGN.md § The closed hook list — 40 points, transcribed.
+# The table in DESIGN.md § The closed hook list — 41 points, transcribed.
 GROUP_SIZES = {
     HookGroup.TIMELINE: 9,
     HookGroup.ATTACK: 7,

@@ -16,7 +16,7 @@ from typing import Any, Final
 
 import pytest
 
-from dndsim.core.errors import FeatureContractError, PhaseError
+from dndsim.core.errors import EconomyError, FeatureContractError, PhaseError
 from dndsim.core.rng import MersenneRng, ScriptedRng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.resources import ResourcePool, ResourceSpec
@@ -916,3 +916,12 @@ def test_a_dice_rule_that_changes_no_die_raises(act: Act) -> None:
     on(hero, "on_damage_roll", act)
     with pytest.raises(ValueError, match="none"):
         resolve_attack(hero, creature("Foe", cell=1), rng=ScriptedRng([15]))
+
+
+def test_a_ward_cannot_absorb_less_than_nothing() -> None:
+    """A negative amount would leave the pool above its maximum."""
+    foe = creature("Foe", cell=1)
+    foe.resources.add(ResourceSpec("ward", "Ward", 10, absorbs=True))
+    with pytest.raises(EconomyError):
+        foe.resources["ward"].absorb(-3)
+    assert foe.ward_hp == 10

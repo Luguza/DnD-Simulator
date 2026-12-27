@@ -128,6 +128,8 @@ class ResourcePool:
     def absorb(self, amount: int) -> int:
         """Take up to `amount` of damage out of the pool, and return how much
         it took. Nothing is announced: the pool is damaged, not spent."""
+        if amount < 0:
+            raise EconomyError(f"{self.spec.label} cannot absorb {amount} damage")
         taken = min(amount, self._current)
         self._current -= taken
         return taken

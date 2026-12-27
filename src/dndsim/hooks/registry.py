@@ -26,7 +26,7 @@ __all__ = [
 
 
 class UnknownHookError(LookupError):
-    """Raised when a name is not one of the 40 defined hooks."""
+    """Raised when a name is not one of the 41 defined hooks."""
 
 
 @unique
