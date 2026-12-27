@@ -1601,10 +1601,9 @@ design:
 - **`APL_FALLTHROUGH` sharpens** — once the scorer exists. With `best_scored`
   implemented and present, falling through is nearly impossible; a build that
   still does is one where the *search chose to exclude the scorer*, which is a
-  far more informative signal than the old counter. Between `w2f` and `w8b` the
-  same counter reads the other way, high for every build authored without an
-  `apl:` block, and that is the honest reading: no policy has been written and
-  none has been derived yet.
+  far more informative signal than the old counter. Until `w8b` a build
+  authored without an `apl:` block never reaches the counter: it is refused
+  before its first turn (`ROADMAP.md` § The W0 debt register #99).
 - **The grammar does not change.** `best_scored` is an action id, so the AST
   whitelist, the three clauses and the loader are all untouched — but the action
   vocabulary is closed, which is why `w2e` must reserve the id now. Adding it
