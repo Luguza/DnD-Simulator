@@ -72,7 +72,8 @@ class Recovery:
 class ResourceSpec:
     """What a resource *is*: shared by every creature that has it.
 
-    `maximum` is a literal or a function of the stat block.
+    `maximum` is a literal or a function of the stat block. `absorbs` is
+    whether it is a pool damage is spent against, as an Arcane Ward's is.
     """
 
     key: str
@@ -81,6 +82,7 @@ class ResourceSpec:
     recovery: tuple[Recovery, ...] = ()
     die: Dice | None = None
     slot_level: int | None = None
+    absorbs: bool = False
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -115,9 +117,20 @@ class ResourcePool:
 
     @property
     def current(self) -> int:
-        """What is left. Read-only: `_take()`, `recover()` and a transaction's
-        rollback are the only writers, and each clamps to `0..maximum`."""
+        """What is left. Read-only: `_take()`, `absorb()`, `recover()` and a
+        transaction's rollback are the only writers, and each clamps to `0..maximum`."""
         return self._current
+
+    @property
+    def absorbs(self) -> bool:
+        return self.spec.absorbs
+
+    def absorb(self, amount: int) -> int:
+        """Take up to `amount` of damage out of the pool, and return how much
+        it took. Nothing is announced: the pool is damaged, not spent."""
+        taken = min(amount, self._current)
+        self._current -= taken
+        return taken
 
     def can_spend(self, amount: int = 1) -> bool:
         """Whether that many are still there. Asking changes nothing."""

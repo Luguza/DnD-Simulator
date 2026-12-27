@@ -83,6 +83,7 @@ def test_a_creature_is_the_combatant_a_context_carries() -> None:
         "hp",
         "max_hp",
         "temp_hp",
+        "ward_hp",
         "size",
         "creature_type",
         "armour_class",

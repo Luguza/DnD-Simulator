@@ -96,16 +96,16 @@ def dropped_to_zero(
 
     `overflow` is the damage left after its hit points ran out. Called by
     `resolve_damage()` with the creature's hit points already at 0, which is
-    what `on_reduced_to_zero` handlers read; `ctx.prevent()` leaves it at 1
-    instead, and then nothing below happens.
+    what `on_reduced_to_zero` handlers read; `ctx.prevent()` leaves it with
+    hit points instead, and then nothing below happens.
     """
     zero = ReducedToZeroContext(defender=creature, attacker=attacker, overflow=overflow)
     creature.dispatch(ON_REDUCED_TO_ZERO, zero)
     settle(zero, _ZERO_REFUSAL, creature, attacker)
-    prevented = zero.prevented
+    kept = zero.hit_points_left
     zero.close()
-    if prevented:
-        creature.hp = 1
+    if kept:
+        creature.hp = min(kept, creature.max_hp)
         return
 
     if not creature.player_character or overflow >= creature.max_hp:

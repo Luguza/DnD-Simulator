@@ -1,4 +1,4 @@
-"""The 40 hooks: the closed list every feature plugs into.
+"""The 41 hooks: the closed list every feature plugs into.
 
 Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`);
 feature authors write the name (`@hook("on_hit")`). A reaction with no hook here
@@ -22,6 +22,7 @@ __all__ = [
     "ON_CONDITION_GAINED",
     "ON_CONDITION_LOST",
     "ON_DAMAGE_ROLL",
+    "ON_DAMAGE_ROLLED",
     "ON_DAMAGE_TAKEN",
     "ON_DEATH_SAVE",
     "ON_DECLARE_ATTACK",
@@ -175,14 +176,22 @@ ON_ATTACK_RESOLVED: Final[HookSpec] = define_hook(
     summary="The owner's attack is over, hit or miss; the place to spend or count.",
 )
 
-# --- Damage (5) -------------------------------------------------------------
+# --- Damage (6) -------------------------------------------------------------
 
 ON_DAMAGE_ROLL: Final[HookSpec] = define_hook(
     "on_damage_roll",
     scope=Scope.SELF,
     group=HookGroup.DAMAGE,
     context="DamageRollContext",
-    summary="The owner rolls damage (Rage damage, Savage Attacker, brutal dice).",
+    summary="The owner rolls damage (Rage damage, Great Weapon Fighting).",
+)
+ON_DAMAGE_ROLLED: Final[HookSpec] = define_hook(
+    "on_damage_rolled",
+    scope=Scope.SELF,
+    group=HookGroup.DAMAGE,
+    context="DamageRolledContext",
+    summary="The dice of the owner's hit are rolled, and can still be rerolled "
+    "(Piercer, Savage Attacker).",
 )
 ON_INCOMING_DAMAGE: Final[HookSpec] = define_hook(
     "on_incoming_damage",

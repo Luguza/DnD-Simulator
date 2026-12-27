@@ -25,6 +25,7 @@ from dndsim.creatures.stats import StatBlock
 from dndsim.engine.damage import mitigate, resolve_damage, roll_damage
 from dndsim.hooks.contexts import (
     Combatant,
+    DamageBag,
     DamagePart,
     DamageTakenContext,
     IncomingDamageContext,
@@ -67,6 +68,13 @@ def part(
         damage_type=damage_type,
         source=source,
     )
+
+
+def bag(damage_type: DamageType, *parts: DamagePart) -> DamageBag:
+    """An attack's damage: `parts`, riding on an attack of `damage_type`."""
+    damage = DamageBag(damage_type)
+    damage._parts.extend(parts)
+    return damage
 
 
 def ledger(
@@ -127,10 +135,7 @@ def test_a_critical_hit_doubles_the_dice_and_never_the_flat() -> None:
     """
     rng = ScriptedRng([6, 5, 4, 3])
     amounts = roll_damage(
-        [part("2d6", flat=3, damage_type=SLASHING)],
-        rng=rng,
-        base_type=SLASHING,
-        critical=True,
+        bag(SLASHING, part("2d6", flat=3, damage_type=SLASHING)), rng=rng, critical=True
     )
     assert amounts == {SLASHING: 21}
     assert rng.exhausted  # four dice, not two: the pool doubled, not the total
@@ -140,9 +145,8 @@ def test_the_same_contribution_on_an_ordinary_hit() -> None:
     """2d6 rolled 6 + 5 = 11, plus the +3 = 14 — the same part, half the dice."""
     rng = ScriptedRng([6, 5])
     amounts = roll_damage(
-        [part("2d6", flat=3, damage_type=SLASHING)],
+        bag(SLASHING, part("2d6", flat=3, damage_type=SLASHING)),
         rng=rng,
-        base_type=SLASHING,
         critical=False,
     )
     assert amounts == {SLASHING: 14}
@@ -155,7 +159,7 @@ def test_a_crit_re_rolls_dice_rather_than_multiplying_a_total() -> None:
     12, which is a different distribution wearing the same average."""
     rng = ScriptedRng([6, 1])
     amounts = roll_damage(
-        [part("1d6", damage_type=FIRE)], rng=rng, base_type=FIRE, critical=True
+        bag(FIRE, part("1d6", damage_type=FIRE)), rng=rng, critical=True
     )
     assert amounts == {FIRE: 7}
 
@@ -165,10 +169,7 @@ def test_a_part_with_no_type_of_its_own_takes_the_attacks() -> None:
     dagger's piercing. 3d6 rolled 1 + 2 + 3 = 6."""
     rng = ScriptedRng([1, 2, 3])
     amounts = roll_damage(
-        [part("3d6", source="rogue.sneak_attack")],
-        rng=rng,
-        base_type=PIERCING,
-        critical=False,
+        bag(PIERCING, part("3d6", source="rogue.sneak_attack")), rng=rng, critical=False
     )
     assert amounts == {PIERCING: 6}
 
@@ -180,12 +181,12 @@ def test_two_parts_of_the_same_type_accumulate() -> None:
     separately and round each down."""
     rng = ScriptedRng([3, 4, 5])
     amounts = roll_damage(
-        [
+        bag(
+            PIERCING,
             part("1d4", damage_type=PIERCING),
             part("2d6", source="rogue.sneak_attack"),
-        ],
+        ),
         rng=rng,
-        base_type=PIERCING,
         critical=False,
     )
     assert amounts == {PIERCING: 12}
@@ -196,9 +197,8 @@ def test_different_types_stay_apart() -> None:
     resistance to one is not resistance to the other."""
     rng = ScriptedRng([2, 5])
     amounts = roll_damage(
-        [part("1d4", damage_type=PIERCING), part("1d6", damage_type=FIRE)],
+        bag(PIERCING, part("1d4", damage_type=PIERCING), part("1d6", damage_type=FIRE)),
         rng=rng,
-        base_type=PIERCING,
         critical=False,
     )
     assert amounts == {PIERCING: 2, FIRE: 5}
@@ -208,16 +208,15 @@ def test_a_flat_contribution_rolls_nothing() -> None:
     """Rage's +2 touches no die, on a crit or otherwise — asserted with an empty
     script, which raises the moment anything is rolled."""
     amounts = roll_damage(
-        [part(flat=2, damage_type=SLASHING, source="barbarian.rage")],
+        bag(SLASHING, part(flat=2, damage_type=SLASHING, source="barbarian.rage")),
         rng=no_dice(),
-        base_type=SLASHING,
         critical=True,
     )
     assert amounts == {SLASHING: 2}
 
 
 def test_no_contributions_is_no_damage() -> None:
-    assert roll_damage([], rng=no_dice(), base_type=SLASHING, critical=True) == {}
+    assert roll_damage(bag(SLASHING), rng=no_dice(), critical=True) == {}
 
 
 # --- The resolution order, step by step -------------------------------------
@@ -844,10 +843,7 @@ def test_what_was_rolled_is_what_is_resolved() -> None:
     slashing takes 17 // 2 = 8, and 20 - 8 leaves 12 hit points."""
     rng = ScriptedRng([6, 6, 1, 1])
     amounts = roll_damage(
-        [part("2d6", flat=3, damage_type=SLASHING)],
-        rng=rng,
-        base_type=SLASHING,
-        critical=True,
+        bag(SLASHING, part("2d6", flat=3, damage_type=SLASHING)), rng=rng, critical=True
     )
     assert amounts == {SLASHING: 17}
     dummy = creature(hp=20)

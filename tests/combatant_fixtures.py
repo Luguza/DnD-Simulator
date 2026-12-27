@@ -24,6 +24,7 @@ class FakeCreature:
     hp: int = 20
     max_hp: int = 20
     temp_hp: int = 0
+    ward_hp: int = 0
     size: Size = Size.MEDIUM
     creature_type: CreatureType = CreatureType.HUMANOID
     armour_class: int = 10

@@ -1,5 +1,5 @@
 """The closed hook registry: `Scope`, `Phase`, `HookGroup`, `HookSpec`, and the
-registry that defines and looks up the 40 hooks.
+registry that defines and looks up the 41 hooks.
 
 `hook_named()` raises `UnknownHookError`, with near-miss suggestions, on a name
 that is not defined. Specs compare by identity and name their context class as
@@ -78,7 +78,7 @@ _JUSTIFIED_PHASES: Final = frozenset({Phase.LATE, Phase.FINAL})
 
 @unique
 class HookGroup(Enum):
-    """The eight groups the 40 hooks fall into. Descriptive only; dispatch never
+    """The eight groups the 41 hooks fall into. Descriptive only; dispatch never
     reads it."""
 
     TIMELINE = "timeline"

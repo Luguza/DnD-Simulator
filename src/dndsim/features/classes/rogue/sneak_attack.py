@@ -55,5 +55,5 @@ class SneakAttack(Feature):
             attack.had_disadvantage or not self._flanked(ctx.defender)
         ):
             return R.SKIPPED
-        ctx.damage.add(dice=self.dice, damage_type=weapon.damage_type)
+        ctx.damage.add(dice=self.dice)
         return R.APPLIED

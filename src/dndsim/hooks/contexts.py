@@ -1,4 +1,4 @@
-"""The 32 Parameter Objects the 40 hooks hand to a handler, the contributions
+"""The 33 Parameter Objects the 41 hooks hand to a handler, the contributions
 and ledgers a handler appends to, and the participant protocols they carry.
 
 Every context is attribute-locked: assigning a field raises `AttributeError`,
@@ -9,8 +9,8 @@ new event. `docs/decisions.md` § w0f has the design, § w0i the pooling.
 """
 
 import dataclasses
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import (
     ClassVar,
     Final,
@@ -21,7 +21,7 @@ from typing import (
     dataclass_transform,
 )
 
-from dndsim.core.dice import Dice
+from dndsim.core.dice import AS_ROLLED, Dice, DiceRules
 from dndsim.core.errors import EngineAssemblyError, PhaseError
 from dndsim.core.geometry import Cell as Square
 from dndsim.core.rng import Rng
@@ -42,7 +42,9 @@ from dndsim.rules.enums import (
 )
 
 __all__ = [
+    "NO_BYPASS",
     "UNNAMED",
+    "WEAPON_SOURCE",
     "AbilityCheckContext",
     "AdvantageLedger",
     "Against",
@@ -50,6 +52,7 @@ __all__ = [
     "AttackResolvedContext",
     "AttackRoll",
     "AttackRollContext",
+    "Bypass",
     "CastSpellContext",
     "Cell",
     "CheckResolvedContext",
@@ -62,9 +65,12 @@ __all__ = [
     "D20Roll",
     "D20TestContext",
     "DamageBag",
+    "DamageDie",
     "DamagePart",
     "DamageRollContext",
+    "DamageRolledContext",
     "DamageTakenContext",
+    "DamageThrow",
     "DeathSaveContext",
     "Effect",
     "EffectContext",
@@ -72,6 +78,7 @@ __all__ = [
     "Favour",
     "ForcedSaveContext",
     "HealContext",
+    "HealingBag",
     "HitContext",
     "IncomingDamageContext",
     "InitiativeContext",
@@ -85,6 +92,7 @@ __all__ = [
     "MoveContext",
     "OverrideLedger",
     "ReducedToZeroContext",
+    "Reduction",
     "ResourceSpentContext",
     "RestContext",
     "RoundContext",
@@ -94,6 +102,7 @@ __all__ = [
     "StabilizeContext",
     "TempHpContext",
     "TurnContext",
+    "Ward",
     "Weapon",
 ]
 
@@ -106,8 +115,9 @@ class Combatant(Protocol):
     """A creature as a handler may ask about it: what it is, its hit points,
     where it stands, and how it stands to another creature.
 
-    `hp` excludes `temp_hp`: Bloodied reads `hp` alone, and `hp + temp_hp` is
-    the pool a hit is spent against (`docs/decisions.md` § w1a). Every member
+    `hp` excludes `temp_hp` and `ward_hp`: Bloodied reads `hp` alone, and the
+    three together are the pool a hit is spent against (`docs/decisions.md`
+    § w1a, § w3s). Every member
     answers for a creature in no encounter: it has no allies, no enemies and
     nobody near it, and nothing blocks its sight (`docs/decisions.md` § w3p).
     """
@@ -126,6 +136,11 @@ class Combatant(Protocol):
 
     @property
     def temp_hp(self) -> int: ...
+
+    @property
+    def ward_hp(self) -> int:
+        """What is left in the pools that absorb damage for it."""
+        ...
 
     @property
     def size(self) -> Size: ...
@@ -248,6 +263,16 @@ class Effect(Protocol):
     def caster(self) -> Combatant | None: ...
 
 
+class Ward(Protocol):
+    """A pool that absorbs damage: `absorb()` takes up to `amount` out of it
+    and returns how much it took. `absorbs` is whether it is such a pool."""
+
+    @property
+    def absorbs(self) -> bool: ...
+
+    def absorb(self, amount: int) -> int: ...
+
+
 class Cell(Protocol):
     """One 5-foot square of the grid."""
 
@@ -261,26 +286,29 @@ class Cell(Protocol):
 # --- What a feature contributes --------------------------------------------
 
 
-@dataclass(frozen=True, slots=True)
-class DamagePart:
+class DamagePart(NamedTuple):
     """One contribution to a damage roll, attributed to whoever made it.
 
     **`dice` double on a critical hit and `flat` never does** (DESIGN.md
-    § Structural prevention over testing). `damage_type=None` means the type of
-    the attack this rides on (`docs/decisions.md` § w0f).
+    § Structural prevention over testing), unless `doubles` is off.
+    `damage_type=None` means the type of the attack this rides on
+    (`docs/decisions.md` § w0f). `times` multiplies what the part comes to,
+    dice and flat.
     """
 
     dice: Dice | None
     flat: int
     damage_type: DamageType | None
     source: str
+    doubles: bool = True
+    times: int = 1
 
     def on_crit(self) -> "DamagePart":
         """This contribution as it lands on a critical hit: dice doubled."""
         dice = self.dice
-        if dice is None:
+        if dice is None or not self.doubles:
             return self
-        return DamagePart(dice.doubled(), self.flat, self.damage_type, self.source)
+        return self._replace(dice=dice.doubled())
 
     def __str__(self) -> str:
         return f"{_amount(self.dice, self.flat)} [{self.source}]"
@@ -298,6 +326,30 @@ class Modifier:
 
     def __str__(self) -> str:
         return f"{_amount(self.dice, self.flat)} [{self.source}]"
+
+
+@dataclass(frozen=True, slots=True)
+class Reduction(Modifier):
+    """A reduction of incoming damage, of `types` alone or, with `None`, of
+    whatever it deals."""
+
+    types: frozenset[DamageType] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Bypass:
+    """The damage types whose Resistance, and whose Immunity, an instance of
+    damage ignores."""
+
+    resistance: frozenset[DamageType] = frozenset()
+    immunity: frozenset[DamageType] = frozenset()
+
+
+NO_BYPASS: Final = Bypass()
+"""Damage that ignores no defence."""
+
+WEAPON_SOURCE: Final = "engine.attack"
+"""The source of the weapon's own damage in an attack's bag."""
 
 
 def _amount(dice: Dice | None, flat: int) -> str:
@@ -349,18 +401,59 @@ class _Bag:
         raise NotImplementedError
 
 
-class DamageBag(_Bag):
+class _DiceBag(_Bag):
+    """A bag whose dice a handler can say how to read, before they are thrown.
+    Each rule holds for every die in the bag, whoever added it and whenever."""
+
+    __slots__ = ()
+
+    _rules: DiceRules
+
+    def floor_dice(self, face: int) -> None:
+        """Treat every die below `face` as `face`: "treat any 1 or 2 on a
+        damage die as a 3" is `floor_dice(3)`."""
+        source = self._acting_source("floor_dice()")
+        if face < 2:
+            raise ValueError(f"{source} raised dice to {face}, which raises none")
+        self._rule(replace(self._rules, floor=max(self._rules.floor, face)))
+
+    def reroll_dice(self, face: int) -> None:
+        """Roll every die that shows `face` or less again, once, and use the
+        new roll: "reroll the die if it rolls a 1" is `reroll_dice(1)`."""
+        source = self._acting_source("reroll_dice()")
+        if face < 1:
+            raise ValueError(f"{source} rerolled dice of {face}, which none shows")
+        self._rule(replace(self._rules, reroll=max(self._rules.reroll, face)))
+
+    def maximise_dice(self) -> None:
+        """Use the highest number of every die instead of rolling it."""
+        self._acting_source("maximise_dice()")
+        self._rule(replace(self._rules, maximised=True))
+
+    def _rule(self, rules: DiceRules) -> None:
+        raise NotImplementedError
+
+
+class DamageBag(_DiceBag):
     """The damage an event has accumulated so far. `ctx.damage.add(...)`.
 
-    Append-only: a feature contributes a part and can read the whole. Nothing
-    here rolls or totals the dice.
+    A feature contributes a part, reads the whole, and changes what is there.
+    Nothing here rolls or totals the dice.
     """
 
-    __slots__ = ("_parts",)
+    __slots__ = ("_altered", "_bypass", "_factor", "_parts", "_rules", "_type")
 
-    def __init__(self) -> None:
+    def __init__(self, damage_type: DamageType | None = None) -> None:
         _Bag.__init__(self)
         self._parts: list[DamagePart] = []
+        self._type = damage_type
+        self._rules = AS_ROLLED
+        self._bypass = NO_BYPASS
+        self._factor = 1
+        # Whether anything but `add()` and `retype()` of the whole was called:
+        # few attacks' damage is, and this is cleared and asked once an attack
+        # (`docs/decisions.md` § w3s).
+        self._altered = False
 
     def add(
         self,
@@ -368,11 +461,14 @@ class DamageBag(_Bag):
         dice: str | Dice | None = None,
         flat: int = 0,
         damage_type: DamageType | None = None,
+        doubles: bool = True,
     ) -> DamagePart:
         """Contribute damage. `dice` doubles on a crit; `flat` never does.
 
         `damage_type=None` inherits the type of the attack this rides on.
-        Raises `ValueError` when both `dice` and `flat` are empty.
+        `doubles=False` is for a die the rules add to a Critical Hit's own
+        ("roll one additional damage die"). Raises `ValueError` when both
+        `dice` and `flat` are empty.
         """
         frame = self._frame
         if frame is None or frame.source is None or not frame.open:
@@ -386,17 +482,121 @@ class DamageBag(_Bag):
                 f"{source} added no damage: pass dice, flat, or both. An empty "
                 "contribution is a feature that meant to return SKIPPED."
             )
-        part = DamagePart(dice, flat, damage_type, source)
+        part = DamagePart(dice, flat, damage_type, source, doubles)
         self._parts.append(part)
+        if not doubles:
+            self._altered = True
         return part
+
+    def retype(self, damage_type: DamageType, part: DamagePart | None = None) -> None:
+        """Make the attack deal `damage_type` instead of its own, every part
+        that inherits its type included, or `part` alone deal it."""
+        self._acting_source("ctx.damage.retype()")
+        if part is None:
+            self._type = damage_type
+        else:
+            self._swap(part, part._replace(damage_type=damage_type))
+
+    def replace(
+        self, part: DamagePart, *, dice: str | Dice | None = None, flat: int = 0
+    ) -> DamagePart:
+        """Put `dice` + `flat` in the place of what `part` deals, and return
+        the part that now stands there, still under its own source."""
+        source = self._acting_source("ctx.damage.replace()")
+        rolled = _as_dice(dice)
+        if rolled is None and flat == 0:
+            raise ValueError(f"{source} replaced damage with none")
+        return self._swap(part, part._replace(dice=rolled, flat=flat))
+
+    def multiply(self, factor: int, part: DamagePart | None = None) -> None:
+        """Multiply the whole damage by `factor`, what is added later
+        included, or `part` alone."""
+        source = self._acting_source("ctx.damage.multiply()")
+        if factor < 2:
+            raise ValueError(
+                f"{source} multiplied damage by {factor}; what makes it less is "
+                "ctx.halve() or ctx.reduce(), on its way in"
+            )
+        if part is None:
+            self._factor *= factor
+            self._altered = True
+        else:
+            self._swap(part, part._replace(times=part.times * factor))
+
+    def ignore_resistance(self, *damage_types: DamageType) -> None:
+        """Let this damage ignore Resistance to `damage_types`."""
+        self._acting_source("ctx.damage.ignore_resistance()")
+        held = self._bypass
+        self._bypass = replace(held, resistance=held.resistance.union(damage_types))
+        self._altered = True
+
+    def ignore_immunity(self, *damage_types: DamageType) -> None:
+        """Let this damage ignore Immunity to `damage_types`. Resistance is
+        `ignore_resistance()`'s."""
+        self._acting_source("ctx.damage.ignore_immunity()")
+        held = self._bypass
+        self._bypass = replace(held, immunity=held.immunity.union(damage_types))
+        self._altered = True
+
+    def _rule(self, rules: DiceRules) -> None:
+        self._rules = rules
+        self._altered = True
+
+    def _swap(self, part: DamagePart, other: DamagePart) -> DamagePart:
+        for index, each in enumerate(self._parts):
+            # Two parts can be equal, so it is this one or none.
+            if each is part:
+                self._parts[index] = other
+                self._altered = True
+                return other
+        raise ValueError(
+            f"{part} is not in this damage: read the part off ctx.damage in "
+            "the handler that changes it, since another may have changed it"
+        )
+
+    def throw(self, rng: Rng, *, critical: bool) -> "DamageThrow":
+        """Roll it, every part's dice in the order it was added."""
+        return DamageThrow(self, rng, critical=critical)
 
     @property
     def parts(self) -> tuple[DamagePart, ...]:
         """Every contribution, in the order it was made."""
         return tuple(self._parts)
 
+    @property
+    def weapon(self) -> DamagePart | None:
+        """The weapon's own damage, or `None` on a miss: its dice with the
+        ability modifier, or the flat damage of a weapon with no die, whose
+        modifier is a part of its own."""
+        return _weapon_part(self._parts)
+
+    @property
+    def types(self) -> frozenset[DamageType]:
+        """Every damage type here, as it now stands."""
+        return frozenset(self._type_of(part) for part in self._parts)
+
+    @property
+    def bypass(self) -> Bypass:
+        """The defences this damage ignores."""
+        return self._bypass
+
+    def _type_of(self, part: DamagePart) -> DamageType:
+        damage_type = part.damage_type or self._type
+        if damage_type is None:
+            raise EngineAssemblyError(
+                f"{part} inherits the type of the damage it rides on, and this "
+                "bag was given none"
+            )
+        return damage_type
+
     def clear(self) -> None:
         self._parts.clear()
+        self._type = None
+        if self._altered:
+            self._rules = AS_ROLLED
+            self._bypass = NO_BYPASS
+            self._factor = 1
+            self._altered = False
 
     def __iter__(self) -> Iterator[DamagePart]:
         return iter(self._parts)
@@ -406,6 +606,96 @@ class DamageBag(_Bag):
 
     def __repr__(self) -> str:
         return f"DamageBag({', '.join(str(p) for p in self._parts)})"
+
+
+def _weapon_part(parts: Sequence[DamagePart]) -> DamagePart | None:
+    # The engine adds it first; a weapon with no die has its modifier second.
+    if parts and parts[0].source == WEAPON_SOURCE:
+        return parts[0]
+    return None
+
+
+class DamageDie(NamedTuple):
+    """One die of a damage roll: the part it belongs to, its sides, the face
+    it counts as, and its place in the throw."""
+
+    part: DamagePart
+    sides: int
+    face: int
+    place: tuple[int, int]
+
+
+class DamageThrow(_Bag):
+    """A `DamageBag` rolled: the dice on the table, before any defence.
+
+    A handler rerolls through it, and the next one reads the dice as they now
+    are. The dice come from the encounter's own generator, never from the
+    handler, and the bag's rules for its dice hold for a reroll too.
+    """
+
+    __slots__ = ("_bag", "_faces", "_parts", "_rng")
+
+    def __init__(self, bag: DamageBag, rng: Rng, *, critical: bool) -> None:
+        _Bag.__init__(self)
+        self._bag = bag
+        self._rng = rng
+        self._parts = bag.parts
+        self._faces: list[list[int]] = []
+        for part in self._parts:
+            dice = part.on_crit().dice if critical else part.dice
+            self._faces.append([] if dice is None else dice.throw(rng, bag._rules))
+
+    def reroll(self, die: DamageDie) -> int:
+        """Roll one of `dice` again, and return the new face, which counts."""
+        self._acting_source("ctx.thrown.reroll()")
+        pool, index = die.place
+        face = self._bag._rules.face(die.sides, self._rng)
+        self._faces[pool][index] = face
+        return face
+
+    def roll_twice(self, part: DamagePart) -> None:
+        """Roll all of one part's dice again, and keep whichever roll came to
+        more."""
+        source = self._acting_source("ctx.thrown.roll_twice()")
+        for pool, each in enumerate(self._parts):
+            if each is part and part.dice is not None:
+                faces = self._faces[pool]
+                sides = part.dice.sides
+                again = Dice(len(faces), sides).throw(self._rng, self._bag._rules)
+                self._faces[pool] = max(faces, again, key=sum)
+                return
+        raise ValueError(f"{source} rolled {part} twice, which has no dice here")
+
+    @property
+    def dice(self) -> tuple[DamageDie, ...]:
+        """Every die, in the order thrown."""
+        return tuple(
+            DamageDie(part, part.dice.sides, face, (pool, index))
+            for pool, part in enumerate(self._parts)
+            if part.dice is not None
+            for index, face in enumerate(self._faces[pool])
+        )
+
+    @property
+    def weapon(self) -> DamagePart | None:
+        """The weapon's own damage, as `DamageBag.weapon`."""
+        return _weapon_part(self._parts)
+
+    def came_to(self) -> tuple[tuple[DamagePart, int], ...]:
+        """Each part and what it deals, multiplied out."""
+        factor = self._bag._factor
+        return tuple(
+            (part, (sum(faces) + part.flat) * part.times * factor)
+            for part, faces in zip(self._parts, self._faces, strict=True)
+        )
+
+    def amounts(self) -> dict[DamageType, int]:
+        """The damage per type, in the order each type was first added."""
+        amounts: dict[DamageType, int] = {}
+        for part, amount in self.came_to():
+            damage_type = self._bag._type_of(part)
+            amounts[damage_type] = amounts.get(damage_type, 0) + amount
+        return amounts
 
 
 class ModifierBag(_Bag):
@@ -458,7 +748,30 @@ class ModifierBag(_Bag):
         return len(self._parts)
 
     def __repr__(self) -> str:
-        return f"ModifierBag({', '.join(str(m) for m in self._parts)})"
+        return f"{type(self).__name__}({', '.join(str(m) for m in self._parts)})"
+
+
+class HealingBag(_DiceBag, ModifierBag):
+    """The healing an event has accumulated: a `ModifierBag` whose dice a
+    handler can say how to read."""
+
+    __slots__ = ("_rules",)
+
+    def __init__(self) -> None:
+        ModifierBag.__init__(self)
+        self._rules = AS_ROLLED
+
+    @property
+    def rules(self) -> DiceRules:
+        """How the dice are read, for the engine to roll them."""
+        return self._rules
+
+    def _rule(self, rules: DiceRules) -> None:
+        self._rules = rules
+
+    def clear(self) -> None:
+        ModifierBag.clear(self)
+        self._rules = AS_ROLLED
 
 
 class AdvantageLedger(_Bag):
@@ -1228,15 +1541,23 @@ class MitigationLedger(_Bag):
     so two halvings halve twice (`docs/decisions.md` § w0g2, § w1e).
     """
 
-    __slots__ = ("_halvings", "_immune", "_reductions", "_resist", "_vulnerable")
+    __slots__ = (
+        "_halvings",
+        "_immune",
+        "_reductions",
+        "_resist",
+        "_vulnerable",
+        "_wards",
+    )
 
     def __init__(self) -> None:
         _Bag.__init__(self)
         self._resist: set[DamageType] = set()
         self._immune: set[DamageType] = set()
         self._vulnerable: set[DamageType] = set()
-        self._reductions: list[Modifier] = []
+        self._reductions: list[Reduction] = []
         self._halvings: list[str] = []
+        self._wards: list[Ward] = []
 
     def resist(self, damage_type: DamageType) -> None:
         self._acting_source("ctx.add_resistance()")
@@ -1259,18 +1580,34 @@ class MitigationLedger(_Bag):
             or self._vulnerable
             or self._reductions
             or self._halvings
+            or self._wards
         )
 
-    def reduce(self, dice: str | Dice | None, flat: int) -> Modifier:
+    def reduce(
+        self,
+        dice: str | Dice | None,
+        flat: int,
+        types: Collection[DamageType] | None,
+    ) -> Reduction:
         source = self._acting_source("ctx.reduce()")
-        reduction = Modifier(dice=_as_dice(dice), flat=flat, source=source)
-        if reduction.dice is None and reduction.flat == 0:
+        only = None if types is None else frozenset(types)
+        reduction = Reduction(_as_dice(dice), flat, source, only)
+        if (reduction.dice is None and reduction.flat == 0) or only == frozenset():
             raise ValueError(f"{source} reduced damage by nothing")
         self._reductions.append(reduction)
         return reduction
 
     def halve(self, reason: str) -> None:
         self._halvings.append(f"{self._acting_source('ctx.halve()')}: {reason}")
+
+    def absorb(self, ward: Ward) -> None:
+        source = self._acting_source("ctx.absorb()")
+        if not ward.absorbs:
+            raise ValueError(
+                f"{source} absorbed damage with {ward!r}, whose spec does not say "
+                "`absorbs=True`: nothing that prices this creature would count it"
+            )
+        self._wards.append(ward)
 
     @property
     def resistances(self) -> frozenset[DamageType]:
@@ -1285,12 +1622,16 @@ class MitigationLedger(_Bag):
         return frozenset(self._vulnerable)
 
     @property
-    def reductions(self) -> tuple[Modifier, ...]:
+    def reductions(self) -> tuple[Reduction, ...]:
         return tuple(self._reductions)
 
     @property
     def halvings(self) -> tuple[str, ...]:
         return tuple(self._halvings)
+
+    @property
+    def wards(self) -> tuple[Ward, ...]:
+        return tuple(self._wards)
 
     def clear(self) -> None:
         self._resist.clear()
@@ -1298,6 +1639,7 @@ class MitigationLedger(_Bag):
         self._vulnerable.clear()
         self._reductions.clear()
         self._halvings.clear()
+        self._wards.clear()
 
 
 class OverrideLedger(_Bag):
@@ -1326,6 +1668,28 @@ class OverrideLedger(_Bag):
 
     def clear(self) -> None:
         self._reasons.clear()
+
+
+class SurvivalLedger(OverrideLedger):
+    """The claims that keep a creature up, and the hit points it is left."""
+
+    __slots__ = ("_hit_points",)
+
+    def __init__(self) -> None:
+        OverrideLedger.__init__(self)
+        self._hit_points = 0
+
+    def survive(self, reason: str, hit_points: int) -> None:
+        self.claim("ctx.prevent()", reason)
+        self._hit_points = max(self._hit_points, hit_points)
+
+    @property
+    def hit_points(self) -> int:
+        return self._hit_points
+
+    def clear(self) -> None:
+        OverrideLedger.clear(self)
+        self._hit_points = 0
 
 
 class MasteryLedger(_Bag):
@@ -1599,6 +1963,22 @@ class DamageRollContext(Context):
 
 
 @_context
+class DamageRolledContext(Context):
+    """`on_damage_rolled` — SELF: the attacker's damage dice are on the table.
+
+    `thrown` holds them, to reroll; what the damage is made of was settled at
+    `on_damage_roll`. `attack` is the attack's declaration.
+    """
+
+    attacker: Combatant
+    defender: Combatant
+    weapon: Weapon | None
+    is_critical: bool
+    thrown: DamageThrow
+    attack: AttackDeclaredContext
+
+
+@_context
 class IncomingDamageContext(Context):
     """`on_incoming_damage` — TARGET: the victim's one chance to change it.
 
@@ -1628,14 +2008,26 @@ class IncomingDamageContext(Context):
         """Take double `damage_type` damage from this instance."""
         self._mitigation.vulnerable(damage_type)
 
-    def reduce(self, *, dice: str | Dice | None = None, flat: int = 0) -> Modifier:
-        """Record a reduction of the whole hit, untyped (`docs/decisions.md`
-        § w1e)."""
-        return self._mitigation.reduce(dice, flat)
+    def reduce(
+        self,
+        *,
+        dice: str | Dice | None = None,
+        flat: int = 0,
+        types: Collection[DamageType] | None = None,
+    ) -> Reduction:
+        """Record a reduction of the whole hit, or of the damage of `types`
+        alone (`docs/decisions.md` § w1e, § w3s)."""
+        return self._mitigation.reduce(dice, flat, types)
 
     def halve(self, reason: str) -> None:
         """Record a halving of the whole hit (`docs/decisions.md` § w1e)."""
         self._mitigation.halve(reason)
+
+    def absorb(self, ward: Ward) -> None:
+        """Let `ward` take what is left of this damage after every defence,
+        before the owner's temporary hit points. A second ward takes what the
+        first could not."""
+        self._mitigation.absorb(ward)
 
     @property
     def mitigation(self) -> MitigationLedger:
@@ -1650,7 +2042,8 @@ class IncomingDamageContext(Context):
 
 @_context
 class DamageTakenContext(Context):
-    """`on_damage_taken` — TARGET: what actually landed, after the order ran."""
+    """`on_damage_taken` — TARGET: what actually landed, after the order ran.
+    What a ward absorbed is not in `amount`."""
 
     defender: Combatant
     attacker: Combatant | None
@@ -1668,16 +2061,24 @@ class ReducedToZeroContext(Context):
     defender: Combatant
     attacker: Combatant | None
     overflow: int
-    _survival: OverrideLedger = field(default_factory=OverrideLedger, repr=False)
+    _survival: SurvivalLedger = field(default_factory=SurvivalLedger, repr=False)
 
-    def prevent(self, reason: str) -> None:
-        """Stay up at 1 hit point instead of dropping."""
-        self._survival.claim("ctx.prevent()", reason)
+    def prevent(self, reason: str, *, hit_points: int = 1) -> None:
+        """Stay up at `hit_points` instead of dropping. Of several, the most
+        stands, and no more than the owner's maximum."""
+        if hit_points < 1:
+            raise ValueError(f"nothing stays up at {hit_points} hit points")
+        self._survival.survive(reason, hit_points)
 
     @property
     def prevented(self) -> bool:
         """True when a handler kept the creature up."""
         return self._survival.claimed
+
+    @property
+    def hit_points_left(self) -> int:
+        """What a handler kept the creature up at, or 0."""
+        return self._survival.hit_points
 
     @property
     def prevented_by(self) -> tuple[str, ...]:
@@ -1702,7 +2103,7 @@ class HealContext(Context):
 
     creature: Combatant
     healer: Combatant | None
-    healing: ModifierBag = field(default_factory=ModifierBag)
+    healing: HealingBag = field(default_factory=HealingBag)
 
 
 @_context

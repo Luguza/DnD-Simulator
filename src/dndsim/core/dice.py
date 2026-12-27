@@ -10,7 +10,7 @@ from typing import Final
 
 from dndsim.core.rng import Rng
 
-__all__ = ["Dice"]
+__all__ = ["AS_ROLLED", "Dice", "DiceRules"]
 
 _PARSED: "dict[str, Dice]" = {}
 """Notation already parsed, keyed by the exact string the caller passed.
@@ -21,6 +21,33 @@ Keyed before `strip()`, so `"2d6 "` and `"2d6"` are two entries for one value.
 _NOTATION: Final = re.compile(r"(?P<count>\d*)[dD](?P<sides>\d+)")
 """`[count]d<sides>`, count defaulting to 1 so that both `d20` and `1d20` parse.
 Matched against the stripped string; anything left over is a rejection."""
+
+
+@dataclass(frozen=True, slots=True)
+class DiceRules:
+    """How each die of a damage or healing roll comes out.
+
+    A maximised die is not thrown and shows its highest face. Any other is
+    thrown again, once, if it shows `reroll` or less, and then counts as
+    `floor` if it shows less than that.
+    """
+
+    floor: int = 0
+    reroll: int = 0
+    maximised: bool = False
+
+    def face(self, sides: int, rng: Rng) -> int:
+        """Throw one die of `sides` and return it as it counts."""
+        if self.maximised:
+            return sides
+        face = rng.roll(sides)
+        if face <= self.reroll:
+            face = rng.roll(sides)
+        return max(face, min(self.floor, sides))
+
+
+AS_ROLLED: Final = DiceRules()
+"""The rules of a roll nothing changes."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +103,11 @@ class Dice:
         for _ in range(self.count):
             total += roll(sides)
         return total
+
+    def throw(self, rng: Rng, rules: DiceRules = AS_ROLLED) -> list[int]:
+        """Roll the pool under `rules` and return each die, in the order
+        thrown."""
+        return [rules.face(self.sides, rng) for _ in range(self.count)]
 
     def __str__(self) -> str:
         return f"{self.count}d{self.sides}"

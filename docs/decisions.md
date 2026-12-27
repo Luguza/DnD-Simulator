@@ -8961,3 +8961,116 @@ on every swing, and `_land()` and `_miss()` as calls of their own.
 Sources: `ROADMAP.md` § Sequencing principles, 10, `w3s`–`w3x`, § The W0 debt
 register; `docs/feature-hook-map.md` § Gaps; PRs #110–#122; § w2i2, § w3i,
 § w3k, § w3p, § w3q, § w3r.
+
+## w3s — the damage already in the bag
+
+Debt #23, and the map's `BAG`, `DICE`, `PIERCE`, `ABSORB` and `PREVENT-HP`.
+The row is the contract; this is why the answers have the shape they do.
+
+### Changing what the damage is made of
+
+- **An attack has a damage type of its own, and the weapon's part inherits it.**
+  "Your choice of Force damage or its normal damage type" (Empowered Strikes,
+  Pact of the Blade, Sacred Weapon) means everything of "the same type dealt by
+  the strike" too: the ability modifier, Rage, Sneak Attack. So the weapon's
+  part is no longer typed, and `retype()` with no part changes what every
+  inheriting part inherits, whatever is added later. Sneak Attack named the
+  weapon's type itself and would have stayed Piercing, so it now inherits.
+  A handler asks `ctx.damage.types`, not `ctx.weapon.damage_type`.
+- **A replaced part keeps its source.** Unarmed Fighting's d8 stands where the
+  strike's 1 stood, and a second feature that replaces the same damage finds it
+  by `ctx.damage.weapon` and can compare. The breakdown counts it as the
+  weapon's, which it is instead of, not beside.
+- **`multiply()` of the whole is a factor, not a rewrite of the parts**, so a
+  part added after Death Strike is doubled too and no handler has to be last.
+  It is applied where the damage is rolled, before the victim's reductions:
+  XPHB's "adjustments" are one step, and the doubling is of "the attack's
+  damage". It takes whole numbers from 2: what makes damage less is the victim's
+  ledger.
+- **`doubles=False` is a flag on the part and not a third kind of amount.** The
+  `dice`/`flat` split stays the default, and the die Piercer adds to a Critical
+  Hit is the one that asks for it.
+
+### Dice
+
+- **A rule needs no look.** "Treat any 1 or 2 on a damage die as a 3", "reroll a
+  1" and "the highest number possible" say what a die does whatever it shows, so
+  they are declared on the bag before the throw and hold for every die in it, a
+  later part's and a later reroll's too. A 1 is rolled again before it is raised.
+- **A choice does**, so `on_damage_rolled` is the forty-first hook, and
+  `ctx.thrown` shows each die. `reroll()` takes one die and the new face counts;
+  `roll_twice()` is Savage Attacker's "use either roll", which is the higher
+  total: no attacker wants the lower.
+- **It does not fire for damage on a miss**, as `on_damage_roll` does not
+  (§ w1f).
+- **Healing shares the rules and not the hook.** `on_heal` is before the roll;
+  who looks at a healing die is the healer, `w3w`'s with #17.
+
+### Two ways to roll one bag
+
+`roll_damage()` keeps `w0i`'s inlined loop. A bag a handler changed, or one an
+attacker listening at `on_damage_rolled` will be shown, is rolled as a
+`DamageThrow`, which keeps every face. Both draw the same dice in the same
+order, and a test holds them to it: otherwise attaching a feature that does
+nothing would change the fight. The golden harness reads its breakdown off the
+throw when there is one, because its dice can change after they are thrown.
+
+A miss has a bag of its own in the pool. It shared the hit's, and handed on its
+parts as a tuple to survive the hit's use of it; what a handler changes on a bag
+is more than its parts now.
+
+### Defences
+
+- **What damage ignores travels with the damage**, as a `Bypass` of types, and
+  `mitigate()` reads it against the ledger. The alternative, a mutator that
+  takes a Resistance back out of the victim's ledger, depends on running after
+  whoever put it in. Immunity and Resistance are separate: Boon of Irresistible
+  Offense ignores one and Overchannel both.
+- **A reduction limited to types is spent before one that is not**, and a
+  narrower before a broader, whatever order the handlers ran in. The text does
+  not sequence them; the other way round, the untyped one eats Slashing that
+  Heavy Armor Master could have taken and spares Fire it could not.
+- **Its dice are drawn when the types are not there too**, for the reason the
+  attack's AC dice are: a stream that depends on what it is deciding cannot be
+  compared with another.
+
+### Wards
+
+- **A ward is a resource pool that says `absorbs=True`.** It has a maximum off
+  the stat block and is given back a slot at a time, which is what a
+  `ResourcePool` is, and `w3t`'s `RESTORE` mends it with no more code. A field
+  beside `temp_hp` would have been a second counter with its own writers.
+- **The handler offers it, `ctx.absorb(pool)`, and the engine spends it.**
+  Projected Ward offers the Abjurer's pool for somebody else's damage, so the
+  engine cannot simply look on the victim. `Creature.ward_hp` sums the pools
+  that absorb, for the estimator's `pool(t)`, and `absorb()` refuses a pool that
+  does not say so: it would be spent and never counted.
+- **"The ward takes the damage instead"**: the creature did not take it, so
+  `on_damage_taken` sees the rest, and nothing when there is none, unlike
+  temporary hit points (§ w0g2). The attacker still dealt it:
+  `resolve_damage()` returns it and the log records it, or a warded target would
+  read as a weaker attack and part `Ê_raw` from the resolver.
+- **Nothing is announced on `on_resource_spent`**: the pool is damaged and
+  nobody spent it.
+
+### What it cost
+
+By `tests/bench/pair.py` against the milestone branch, the calls go from
+2,931,941 to 3,018,321 under `--no-provoking` (+2.9%) and from 5,061,665 to
+5,158,273 in the default configuration (+1.9%), over the same fight; the rate is
+1.023 (quartiles 0.991 to 1.071) and 0.998 (0.983 to 1.036). Of the
+86,000 calls added under `--no-provoking`, 59,000 are the constructor of a
+`DamagePart`, 29,500 parts at two calls each. Most of that is the count and not
+the work: the profiler merges every generated `__init__` under one label, so the
+frozen dataclass's was not in the base's total. The rest is the question
+whether anyone listens at `on_damage_rolled`, the length of a miss's bag, and a
+clear of the wards.
+
+`DamagePart` is a `NamedTuple` because it gained two fields, and a frozen
+dataclass pays a `__setattr__` for each on every part; it is why the rate holds.
+That was the lever DESIGN.md § Performance held in reserve. `Modifier` keeps its
+shape, and that half is `w3x`'s.
+
+Sources: `ROADMAP.md` `w3s`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "Damage and Healing" and the feature
+texts named above; § w0i, § w1e, § w1f, § w3a, § w3r.
