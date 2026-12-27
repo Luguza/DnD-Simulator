@@ -81,8 +81,14 @@ def _serve(root: Path) -> None:
         else:
             spike, rng = warm[provoking == "1"]
             started = time.process_time()
-            resolved = sum(run_encounter(spike, rng) for _ in range(int(encounters)))
-            print(resolved / (time.process_time() - started))
+            resolved, elapsed = 0, 0.0
+            # Windows advances the CPU clock only every 15.6 ms.
+            while not elapsed:
+                resolved += sum(
+                    run_encounter(spike, rng) for _ in range(int(encounters))
+                )
+                elapsed = time.process_time() - started
+            print(resolved / elapsed)
         sys.stdout.flush()
 
 
