@@ -14,8 +14,9 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Final, NamedTuple
 
-from dndsim.apl.apl import Apl, Entry
+from dndsim.apl.apl import BEST_SCORED, Apl, Entry
 from dndsim.apl.dummy import arm_dummy, dummy_apl
+from dndsim.apl.expr import AplLoadError
 from dndsim.builds.loader import Build, Catalogue, arm_character, load_build
 from dndsim.builds.schema import BuildSpec
 from dndsim.core.dice import Dice
@@ -133,7 +134,8 @@ class Loaded(NamedTuple):
 def load(scenario: Scenario) -> Loaded:
     """Load every build of `scenario`, put each override in place, and
     compile each dummy's policy once. Raises what `load_build()` and
-    `Build.with_apl()` raise."""
+    `Build.with_apl()` raise, and `AplLoadError` for a build whose policy
+    never acts."""
     overrides = dict(scenario.apl)
     builds = []
     for spec in scenario.builds:
@@ -144,11 +146,24 @@ def load(scenario: Scenario) -> Loaded:
             if entries is None
             else build.with_apl(Apl(entries, actions=build.provides))
         )
+    for build in builds:
+        _check_acts(build)
     dummies = {name: Apl(entries) for name, entries in overrides.items()}
     for dummy in build_dummies(scenario.dummy):
         if dummy.name not in dummies:
             dummies[dummy.name] = dummy_apl(dummy.spec)
     return Loaded(scenario, tuple(builds), dummies)
+
+
+def _check_acts(build: Build) -> None:
+    """Refuse a policy with no entry but `best_scored`, which offers nothing
+    until its scorer exists (`ROADMAP.md` § The W0 debt register #99)."""
+    if all(entry.action == BEST_SCORED for entry in build.apl.entries):
+        raise AplLoadError(
+            f"{build.spec.name} would never act: its policy has no entry the "
+            "simulator can play yet. Give the build an `apl:`, for example "
+            '`- {action: attack, target: "lowest_hp of enemies.in_reach"}`'
+        )
 
 
 class Outcome(NamedTuple):

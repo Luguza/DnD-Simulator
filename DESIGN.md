@@ -1585,8 +1585,9 @@ design:
   **That competence arrives with `w8b`, not with W2.** `w2e` reserves the id and
   `w2f` makes `apl:` optional with this as the default, so the shape is in place
   before the scorer exists and the two layers compose with no migration when it
-  does; in between, `best_scored` offers nothing and such a build falls through
-  to the Null Object with `APL_FALLTHROUGH` ticking. One consequence binds W2:
+  does; in between, `best_scored` offers nothing, so such a build loads and
+  `sim/scenario.py` refuses to simulate it (`ROADMAP.md` § The W0 debt register
+  #99). One consequence binds W2:
   the load-time check *APL action id no attached feature provides* (§ Failing
   loudly) **exempts the reserved id**, or the loader would refuse the default
   policy it was just given.
