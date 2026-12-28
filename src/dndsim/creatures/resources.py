@@ -306,6 +306,12 @@ class Resources:
         log = self.log
         if log is not None:
             log.write((RESOURCE_SPENT, holder.name, key, amount))
+        if not holder.listens_to(ON_RESOURCE_SPENT):
+            # Nobody to hand a context to; the event is over all the same.
+            follow_ups = holder.effects.follow_ups
+            if follow_ups is not None:
+                follow_ups.settle()
+            return
         ctx = ResourceSpentContext(creature=holder, resource=key, amount=amount)
         holder.dispatch(ON_RESOURCE_SPENT, ctx)
         apply_pending(ctx, holder)

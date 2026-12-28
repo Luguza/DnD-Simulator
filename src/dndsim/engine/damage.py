@@ -139,7 +139,8 @@ def roll_damage(bag: DamageBag, *, rng: Rng, critical: bool) -> dict[DamageType,
     Applies the crit dice/flat split (DESIGN.md § Structural prevention) and
     resolves `damage_type=None` to the attack's type (`docs/decisions.md`
     § w0f). The doubling is inlined rather than routed through
-    `DamagePart.on_crit()` (`docs/decisions.md` § w0i); a bag a handler
+    `DamagePart.on_crit()` (`docs/decisions.md` § w0i), as a second throw of
+    the same dice; a bag a handler
     changed is rolled as a `DamageThrow`, which draws the same dice in the same
     order (§ w3s).
     """
@@ -148,15 +149,14 @@ def roll_damage(bag: DamageBag, *, rng: Rng, critical: bool) -> dict[DamageType,
     base_type = bag._type
     amounts: dict[DamageType, int] = {}
     get = amounts.get
+    # A bag nothing altered has only parts that double and are not multiplied.
     for part in bag._parts:
-        dice = part.dice
-        if dice is None:
-            amount = part.flat
-        else:
+        dice, amount, own_type, _, _, _ = part
+        if dice is not None:
+            amount += dice.roll(rng)
             if critical:
-                dice = dice.doubled()
-            amount = dice.roll(rng) + part.flat
-        damage_type = part.damage_type or base_type
+                amount += dice.roll(rng)
+        damage_type = own_type or base_type
         if damage_type is None:
             raise EngineAssemblyError(f"{part} has no damage type to inherit")
         amounts[damage_type] = get(damage_type, 0) + amount

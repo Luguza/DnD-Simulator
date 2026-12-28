@@ -92,17 +92,8 @@ class Dice:
         return Dice(count=self.count * 2, sides=self.sides)
 
     def roll(self, rng: Rng) -> int:
-        """Roll the pool and return the total.
-
-        A loop, not `sum(...)` over a generator: the generator's frame costs more
-        than it saves at typical pool sizes, on the hot path.
-        """
-        roll = rng.roll
-        sides = self.sides
-        total = 0
-        for _ in range(self.count):
-            total += roll(sides)
-        return total
+        """Roll the pool and return the total."""
+        return rng.total(self.count, self.sides)
 
     def throw(self, rng: Rng, rules: DiceRules = AS_ROLLED) -> list[int]:
         """Roll the pool under `rules` and return each die, in the order

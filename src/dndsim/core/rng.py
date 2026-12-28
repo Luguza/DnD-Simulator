@@ -31,13 +31,18 @@ _SPLITMIX_B: Final = 0x94D0_49BB_1331_11EB
 
 
 class Rng(Protocol):
-    """What the engine is allowed to ask of randomness: one die face at a time.
+    """What the engine is allowed to ask of randomness: die faces.
 
     `docs/decisions.md` § w0c.
     """
 
     def roll(self, sides: int) -> int:
         """Return a face of a fair `sides`-sided die, in `1..sides`."""
+        ...
+
+    def total(self, count: int, sides: int) -> int:
+        """The sum of `count` faces: what as many `roll(sides)` add up to, off
+        the same stream."""
         ...
 
 
@@ -102,6 +107,22 @@ class MersenneRng:
             if word >= threshold:
                 return word % sides + 1
 
+    def total(self, count: int, sides: int) -> int:
+        """`count` of `roll(sides)`, summed. The loop is `roll()`'s, written out
+        so that a pool of dice is one call (`docs/decisions.md` § w3x)."""
+        threshold = _THRESHOLDS.get(sides)
+        if threshold is None:
+            return sum([self.roll(sides) for _ in range(count)])
+        word_of = self._words.getrandbits
+        # Each die is `word % sides + 1`; the ones are added at the start.
+        total = count
+        while count > 0:
+            word = word_of(32)
+            if word >= threshold:
+                total += word % sides
+                count -= 1
+        return total
+
 
 class ScriptedRngExhausted(RuntimeError):
     """A `ScriptedRng` was asked for more dice than the test scripted."""
@@ -139,6 +160,9 @@ class ScriptedRng:
                 f"is not a possible d{sides} roll"
             )
         return face
+
+    def total(self, count: int, sides: int) -> int:
+        return sum([self.roll(sides) for _ in range(count)])
 
     @property
     def exhausted(self) -> bool:

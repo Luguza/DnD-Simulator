@@ -667,5 +667,9 @@ class Creature:
         listens to is a no-op."""
         self.dispatcher.dispatch(spec, ctx)
 
+    def listens_to(self, spec: HookSpec) -> bool:
+        """Whether anything attached has a handler for `spec`."""
+        return spec in self.dispatcher.listened
+
     def __repr__(self) -> str:
         return f"<{self.name} {self.hp}/{self.max_hp} hp at {self.position}>"
