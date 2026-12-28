@@ -292,7 +292,8 @@ def take_turn(
     with world.aftermath:
         clock.expire_before(end)
     _repeat_saves(world, creature, SaveRepeat.TURN_END, rng)
-    _announce(ON_TURN_END, creature, end)
+    if not creature.dead:
+        _announce(ON_TURN_END, creature, end)
     if log is not None:
         log.write((TURN_END, round_number, creature.name))
     with world.aftermath:
@@ -317,6 +318,9 @@ def _repeat_saves(world: World, creature: Creature, when: SaveRepeat, rng: Rng) 
     `when`, ending each that is saved against."""
     effects = creature.effects
     for effect in tuple(effects):
+        # What followed from the turn, or from an earlier save, can kill it.
+        if creature.dead:
+            return
         repeat = effect.repeat_save
         if repeat is None or repeat.when is not when:
             continue

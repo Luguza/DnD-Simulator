@@ -906,6 +906,77 @@ def test_a_creature_its_turn_start_save_kills_takes_no_turn() -> None:
     assert policy.asked == []
 
 
+def turn_of(world: World, foe: Creature, rng: Rng) -> tuple[list[str], list[str]]:
+    """Play `foe`'s turn in round 2: which of its two boundaries it was told
+    of, and whom the policy was asked about."""
+    told: list[str] = []
+    on(foe, "on_turn_start", lambda ctx: told.append("on_turn_start"))
+    on(foe, "on_turn_end", lambda ctx: told.append("on_turn_end"))
+    policy = Passive()
+    take_turn(world, foe, 2, policy=policy, rng=rng)
+    return told, policy.asked
+
+
+LETHAL_OR_NOT: Final = pytest.mark.parametrize("damage", [HP, 5])
+"""60 kills a monster with 60 hit points; 5 leaves it its whole turn."""
+
+BOTH: Final = ["on_turn_start", "on_turn_end"]
+
+
+@LETHAL_OR_NOT
+def test_a_creature_an_expiry_kills_rolls_no_turn_start_save(damage: int) -> None:
+    world, _, foe, rng = duel(5)
+    save = RepeatSave(CON, 10, SaveRepeat.TURN_START)
+    foe.effects.apply(Marked(foe, repeat_save=save))
+    ending = Duration.until_start_of_next_turn_of(foe.initiative)
+    foe.effects.apply(Lasting(foe, duration=ending))
+    on(foe, "on_effect_expired", ask(burn(foe, damage)))
+
+    told, asked = turn_of(world, foe, rng)
+
+    lives = damage < HP
+    assert foe.dead is not lives
+    assert len(records(world, SAVE)) == (1 if lives else 0)
+    assert rng.remaining == (0 if lives else 1)
+    assert told == (BOTH if lives else [])
+    assert asked == (["foe"] if lives else [])
+
+
+@LETHAL_OR_NOT
+def test_a_creature_its_turn_start_kills_has_no_turn_end(damage: int) -> None:
+    world, _, foe, rng = duel(5)
+    save = RepeatSave(CON, 10, SaveRepeat.TURN_END)
+    foe.effects.apply(Marked(foe, repeat_save=save))
+    on(foe, "on_turn_start", ask(burn(foe, damage)))
+
+    told, asked = turn_of(world, foe, rng)
+
+    lives = damage < HP
+    assert foe.dead is not lives
+    assert len(records(world, SAVE)) == (1 if lives else 0)
+    assert rng.remaining == (0 if lives else 1)
+    assert told == (BOTH if lives else ["on_turn_start"])
+    assert asked == (["foe"] if lives else [])
+
+
+@LETHAL_OR_NOT
+def test_a_creature_its_first_turn_end_save_kills_rolls_no_second(damage: int) -> None:
+    world, _, foe, rng = duel(5, 6)
+    save = RepeatSave(CON, 10, SaveRepeat.TURN_END)
+    foe.effects.apply(Marked(foe, repeat_save=save))
+    foe.effects.apply(Lasting(foe, repeat_save=save))
+    on(foe, "on_save_resolved", ask(burn(foe, damage)))
+
+    told, asked = turn_of(world, foe, rng)
+
+    lives = damage < HP
+    assert foe.dead is not lives
+    assert len(records(world, SAVE)) == (2 if lives else 1)
+    assert rng.remaining == (0 if lives else 1)
+    assert told == (BOTH if lives else ["on_turn_start"])
+    assert asked == ["foe"]
+
+
 def test_a_kill_needs_no_generator() -> None:
     attacker, foe = hero(), creature("foe", cell=1)
     world = world_of(None, attacker, foe)

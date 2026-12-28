@@ -28,8 +28,7 @@ class World:
     creatures with the same one are allies. `seating` counts every `seat()`
     and `leave()`, so a reader can cache who sits where until it moves.
     `opaque` is the squares sight does not pass, none unless given. `rng` is
-    the generator handlers roll on and follow-ups are resolved with; an
-    `Encounter` over the world gives it its own.
+    the generator handlers roll on and follow-ups are resolved with.
     """
 
     __slots__ = (

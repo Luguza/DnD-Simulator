@@ -9146,7 +9146,11 @@ this is why the answers have the shape they do.
   one's push; so the routine asks again whether each target is in reach.
 - **A sweep of the clock is one**, and the turn's start with it, through the
   once-per budgets it hands back: two effects that end together have both ended.
-  A creature that what follows kills takes no turn.
+  A creature that what follows kills takes no turn, and one killed during its
+  turn rolls no more repeat saves and has no `on_turn_end`.
+- **`sim/scenario.py` is in the row for `FOLLOW`'s attack**: one asked for at
+  `on_encounter_start` is logged before any round, and the tally of attacks per
+  round would credit it to the last, or raise when no round is played.
 - **Initiative is one event for the whole order.** An attack asked for on the
   first creature's roll would otherwise find the others with no place in it.
 - **First in, first out, chains included.** What a follow-up starts goes behind
