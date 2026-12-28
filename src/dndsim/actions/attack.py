@@ -188,6 +188,9 @@ class Attack(Action[AttackResult]):
             hand = actor.draw(weapon)
         result = self._resolve(rng, weapon)
         if result is PREVENTED:
+            if self._done is not None:
+                # No piece was fired, so the action may still fire one.
+                self._done.discard(weapon.name)
             if drawn:
                 actor.stow(hand)
             if stowed is not None:

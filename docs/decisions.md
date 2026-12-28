@@ -9321,6 +9321,7 @@ why the answers have the shape they do.
   left in the first be replaced a second time.
 - **"One of the attacks" is once per Attack action** (`ONCE_PER_ATTACK_ACTION`),
   and Loading is the same limit with the weapon's name in place of the Command's.
+  An attack vetoed at its declaration fires nothing and leaves the shot (§ w2k).
   § w2k left Loading to the row that made a second attack possible, and this is
   it.
 - **A cheaper Command is a subclass** with its own id, as the Light attack is one

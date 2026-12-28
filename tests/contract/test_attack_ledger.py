@@ -36,6 +36,7 @@ from dndsim.actions.unarmed import (
     unarmed_options,
 )
 from dndsim.apl.apl import Apl, Entry
+from dndsim.conditions.charmed import Charmed
 from dndsim.conditions.incapacitated import Incapacitated
 from dndsim.core.errors import EconomyError
 from dndsim.core.geometry import Cell
@@ -44,7 +45,7 @@ from dndsim.core.rng import MersenneRng, Rng, ScriptedRng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.economy import ActionEconomy
 from dndsim.creatures.stats import UNARMED_STRIKE, StatBlock, Weapon
-from dndsim.engine.attack import ATTACK
+from dndsim.engine.attack import ATTACK, PREVENTED
 from dndsim.engine.turn import offers, take_turn
 from dndsim.engine.world import World
 from dndsim.features.base import Feature
@@ -1156,6 +1157,76 @@ def test_a_fold_in_a_fold_is_part_of_the_outermost(middle: type[Hosts]) -> None:
     assert fired(results) == [False, True]
     assert listens.heard == [True] * 4
     assert hero.ammunition("Needle") == 8
+
+
+# --- A shot vetoed at its declaration ---------------------------------------------
+
+
+def charmed_archer(
+    *, attacks: int = 3
+) -> tuple[World, Creature, Callable[[], Attack], Callable[[], Attack]]:
+    """The archer Charmed by the foe, with a second enemy behind it: a shot at
+    the charmer, which is vetoed, and one at the other."""
+    world, hero, foe, _ = archer(attacks=attacks)
+    other = creature("other", cell=2)
+    world.seat(other, "monsters")
+    hero.effects.apply(Charmed(hero, caster=foe))
+    return (
+        world,
+        hero,
+        lambda: shot(world, hero, foe, BLOWGUN),
+        lambda: shot(world, hero, other, BLOWGUN),
+    )
+
+
+def test_a_vetoed_shot_leaves_the_action_its_one_shot() -> None:
+    """Three attacks: one vetoed, one fired, and one that may not fire."""
+    _, hero, vetoed, good = charmed_archer()
+    assert vetoed().execute(rng=ScriptedRng([])) is PREVENTED
+    assert (hero.economy.actions, hero.economy.attacks) == (0, 2)
+    assert hero.ammunition("Needle") == 9
+    second = good()
+    assert second.is_legal()
+    assert legal(hero, [second]) == [second]
+    do(second)
+    assert (hero.economy.attacks, hero.ammunition("Needle")) == (1, 8)
+    assert not good().is_legal()
+    assert not vetoed().is_legal()
+    assert Trick(hero).is_legal()
+
+
+def test_two_attacks_hold_a_vetoed_shot_and_a_fired_one() -> None:
+    _, hero, vetoed, good = charmed_archer(attacks=2)
+    assert vetoed().execute(rng=ScriptedRng([])) is PREVENTED
+    do(good())
+    assert (hero.economy.actions, hero.economy.attacks) == (0, 0)
+    assert hero.ammunition("Needle") == 8
+
+
+@pytest.mark.parametrize("kind", [Hosts, *OUTSIDE])
+def test_a_vetoed_folded_shot_leaves_the_host_its_shot(kind: type[Hosts]) -> None:
+    _, hero, vetoed, good = charmed_archer()
+    results = kind(hero, vetoed(), good(), good()).execute(rng=ones())
+    assert results[0] is PREVENTED
+    assert fired(results[1:]) == [True, False]
+    assert hero.ammunition("Needle") == 8
+
+
+def test_a_vetoed_folded_shot_leaves_the_next_attack_its_shot() -> None:
+    _, hero, vetoed, good = charmed_archer()
+    assert Hosts(hero, vetoed()).execute(rng=ones()) == [PREVENTED]
+    do(good())
+    assert not good().is_legal()
+    assert hero.ammunition("Needle") == 8
+
+
+def test_a_vetoed_shot_leaves_another_once_only_entry_in_force() -> None:
+    _, hero, vetoed, good = charmed_archer()
+    do(Breath(hero))
+    assert vetoed().execute(rng=ScriptedRng([])) is PREVENTED
+    assert hero.economy.attacks == 1
+    assert not Breath(hero).is_legal()
+    assert good().is_legal()
 
 
 # --- Another creature's Command folded in ----------------------------------------
