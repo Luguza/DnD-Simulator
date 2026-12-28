@@ -65,7 +65,7 @@ from dndsim.hooks.definitions import (
     ON_INITIATIVE_ROLL,
     ON_LONG_REST,
 )
-from dndsim.hooks.registry import all_hooks
+from dndsim.hooks.registry import Scope, all_hooks
 from dndsim.hooks.source import HookSource
 from dndsim.rules import enums
 from dndsim.rules.enums import Ability, DamageType, Outcome, SaveOutcome
@@ -540,16 +540,19 @@ def test_exhaustion_reaches_every_d20_test_the_registry_defines() -> None:
     """The clause is about D20 Tests and not about a list of six rolls.
 
     Which hooks those are is the registry's answer: a hook that hands out a
-    `D20TestContext` is a D20 Test. The one such hook that is not the *owner's*
-    test is the defender's end of an attack declaration — the roll there is the
-    attacker's, and reducing it would exhaust the wrong creature.
+    `D20TestContext` is a D20 Test. Those that are not the *owner's* test are
+    the defender's end of an attack declaration and what an observer is told —
+    the roll there is another creature's, and reducing it would exhaust the
+    wrong one.
     """
     d20_tests = {
         spec.name
         for spec in all_hooks()
         if issubclass(getattr(contexts, spec.context), D20TestContext)
     }
-    somebody_elses = {"on_incoming_attack_declared"}
+    somebody_elses = {"on_incoming_attack_declared"} | {
+        spec.name for spec in all_hooks() if spec.scope is Scope.OBSERVER
+    }
     declared = {handler.spec.name for handler in Exhaustion.HANDLERS}
 
     assert d20_tests - somebody_elses <= declared

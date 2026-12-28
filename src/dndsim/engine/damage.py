@@ -29,6 +29,7 @@ from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import apply_pending, one_event
 from dndsim.engine.dying import damaged_at_zero, dropped_to_zero
+from dndsim.engine.observers import observe
 from dndsim.hooks.contexts import (
     NO_BYPASS,
     AttackDeclaredContext,
@@ -39,7 +40,11 @@ from dndsim.hooks.contexts import (
     MitigationLedger,
     Reduction,
 )
-from dndsim.hooks.definitions import ON_DAMAGE_TAKEN, ON_INCOMING_DAMAGE
+from dndsim.hooks.definitions import (
+    ON_DAMAGE_TAKEN,
+    ON_INCOMING_DAMAGE,
+    ON_OBSERVED_DAMAGE,
+)
 from dndsim.rules.enums import DamageType
 
 __all__ = [
@@ -332,6 +337,7 @@ def land_damage(
     `log`, when given, is written a `DAMAGE` record of the total after every
     defence, temporary hit points included, whenever that total is above zero.
     """
+    began = 0 if log is None else log.mark()
     incoming = contexts.incoming(
         defender=defender,
         attacker=attacker,
@@ -346,6 +352,9 @@ def land_damage(
         incoming.halve(halved_by)
         incoming.stamp(None, None)
     defender.dispatch(ON_INCOMING_DAMAGE, incoming)
+    follow_ups = defender.effects.follow_ups
+    if follow_ups is not None and follow_ups.observed:
+        observe(ON_OBSERVED_DAMAGE, incoming, defender)
     if incoming._pending:
         apply_pending(incoming, defender, attacker)
     if incoming.vetoed:
@@ -354,6 +363,8 @@ def land_damage(
     ledger = incoming.mitigation
     mitigated = mitigate(amounts, ledger, rng=rng, bypass=bypass)
     incoming.close()
+    # The total is settled: what the damage leads to had no hand in it.
+    decided = 0 if log is None else log.mark()
 
     if not mitigated.total:
         return 0
@@ -363,7 +374,9 @@ def land_damage(
             taking -= ward.absorb(taking)
         if not taking:
             if log is not None:
-                _write_damage(log, attacker, defender, mitigated.total)
+                _write_damage(
+                    log, attacker, defender, mitigated.total, (began, decided)
+                )
             return mitigated.total
     absorbed = min(defender.temp_hp, taking)
     defender.temp_hp -= absorbed
@@ -380,7 +393,7 @@ def land_damage(
             defender.hp = 0
             dropped_to_zero(defender, attacker=attacker, overflow=-hp)
     if log is not None:
-        _write_damage(log, attacker, defender, mitigated.total)
+        _write_damage(log, attacker, defender, mitigated.total, (began, decided))
 
     taken = contexts.taken(
         defender=defender,
@@ -396,8 +409,13 @@ def land_damage(
 
 
 def _write_damage(
-    log: EventLog, attacker: Creature | None, defender: Creature, total: int
+    log: EventLog,
+    attacker: Creature | None,
+    defender: Creature,
+    total: int,
+    span: tuple[int, int],
 ) -> None:
-    log.write(
-        (DAMAGE, None if attacker is None else attacker.name, defender.name, total)
+    log.credit(
+        (DAMAGE, None if attacker is None else attacker.name, defender.name, total),
+        *span,
     )

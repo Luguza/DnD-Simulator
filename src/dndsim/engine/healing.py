@@ -14,8 +14,12 @@ from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import apply_pending, one_event
 from dndsim.engine.d20 import settle
-from dndsim.hooks.contexts import HealContext, TempHpContext
-from dndsim.hooks.definitions import ON_HEAL, ON_TEMP_HP_GAINED
+from dndsim.hooks.contexts import HealContext, Spell, TempHpContext
+from dndsim.hooks.definitions import (
+    ON_HEAL,
+    ON_HEALING_GIVEN,
+    ON_TEMP_HP_GAINED,
+)
 
 __all__ = ["HEAL", "Downed", "grant_temp_hp", "heal"]
 
@@ -45,18 +49,22 @@ def heal(
     dice: Dice | str | None = None,
     flat: int = 0,
     healer: Creature | None = None,
+    spell: Spell | None = None,
+    slot_level: int | None = None,
 ) -> int:
     """Restore `dice` + `flat` hit points to `creature`, and return how many it
     regained.
 
-    `on_heal` fires on the recipient with the caller's healing already in the
-    bag. A veto stops the healing — "can't regain Hit Points" — and returns
-    zero. A dead creature regains nothing and fires nothing.
+    `on_healing_given` fires on the healer, itself the recipient or not, and
+    then `on_heal` on the recipient, with the caller's healing already in the
+    bag. `spell` and `slot_level` are `HealContext`'s. A veto stops the healing
+    — "can't regain Hit Points" — and returns zero. A dead creature regains
+    nothing and fires nothing.
     """
     if creature.dead:
         return 0
     with one_event(creature):
-        return _heal(creature, rng, dice, flat, healer)
+        return _heal(creature, rng, dice, flat, healer, spell, slot_level)
 
 
 def _heal(
@@ -65,11 +73,19 @@ def _heal(
     dice: Dice | str | None,
     flat: int,
     healer: Creature | None,
+    spell: Spell | None,
+    slot_level: int | None,
 ) -> int:
-    ctx = HealContext(creature=creature, healer=healer)
+    log = creature.effects.log
+    began = 0 if log is None else log.mark()
+    ctx = HealContext(
+        creature=creature, healer=healer, spell=spell, slot_level=slot_level
+    )
     ctx.stamp("engine.healing", None)
     ctx.healing.add(dice=dice, flat=flat)
     ctx.stamp(None, None)
+    if healer is not None:
+        healer.dispatch(ON_HEALING_GIVEN, ctx)
     creature.dispatch(ON_HEAL, ctx)
     apply_pending(ctx, creature, healer)
     if ctx.vetoed:
@@ -87,10 +103,10 @@ def _heal(
     if regained <= 0:
         return 0
     creature.hp += regained
-    log = creature.effects.log
     if log is not None:
-        log.write(
-            (HEAL, None if healer is None else healer.name, creature.name, regained)
+        log.credit(
+            (HEAL, None if healer is None else healer.name, creature.name, regained),
+            began,
         )
     if was_down:
         _wake(creature)

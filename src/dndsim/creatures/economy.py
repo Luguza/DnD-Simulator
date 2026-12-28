@@ -227,6 +227,23 @@ class ActionEconomy:
                 return taken
         return None
 
+    def underway(self, done: set[str]) -> bool:
+        """Whether the Attack action whose `attack()` returned `done` has
+        attacks left."""
+        return any(taken.done is done for taken in self._taken)
+
+    def call_off(self, done: set[str]) -> None:
+        """Lose the attacks left in the Attack action whose `attack()`
+        returned `done`."""
+        self._taken = [taken for taken in self._taken if taken.done is not done]
+
+    def abandon_attacks(self) -> int:
+        """Lose the attacks left in every Attack action, and return how many
+        such actions there were."""
+        count = len(self._taken)
+        self._taken.clear()
+        return count
+
     def allow_attacks(self, count: int) -> None:
         """Make the Attack action `count` attacks, unless it is more already."""
         self._attacks_per_action = max(self._attacks_per_action, count)

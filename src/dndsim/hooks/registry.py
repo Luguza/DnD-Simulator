@@ -1,5 +1,5 @@
 """The closed hook registry: `Scope`, `Phase`, `HookGroup`, `HookSpec`, and the
-registry that defines and looks up the 41 hooks.
+registry that defines and looks up the 60 hooks.
 
 `hook_named()` raises `UnknownHookError`, with near-miss suggestions, on a name
 that is not defined. Specs compare by identity and name their context class as
@@ -26,7 +26,7 @@ __all__ = [
 
 
 class UnknownHookError(LookupError):
-    """Raised when a name is not one of the 41 defined hooks."""
+    """Raised when a name is not one of the 60 defined hooks."""
 
 
 @unique
@@ -37,7 +37,7 @@ class Scope(Enum):
     - `SELF` — the owner is the creature the event is *about*: the one acting,
       rolling, or undergoing something with no separate actor.
     - `TARGET` — the owner is on the receiving end of what another creature did.
-    - `OBSERVER` — the owner merely perceives it (`on_leave_reach`).
+    - `OBSERVER` — the owner merely perceives what other creatures do.
     - `GLOBAL` — the event is about no creature at all (a round beginning).
     """
 
@@ -78,7 +78,7 @@ _JUSTIFIED_PHASES: Final = frozenset({Phase.LATE, Phase.FINAL})
 
 @unique
 class HookGroup(Enum):
-    """The eight groups the 41 hooks fall into. Descriptive only; dispatch never
+    """The eight groups the 60 hooks fall into. Descriptive only; dispatch never
     reads it."""
 
     TIMELINE = "timeline"

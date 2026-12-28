@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable
 from enum import Enum
 from typing import Final
 
-from dndsim.core.log import Record
+from dndsim.core.log import CreditedRecord, Record
 from dndsim.creatures.effects import EFFECT_APPLIED, EFFECT_ENDED
 from dndsim.creatures.resources import RESOURCE_RESTORED, RESOURCE_SPENT
 from dndsim.engine.aftermath import HANDLER_ROLL
@@ -26,7 +26,8 @@ __all__ = ["render_trace"]
 
 
 def render_trace(records: Iterable[Record], result: SeedResult) -> str:
-    """Every record in `records`, one line each, in order, then a line for
+    """Every record in `records`, one line each, in order, with the handlers a
+    `FULL` log credits it to in brackets, then a line for
     `result`: its rounds, its damage and its winning side, or that no side
     won."""
     lines = "".join(_line(record) + "\n" for record in records)
@@ -38,8 +39,13 @@ def _line(record: Record) -> str:
     kind, *fields = record
     render = _RENDER.get(str(kind))
     if render is None:
-        return f"{kind}: " + ", ".join(_word(field) for field in fields)
-    return render(*fields)
+        line = f"{kind}: " + ", ".join(_word(field) for field in fields)
+    else:
+        line = render(*fields)
+    by = record.by if isinstance(record, CreditedRecord) else ()
+    # A handler's own roll names it already.
+    named = [source for source in by if source not in fields]
+    return f"{line} [{', '.join(named)}]" if named else line
 
 
 def _word(value: object) -> str:

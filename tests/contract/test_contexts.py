@@ -45,11 +45,10 @@ from dndsim.rules.enums import (
     WeaponProperty,
 )
 
-# The three bases are context classes that no hook hands out: `Context` is the
-# shared lifecycle, `D20TestContext` what every d20 shares before its roll, and
-# `D20ResolvedContext` what a check and a save share after it. Everything else
-# in the module must be somebody's.
-BASE_CONTEXTS = {"Context", "D20ResolvedContext", "D20TestContext"}
+# The two bases are context classes that no hook hands out: `Context` is the
+# shared lifecycle and `D20TestContext` what every d20 shares before its roll.
+# Everything else in the module must be somebody's.
+BASE_CONTEXTS = {"Context", "D20TestContext"}
 
 
 def seat(n: int) -> InitiativeKey:
@@ -146,26 +145,31 @@ def test_every_context_class_is_handed_out_by_some_hook() -> None:
     assert not orphans, f"context classes no hook names: {sorted(orphans)}"
 
 
-def test_forty_one_hooks_share_thirty_three_contexts() -> None:
-    """Eight context types are named by two hooks each; 25 have one apiece.
-
-    16 + 25 = 41 hooks over 33 types; the eight are pinned by name
-    (`docs/decisions.md` § w0f).
-    """
+def test_sixty_hooks_share_thirty_nine_contexts() -> None:
+    """Sixteen context types are named by more than one hook, 23 have one
+    apiece, and every type named twice is pinned by name
+    (`docs/decisions.md` § w0f, § w3w)."""
     shared = Counter(spec.context for spec in all_hooks())
-    assert {name for name, count in shared.items() if count > 1} == {
-        "AttackDeclaredContext",
-        "ConditionContext",
-        "EffectContext",
-        "EncounterContext",
-        "HitContext",
-        "RestContext",
-        "RoundContext",
-        "TurnContext",
+    assert {name: count for name, count in shared.items() if count > 1} == {
+        "ActionContext": 3,
+        "AttackDeclaredContext": 3,
+        "AttackResolvedContext": 2,
+        "AttackRollContext": 2,
+        "CastSpellContext": 2,
+        "ConditionContext": 2,
+        "EffectContext": 2,
+        "EncounterContext": 2,
+        "HealContext": 2,
+        "HitContext": 3,
+        "IncomingDamageContext": 2,
+        "MissContext": 2,
+        "ReducedToZeroContext": 2,
+        "RestContext": 2,
+        "RoundContext": 2,
+        "TurnContext": 4,
     }
-    assert max(shared.values()) == 2, "no context is named by three hooks"
-    assert len(all_hooks()) == 41
-    assert len(shared) == 33
+    assert len(all_hooks()) == 60
+    assert len(shared) == 39
 
 
 def test_every_context_is_slotted_and_locked() -> None:
@@ -642,7 +646,8 @@ def test_a_context_carries_the_clock_rather_than_a_copy_of_it() -> None:
 
 def test_the_d20_base_is_shared_by_every_roll_of_the_d20() -> None:
     """Attack, check, save, initiative, death save and concentration all share
-    the advantage machinery rather than repeating it six times."""
+    the advantage machinery rather than repeating it six times, and all but the
+    attack are what an observer of a test is handed."""
     rolls = {
         name
         for name, cls in context_classes().items()
@@ -652,6 +657,7 @@ def test_the_d20_base_is_shared_by_every_roll_of_the_d20() -> None:
         "AbilityCheckContext",
         "AttackDeclaredContext",
         "ConcentrationCheckContext",
+        "CreatureTestContext",
         "DeathSaveContext",
         "InitiativeContext",
         "SavingThrowContext",

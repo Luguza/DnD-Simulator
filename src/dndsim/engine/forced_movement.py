@@ -39,6 +39,9 @@ def push(world: World, target: Creature, origin: Combatant, distance_ft: int) ->
         if not _clear(world, target, square):
             return
         _place(world, target, square)
+        if target.position != square:
+            # Whoever's radius it entered moved it on.
+            return
 
 
 def pull(world: World, target: Creature, origin: Combatant, distance_ft: int) -> None:
@@ -52,6 +55,9 @@ def pull(world: World, target: Creature, origin: Combatant, distance_ft: int) ->
         if not _clear(world, target, square):
             return
         _place(world, target, square)
+        if target.position != square:
+            # Whoever's radius it entered moved it on.
+            return
 
 
 def teleport(world: World, target: Creature, square: Cell) -> None:

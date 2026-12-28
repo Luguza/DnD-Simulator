@@ -444,9 +444,10 @@ class Apl:
         answers with its `with:` parameters, evaluated now; `None` when none
         does. Unmentioned is OFF. A movement offer binds
         `trigger.mover`, `trigger.origin`, `trigger.destination` and `target`
-        to the mover first; during an attack, `target` is the other party and
-        a defender's `trigger.*` holds the attacker's newer offer
-        (`docs/decisions.md` § w2e)."""
+        to the mover first; during an attack, `target` is the other party,
+        the attacker for an observer, and `trigger.*` holds the attacker's
+        newer offer; in any other event of another creature's, `target` is
+        that creature (`docs/decisions.md` § w2e, § w3w)."""
         entries = self._under_gate.get(gate_id)
         if entries is None:
             return None
@@ -472,6 +473,18 @@ class Apl:
             if mover is not None:
                 namespace.trigger.offer_movement(mover, ctx.origin, ctx.destination)
                 namespace.target.bind(mover)
+        else:
+            # What another creature does, observed: `target` is that creature.
+            other = next(
+                (
+                    each
+                    for name in ("mover", "creature", "caster", "defender")
+                    if (each := getattr(ctx, name, None)) is not None
+                ),
+                None,
+            )
+            if other is not None and other is not owner:
+                namespace.target.bind(namespace.world.holder(other))
         for entry in entries:
             if entry.condition(namespace):
                 return _choices(entry, namespace) if entry.params else NO_CHOICES

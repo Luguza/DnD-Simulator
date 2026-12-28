@@ -78,6 +78,7 @@ class Attack(Action[AttackResult]):
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
     KIND: ClassVar[ActionKind | None] = ActionKind.ATTACK
     ATTACKS: ClassVar[int] = 1
+    REFUSED: ClassVar[AttackResult] = PREVENTED
     OPPORTUNITY: ClassVar[bool] = False
     """Whether it is an Opportunity Attack."""
     LIGHT: ClassVar[bool] = False

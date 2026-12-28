@@ -42,6 +42,7 @@ class Routine(Action[int]):
 
     ID: ClassVar[str] = "routine"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    REFUSED: ClassVar[int] = 0
 
     def __init__(
         self, actor: TargetDummy, *, world: World, log: EventLog | None = None

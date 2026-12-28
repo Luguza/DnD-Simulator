@@ -876,7 +876,7 @@ def test_a_favour_is_for_a_target_of_the_save() -> None:
     target, twin = FakeCreature("Goblin"), FakeCreature("Goblin")
     assert target == twin
     ctx = ForcedSaveContext(
-        creature=FakeCreature("Caster"), targets=(target,), ability=DEX, dc=15
+        creature=FakeCreature("Caster"), chosen=(target,), ability=DEX, dc=15
     )
     ctx.stamp("test.metamagic", Phase.NORMAL)
     with pytest.raises(ValueError, match="Goblin"):

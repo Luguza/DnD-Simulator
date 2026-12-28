@@ -9,6 +9,7 @@ from dndsim.core.errors import FeatureContractError
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Holder, apply_pending, one_event
+from dndsim.engine.observers import observe
 from dndsim.hooks.contexts import (
     UNNAMED,
     AbilityCheckContext,
@@ -19,7 +20,12 @@ from dndsim.hooks.contexts import (
     D20TestContext,
     ModifierBag,
 )
-from dndsim.hooks.definitions import ON_ABILITY_CHECK, ON_CHECK_RESOLVED
+from dndsim.hooks.definitions import (
+    ON_ABILITY_CHECK,
+    ON_CHECK_RESOLVED,
+    ON_OBSERVED_TEST,
+    ON_OBSERVED_TEST_RESOLVED,
+)
 from dndsim.rules.enums import Ability, Sense
 
 __all__ = [
@@ -105,6 +111,7 @@ def ability_check(
             requires=requires,
         )
         creature.dispatch(ON_ABILITY_CHECK, check)
+        observe(ON_OBSERVED_TEST, check, creature)
         settle(
             check,
             "vetoed at on_ability_check, which cannot be called off. A feature "
@@ -133,6 +140,7 @@ def check_resolved(
     """Dispatch `on_check_resolved` over a check's or an Initiative's roll,
     and settle it."""
     creature.dispatch(ON_CHECK_RESOLVED, resolved)
+    observe(ON_OBSERVED_TEST_RESOLVED, resolved, creature)
     settle(
         resolved,
         "vetoed at on_check_resolved, which cannot be called off: the roll has "

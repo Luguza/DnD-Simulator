@@ -241,18 +241,18 @@ one being hit), `OBSERVER` (owner merely perceives it), `GLOBAL`. In an
 `on_incoming_damage` handler `self.owner` is *the victim*, with no prose needed.
 No feature ever writes `if ctx.attacker is self.owner`.
 
-### The closed hook list — 41 points
+### The closed hook list — 60 points
 
 | Group | Hooks | Count |
 |---|---|---|
-| Timeline | `on_encounter_start` / `_end`, `on_initiative_roll`, `on_round_start` / `_end`, `on_turn_start` / `_end`, `on_short_rest`, `on_long_rest` | 9 |
-| Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved` | 7 |
-| Damage | `on_damage_roll`, `on_damage_rolled`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill` | 6 |
-| Healing & dying | `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 4 |
-| Checks & saves | `on_ability_check`, `on_check_resolved`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 5 |
-| Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check` | 3 |
+| Timeline | `on_encounter_start` / `_end`, `on_initiative_roll`, `on_round_start` / `_end`, `on_turn_start` / `_end`, `on_observed_turn_start` / `_end`, `on_short_rest`, `on_long_rest` | 11 |
+| Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved`, `on_observed_attack_declared`, `on_observed_attack_rolled`, `on_observed_hit`, `on_observed_miss`, `on_observed_attack_resolved` | 12 |
+| Damage | `on_damage_roll`, `on_damage_rolled`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill`, `on_spell_damage_roll`, `on_spell_damage_rolled`, `on_observed_damage`, `on_observed_drop` | 10 |
+| Healing & dying | `on_healing_given`, `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 5 |
+| Checks & saves | `on_ability_check`, `on_check_resolved`, `on_saving_throw`, `on_save_resolved`, `on_forced_save`, `on_observed_test`, `on_observed_test_resolved` | 7 |
+| Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check`, `on_observed_cast` | 4 |
 | Effects | `on_condition_gained` / `_lost`, `on_effect_applied` / `_expired` | 4 |
-| Movement & resources | `on_move`, `on_leave_reach`, `on_resource_spent` | 3 |
+| Movement & resources | `on_move`, `on_leave_reach`, `on_enter_radius`, `on_action`, `on_action_taken`, `on_observed_action`, `on_resource_spent` | 7 |
 
 The **Healing & dying** group exists because the v1 metric is attrition, and
 attrition is HP in versus HP out. Without it Second Wind, hit dice on a short

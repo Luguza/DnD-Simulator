@@ -26,6 +26,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import modifier_total, settle, throw
 from dndsim.engine.damage import FRESH_DAMAGE, DamageContexts, resolve_damage
+from dndsim.engine.observers import observe
 from dndsim.hooks.contexts import (
     NO_BYPASS,
     UNNAMED,
@@ -38,6 +39,8 @@ from dndsim.hooks.contexts import (
 )
 from dndsim.hooks.definitions import (
     ON_FORCED_SAVE,
+    ON_OBSERVED_TEST,
+    ON_OBSERVED_TEST_RESOLVED,
     ON_SAVE_RESOLVED,
     ON_SAVING_THROW,
 )
@@ -69,6 +72,9 @@ class SaveResult(NamedTuple):
     success, in the order they were claimed. A claim is recorded whether or not
     the dice had already made the DC. `damage_share` is how much of the damage
     the creature takes, for a save that halves it, and otherwise `None`.
+    `targeted` is off for a creature a handler took out of what forced the save:
+    it rolled nothing and nothing happens to it, so its outcome reads as a
+    success with no damage.
     """
 
     outcome: SaveOutcome
@@ -76,6 +82,7 @@ class SaveResult(NamedTuple):
     dc: int
     forced_by: tuple[str, ...] = ()
     damage_share: DamageShare | None = None
+    targeted: bool = True
 
 
 def save_dc(creature: Creature, ability: Ability) -> int:
@@ -107,6 +114,7 @@ def saving_throw(
     against: Against = UNNAMED,
     halves_damage: bool = False,
     favours: Sequence[Favour] = (),
+    dc_changed_by: tuple[str, ...] = (),
     log: EventLog | None = None,
 ) -> SaveResult:
     """Roll one saving throw for `creature` and return how it resolved.
@@ -116,7 +124,8 @@ def saving_throw(
     `against` is what the save is against, for the same handlers, and
     `halves_damage` whether a success halves the damage it is made against.
     `favours` is the Advantage and Disadvantage the imposer's handlers gave
-    this save. `log`, when given, is written a `SAVE` record.
+    this save, and `dc_changed_by` whose bonuses are in `dc`. `log`, when given,
+    is written a `SAVE` record.
     """
     with one_event(creature):
         return _saving_throw(
@@ -128,6 +137,7 @@ def saving_throw(
             against=against,
             halves_damage=halves_damage,
             favours=favours,
+            dc_changed_by=dc_changed_by,
             log=log,
         )
 
@@ -142,8 +152,10 @@ def _saving_throw(
     against: Against,
     halves_damage: bool,
     favours: Sequence[Favour],
+    dc_changed_by: tuple[str, ...],
     log: EventLog | None,
 ) -> SaveResult:
+    began = 0 if log is None else log.mark()
     rolling = SavingThrowContext(
         creature=creature,
         ability=ability,
@@ -160,6 +172,7 @@ def _saving_throw(
             rolling.impose_disadvantage(favour.reason)
     rolling.stamp(None, None)
     creature.dispatch(ON_SAVING_THROW, rolling)
+    observe(ON_OBSERVED_TEST, rolling, creature)
     settle(rolling, _refusal("on_saving_throw"), creature, imposed_by)
     roll = throw(rolling, save_bonus(creature, ability), rng)
 
@@ -172,13 +185,17 @@ def _saving_throw(
         halves_damage=halves_damage,
     )
     creature.dispatch(ON_SAVE_RESOLVED, resolved)
+    observe(ON_OBSERVED_TEST_RESOLVED, resolved, creature)
     settle(resolved, _refusal("on_save_resolved"), creature, imposed_by)
     roll.settle()
     resolved.close()
     outcome = SaveOutcome.SUCCESS if resolved.succeeded else SaveOutcome.FAILURE
     total = roll.total
     if log is not None:
-        log.write((SAVE, creature.name, ability, dc, total, outcome))
+        named = (*dc_changed_by, *(favour.source for favour in favours))
+        log.credit(
+            (SAVE, creature.name, ability, dc, total, outcome), began, named=named
+        )
     return SaveResult(
         outcome=outcome,
         total=total,
@@ -197,6 +214,7 @@ def force_save(
     rng: Rng,
     against: Against = UNNAMED,
     halves_damage: bool = False,
+    damaging: bool = False,
     log: EventLog | None = None,
 ) -> tuple[SaveResult, ...]:
     """Make each of `targets` save against `dc`, and return one result each.
@@ -207,7 +225,8 @@ def force_save(
     `dc` is the imposer's own — `save_dc()` derives a spellcaster's, and a
     monster's is printed. `against` is what the save is against, and
     `halves_damage` whether a success halves the damage: pass each result's
-    `damage_share` to `save_for_half()`.
+    `damage_share` to `save_for_half()`. `damaging` is whether it deals damage
+    at all, which one that halves it does.
     `log` is handed to each `saving_throw()`.
     """
     if not targets:
@@ -217,16 +236,27 @@ def force_save(
     with one_event(imposer):
         forced = ForcedSaveContext(
             creature=imposer,
-            targets=tuple(targets),
+            chosen=tuple(targets),
             ability=ability,
             dc=dc,
             against=against,
             halves_damage=halves_damage,
+            damaging=damaging or halves_damage,
         )
         imposer.dispatch(ON_FORCED_SAVE, forced)
         settle(forced, _refusal("on_forced_save"), imposer, *targets)
         dc_bonus = modifier_total(forced.dc_bonus, rng)
+        dc_changed_by = tuple(bonus.source for bonus in forced.dc_bonus)
         favours = forced.favours
+        still = forced.targets
+        spared = SaveResult(
+            SaveOutcome.SUCCESS,
+            0,
+            dc + dc_bonus,
+            forced.dropped_by,
+            DamageShare.NONE if halves_damage else None,
+            targeted=False,
+        )
         forced.close()
         return tuple(
             saving_throw(
@@ -238,8 +268,11 @@ def force_save(
                 against=against,
                 halves_damage=halves_damage,
                 favours=[favour for favour in favours if favour.target is target],
+                dc_changed_by=dc_changed_by,
                 log=log,
             )
+            if any(target is each for each in still)
+            else spared
             for target in targets
         )
 

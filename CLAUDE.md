@@ -9,7 +9,7 @@ A Monte Carlo D&D 5e (2024 / XPHB) combat simulator — "SimC for D&D". The repo
 holds the design (`DESIGN.md`), the dependency-ordered build plan
 (`ROADMAP.md`), the uv/pre-commit toolchain, CI, and the domain core W0 and W1
 built: `rules/` (the vocabulary), `core/` (randomness, dice, the clock, the
-grid, the event log, the error hierarchy), `hooks/` (the closed registry of 41
+grid, the event log, the error hierarchy), `hooks/` (the closed registry of 60
 extension points, their contexts, and the dispatcher), `creatures/`
 (`Creature`, `StatBlock`, `Armour`, the action economy, resources, effects,
 the target dummy and the `Character` Builder), `conditions/` (the 15
@@ -109,7 +109,7 @@ single file.
 
 **Everything hangs off the hook pipeline.** ~630 content implementations (~400
 class/subclass/feat features + ~18 species traits + 212 combat spells) plug into
-a closed registry of 41 hooks. Features never drive the engine; the engine
+a closed registry of 60 hooks. Features never drive the engine; the engine
 dispatches to them. `Effect`, `Condition`, `Feature` and magic items are all
 `HookSource` subclasses with one identical API shape, so learning one teaches
 all four.
@@ -272,6 +272,7 @@ there is local to a module.
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
 | a duration in rounds, a suppressed effect (`suppresses()`, `active`), Speed, a Fly Speed, `MovementRule` and reach changed by an effect, `swaps` | § w3v |
+| an `on_observed_*` hook, `on_action`, `on_enter_radius`, `ctx.roll_save()`, whom a trace line credits | § w3w |
 | `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
 | what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
 | damage changed in the bag (`ctx.damage`), rolled dice (`ctx.thrown`), `on_damage_rolled`, a defence ignored, a reduction by type, a ward, `prevent()`'s hit points | § w3s |

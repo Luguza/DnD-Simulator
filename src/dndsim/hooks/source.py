@@ -14,7 +14,7 @@ import inspect
 import re
 from typing import Any, ClassVar, Final, get_type_hints
 
-from dndsim.core.errors import FeatureDeclarationError
+from dndsim.core.errors import FeatureContractError, FeatureDeclarationError
 from dndsim.hooks import contexts as contexts_module
 from dndsim.hooks.contexts import Combatant
 from dndsim.hooks.decorator import Handler, HookResult, declared_handler
@@ -45,6 +45,16 @@ class HookSource:
 
     def __init__(self, owner: Combatant) -> None:
         self.owner = owner
+
+    @property
+    def radius_ft(self) -> int:
+        """How near, in feet, a creature comes before `on_enter_radius` calls
+        this source, asked at every step anyone takes. A source that handles
+        that hook overrides it."""
+        raise FeatureContractError(
+            f"{self!r} handles on_enter_radius and sets no radius_ft, so nothing "
+            "says how near a creature has to come"
+        )
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)

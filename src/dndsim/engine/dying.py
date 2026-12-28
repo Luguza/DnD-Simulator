@@ -14,6 +14,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import ability_check, settle, throw
 from dndsim.engine.healing import Downed, heal
+from dndsim.engine.observers import observe
 from dndsim.hooks.contexts import (
     DeathSaveContext,
     KillContext,
@@ -24,6 +25,9 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.definitions import (
     ON_DEATH_SAVE,
     ON_KILL,
+    ON_OBSERVED_DROP,
+    ON_OBSERVED_TEST,
+    ON_OBSERVED_TEST_RESOLVED,
     ON_REDUCED_TO_ZERO,
     ON_SAVE_RESOLVED,
     ON_STABILIZE,
@@ -73,6 +77,7 @@ class DeathSaveResult(NamedTuple):
     total: int
     successes: int
     failures: int
+    changed_by: tuple[str, ...] = ()
 
 
 def _refusal(stage: str, instead: str) -> str:
@@ -103,6 +108,7 @@ def dropped_to_zero(
     """
     zero = ReducedToZeroContext(defender=creature, attacker=attacker, overflow=overflow)
     creature.dispatch(ON_REDUCED_TO_ZERO, zero)
+    observe(ON_OBSERVED_DROP, zero, creature, still=lambda: not zero.prevented)
     settle(zero, _ZERO_REFUSAL, creature, attacker)
     kept = zero.hit_points_left
     zero.close()
@@ -114,6 +120,8 @@ def dropped_to_zero(
         creature.die()
     else:
         creature.effects.apply(Downed(creature))
+    for effect in tuple(creature.effects):
+        effect.holder_fell()
     _write_dropped(creature, attacker)
 
     if attacker is not None:
@@ -173,8 +181,11 @@ def death_save(creature: Creature, *, rng: Rng) -> DeathSaveResult:
 
 
 def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
+    log = creature.effects.log
+    began = 0 if log is None else log.mark()
     rolling = DeathSaveContext(creature=creature)
     creature.dispatch(ON_DEATH_SAVE, rolling)
+    observe(ON_OBSERVED_TEST, rolling, creature)
     settle(
         rolling,
         _refusal(
@@ -189,6 +200,7 @@ def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
         creature=creature, ability=None, dc=DEATH_SAVE_DC, roll=roll
     )
     creature.dispatch(ON_SAVE_RESOLVED, resolved)
+    observe(ON_OBSERVED_TEST_RESOLVED, resolved, creature)
     settle(
         resolved,
         _refusal(
@@ -201,6 +213,8 @@ def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
     roll.settle()
     resolved.close()
 
+    # Not who answers what the save leads to: hit points, or being Stable.
+    changed_by = () if log is None else log.since(began)
     natural = roll.natural
     successes = creature.death_save_successes
     failures = creature.death_save_failures
@@ -213,7 +227,7 @@ def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
     else:
         creature.fail_death_save(2 if natural == NATURAL_ONE else 1)
         failures = creature.death_save_failures
-    return DeathSaveResult(natural, roll.total, successes, failures)
+    return DeathSaveResult(natural, roll.total, successes, failures, changed_by)
 
 
 def stabilize(helper: Creature, creature: Creature, *, rng: Rng) -> bool:

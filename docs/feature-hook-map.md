@@ -113,6 +113,10 @@ The shape the pass was asked to confirm:
   mutators of `ctx.damage`, and dice already on the table are met at
   `on_damage_rolled`; `ABSORB`, `PREVENT-HP` and `#23` are the victim's, at
   `on_incoming_damage` and `on_reduced_to_zero` (`docs/decisions.md` § w3s).
+- **Other creatures' events** are met at the `on_observed_*` hooks, which hand
+  out the contexts and mutators of the owner's own; an action is met at
+  `on_action` and `on_action_taken`, and a creature coming near at
+  `on_enter_radius` (`docs/decisions.md` § w3w).
 
 ## Features
 
