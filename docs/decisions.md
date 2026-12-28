@@ -9425,7 +9425,7 @@ which switching handlers off has to go through, `engine/follow_ups.py` and
   grapple now leaves the rest of the turn's movement. A reaction can slow a walk
   under way, so the walk asks again before each step what it can still pay for.
 - **`speed_change_ft` is signed and additive.** Halving and doubling wait for the
-  spell that needs them (Slow, Haste: `w5a`).
+  spell that needs them (Slow, Haste: `w5a`, debt #102).
 - **A Fly Speed is more ground and nothing else** (`docs/questions.md` #52). `pace_ft`
   is the better of the two. A crawling creature is not flying, so Prone hides it.
   **A Swim Speed is reported and moves nobody**: no field has water.
