@@ -15,6 +15,7 @@ from typing import Any, TypeVar
 import yaml
 from pydantic import ValidationError
 
+from dndsim.actions.base import LINEAGE
 from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.apl.apl import BEST_SCORED, Apl, Entry, unprovided
 from dndsim.apl.expr import AplLoadError, Compiled, compile_condition
@@ -221,13 +222,14 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     )
     features = _features(spec)
     provided = frozenset().union(*(feature.provides() for feature in features))
+    params = _params(features)
     apl = (
         DEFAULT_APL
         if spec.apl is None
         else Apl(
             (Entry.from_mapping(row) for row in spec.apl),
             actions=provided,
-            params=_params(features),
+            params=params,
         )
     )
     build = Build(spec, apl, builder, features, catalogue.tables)
@@ -261,7 +263,12 @@ def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
                 f"is level {spec.level}"
             )
         found.append(feature)
-    commands = {command for feature in found for command in feature.COMMANDS}
+    commands = {
+        ridden
+        for feature in found
+        for command in feature.COMMANDS
+        for ridden in LINEAGE.get(command, frozenset({command}))
+    }
     for feature in found:
         for ridden in feature.RIDES:
             if ridden not in commands:
@@ -274,11 +281,17 @@ def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
 
 def _params(features: Iterable[type[Feature]]) -> dict[str, tuple[Param, ...]]:
     """Each action id's `with:` parameters: those of the feature that provides
-    it, then of each that rides it. Raises `BuildError` for two of one name."""
-    found: dict[str, dict[str, Param]] = {}
-    for feature in features:
-        for action in feature.provides().union(feature.RIDES):
-            named = found.setdefault(action, {})
+    it or a Command it subclasses, and of each that rides either, in the
+    build's order. Raises `BuildError` for two of one name."""
+    features = tuple(features)
+    actions = sorted(frozenset().union(*(each.provides() for each in features)))
+    found: dict[str, tuple[Param, ...]] = {}
+    for action in actions:
+        ids = LINEAGE.get(action, frozenset()) | {action}
+        named: dict[str, Param] = {}
+        for feature in features:
+            if ids.isdisjoint(feature.provides().union(feature.RIDES)):
+                continue
             for param in feature.PARAMS:
                 if param.name in named:
                     raise BuildError(
@@ -286,7 +299,8 @@ def _params(features: Iterable[type[Feature]]) -> dict[str, tuple[Param, ...]]:
                         f"on {action}; {feature.ID!r} is the second"
                     )
                 named[param.name] = param
-    return {action: tuple(named.values()) for action, named in found.items()}
+        found[action] = tuple(named.values())
+    return found
 
 
 def _written(*names: str | None) -> str:

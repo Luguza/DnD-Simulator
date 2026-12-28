@@ -13,6 +13,7 @@ XPHB (2024) "Combat" (Your Turn, Reactions, Movement); `docs/decisions.md`
 """
 
 from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
@@ -34,6 +35,15 @@ _NAMES: Final = MappingProxyType(
 """What the rules call each slot, for the errors a caller reads."""
 
 
+@dataclass(slots=True, eq=False)
+class _AttackAction:
+    """An Attack action under way: the attacks left in it, and what it has done
+    that it may do only once."""
+
+    left: int
+    done: set[str]
+
+
 class ActionEconomy:
     """One creature's unspent Actions, Bonus Actions, Reactions and movement.
 
@@ -45,9 +55,8 @@ class ActionEconomy:
 
     __slots__ = (
         "_barred",
-        "_once",
+        "_taken",
         "actions",
-        "attacks",
         "attacks_per_action",
         "bonus_actions",
         "denied",
@@ -72,10 +81,8 @@ class ActionEconomy:
         # How many attacks the Attack action is; the largest a feature gives,
         # since two Extra Attacks do not add up.
         self.attacks_per_action = 1
-        # Attacks left in the Attack action already taken.
-        self.attacks = 0
-        # What that Attack action has done that it may do only once.
-        self._once: set[str] = set()
+        # The Attack actions taken with attacks left.
+        self._taken: list[_AttackAction] = []
         # One entry per Action in `actions` that some kinds may not use.
         self._barred: list[Collection[ActionKind]] = []
 
@@ -139,21 +146,28 @@ class ActionEconomy:
 
     # -- the Attack action ------------------------------------------------------
 
-    def can_attack(self, count: int = 1, *, once: str | None = None) -> bool:
-        """Whether `count` attacks are left in the Attack action taken, or it
-        can be taken now for as many. With `once`, that Attack action must not
-        have done `once` already. Changes nothing."""
-        if self.attacks >= count and once not in self._once:
+    @property
+    def attacks(self) -> int:
+        """Attacks left in the Attack actions already taken."""
+        return sum(taken.left for taken in self._taken)
+
+    def can_attack(self, count: int = 1, *, once: tuple[str, ...] = ()) -> bool:
+        """Whether an Attack action already taken has `count` attacks left, or
+        one can be taken now for as many. One that did any of `once` already
+        does not count. Changes nothing."""
+        if self._taken and self._open(count, once) is not None:
             denied = self.denied
             return denied is None or not denied()
         return self.attacks_per_action >= count and self.can_spend(
             _ACTION, ActionKind.ATTACK
         )
 
-    def attack(self, count: int = 1, *, once: str | None = None) -> None:
-        """Spend `count` attacks of the Attack action, taking it when what is
-        left of the last is not enough, or raise if it cannot be taken."""
-        if self.attacks < count or once in self._once:
+    def attack(self, count: int = 1, *, once: tuple[str, ...] = ()) -> None:
+        """Spend `count` attacks of one Attack action, the first taken that has
+        them, or a new one; raise if none can be taken. That action has then
+        done each of `once`."""
+        taken = self._open(count, once)
+        if taken is None:
             if self.attacks_per_action < count:
                 raise EconomyError(
                     f"{count} attacks are more than this creature's Attack action "
@@ -161,16 +175,26 @@ class ActionEconomy:
                     "first."
                 )
             self.spend(_ACTION, ActionKind.ATTACK)
-            self.attacks += self.attacks_per_action
-            self._once.clear()
-        elif self.denied is not None and self.denied():
+            if self.attacks_per_action > count:
+                self._taken.append(
+                    _AttackAction(self.attacks_per_action - count, set(once))
+                )
+            return
+        if self.denied is not None and self.denied():
             raise EconomyError(
                 "this creature cannot attack while it is Incapacitated. Ask "
                 "`can_attack()` first."
             )
-        self.attacks -= count
-        if once is not None:
-            self._once.add(once)
+        taken.left -= count
+        taken.done.update(once)
+        if not taken.left:
+            self._taken.remove(taken)
+
+    def _open(self, count: int, once: tuple[str, ...]) -> "_AttackAction | None":
+        for taken in self._taken:
+            if taken.left >= count and taken.done.isdisjoint(once):
+                return taken
+        return None
 
     def allow_attacks(self, count: int) -> None:
         """Make the Attack action `count` attacks, unless it is more already."""
@@ -250,9 +274,8 @@ class ActionEconomy:
         self.movement_ft = movement_ft
         self.interactions = 1
         self.light_attack = None
-        self.attacks = 0
-        if self._once:
-            self._once.clear()
+        if self._taken:
+            self._taken.clear()
         if self._barred:
             self._barred.clear()
 

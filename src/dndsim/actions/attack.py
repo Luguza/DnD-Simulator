@@ -101,20 +101,15 @@ class Attack(Action[AttackResult]):
             and not target.dead
             and self._reaches(weapon)
             and self._plan(weapon) is not None
-            and (
-                not self.ATTACKS
-                or _LOADING not in weapon.properties
-                or actor.economy.can_attack(self.ATTACKS, once=weapon.name)
-            )
         )
 
-    def _once(self) -> str | None:
-        """The Loading weapon it fires, one piece of whose ammunition is all
-        an action fires (XPHB "Loading")."""
+    def _once(self) -> tuple[str, ...]:
+        """With the Loading weapon it fires, one piece of whose ammunition is
+        all an action fires (XPHB "Loading")."""
         weapon = self._wielding()
         if weapon is None or _LOADING not in weapon.properties:
             return super()._once()
-        return weapon.name
+        return (*super()._once(), weapon.name)
 
     def _reaches(self, weapon: Weapon) -> bool:
         return within_range(self.actor, self.target, weapon)
@@ -240,7 +235,6 @@ class LightAttack(Attack):
     ID: ClassVar[str] = "light_attack"
     COST: ClassVar[ActionCost | None] = ActionCost.BONUS_ACTION
     EQUIPS: ClassVar[bool] = False
-    ATTACKS: ClassVar[int] = 0
     LIGHT: ClassVar[bool] = True
 
     def __init__(

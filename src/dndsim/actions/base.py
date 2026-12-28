@@ -7,7 +7,7 @@ and does it. A `Rider` adds to a Command by its id. `docs/decisions.md` § w2b,
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
-from typing import Any, ClassVar, Generic, TypeVar
+from typing import Any, ClassVar, Final, Generic, TypeVar
 
 from dndsim.core.errors import EngineAssemblyError
 from dndsim.core.rng import Rng
@@ -17,10 +17,14 @@ from dndsim.hooks.contexts import NO_CHOICES, Referee
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost, ActionKind
 
-__all__ = ["Action", "Rider", "legal"]
+__all__ = ["LINEAGE", "Action", "Rider", "legal"]
 
 _Result = TypeVar("_Result")
 _Folded = TypeVar("_Folded")
+
+
+LINEAGE: Final[dict[str, frozenset[str]]] = {}
+"""Each Command id defined so far, with the ids of the Commands it subclasses."""
 
 
 class Action(ABC, Generic[_Result]):
@@ -46,7 +50,7 @@ class Action(ABC, Generic[_Result]):
     ATTACKS: ClassVar[int] = 0
     """How many attacks of the Attack action it is, or takes the place of: it
     spends those, and `COST`, an Action, only when that action is not taken
-    yet."""
+    yet. 0 for a Command at any other cost."""
 
     ONCE_PER_ATTACK_ACTION: ClassVar[bool] = False
     """Whether one Attack action may hold it only once ("you can replace one
@@ -57,26 +61,27 @@ class Action(ABC, Generic[_Result]):
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+        if getattr(cls, "COST", None) is not ActionCost.ACTION:
+            cls.ATTACKS = 0
         own = cls.__dict__.get("ID")
         if own is not None:
             cls.IDS = frozenset().union(
                 {own}, *(getattr(base, "IDS", ()) for base in cls.__bases__)
             )
+            LINEAGE[own] = LINEAGE.get(own, frozenset()) | cls.IDS
 
     def __init__(self, actor: Creature) -> None:
         self.actor = actor
         self.choices: Mapping[str, Any] = NO_CHOICES
         """The `with:` parameters the policy took it with, by name."""
 
-    @classmethod
-    def affordable(cls, actor: Creature) -> bool:
-        """Whether `actor` can pay for this Command now."""
-        economy = actor.economy
-        if cls.ATTACKS:
-            once = cls.ID if cls.ONCE_PER_ATTACK_ACTION else None
-            return economy.can_attack(cls.ATTACKS, once=once)
-        cost = cls.COST
-        return cost is None or economy.can_spend(cost, cls.KIND)
+    def affordable(self) -> bool:
+        """Whether the actor can pay for this Command now."""
+        economy = self.actor.economy
+        if self.ATTACKS:
+            return economy.can_attack(self.ATTACKS, once=self._once())
+        cost = self.COST
+        return cost is None or economy.can_spend(cost, self.KIND)
 
     def is_legal(self) -> bool:
         """Whether `execute()` would go ahead now. Changes nothing.
@@ -86,7 +91,7 @@ class Action(ABC, Generic[_Result]):
         `_permits()`.
         """
         actor = self.actor
-        return _able(actor) and self.affordable(actor) and self._permits()
+        return _able(actor) and self.affordable() and self._permits()
 
     def execute(self, *, rng: Rng) -> _Result:
         """Pay for the action and carry it out.
@@ -105,9 +110,9 @@ class Action(ABC, Generic[_Result]):
             economy.spend(self.COST, self.KIND)
         return self._perform(rng)
 
-    def _once(self) -> str | None:
-        """What it does that one Attack action may hold only once, or `None`."""
-        return self.ID if self.ONCE_PER_ATTACK_ACTION else None
+    def _once(self) -> tuple[str, ...]:
+        """What it does that one Attack action may hold only once."""
+        return (self.ID,) if self.ONCE_PER_ATTACK_ACTION else ()
 
     def fold(self, command: "Action[_Folded]", *, rng: Rng) -> "_Folded | None":
         """Carry `command` out as part of this one, at no cost of its own, or
@@ -174,12 +179,12 @@ def _able(actor: Creature) -> bool:
 def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]:
     """Those of `commands`, each `actor`'s, whose `is_legal()` is true, in
     their order, with `Action.is_legal()`'s actor half asked once and each
-    affordability once. A Command that overrides `is_legal()` is asked
+    cost's affordability once. A Command that overrides `is_legal()` is asked
     it. Changes nothing."""
     able = not (actor.dead or actor.is_down or actor.incapacitated)
     economy = actor.economy
     bars = economy.bars
-    affordable: dict[type[Action[Any]] | ActionCost, bool] = {}
+    affordable: dict[ActionCost, bool] = {}
     found: list[Action[Any]] = []
     for command in commands:
         # Trap: a copy of `is_legal()`'s first half;
@@ -195,9 +200,7 @@ def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]
         if cost is not None:
             # A cost is the whole question unless its kind is asked too.
             if bars or kind.ATTACKS:
-                payable = affordable.get(kind)
-                if payable is None:
-                    payable = affordable[kind] = kind.affordable(actor)
+                payable: bool | None = command.affordable()
             else:
                 payable = affordable.get(cost)
                 if payable is None:

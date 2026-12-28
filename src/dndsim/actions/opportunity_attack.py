@@ -60,7 +60,6 @@ class OpportunityAttack(Attack):
     OPTION: ClassVar[str] = "damage"
     """The option's name, as `with: option:` writes it."""
     COST: ClassVar[ActionCost | None] = ActionCost.REACTION
-    ATTACKS: ClassVar[int] = 0
     OPPORTUNITY: ClassVar[bool] = True
 
     def __init__(
@@ -132,7 +131,6 @@ class _Reacting(Action[SaveOutcome | None]):
     ID: ClassVar[str] = OpportunityAttack.ID
     OPTION: ClassVar[str]
     COST: ClassVar[ActionCost | None] = ActionCost.REACTION
-    ATTACKS: ClassVar[int] = 0
 
     target: Creature
     world: World
