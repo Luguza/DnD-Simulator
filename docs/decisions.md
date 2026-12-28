@@ -9452,7 +9452,11 @@ short weapon stops where only the fist lands, and its policy has to use it.
   a weapon takes one. "Before or after" then needs no choice from the policy: an
   attack that used none has left one for whatever comes next in the turn.
 - **Swaps are spent before the object interaction**, which can also pick a weapon
-  up. The interaction still draws nothing (§ w2k).
+  up. The interaction still draws nothing (§ w2k), so a draw that finds no swap
+  left may move an earlier stow onto it: a Greatsword, a Shortsword and the Light
+  attack's Dagger are two draws and one stow, whatever order pays for them.
+- **What is left goes with the turn**, or a Reaction later in the round would draw
+  with it.
 - **`EQUIPS` is gone.** Being part of the Attack action (§ w3u) is what the rule
   asks, so an attack at any other cost has no swap of its own. The Light attack
   may take one an earlier attack left, and so draw the second weapon.
@@ -9464,7 +9468,22 @@ short weapon stops where only the fist lands, and its policy has to use it.
 
 ### What it cost
 
-PRICE
+By `tests/bench/pair.py --launches 10` against the milestone branch, the calls go
+from 3,032,941 to 3,032,741 under `--no-provoking` and from 5,235,503 to
+5,265,525 (+0.6%) in the default configuration, over the same fight; the rate is
+0.997 (quartiles 0.968 to 1.011) and 0.958 (0.932 to 0.970). The default pays for
+movement left being asked of Speed at every step of a walk, and is left to
+`w3x`. The first cut read every effect held for each of Speed and reach and cost
++2.8% and +9.1% of the calls; the store now keeps apart the effects that bear on
+pace, on reach and on other effects, and asks only those.
+
+The runner goes from 3,663,556 calls to 3,724,877 (+1.7%) over 300 iterations of
+`fighter_gwm_l5.yaml`.
+
+The tests were written by a separate agent from the quoted rules. It found three
+faults, all fixed here: a swap left over was still there on another creature's
+turn, a swap spent on a stow could not be given back for the draw that needed
+it, and a Dash's feet outlasted a Speed of 0.
 
 Every build in `builds/`, and the Fighter and the Rogue together, gave the same
 per-seed results as the milestone branch over 500 seeds, against two dummies that

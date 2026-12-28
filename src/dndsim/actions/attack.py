@@ -177,8 +177,10 @@ class Attack(Action[AttackResult]):
         left = economy.swaps + (1 if self.attack_action else 0)
         if needed <= left:
             return _Plan(hand, thrown, stow, needed)
-        # The interaction stows one weapon and draws none.
-        if left < draws or needed > left + 1 or not economy.can_interact():
+        # The interaction stows one weapon and draws none. It may be one an
+        # earlier attack's swap stowed, which leaves that swap to draw with.
+        stows = stow or economy.swap_stowed
+        if not stows or needed > left + 1 or not economy.can_interact():
             return None
         return _Plan(hand, thrown, stow, left, True)
 
@@ -229,6 +231,8 @@ class Attack(Action[AttackResult]):
         economy.swaps += (1 if self.attack_action else 0) - plan.swaps
         if plan.interacts:
             economy.interact()
+        elif plan.stow:
+            economy.swap_stowed = True
         if weapon.ammunition is not None:
             actor.spend_ammunition(weapon.ammunition)
         if self.LIGHT:

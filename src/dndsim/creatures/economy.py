@@ -69,6 +69,7 @@ class ActionEconomy:
         "light_attack_made",
         "light_stowed",
         "reactions",
+        "swap_stowed",
         "swaps",
     )
 
@@ -92,6 +93,9 @@ class ActionEconomy:
         # Weapons this turn's attacks of the Attack action may still equip or
         # unequip, one each (`docs/decisions.md` § w3v).
         self.swaps = 0
+        # Whether one of those stowed a weapon, which the object interaction could
+        # have done instead.
+        self.swap_stowed = False
         # The hand whose Light weapon this turn's Attack action attacked with,
         # -1 once every weapon in hand is another than one it attacked with, for
         # the Light property's extra attack (`docs/decisions.md` § w2k, § w3u).
@@ -255,11 +259,13 @@ class ActionEconomy:
     @property
     def movement_ft(self) -> int:
         """Feet of movement left: Speed as it is now, and what was granted,
-        less what is already spent (`docs/decisions.md` § w3v)."""
+        less what is already spent; none at Speed 0 (`docs/decisions.md`
+        § w3v)."""
         speed, started_at = self._speed, self._started_at
         if speed is None or started_at is None:
             return self._movement
-        return max(self._movement + speed() - started_at, 0)
+        now = speed()
+        return max(self._movement + now - started_at, 0) if now else 0
 
     def can_move(self, distance_ft: int) -> bool:
         """Whether the creature still has that many feet of movement."""
@@ -310,6 +316,7 @@ class ActionEconomy:
         self._started_at = None if self._speed is None else self._speed()
         self.interactions = 1
         self.swaps = 0
+        self.swap_stowed = False
         self.light_attack = None
         self.light_attack_made = False
         self.light_stowed = None
@@ -317,6 +324,11 @@ class ActionEconomy:
             self._taken.clear()
         if self._barred:
             self._barred.clear()
+
+    def turn_ended(self) -> None:
+        """The creature's own turn is over, and with it what its attacks left
+        to equip or unequip."""
+        self.swaps = 0
 
     def _nothing_to_spend(self, cost: ActionCost) -> str:
         if cost is ActionCost.REACTION:

@@ -289,6 +289,7 @@ def take_turn(
         choice.execute(rng=rng)
         taken += 1
 
+    creature.economy.turn_ended()
     with world.aftermath:
         clock.expire_before(end)
     _repeat_saves(world, creature, SaveRepeat.TURN_END, rng)
