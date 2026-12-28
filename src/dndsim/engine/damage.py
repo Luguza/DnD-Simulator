@@ -363,6 +363,8 @@ def land_damage(
     ledger = incoming.mitigation
     mitigated = mitigate(amounts, ledger, rng=rng, bypass=bypass)
     incoming.close()
+    # The total is settled: what the damage leads to had no hand in it.
+    decided = 0 if log is None else log.mark()
 
     if not mitigated.total:
         return 0
@@ -372,7 +374,9 @@ def land_damage(
             taking -= ward.absorb(taking)
         if not taking:
             if log is not None:
-                _write_damage(log, attacker, defender, mitigated.total, began)
+                _write_damage(
+                    log, attacker, defender, mitigated.total, (began, decided)
+                )
             return mitigated.total
     absorbed = min(defender.temp_hp, taking)
     defender.temp_hp -= absorbed
@@ -389,7 +393,7 @@ def land_damage(
             defender.hp = 0
             dropped_to_zero(defender, attacker=attacker, overflow=-hp)
     if log is not None:
-        _write_damage(log, attacker, defender, mitigated.total, began)
+        _write_damage(log, attacker, defender, mitigated.total, (began, decided))
 
     taken = contexts.taken(
         defender=defender,
@@ -409,9 +413,9 @@ def _write_damage(
     attacker: Creature | None,
     defender: Creature,
     total: int,
-    since: int,
+    span: tuple[int, int],
 ) -> None:
     log.credit(
         (DAMAGE, None if attacker is None else attacker.name, defender.name, total),
-        since,
+        *span,
     )

@@ -65,6 +65,10 @@ class Passive:
         return None
 
 
+def nothing(ctx: object) -> None:
+    """Apply, and change nothing."""
+
+
 def credits(fight: Fight, *kinds: str) -> list[tuple[object, tuple[str, ...]]]:
     """Each record of `kinds`, by its kind, and whom it is credited to."""
     found: list[tuple[object, tuple[str, ...]]] = []
@@ -443,4 +447,33 @@ def test_a_save_names_who_changed_it_as_it_was_forced() -> None:
     assert credits(fight, SAVE) == [
         (SAVE, ("test.dc", "test.heightened")),
         (SAVE, ("test.dc",)),
+    ]
+
+
+def test_who_answers_a_drop_did_not_make_the_damage() -> None:
+    """The review of #134: 8 fire on 5 hit points."""
+    fight = Fight(foe_hp=5)
+    listen(fight.hero, "on_kill", nothing, name="test.kill")
+    listen(fight.near, "on_observed_drop", nothing, name="test.drop")
+    resolve_damage(
+        fight.foe, {FIRE: 8}, rng=fight.rng, attacker=fight.hero, log=fight.log
+    )
+    assert credits(fight, DAMAGE) == [(DAMAGE, ())]
+
+
+def test_a_changed_roll_names_who_changed_it_and_no_later_handler() -> None:
+    """The review of #134: 1 added to the d20, and a hit answered by a handler
+    that leaves the roll alone."""
+    fight = Fight(*HIT)
+    listen(
+        fight.near,
+        "on_observed_hit",
+        lambda ctx: ctx.roll.add(flat=1),
+        name="test.raise",
+    )
+    listen(fight.foe, "on_hit_taken", nothing, name="test.dodge")
+    fight.swing()
+    assert credits(fight, ATTACK_ROLL) == [
+        (ATTACK_ROLL, ()),
+        (ATTACK_ROLL, ("test.raise",)),
     ]

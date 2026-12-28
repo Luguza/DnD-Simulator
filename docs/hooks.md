@@ -815,6 +815,7 @@ An attack's d20, which also says what it did once the defender's AC is known: `o
 
 - `outcome: Outcome` — How the attack resolves as the roll now stands.
 - `add(*, dice: str | Dice | None = None, flat: int = 0) -> int` — Add to the total after the throw, rolling `dice` now, and return what was added. Before the throw, use `ctx.bonus`.
+- `changed_by: tuple[str, ...]` — The source ids of whoever made each of `changes`.
 - `changes: tuple[str, ...]` — What handlers did to the roll, and who, in order.
 - `dice: tuple[int, ...]` — The faces on the table: two under advantage or disadvantage.
 - `floor(natural: int) -> None` — Treat a d20 below `natural` as `natural`, a later reroll's too.
@@ -831,6 +832,7 @@ The d20 of one D20 Test, before it is thrown and after.
 One roll goes through every hook of its test. Before the throw a handler may `floor()` or `replace()` it; after it, also `reroll()` it, `add()` to it or `subtract()` from it, and the next handler reads the roll as it now is. The dice come from the encounter's own generator, never from the handler. Once the test's outcome is settled every mutator raises `PhaseError` (`docs/decisions.md` § w3r).
 
 - `add(*, dice: str | Dice | None = None, flat: int = 0) -> int` — Add to the total after the throw, rolling `dice` now, and return what was added. Before the throw, use `ctx.bonus`.
+- `changed_by: tuple[str, ...]` — The source ids of whoever made each of `changes`.
 - `changes: tuple[str, ...]` — What handlers did to the roll, and who, in order.
 - `dice: tuple[int, ...]` — The faces on the table: two under advantage or disadvantage.
 - `floor(natural: int) -> None` — Treat a d20 below `natural` as `natural`, a later reroll's too.

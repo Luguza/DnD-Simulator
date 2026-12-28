@@ -25,8 +25,8 @@ class CreditedRecord(tuple[object, ...]):
     """One record of a `FULL` log: `(kind, *fields)`, equal to the plain tuple.
 
     `by` is the source ids of the handlers behind it, each once: whichever was
-    running when it was written, then those that changed what it reports.
-    Empty for what no handler had a hand in.
+    running when it was written, then those that applied while what it reports
+    was being decided. Empty for what no handler had a hand in.
     """
 
     by: tuple[str, ...]
@@ -130,6 +130,10 @@ class EventLog:
                     named,
                 )
             )
+
+    def since(self, mark: int) -> tuple[str, ...]:
+        """Who applied after `mark()` returned `mark`."""
+        return tuple(self._applications[mark:])
 
     @contextmanager
     def attributed(self, source: str) -> Iterator[None]:

@@ -795,7 +795,11 @@ def _seal(ctx: Context, stage: str, attacker: Creature, defender: Creature) -> N
     ctx.close()
 
 
-def _write_roll(log: EventLog, declared: AttackDeclaredContext, since: int) -> None:
+def _write_roll(
+    log: EventLog, declared: AttackDeclaredContext, since: int, until: int
+) -> None:
+    """Write the roll as it now stands, credited to who applied between the two
+    marks and to who has changed it since."""
     roll = declared.roll
     log.credit(
         (
@@ -808,6 +812,8 @@ def _write_roll(log: EventLog, declared: AttackDeclaredContext, since: int) -> N
             roll._edge < 0,
         ),
         since,
+        until,
+        named=roll.changed_by,
     )
 
 
@@ -995,8 +1001,10 @@ def resolve_attack(
         attacker=attacker, defender=defender, weapon=weapon, attack=declared
     )
     natural, total = roll._natural, roll._total
+    rolled_at = 0
     if log is not None and full:
-        _write_roll(log, declared, began)
+        rolled_at = log.mark()
+        _write_roll(log, declared, began, rolled_at)
     strike(ON_ATTACK_ROLLED, rolled)
     if watched:
         observe(ON_OBSERVED_ATTACK_ROLLED, rolled, attacker)
@@ -1065,7 +1073,7 @@ def resolve_attack(
                     )
     roll.settle()
     if log is not None and full and (roll._natural != natural or roll._total != total):
-        _write_roll(log, declared, began)
+        _write_roll(log, declared, began, rolled_at)
 
     damage_dealt = 0
     if hit is not None and bag is not None:

@@ -1284,6 +1284,11 @@ class D20Roll(_Bag):
         return self._total
 
     @property
+    def changed_by(self) -> tuple[str, ...]:
+        """The source ids of whoever made each of `changes`."""
+        return tuple(change.split(": ", 1)[0] for change in self._changes)
+
+    @property
     def changes(self) -> tuple[str, ...]:
         """What handlers did to the roll, and who, in order."""
         return tuple(self._changes)

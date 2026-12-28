@@ -9610,6 +9610,10 @@ included, so nothing moves while its context is open.
   Whether a save deals damage is said by whoever forces it (`damaging`), since a
   follow-up's consequences are not known until it is rolled; one that deals damage
   and did not say so raises.
+- **What is left of its clause is declared.** The glossary calls an effect magical
+  when a spell, a magic item or a rule that says so makes it (XPHB "Magical
+  Effect"), so a class feature mostly is not. A save forced by a magic item that
+  deals no damage does not say what forced it, and still reaches the charmer.
   `force_save()` still returns a result per target, since its callers pair them.
 
 ### A record says who
@@ -9620,7 +9624,9 @@ included, so nothing moves while its context is open.
   queued effect or a follow-up, carries the source it was asked by.
 - **A record of an event also names every handler that applied in it.** The one
   running is nobody for an attack on its owner's turn, and the question `trace` is
-  read for is which feature made the number.
+  read for is which feature made the number. The span ends where the number is
+  settled: who answers a drop to 0 is not behind the damage. The `ATTACK` record
+  reports the whole attack, and names everyone in it.
 - **`Record` is unchanged and `by` beside it**: a `CreditedRecord` equals the plain
   tuple, so nothing that reads a log by position had to learn a field.
 - **Not at `SUMMARY`**, the level every simulated fight writes and nobody reads line

@@ -77,6 +77,7 @@ class DeathSaveResult(NamedTuple):
     total: int
     successes: int
     failures: int
+    changed_by: tuple[str, ...] = ()
 
 
 def _refusal(stage: str, instead: str) -> str:
@@ -178,6 +179,8 @@ def death_save(creature: Creature, *, rng: Rng) -> DeathSaveResult:
 
 
 def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
+    log = creature.effects.log
+    began = 0 if log is None else log.mark()
     rolling = DeathSaveContext(creature=creature)
     creature.dispatch(ON_DEATH_SAVE, rolling)
     observe(ON_OBSERVED_TEST, rolling, creature)
@@ -208,6 +211,8 @@ def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
     roll.settle()
     resolved.close()
 
+    # Not who answers what the save leads to: hit points, or being Stable.
+    changed_by = () if log is None else log.since(began)
     natural = roll.natural
     successes = creature.death_save_successes
     failures = creature.death_save_failures
@@ -220,7 +225,7 @@ def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
     else:
         creature.fail_death_save(2 if natural == NATURAL_ONE else 1)
         failures = creature.death_save_failures
-    return DeathSaveResult(natural, roll.total, successes, failures)
+    return DeathSaveResult(natural, roll.total, successes, failures, changed_by)
 
 
 def stabilize(helper: Creature, creature: Creature, *, rng: Rng) -> bool:

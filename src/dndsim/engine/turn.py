@@ -249,7 +249,6 @@ def take_turn(
     _repeat_saves(world, creature, SaveRepeat.TURN_START, rng)
     if dying(creature):
         with world.aftermath:
-            began = 0 if log is None else log.mark()
             result = death_save(creature, rng=rng)
             if log is not None:
                 log.credit(
@@ -260,7 +259,7 @@ def take_turn(
                         result.successes,
                         result.failures,
                     ),
-                    began,
+                    named=result.changed_by,
                 )
     if creature.dead:
         # A dead creature takes no turn, but the clock still passes it.

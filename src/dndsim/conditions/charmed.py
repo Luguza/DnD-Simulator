@@ -19,6 +19,10 @@ class Charmed(SourcedCondition):
     __slots__ = ()
 
     CONDITION = enums.Condition.CHARMED
+    APPROXIMATED = (
+        "a magical effect that is no spell and deals no damage, as a magic "
+        "item's can be, does not say it is magical and still reaches the charmer",
+    )
 
     @hook("on_declare_attack", phase=Phase.EARLY)
     def cant_harm_the_charmer(self, ctx: AttackDeclaredContext) -> R:
