@@ -35,6 +35,7 @@ from dndsim.creatures.effects import one_event
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.d20 import check_resolved, settle, throw
 from dndsim.engine.dying import death_save, dying
+from dndsim.engine.observers import action_taken, observe
 from dndsim.engine.query import allies_of, enemies_of
 from dndsim.engine.saves import saving_throw
 from dndsim.engine.world import World
@@ -47,11 +48,21 @@ from dndsim.hooks.contexts import (
 )
 from dndsim.hooks.definitions import (
     ON_INITIATIVE_ROLL,
+    ON_OBSERVED_TEST,
+    ON_OBSERVED_TURN_END,
+    ON_OBSERVED_TURN_START,
     ON_TURN_END,
     ON_TURN_START,
 )
 from dndsim.hooks.registry import HookSpec
-from dndsim.rules.enums import Ability, SaveOutcome, SaveRepeat, WeaponProperty
+from dndsim.rules.enums import (
+    Ability,
+    ActionCost,
+    ActionKind,
+    SaveOutcome,
+    SaveRepeat,
+    WeaponProperty,
+)
 
 __all__ = [
     "DEATH_SAVE",
@@ -108,12 +119,15 @@ def roll_initiative(
     index). A `surprised` creature rolls with Disadvantage (XPHB "Surprise").
     Sets nothing on `creature`.
     """
+    log = creature.effects.log
+    began = 0 if log is None else log.mark()
     rolling = InitiativeContext(creature=creature)
     if surprised:
         rolling.stamp("engine.initiative", None)
         rolling.impose_disadvantage(SURPRISED)
         rolling.stamp(None, None)
     creature.dispatch(ON_INITIATIVE_ROLL, rolling)
+    observe(ON_OBSERVED_TEST, rolling, creature)
     settle(
         rolling,
         "vetoed at on_initiative_roll, which cannot be called off: every "
@@ -136,9 +150,8 @@ def roll_initiative(
         player_character=creature.player_character,
         tiebreak=tiebreak,
     )
-    log = creature.effects.log
     if log is not None:
-        log.write((INITIATIVE, creature.name, natural, total, tiebreak))
+        log.credit((INITIATIVE, creature.name, natural, total, tiebreak), began)
     return key
 
 
@@ -236,16 +249,18 @@ def take_turn(
     _repeat_saves(world, creature, SaveRepeat.TURN_START, rng)
     if dying(creature):
         with world.aftermath:
+            began = 0 if log is None else log.mark()
             result = death_save(creature, rng=rng)
             if log is not None:
-                log.write(
+                log.credit(
                     (
                         DEATH_SAVE,
                         creature.name,
                         result.natural,
                         result.successes,
                         result.failures,
-                    )
+                    ),
+                    began,
                 )
     if creature.dead:
         # A dead creature takes no turn, but the clock still passes it.
@@ -259,7 +274,7 @@ def take_turn(
             clock.expire_after(end)
         return 0
     creature.economy.turn_started(creature.pace_ft)
-    _announce(ON_TURN_START, creature, start)
+    _announce(ON_TURN_START, ON_OBSERVED_TURN_START, creature, start)
     with world.aftermath:
         clock.expire_after(start)
 
@@ -289,12 +304,15 @@ def take_turn(
         choice.execute(rng=rng)
         taken += 1
 
+    for _ in range(creature.economy.abandon_attacks()):
+        # An Attack action with attacks left is over with the turn.
+        action_taken(creature, Attack.ID, ActionKind.ATTACK, ActionCost.ACTION)
     creature.economy.turn_ended()
     with world.aftermath:
         clock.expire_before(end)
     _repeat_saves(world, creature, SaveRepeat.TURN_END, rng)
     if not creature.dead:
-        _announce(ON_TURN_END, creature, end)
+        _announce(ON_TURN_END, ON_OBSERVED_TURN_END, creature, end)
     if log is not None:
         log.write((TURN_END, round_number, creature.name))
     with world.aftermath:
@@ -302,9 +320,14 @@ def take_turn(
     return taken
 
 
-def _announce(spec: HookSpec, creature: Creature, time: TimeKey) -> None:
+def _announce(
+    spec: HookSpec, theirs: HookSpec, creature: Creature, time: TimeKey
+) -> None:
+    """Dispatch a turn boundary: `spec` to `creature` and `theirs` to everyone
+    else."""
     turn = TurnContext(creature=creature, time=time)
     creature.dispatch(spec, turn)
+    observe(theirs, turn, creature)
     settle(
         turn,
         f"vetoed at {spec.name}, which cannot be called off: a turn boundary "

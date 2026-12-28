@@ -28,6 +28,7 @@ class Stabilize(Action[bool]):
 
     ID: ClassVar[str] = "stabilize"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    REFUSED: ClassVar[bool] = False
     KIND: ClassVar[ActionKind | None] = ActionKind.HELP
 
     def __init__(self, actor: Creature, target: Creature) -> None:

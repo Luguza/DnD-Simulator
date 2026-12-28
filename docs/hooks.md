@@ -3,9 +3,9 @@
 
 # Hooks
 
-The 41 hooks: the closed list every feature plugs into.
+The 60 hooks: the closed list every feature plugs into.
 
-Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`); feature authors write the name (`@hook("on_hit")`). A reaction with no hook here is a `NEEDS_HOOK` (ROADMAP § Standing rules). The scope of each hook, and the four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; the list itself is DESIGN.md § The closed hook list.
+Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`); feature authors write the name (`@hook("on_hit")`). A reaction with no hook here is a `NEEDS_HOOK` (ROADMAP § Standing rules). The scope of each hook, and the four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; who an `on_observed_*` hook reaches is § w3w; the list itself is DESIGN.md § The closed hook list.
 
 ## Timeline
 
@@ -20,6 +20,8 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_turn_end` | `SELF` | [`TurnContext`](#turncontext) | The owner's turn ends. |
 | `on_short_rest` | `SELF` | [`RestContext`](#restcontext) | The owner takes a short rest (hit dice, Song of Rest, recharges). |
 | `on_long_rest` | `SELF` | [`RestContext`](#restcontext) | The owner takes a long rest. |
+| `on_observed_turn_start` | `OBSERVER` | [`TurnContext`](#turncontext) | Another creature's turn begins (Branches of the Tree). |
+| `on_observed_turn_end` | `OBSERVER` | [`TurnContext`](#turncontext) | Another creature's turn ends (Inspiring Movement). |
 
 ## Attack
 
@@ -32,6 +34,11 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_hit_taken` | `TARGET` | [`HitContext`](#hitcontext) | The owner is hit, before the attacker's on_hit, and may turn it into a miss (Defensive Duelist). |
 | `on_miss` | `SELF` | [`MissContext`](#misscontext) | The owner's attack misses, and may be turned into a hit (Graze, Precision Attack). |
 | `on_attack_resolved` | `SELF` | [`AttackResolvedContext`](#attackresolvedcontext) | The owner's attack is over, hit or miss; the place to spend or count. |
+| `on_observed_attack_declared` | `OBSERVER` | [`AttackDeclaredContext`](#attackdeclaredcontext) | An attack between two other creatures is declared, before the roll (Protection). |
+| `on_observed_attack_rolled` | `OBSERVER` | [`AttackRollContext`](#attackrollcontext) | Another creature's attack roll is made, the owner's attacker's too, and not yet compared to AC (Bend Luck). |
+| `on_observed_hit` | `OBSERVER` | [`HitContext`](#hitcontext) | Another creature is hit by a third, and the hit may be turned into a miss (Glorious Defense). |
+| `on_observed_miss` | `OBSERVER` | [`MissContext`](#misscontext) | Another creature's attack misses, the owner or a third, and may be turned into a hit (Guided Strike). |
+| `on_observed_attack_resolved` | `OBSERVER` | [`AttackResolvedContext`](#attackresolvedcontext) | Another creature's attack is over, against the owner or a third (Riposte, Sentinel). |
 
 ## Damage
 
@@ -43,6 +50,10 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_damage_taken` | `TARGET` | [`DamageTakenContext`](#damagetakencontext) | The owner has taken damage, after the resolution order ran. |
 | `on_reduced_to_zero` | `TARGET` | [`ReducedToZeroContext`](#reducedtozerocontext) | The owner drops to 0 hit points (Relentless Endurance, Undead Fortitude). |
 | `on_kill` | `SELF` | [`KillContext`](#killcontext) | The owner drops a creature to 0 (Great Weapon Master's extra attack). |
+| `on_spell_damage_roll` | `SELF` | [`SpellDamageRollContext`](#spelldamagerollcontext) | The owner rolls a spell's damage, before the dice (Elemental Affinity). |
+| `on_spell_damage_rolled` | `SELF` | [`SpellDamageRolledContext`](#spelldamagerolledcontext) | The dice of the owner's spell are rolled, and can still be rerolled (Empowered Spell). |
+| `on_observed_damage` | `OBSERVER` | [`IncomingDamageContext`](#incomingdamagecontext) | Another creature is about to take damage, from the owner or anyone else (Interception, Projected Ward). |
+| `on_observed_drop` | `OBSERVER` | [`ReducedToZeroContext`](#reducedtozerocontext) | Another creature drops to 0 hit points (Dark One's Blessing). |
 
 ## Healing and dying
 
@@ -52,6 +63,7 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_temp_hp_gained` | `TARGET` | [`TempHpContext`](#temphpcontext) | The owner gains temporary hit points, the one step of the damage order nothing else can observe. |
 | `on_death_save` | `SELF` | [`DeathSaveContext`](#deathsavecontext) | The owner rolls a death saving throw. |
 | `on_stabilize` | `SELF` | [`StabilizeContext`](#stabilizecontext) | The owner stops dying without regaining hit points. |
+| `on_healing_given` | `SELF` | [`HealContext`](#healcontext) | The owner restores hit points to a creature, itself included (Disciple of Life, Supreme Healing). |
 
 ## Checks and saves
 
@@ -62,6 +74,8 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_forced_save` | `SELF` | [`ForcedSaveContext`](#forcedsavecontext) | The owner forces another creature to save; the DC's side of the roll. |
 | `on_saving_throw` | `TARGET` | [`SavingThrowContext`](#savingthrowcontext) | The owner rolls a saving throw (Danger Sense, Aura of Protection). |
 | `on_save_resolved` | `TARGET` | [`SaveResolvedContext`](#saveresolvedcontext) | The owner's save, a death save included, is rolled, and can still change (Indomitable, Legendary Resistance, Evasion). |
+| `on_observed_test` | `OBSERVER` | [`CreatureTestContext`](#creaturetestcontext) | Another creature is about to make a D20 Test other than an attack roll (Restore Balance, Cosmic Omen). |
+| `on_observed_test_resolved` | `OBSERVER` | [`D20ResolvedContext`](#d20resolvedcontext) | Another creature's D20 Test other than an attack roll is rolled, and can still change (Bend Luck, Boon of Fate). |
 
 ## Casting
 
@@ -70,6 +84,7 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_cast_spell` | `SELF` | [`CastSpellContext`](#castspellcontext) | The owner casts a spell (metamagic, Potent Spellcasting). |
 | `on_concentration_start` | `SELF` | [`ConcentrationContext`](#concentrationcontext) | The owner begins concentrating, dropping whatever it concentrated on. |
 | `on_concentration_check` | `SELF` | [`ConcentrationCheckContext`](#concentrationcheckcontext) | The owner rolls to maintain concentration (War Caster). |
+| `on_observed_cast` | `OBSERVER` | [`CastSpellContext`](#castspellcontext) | Another creature casts a spell (Spell Thief). |
 
 ## Effects
 
@@ -87,6 +102,10 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | `on_move` | `SELF` | [`MoveContext`](#movecontext) | The owner moves along a resolved route (Charger, Mobile, Cunning Action). |
 | `on_leave_reach` | `OBSERVER` | [`LeaveReachContext`](#leavereachcontext) | A creature leaves the owner's reach; the opportunity attack trigger. |
 | `on_resource_spent` | `SELF` | [`ResourceSpentContext`](#resourcespentcontext) | The owner spends a resource (a slot, a rage, a superiority die). |
+| `on_action` | `SELF` | [`ActionContext`](#actioncontext) | The owner is about to take an action, Bonus Action or Reaction, which a veto refuses (Daze, Charger). |
+| `on_action_taken` | `SELF` | [`ActionContext`](#actioncontext) | The owner has taken an action, Bonus Action or Reaction (Boon of the Night Spirit). |
+| `on_observed_action` | `OBSERVER` | [`ActionContext`](#actioncontext) | Another creature has taken an action, Bonus Action or Reaction (Sentinel). |
+| `on_enter_radius` | `OBSERVER` | [`EnterRadiusContext`](#enterradiuscontext) | A creature has come within a radius the source sets (Polearm Master, Aura of Alacrity). |
 
 ## Contexts
 
@@ -101,6 +120,7 @@ What every hook hands its handlers: the lifecycle every mutator is checked again
 - `follow_up(request: DealDamage | Heal | GiveTempHp | GiveEffect | Push | Pull | Teleport | MakeAttack | Kill | ForceSave) -> None` — Ask the engine to do `request` once this event is over. Follow-ups happen once each, in the order asked. One that is no longer possible by then does nothing; one that names a creature outside the encounter raises `EngineAssemblyError`.
 - `pending_effects: tuple[tuple[Combatant, Effect], ...]` — The effects queued during this event, for the engine to apply.
 - `roll_dice(dice: str | Dice) -> int` — Throw `dice` now, on the encounter's generator, and return the total. The throw is logged.
+- `roll_save(creature: Combatant, ability: Ability, *, dc: int, by: Combatant | None, against: Against = Against(effect=None, conditions=frozenset(), spell=None)) -> bool` — Have `creature` make a saving throw now, while this event is still open, and return whether it succeeded: for a save this event waits on. One whose result comes after the event is a `ForceSave`. `by` is who forces it, or `None` for nobody. Raises `EngineAssemblyError` for a creature that is not in the encounter.
 - `veto(reason: str) -> None` — Halt the chain: this event does not happen. Raises `PhaseError` from any band but `EARLY` or `FINAL` (DESIGN.md § Ordering).
 - `veto_reason: str | None` — Who vetoed and why, or `None`.
 - `vetoed: bool` — True once a handler has halted the chain.
@@ -155,11 +175,11 @@ Handed to `on_round_start`, `on_round_end`.
 
 ### `TurnContext`
 
-`on_turn_start` / `on_turn_end` — SELF: the owner's turn.
+`on_turn_start` / `on_turn_end` — SELF: the owner's turn; and `on_observed_turn_start` / `on_observed_turn_end` — OBSERVER: another's.
 
 `Reset.OWN_TURN` budgets are already back when `on_turn_start` runs (`core/timeline.py`).
 
-Handed to `on_turn_start`, `on_turn_end`.
+Handed to `on_turn_start`, `on_turn_end`, `on_observed_turn_start`, `on_observed_turn_end`.
 
 | Field | Type |
 |---|---|
@@ -179,13 +199,13 @@ Handed to `on_short_rest`, `on_long_rest`.
 
 ### `AttackDeclaredContext`
 
-`on_declare_attack` (SELF) and `on_incoming_attack_declared` (TARGET) — one attack, before the roll, seen from each end.
+`on_declare_attack` (SELF), `on_incoming_attack_declared` (TARGET), then `on_observed_attack_declared` (OBSERVER) — one attack, before the roll, seen from each end and by everyone else.
 
 `bonus` is added to the attack roll; `ac_bonus` to the defender's AC. `ranged` is whether this is a ranged attack, which a Thrown melee weapon makes too. `attack_action`, `opportunity` and `light` say it is part of the Attack action, an Opportunity Attack, and the Light property's extra attack; `spell` is the spell whose attack it is.
 
 Every later context of the same attack carries this one as `attack`, to read: its mutators raise `PhaseError` by then (`docs/decisions.md` § w3q).
 
-Handed to `on_declare_attack`, `on_incoming_attack_declared`.
+Handed to `on_declare_attack`, `on_incoming_attack_declared`, `on_observed_attack_declared`.
 A D20 Test: it also has every member of `D20TestContext`.
 
 | Field | Type |
@@ -214,11 +234,11 @@ A D20 Test: it also has every member of `D20TestContext`.
 
 ### `AttackRollContext`
 
-`on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
+`on_attack_rolled` — SELF, then `on_observed_attack_rolled` — OBSERVER: the d20 is on the table, AC not yet consulted.
 
 `roll` can still be changed; `attack` is its declaration. `crit_threshold` is the attacker's derived stat and has no mutator (`docs/decisions.md` § w1a).
 
-Handed to `on_attack_rolled`.
+Handed to `on_attack_rolled`, `on_observed_attack_rolled`.
 
 | Field | Type |
 |---|---|
@@ -233,13 +253,13 @@ Handed to `on_attack_rolled`.
 
 ### `HitContext`
 
-`on_hit_taken` (TARGET), then `on_hit` (SELF) — the attack landed.
+`on_hit_taken` (TARGET), `on_observed_hit` (OBSERVER), then `on_hit` (SELF) — the attack landed.
 
-The defender answers first and may still turn the hit into a miss, through `make_miss()` or by lowering `roll`; `on_hit` then does not run, and `on_miss` does if it has not. By `on_hit` the roll is settled.
+The defender answers first, then the observers while it is still a hit; each may turn it into a miss, through `make_miss()` or by lowering `roll`; `on_hit` then does not run, and `on_miss` does if it has not. By `on_hit` the roll is settled.
 
 `damage` is the attack's own bag, handed in; a rider added here is rolled with the rest of the attack's damage, and only if the attack still hits. `attack` is its declaration.
 
-Handed to `on_hit`, `on_hit_taken`.
+Handed to `on_hit`, `on_hit_taken`, `on_observed_hit`.
 
 | Field | Type |
 |---|---|
@@ -256,11 +276,11 @@ Handed to `on_hit`, `on_hit_taken`.
 
 ### `MissContext`
 
-`on_miss` — SELF: the attack did not land.
+`on_miss` — SELF, then `on_observed_miss` — OBSERVER, while it is still a miss: the attack did not land.
 
 A handler may still turn it into a hit, through `make_hit()` or by raising `roll`. `damage` is the attack's own bag, handed in, for damage dealt on a miss (`docs/decisions.md` § w1f); what is added here is dealt only if the attack ends as a miss. `attack` is its declaration.
 
-Handed to `on_miss`.
+Handed to `on_miss`, `on_observed_miss`.
 
 | Field | Type |
 |---|---|
@@ -276,11 +296,11 @@ Handed to `on_miss`.
 
 ### `AttackResolvedContext`
 
-`on_attack_resolved` — SELF: the attack is over, hit or miss.
+`on_attack_resolved` — SELF, then `on_observed_attack_resolved` — OBSERVER: the attack is over, hit or miss.
 
 `attack` is its declaration.
 
-Handed to `on_attack_resolved`.
+Handed to `on_attack_resolved`, `on_observed_attack_resolved`.
 
 | Field | Type |
 |---|---|
@@ -327,11 +347,11 @@ Handed to `on_damage_rolled`.
 
 ### `IncomingDamageContext`
 
-`on_incoming_damage` — TARGET: the victim's one chance to change it.
+`on_incoming_damage` — TARGET: the victim's one chance to change it; then `on_observed_damage` — OBSERVER: everyone else's.
 
 `amounts` is the damage already rolled, per type. Everything a handler does here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f, § w1e). `attack` is the declaration of the attack that dealt it, `None` for damage no attack roll dealt, and `is_hit` whether that attack hit: damage on a miss carries an `attack` and is not a hit's.
 
-Handed to `on_incoming_damage`.
+Handed to `on_incoming_damage`, `on_observed_damage`.
 
 | Field | Type |
 |---|---|
@@ -365,11 +385,11 @@ Handed to `on_damage_taken`.
 
 ### `ReducedToZeroContext`
 
-`on_reduced_to_zero` — TARGET: the owner drops to 0 hit points.
+`on_reduced_to_zero` — TARGET: the owner drops to 0 hit points; then `on_observed_drop` — OBSERVER, while nothing has prevented it: another does.
 
 `overflow` is the damage left over past 0.
 
-Handed to `on_reduced_to_zero`.
+Handed to `on_reduced_to_zero`, `on_observed_drop`.
 
 | Field | Type |
 |---|---|
@@ -393,16 +413,52 @@ Handed to `on_kill`.
 | `killer` | `Combatant` |
 | `victim` | `Combatant` |
 
+### `SpellDamageRollContext`
+
+`on_spell_damage_roll` — SELF: the caster builds a spell's damage, whether a saving throw, an attack or neither decides who takes it.
+
+`targets` are who the one roll is for, and `slot_level` 0 for a cantrip.
+
+Handed to `on_spell_damage_roll`.
+
+| Field | Type |
+|---|---|
+| `caster` | `Combatant` |
+| `spell` | `Spell` |
+| `slot_level` | `int` |
+| `targets` | `tuple[Combatant, ...]` |
+| `damage` | `DamageBag` |
+
+### `SpellDamageRolledContext`
+
+`on_spell_damage_rolled` — SELF: the dice of a spell's damage are on the table.
+
+`thrown` holds them, to reroll; what the damage is made of was settled at `on_spell_damage_roll`, whose other fields these are.
+
+Handed to `on_spell_damage_rolled`.
+
+| Field | Type |
+|---|---|
+| `caster` | `Combatant` |
+| `spell` | `Spell` |
+| `slot_level` | `int` |
+| `targets` | `tuple[Combatant, ...]` |
+| `thrown` | `DamageThrow` |
+
 ### `HealContext`
 
-`on_heal` — TARGET: the owner regains hit points; `healing` is what it regains (`docs/decisions.md` § w0e, debt #17).
+`on_healing_given` — SELF: the owner is `healer`; then `on_heal` — TARGET: the owner regains hit points.
 
-Handed to `on_heal`.
+`healing` is what `creature` regains, its dice not yet thrown; `spell` is the spell that heals and `slot_level` the slot it was cast with, `None` for healing that is no spell's (`docs/decisions.md` § w0e, § w3w).
+
+Handed to `on_heal`, `on_healing_given`.
 
 | Field | Type |
 |---|---|
 | `creature` | `Combatant` |
 | `healer` | `Combatant \| None` |
+| `spell` | `Spell \| None` |
+| `slot_level` | `int \| None` |
 | `healing` | `HealingBag` |
 
 ### `TempHpContext`
@@ -556,18 +612,63 @@ Handed to `on_save_resolved`.
 - `succeed(reason: str) -> None` — Declare a success, whatever was rolled and whoever declared a failure (`docs/questions.md` #49).
 - `succeeded: bool` — Whether it succeeds as it now stands.
 
+### `CreatureTestContext`
+
+`on_observed_test` — OBSERVER: `creature` is about to make a D20 Test that is not an attack roll.
+
+What a handler is handed is the context of that test, of the class its roller's own hook has: `AbilityCheckContext`, `InitiativeContext`, `SavingThrowContext`, `DeathSaveContext` or `ConcentrationCheckContext`. A handler that wants one kind asks with `isinstance()`.
+
+Handed to `on_observed_test`.
+A D20 Test: it also has every member of `D20TestContext`.
+
+| Field | Type |
+|---|---|
+| `bonus` | `ModifierBag` |
+| `roll` | `D20Roll` |
+| `creature` | `Combatant` |
+
+### `D20ResolvedContext`
+
+`on_observed_test_resolved` — OBSERVER: `creature`'s check or saving throw is rolled; `roll` can still be changed, and the result declared either way. What a handler is handed is the `CheckResolvedContext` or `SaveResolvedContext` its roller's own hook had.
+
+`succeeded` and `failed` follow every change, so a handler that spends something on a failure asks `failed` first. A test with no `dc` neither succeeds nor fails.
+
+Handed to `on_observed_test_resolved`.
+
+| Field | Type |
+|---|---|
+| `creature` | `Combatant` |
+| `dc` | `int \| None` |
+| `roll` | `D20Roll` |
+| `against` | `Against` |
+
+- `fail(reason: str) -> None` — Declare a failure, whatever was rolled: "you automatically fail".
+- `failed: bool` — Whether it fails as it now stands.
+- `failed_by: tuple[str, ...]` — Who declared the failure, and why.
+- `forced_by: tuple[str, ...]` — Who declared the success, and why.
+- `forced_failure: bool` — Whether it fails by declaration, which no change to the roll helps: a handler declared a failure and none a success.
+- `forced_success: bool` — Whether a handler declared a success.
+- `succeed(reason: str) -> None` — Declare a success, whatever was rolled and whoever declared a failure (`docs/questions.md` #49).
+- `succeeded: bool` — Whether it succeeds as it now stands.
+
 ### `CastSpellContext`
 
-`on_cast_spell` — SELF: the owner casts a spell.
+`on_cast_spell` — SELF: the owner casts a spell; then `on_observed_cast` — OBSERVER: another creature does.
 
-Handed to `on_cast_spell`.
+`chosen` are the targets it was cast at, and `targets` those no handler has taken out.
+
+Handed to `on_cast_spell`, `on_observed_cast`.
 
 | Field | Type |
 |---|---|
 | `caster` | `Combatant` |
 | `spell` | `Spell` |
 | `slot_level` | `int` |
-| `targets` | `tuple[Combatant, ...]` |
+| `chosen` | `tuple[Combatant, ...]` |
+
+- `drop_target(target: Combatant, reason: str) -> None` — Take `target` out of the spell, which goes on without it. Raises `ValueError` for a creature it was not cast at.
+- `dropped_by: tuple[str, ...]` — Who took a target out, and why.
+- `targets: tuple[Combatant, ...]` — Whom the spell still targets.
 
 ### `ConcentrationContext`
 
@@ -670,6 +771,37 @@ Handed to `on_resource_spent`.
 | `creature` | `Combatant` |
 | `resource` | `str` |
 | `amount` | `int` |
+
+### `ActionContext`
+
+`on_action` — SELF: the owner is about to take an action, Bonus Action or Reaction, and a veto refuses it. `on_action_taken` — SELF, then `on_observed_action` — OBSERVER: it has taken it, and neither can be vetoed.
+
+`action` is the Command's id, or the id of the feature whose handler takes it. `kind` is which of the game's actions it is, `None` for one of its own. `cost` is what it is paid with, `None` for an action taken as part of another. The Attack action is about to be taken before its first attack and has been taken after its last. A refused action is spent (`docs/decisions.md` § w3w).
+
+For a Bonus Action or a Reaction a handler takes, `on_action` comes before that handler has said whether it will: only `on_action_taken` says it did.
+
+Handed to `on_action`, `on_action_taken`, `on_observed_action`.
+
+| Field | Type |
+|---|---|
+| `creature` | `Combatant` |
+| `action` | `str` |
+| `kind` | `ActionKind \| None` |
+| `cost` | `ActionCost \| None` |
+
+### `EnterRadiusContext`
+
+`on_enter_radius` — OBSERVER: `mover` has come within the `radius_ft` of the source whose handler this is, by its own movement or any other.
+
+It stands on the square that brought it there, and `origin` is the one it came from. A creature the owner moves up to has not entered.
+
+Handed to `on_enter_radius`.
+
+| Field | Type |
+|---|---|
+| `creature` | `Combatant` |
+| `mover` | `Combatant` |
+| `origin` | `Cell` |
 
 ## Bags
 

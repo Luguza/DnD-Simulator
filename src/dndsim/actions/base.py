@@ -13,7 +13,9 @@ from dndsim.core.errors import EngineAssemblyError
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import one_event
+from dndsim.engine.observers import action_refused, action_taken
 from dndsim.hooks.contexts import NO_CHOICES, Referee
+from dndsim.hooks.definitions import ON_ACTION
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost, ActionKind
 
@@ -45,12 +47,17 @@ class Action(ABC, Generic[_Result]):
     COST: ClassVar[ActionCost | None]
 
     KIND: ClassVar[ActionKind | None] = None
-    """Which of the game's actions it is, `None` for one of its own."""
+    """Which of the game's actions it is, `None` for one of its own. An attack
+    at any cost but an Action is no Attack action, and has none."""
 
     ATTACKS: ClassVar[int] = 0
     """How many attacks of the Attack action it is, or takes the place of: it
     spends those, and `COST`, an Action, only when that action is not taken
     yet. 0 for a Command at any other cost."""
+
+    REFUSED: ClassVar[Any] = None
+    """What `execute()` returns when a handler refuses the action: a
+    `_Result`."""
 
     ONCE_PER_ATTACK_ACTION: ClassVar[bool] = False
     """Whether one Attack action, or one Command others are folded into, may
@@ -63,6 +70,8 @@ class Action(ABC, Generic[_Result]):
         super().__init_subclass__(**kwargs)
         if getattr(cls, "COST", None) is not ActionCost.ACTION:
             cls.ATTACKS = 0
+            if cls.KIND is ActionKind.ATTACK:
+                cls.KIND = None
         own = cls.__dict__.get("ID")
         if own is not None:
             cls.IDS = frozenset().union(
@@ -99,23 +108,53 @@ class Action(ABC, Generic[_Result]):
         return _able(actor) and self.affordable() and self._permits()
 
     def execute(self, *, rng: Rng) -> _Result:
-        """Pay for the action and carry it out.
+        """Pay for the action and carry it out, between `on_action`, which may
+        refuse it once it is paid for, and `on_action_taken`.
 
-        Raises `ValueError` when `is_legal()` would have said no.
+        Returns `REFUSED` for one refused, or no longer possible after what an
+        `on_action` handler did. Raises `ValueError` when `is_legal()` would
+        have said no.
         """
         if not self.is_legal():
             raise ValueError(
                 f"{self.actor.name} cannot take {self.ID} now; is_legal() "
                 "answers before anything is spent"
             )
-        economy = self.actor.economy
+        actor, cost = self.actor, self.COST
+        economy = actor.economy
         if self.ATTACKS:
-            self._done = economy.attack(self.ATTACKS, once=self._once())
-        else:
-            self._done = None
-            if self.COST is not None:
-                economy.spend(self.COST, self.KIND)
-        return self._perform(rng)
+            # The Attack action begins with its first attack and is over with
+            # its last (`docs/decisions.md` § w3w).
+            actions = economy.actions
+            done = self._done = economy.attack(self.ATTACKS, once=self._once())
+            if economy.actions < actions and self._refused(cost):
+                economy.call_off(done)
+                refused: _Result = self.REFUSED
+                return refused
+            result = self._perform(rng)
+            if not economy.underway(done):
+                action_taken(actor, self.ID, self.KIND, cost)
+            return result
+        self._done = None
+        if cost is None:
+            return self._perform(rng)
+        economy.spend(cost, self.KIND)
+        if self._refused(cost):
+            refused = self.REFUSED
+            return refused
+        result = self._perform(rng)
+        action_taken(actor, self.ID, self.KIND, cost)
+        return result
+
+    def _refused(self, cost: ActionCost | None) -> bool:
+        """Announce the action about to be taken, and return whether a handler
+        refused it or made it impossible."""
+        actor = self.actor
+        if not actor.dispatcher.handlers(ON_ACTION):
+            return False
+        return action_refused(actor, self.ID, self.KIND, cost) or not (
+            _able(actor) and self._permits()
+        )
 
     def _once(self) -> tuple[str, ...]:
         """What it does that the action it is part of may do only once."""
@@ -123,9 +162,9 @@ class Action(ABC, Generic[_Result]):
 
     def fold(self, command: "Action[_Folded]", *, rng: Rng) -> "_Folded | None":
         """Carry `command` out as part of this one, at no cost of its own, or
-        do nothing and return `None` when it cannot be done now or this one's
-        action may not do it again. Another creature's is part of nothing of
-        this one's."""
+        do nothing and return `None` when it cannot be done now, a handler
+        refuses it, or this one's action may not do it again. Another
+        creature's is part of nothing of this one's."""
         done: set[str] = set()
         attack_action = False
         if command.actor is self.actor:
@@ -139,10 +178,18 @@ class Action(ABC, Generic[_Result]):
         if not (done.isdisjoint(once) and _able(command.actor) and command._permits()):
             command.attack_action = was
             return None
+        # A Dash folded in is a Dash taken; an attack is no action of its own.
+        kind = command.KIND
+        taken = kind is not None and kind is not ActionKind.ATTACK
+        if taken and command._refused(None):
+            command.attack_action = was
+            return None
         done.update(once)
         command._done = done
         result = command._perform(rng)
         command._done, command.attack_action = None, was
+        if taken:
+            action_taken(command.actor, command.ID, kind, None)
         return result
 
     def take_riders(self, rng: Rng) -> None:

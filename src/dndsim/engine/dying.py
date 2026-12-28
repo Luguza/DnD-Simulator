@@ -14,6 +14,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import ability_check, settle, throw
 from dndsim.engine.healing import Downed, heal
+from dndsim.engine.observers import observe
 from dndsim.hooks.contexts import (
     DeathSaveContext,
     KillContext,
@@ -24,6 +25,9 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.definitions import (
     ON_DEATH_SAVE,
     ON_KILL,
+    ON_OBSERVED_DROP,
+    ON_OBSERVED_TEST,
+    ON_OBSERVED_TEST_RESOLVED,
     ON_REDUCED_TO_ZERO,
     ON_SAVE_RESOLVED,
     ON_STABILIZE,
@@ -103,6 +107,7 @@ def dropped_to_zero(
     """
     zero = ReducedToZeroContext(defender=creature, attacker=attacker, overflow=overflow)
     creature.dispatch(ON_REDUCED_TO_ZERO, zero)
+    observe(ON_OBSERVED_DROP, zero, creature, still=lambda: not zero.prevented)
     settle(zero, _ZERO_REFUSAL, creature, attacker)
     kept = zero.hit_points_left
     zero.close()
@@ -175,6 +180,7 @@ def death_save(creature: Creature, *, rng: Rng) -> DeathSaveResult:
 def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
     rolling = DeathSaveContext(creature=creature)
     creature.dispatch(ON_DEATH_SAVE, rolling)
+    observe(ON_OBSERVED_TEST, rolling, creature)
     settle(
         rolling,
         _refusal(
@@ -189,6 +195,7 @@ def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
         creature=creature, ability=None, dc=DEATH_SAVE_DC, roll=roll
     )
     creature.dispatch(ON_SAVE_RESOLVED, resolved)
+    observe(ON_OBSERVED_TEST_RESOLVED, resolved, creature)
     settle(
         resolved,
         _refusal(

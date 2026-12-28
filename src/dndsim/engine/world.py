@@ -69,7 +69,9 @@ class World:
         effects.roster = self
         effects.log = self.log
         effects.follow_ups = self.aftermath
-        creature.dispatcher.referee = self.aftermath
+        creature.dispatcher.join(
+            self.aftermath, observed=self.aftermath.observed, log=self.log
+        )
         creature.resources.log = self.log
 
     def leave(self, creature: Creature) -> None:
@@ -83,7 +85,7 @@ class World:
         effects.roster = None
         effects.log = None
         effects.follow_ups = None
-        creature.dispatcher.referee = None
+        creature.dispatcher.leave()
         creature.resources.log = None
 
     def __contains__(self, creature: object) -> bool:

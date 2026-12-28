@@ -26,6 +26,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import modifier_total, settle, throw
 from dndsim.engine.damage import FRESH_DAMAGE, DamageContexts, resolve_damage
+from dndsim.engine.observers import observe
 from dndsim.hooks.contexts import (
     NO_BYPASS,
     UNNAMED,
@@ -38,6 +39,8 @@ from dndsim.hooks.contexts import (
 )
 from dndsim.hooks.definitions import (
     ON_FORCED_SAVE,
+    ON_OBSERVED_TEST,
+    ON_OBSERVED_TEST_RESOLVED,
     ON_SAVE_RESOLVED,
     ON_SAVING_THROW,
 )
@@ -144,6 +147,7 @@ def _saving_throw(
     favours: Sequence[Favour],
     log: EventLog | None,
 ) -> SaveResult:
+    began = 0 if log is None else log.mark()
     rolling = SavingThrowContext(
         creature=creature,
         ability=ability,
@@ -160,6 +164,7 @@ def _saving_throw(
             rolling.impose_disadvantage(favour.reason)
     rolling.stamp(None, None)
     creature.dispatch(ON_SAVING_THROW, rolling)
+    observe(ON_OBSERVED_TEST, rolling, creature)
     settle(rolling, _refusal("on_saving_throw"), creature, imposed_by)
     roll = throw(rolling, save_bonus(creature, ability), rng)
 
@@ -172,13 +177,14 @@ def _saving_throw(
         halves_damage=halves_damage,
     )
     creature.dispatch(ON_SAVE_RESOLVED, resolved)
+    observe(ON_OBSERVED_TEST_RESOLVED, resolved, creature)
     settle(resolved, _refusal("on_save_resolved"), creature, imposed_by)
     roll.settle()
     resolved.close()
     outcome = SaveOutcome.SUCCESS if resolved.succeeded else SaveOutcome.FAILURE
     total = roll.total
     if log is not None:
-        log.write((SAVE, creature.name, ability, dc, total, outcome))
+        log.credit((SAVE, creature.name, ability, dc, total, outcome), began)
     return SaveResult(
         outcome=outcome,
         total=total,

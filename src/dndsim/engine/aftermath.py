@@ -4,17 +4,24 @@ they asked it in is over.
 An event is whatever runs between `begin()` and `end()`. Events nest, and what
 is asked in any of them waits for the outermost to end; then every follow-up is
 resolved once, in the order asked, and one asked while they resolve joins the
-end of the queue. `docs/decisions.md` § w3t.
+end of the queue. It also answers what a handler or an event asks of the whole
+encounter: a saving throw rolled now, whether an action is allowed, and who
+observes. `docs/decisions.md` § w3t, § w3w.
 """
 
 from collections import deque
+from operator import attrgetter
 from types import TracebackType
 from typing import TYPE_CHECKING, Final
 
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.rng import Rng
-from dndsim.hooks.contexts import FollowUp
+from dndsim.creatures.creature import Creature
+from dndsim.engine.observers import action_refused, action_taken
+from dndsim.hooks.contexts import Against, Combatant, FollowUp
+from dndsim.hooks.registry import HookSpec
+from dndsim.rules.enums import Ability, ActionCost, SaveOutcome
 
 if TYPE_CHECKING:
     from dndsim.engine.world import World
@@ -24,6 +31,8 @@ __all__ = ["HANDLER_ROLL", "MAX_FOLLOW_UPS", "Aftermath"]
 HANDLER_ROLL: Final = "handler_roll"
 """`(HANDLER_ROLL, source, dice, total)`, at `FULL`: a die a handler asked for
 and read."""
+
+_INITIATIVE: Final = attrgetter("initiative")
 
 MAX_FOLLOW_UPS: Final = 100
 """How many follow-ups one event may lead to before the engine calls it a
@@ -37,13 +46,18 @@ class Aftermath:
     context manager: `with aftermath:` is one event.
     """
 
-    __slots__ = ("_asked", "_depth", "_world", "rng")
+    __slots__ = ("_asked", "_depth", "_world", "observed", "rng")
+
+    observed: dict[HookSpec, int]
+    """How many seated creatures listen to each observed hook, by hook; one
+    nobody listens to is absent. Kept by their dispatchers."""
 
     def __init__(self, world: "World", rng: Rng | None) -> None:
         self._world = world
         self.rng = rng
         self._asked: deque[tuple[str, FollowUp]] = deque()
         self._depth = 0
+        self.observed = {}
 
     def begin(self) -> None:
         """Open an event: what is asked from here on waits for its `end()`."""
@@ -89,6 +103,74 @@ class Aftermath:
             log.write((HANDLER_ROLL, source, str(dice), total))
         return total
 
+    def save(
+        self,
+        source: str,
+        creature: Combatant,
+        ability: Ability,
+        *,
+        dc: int,
+        by: Combatant | None,
+        against: Against,
+    ) -> bool:
+        """Roll the saving throw `source` waits on, and return whether it
+        succeeded. What is asked for in it waits for the event around it."""
+        # Imported here for the reason `_drain()` gives.
+        from dndsim.engine.saves import force_save, saving_throw
+
+        saver = self._seated(source, creature)
+        imposer = None if by is None else self._seated(source, by)
+        rng, log = self.generator(), self._world.log
+        # Not `with self`: the event this is asked in may be a single dispatch,
+        # which no bracket holds open, and its follow-ups are not due.
+        self._depth += 1
+        try:
+            if imposer is None:
+                result = saving_throw(
+                    saver, ability=ability, dc=dc, rng=rng, against=against, log=log
+                )
+            else:
+                (result,) = force_save(
+                    imposer,
+                    (saver,),
+                    ability=ability,
+                    dc=dc,
+                    rng=rng,
+                    against=against,
+                    log=log,
+                )
+        finally:
+            self._depth -= 1
+        return result.outcome is SaveOutcome.SUCCESS
+
+    def may_act(self, creature: Combatant, action: str, cost: ActionCost) -> bool:
+        """Whether nothing on `creature` refuses it `action`, which one of its
+        handlers would take."""
+        return not action_refused(self._seated(action, creature), action, None, cost)
+
+    def acted(self, creature: Combatant, action: str, cost: ActionCost) -> None:
+        """Announce that one of `creature`'s handlers took `action`."""
+        action_taken(self._seated(action, creature), action, None, cost)
+
+    def observers(self, spec: HookSpec) -> list[Creature]:
+        """The seated creatures above 0 hit points that could answer `spec`
+        now, in initiative order."""
+        listening = [
+            creature
+            for creature in self._world
+            if not creature.is_down and creature.dispatcher.responsive(spec)
+        ]
+        listening.sort(key=_INITIATIVE)
+        return listening
+
+    def _seated(self, source: str, combatant: Combatant) -> Creature:
+        creature = self._world.holder(combatant)
+        if creature is None:
+            raise EngineAssemblyError(
+                f"{source} names {combatant.name}, which is not in this encounter"
+            )
+        return creature
+
     def _drain(self) -> None:
         # Imported here because the resolver needs the attack and the save,
         # which need `World`, which holds one of these.
@@ -110,7 +192,12 @@ class Aftermath:
                         "answers its own kind of event declares a once_per or a cost."
                     )
                 resolved += 1
-                resolve_follow_up(self._world, source, request)
+                log = self._world.log
+                if log is None or not log.full:
+                    resolve_follow_up(self._world, source, request)
+                else:
+                    with log.attributed(source):
+                        resolve_follow_up(self._world, source, request)
         finally:
             self._depth -= 1
             asked.clear()

@@ -12,7 +12,6 @@ Speed 0, moved or set crawling (`docs/decisions.md` § w2c2, § w2j2, § w3m).
 
 Sources: XPHB (2024) "Combat" -> Opportunity Attacks, Movement and Position.
 
-Open debt: row 22 of ROADMAP.md § The W0 debt register.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -22,8 +21,9 @@ from dndsim.core.geometry import Cell, distance_ft, in_reach
 from dndsim.core.timeline import InitiativeKey
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import apply_pending
+from dndsim.engine.observers import entered, observed
 from dndsim.hooks.contexts import LeaveReachContext
-from dndsim.hooks.definitions import ON_LEAVE_REACH
+from dndsim.hooks.definitions import ON_ENTER_RADIUS, ON_LEAVE_REACH
 from dndsim.rules.constants import CELL_SIZE_FT
 
 __all__ = ["MovementWatch", "walk_provoking", "watch_movement"]
@@ -237,17 +237,20 @@ def walk_provoking(
     `towing`, or, on a walk it pays for, left it too little movement for the
     next step. It does not choose the route or dispatch `on_move`.
 
-    Each offer is made while the mover is still on the square it is leaving,
-    and the position moves afterwards (`docs/decisions.md` § w0g3). With
+    Each `on_leave_reach` is offered while the mover is still on the square it
+    is leaving, and the position moves afterwards (`docs/decisions.md` § w0g3);
+    `on_enter_radius` once it stands on the next one, whether or not the walk
+    provokes (§ w3w). With
     `charge` the walk is the mover's own: each step walked spends its cost —
     `costs[i]` for the `i`th, else `CELL_SIZE_FT` — and it raises `EconomyError`
     before anything moves when the route costs more than the mover has left,
     or when it is at Speed 0. Without it nothing is spent and Speed is not
     asked (`docs/decisions.md` § w2c2).
 
-    Each of `towing` moves as the mover does, step by step, provoking nothing
-    and offered nothing; the walk stops before a step once `holding` says the
-    mover no longer holds one of them (`docs/decisions.md` § w2j2).
+    Each of `towing` moves as the mover does, step by step, provoking nothing,
+    though it enters a radius as the mover does; the walk stops before a step
+    once `holding` says the mover no longer holds one of them
+    (`docs/decisions.md` § w2j2).
     """
     economy = mover.economy
     if costs is None:
@@ -272,7 +275,9 @@ def walk_provoking(
     watch = watch_movement(
         mover, bystanders, squares=len(route), provokes=provokes, halts=charge
     )
-    if watch is None:
+    # Asked of what is towed too: it is in the same encounter.
+    entering = observed(mover, ON_ENTER_RADIUS)
+    if watch is None and not entering:
         # Nobody can react, so nothing can stop the walk: one assignment and one
         # charge for the whole route (`docs/decisions.md` § w2c2).
         if not route:
@@ -284,12 +289,15 @@ def walk_provoking(
         mover.position = route[-1]
         return tuple(route)
     walked = []
+    origins: list[Cell] = []
     left = economy.movement_ft
     for index, square in enumerate(route):
         cost = CELL_SIZE_FT if costs is None else costs[index]
         if charge and left < cost:
             break
-        if watch.leaving(square, cost=cost if charge else 0) or mover.is_down:
+        if watch is not None and (
+            watch.leaving(square, cost=cost if charge else 0) or mover.is_down
+        ):
             break
         if charge:
             # Read again: an offer may have changed its Speed.
@@ -299,11 +307,25 @@ def walk_provoking(
         if towing:
             if holding is not None and not all(map(holding, towing)):
                 break
+            origins = [creature.position for creature in towing]
             _tow(mover, square, towing)
         if charge:
             economy.move(cost)
+        origin = mover.position
         mover.position = square
         walked.append(square)
+        if entering:
+            crawling = _crawls(mover)
+            entered(mover, origin)
+            for creature, was in zip(towing, origins, strict=False):
+                entered(creature, was)
+            if (
+                mover.is_down
+                or mover.position != square
+                or (not crawling and _crawls(mover))
+            ):
+                break
+            left = economy.movement_ft
     return tuple(walked)
 
 

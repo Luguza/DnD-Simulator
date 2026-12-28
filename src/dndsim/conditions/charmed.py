@@ -1,7 +1,7 @@
 """Charmed (XPHB, Rules Glossary). See `docs/decisions.md` § w1h."""
 
 from dndsim.conditions.base import SourcedCondition
-from dndsim.hooks.contexts import AttackDeclaredContext
+from dndsim.hooks.contexts import AttackDeclaredContext, CastSpellContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
 from dndsim.rules import enums
@@ -15,13 +15,6 @@ class Charmed(SourcedCondition):
     __slots__ = ()
 
     CONDITION = enums.Condition.CHARMED
-    NEEDS_HOOK = (
-        "CastSpellContext.targets cannot have a target taken out of it, and "
-        "vetoing the cast would also refuse the targets that are allowed: "
-        "\"You can't ... target the charmer with damaging abilities or magical "
-        'effects." '
-        "(ROADMAP.md § The W0 debt register #45)",
-    )
 
     @hook("on_declare_attack", phase=Phase.EARLY)
     def cant_harm_the_charmer(self, ctx: AttackDeclaredContext) -> R:
@@ -30,4 +23,14 @@ class Charmed(SourcedCondition):
         if ctx.defender is not self.caster:
             return R.SKIPPED
         ctx.veto(self.name)
+        return R.APPLIED
+
+    @hook("on_cast_spell", phase=Phase.EARLY)
+    def cant_target_the_charmer(self, ctx: CastSpellContext) -> R:
+        """The other half of the same sentence: takes the charmer out of a
+        spell, which its other targets still get (`docs/questions.md` #53)."""
+        charmer = self.caster
+        if charmer is None or not any(charmer is each for each in ctx.targets):
+            return R.SKIPPED
+        ctx.drop_target(charmer, self.name)
         return R.APPLIED

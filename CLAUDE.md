@@ -9,7 +9,7 @@ A Monte Carlo D&D 5e (2024 / XPHB) combat simulator — "SimC for D&D". The repo
 holds the design (`DESIGN.md`), the dependency-ordered build plan
 (`ROADMAP.md`), the uv/pre-commit toolchain, CI, and the domain core W0 and W1
 built: `rules/` (the vocabulary), `core/` (randomness, dice, the clock, the
-grid, the event log, the error hierarchy), `hooks/` (the closed registry of 41
+grid, the event log, the error hierarchy), `hooks/` (the closed registry of 60
 extension points, their contexts, and the dispatcher), `creatures/`
 (`Creature`, `StatBlock`, `Armour`, the action economy, resources, effects,
 the target dummy and the `Character` Builder), `conditions/` (the 15
@@ -109,7 +109,7 @@ single file.
 
 **Everything hangs off the hook pipeline.** ~630 content implementations (~400
 class/subclass/feat features + ~18 species traits + 212 combat spells) plug into
-a closed registry of 41 hooks. Features never drive the engine; the engine
+a closed registry of 60 hooks. Features never drive the engine; the engine
 dispatches to them. `Effect`, `Condition`, `Feature` and magic items are all
 `HookSource` subclasses with one identical API shape, so learning one teaches
 all four.

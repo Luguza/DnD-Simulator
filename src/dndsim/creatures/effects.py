@@ -11,10 +11,10 @@ gain and loss are announced as well, and stores can share one `Clock`
 DESIGN.md § Durations.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from enum import Enum, unique
-from typing import Any, ClassVar, Final, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, Final, NamedTuple, Protocol
 
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.log import EventLog
@@ -37,6 +37,9 @@ from dndsim.hooks.definitions import (
 from dndsim.hooks.registry import HookSpec
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, Condition, MovementRule, SaveRepeat
+
+if TYPE_CHECKING:
+    from dndsim.creatures.creature import Creature
 
 __all__ = [
     "EFFECT_APPLIED",
@@ -129,7 +132,19 @@ class Roster(Protocol):
 
 class FollowUps(AbstractContextManager[None], Protocol):
     """An encounter's queue of what its handlers asked for, which waits while
-    an event is open: between `begin()` and `end()`, or in a `with` block."""
+    an event is open: between `begin()` and `end()`, or in a `with` block; and
+    who in that encounter observes what."""
+
+    @property
+    def observed(self) -> Mapping[HookSpec, int]:
+        """How many seated creatures listen to each observed hook, by hook;
+        one nobody listens to is absent."""
+        ...
+
+    def observers(self, spec: HookSpec) -> "list[Creature]":
+        """The seated creatures that could answer `spec` now, in initiative
+        order."""
+        ...
 
     def begin(self) -> None: ...
 
@@ -721,7 +736,7 @@ def apply_pending(ctx: Context, *among: Holder | None) -> None:
 def _apply_queued(ctx: Context, among: tuple[Holder | None, ...]) -> None:
     """Apply `ctx`'s queued effects, as one event."""
     pending = ctx._pending
-    for target, queued in pending:
+    for target, queued, source in pending:
         holder = next((one for one in among if one is target), None)
         if holder is None:
             holder = _on_roster(target, among)
@@ -739,7 +754,12 @@ def _apply_queued(ctx: Context, among: tuple[Holder | None, ...]) -> None:
                 "because that is all a context reads; what lands on a creature "
                 "is `creatures/effects.py`'s class."
             )
-        holder.effects.apply(queued)
+        log = holder.effects.log
+        if log is None or not log.full:
+            holder.effects.apply(queued)
+        else:
+            with log.attributed(source):
+                holder.effects.apply(queued)
     pending.clear()
 
 

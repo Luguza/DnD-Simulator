@@ -12,15 +12,22 @@ that owns the event does both, once (`docs/decisions.md` § w0g).
 """
 
 from bisect import insort
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from operator import attrgetter
 from typing import Any, Final, Protocol
 
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
+from dndsim.core.log import EventLog
 from dndsim.core.timeline import ResetManager
 from dndsim.hooks.contexts import Context, Referee
 from dndsim.hooks.decorator import Handler, HookResult
-from dndsim.hooks.registry import HookSpec, Phase
+from dndsim.hooks.definitions import (
+    ON_ACTION,
+    ON_ACTION_TAKEN,
+    ON_LEAVE_REACH,
+    ON_OBSERVED_ACTION,
+)
+from dndsim.hooks.registry import HookSpec, Phase, Scope
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost
 
@@ -113,15 +120,17 @@ class Dispatcher:
     """One creature's handlers, and the only thing that calls them.
 
     Takes a reset ledger, an action economy and an action list; attachment
-    sequence is the last tiebreak in the dispatch order. `referee` is the
-    encounter its handlers ask, `None` outside one. `muted`, unless `None`,
-    says which attached sources are not called now.
+    sequence is the last tiebreak in the dispatch order. `join()` gives it the
+    encounter its handlers ask, `referee`, `None` outside one. `muted`, unless
+    `None`, says which attached sources are not called now.
     """
 
     __slots__ = (
         "_bound",
         "_economy",
         "_gate",
+        "_log",
+        "_observed",
         "_resets",
         "_sequence",
         "_table",
@@ -143,6 +152,10 @@ class Dispatcher:
         self._table: dict[HookSpec, tuple[BoundHandler, ...]] = {}
         self._sequence = 0
         self.referee: Referee | None = None
+        # The encounter's count of who observes what, and its log when that
+        # credits records to handlers.
+        self._observed: dict[HookSpec, int] | None = None
+        self._log: EventLog | None = None
         self.muted: Callable[[HookSource], bool] | None = None
 
     @property
@@ -171,6 +184,44 @@ class Dispatcher:
                 )
             self._gate = gate
 
+    def join(
+        self,
+        referee: Referee,
+        *,
+        observed: dict[HookSpec, int],
+        log: EventLog | None = None,
+    ) -> None:
+        """Enter an encounter: `referee` is what handlers ask, `observed` counts
+        the dispatchers with a handler for each observed hook, this one's from
+        now on, and `log` is told whose handler is running."""
+        self.referee = referee
+        self._observed = observed
+        self._log = log if log is not None and log.full else None
+        for spec in self._table:
+            self._count(spec, 1)
+
+    def leave(self) -> None:
+        """Leave the encounter `join()` entered."""
+        for spec in self._table:
+            self._count(spec, -1)
+        self.referee = self._observed = self._log = None
+
+    def _count(self, spec: HookSpec, change: int) -> None:
+        # A walk builds its own audience for a creature leaving reach, which
+        # every armed creature listens to (`docs/decisions.md` § w3w).
+        observed = self._observed
+        if (
+            observed is None
+            or spec.scope is not Scope.OBSERVER
+            or spec is ON_LEAVE_REACH
+        ):
+            return
+        count = observed.get(spec, 0) + change
+        if count:
+            observed[spec] = count
+        else:
+            del observed[spec]
+
     def attach(self, source: HookSource) -> None:
         """Add a source's handlers to the table, at the end of the order."""
         if source in self._bound:
@@ -189,6 +240,8 @@ class Dispatcher:
         for bound in bound_handlers:
             grouped.setdefault(bound.spec, []).append(bound)
         for spec, bounds in grouped.items():
+            if spec not in table:
+                self._count(spec, 1)
             merged = list(table.get(spec, ()))
             for bound in bounds:
                 # Right of equal keys: one source's handlers on one hook keep
@@ -207,6 +260,7 @@ class Dispatcher:
                 table[spec] = kept
             else:
                 del table[spec]
+                self._count(spec, -1)
 
     def sources(self) -> tuple[HookSource, ...]:
         """Everything attached, in attachment order."""
@@ -244,8 +298,15 @@ class Dispatcher:
                 return True
         return False
 
-    def dispatch(self, spec: HookSpec, ctx: Context) -> None:
-        """Run every handler for `spec` over `ctx`, in order, until one vetoes.
+    def dispatch(
+        self,
+        spec: HookSpec,
+        ctx: Context,
+        *,
+        only: Collection[HookSource] | None = None,
+    ) -> None:
+        """Run every handler for `spec` over `ctx`, in order, until one vetoes;
+        with `only`, those of these sources.
 
         The context carries the result: what handlers contributed is in its
         bags, and `ctx.vetoed` says whether the event happens at all. Raises
@@ -263,6 +324,8 @@ class Dispatcher:
             return
         if self.muted is not None:
             handlers = self._audible(handlers)
+        if only is not None:
+            handlers = tuple(bound for bound in handlers if bound.source in only)
         frame = ctx._frame
         if frame.veto_reason is not None:
             # The second half of a paired dispatch does not run either.
@@ -270,6 +333,11 @@ class Dispatcher:
         was_source = frame.source
         was_phase = frame.phase
         frame.referee = self.referee
+        log = self._log
+        was_running = None
+        if log is not None:
+            was_running = log.running[0]
+            log.running[0] = frame
         try:
             for bound in handlers:
                 if bound.guarded:
@@ -286,6 +354,8 @@ class Dispatcher:
                     result = bound.fn(bound.source, ctx)
                 if result is _APPLIED:
                     bound.applied += 1
+                    if log is not None:
+                        log.applied(bound.source_id)
                     if bound.guarded:
                         self._spend(bound)
                 elif result is not _SKIPPED:
@@ -301,10 +371,13 @@ class Dispatcher:
         finally:
             frame.source = was_source
             frame.phase = was_phase
+            if log is not None:
+                log.running[0] = was_running
 
     def _permits(self, bound: BoundHandler, ctx: Context) -> bool:
         """Whether a guarded handler may run: `once_per`, then `costs`, then
-        `gate`, whose answer is left on the frame for `ctx.choices`. Raises
+        `gate`, whose answer is left on the frame for `ctx.choices`, then
+        whether an `on_action` handler refuses the cost being spent. Raises
         `EngineAssemblyError` when the economy or the action list it needs is
         not wired in."""
         once_per = bound.once_per
@@ -333,6 +406,19 @@ class Dispatcher:
             if choices is None:
                 return False
             ctx._frame.choices = choices
+        # What answers `on_action` itself is not asked about, or a costed
+        # handler of it would ask itself without end.
+        if (
+            cost is not None
+            and ON_ACTION in self._table
+            and bound.spec is not ON_ACTION
+        ):
+            referee = self.referee
+            if referee is not None and not referee.may_act(
+                bound.source.owner, bound.source_id, cost
+            ):
+                ctx._frame.choices = None
+                return False
         return True
 
     def _spend(self, bound: BoundHandler) -> None:
@@ -345,3 +431,9 @@ class Dispatcher:
             # `_permits()` already refused a cost with no economy; the second
             # test is for the type checker.
             self._economy.spend(cost)
+            referee, observed = self.referee, self._observed
+            if referee is not None and (
+                ON_ACTION_TAKEN in self._table
+                or (observed is not None and ON_OBSERVED_ACTION in observed)
+            ):
+                referee.acted(bound.source.owner, bound.source_id, cost)

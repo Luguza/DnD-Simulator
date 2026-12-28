@@ -230,6 +230,7 @@ class EscapeGrapple(Action[bool]):
 
     ID: ClassVar[str] = "escape_grapple"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    REFUSED: ClassVar[bool] = False
 
     def __init__(
         self, actor: Creature, grappler: Creature, *, log: EventLog | None = None

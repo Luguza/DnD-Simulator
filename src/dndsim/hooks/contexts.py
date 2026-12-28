@@ -1,4 +1,4 @@
-"""The 33 Parameter Objects the 41 hooks hand to a handler, the contributions
+"""The 39 Parameter Objects the 60 hooks hand to a handler, the contributions
 and ledgers a handler appends to, and the participant protocols they carry.
 
 Every context is attribute-locked: assigning a field raises `AttributeError`,
@@ -33,6 +33,8 @@ from dndsim.hooks.registry import Phase
 from dndsim.rules.constants import NATURAL_ONE, NATURAL_TWENTY
 from dndsim.rules.enums import (
     Ability,
+    ActionCost,
+    ActionKind,
     Condition,
     CreatureType,
     DamageShare,
@@ -49,6 +51,7 @@ __all__ = [
     "UNNAMED",
     "WEAPON_SOURCE",
     "AbilityCheckContext",
+    "ActionContext",
     "AdvantageLedger",
     "Against",
     "Amount",
@@ -65,6 +68,7 @@ __all__ = [
     "ConcentrationContext",
     "ConditionContext",
     "Context",
+    "CreatureTestContext",
     "D20ResolvedContext",
     "D20Roll",
     "D20TestContext",
@@ -80,6 +84,7 @@ __all__ = [
     "Effect",
     "EffectContext",
     "EncounterContext",
+    "EnterRadiusContext",
     "Favour",
     "FollowUp",
     "ForceSave",
@@ -114,6 +119,8 @@ __all__ = [
     "SaveResolvedContext",
     "SavingThrowContext",
     "Spell",
+    "SpellDamageRollContext",
+    "SpellDamageRolledContext",
     "StabilizeContext",
     "Teleport",
     "TempHpContext",
@@ -529,6 +536,29 @@ class Referee(Protocol):
     def ask(self, source: str, request: FollowUp) -> None: ...
 
     def roll(self, source: str, dice: Dice) -> int: ...
+
+    def save(
+        self,
+        source: str,
+        creature: Combatant,
+        ability: Ability,
+        *,
+        dc: int,
+        by: Combatant | None,
+        against: Against,
+    ) -> bool:
+        """Have `creature` make a saving throw now, and return whether it
+        succeeded."""
+        ...
+
+    def may_act(self, creature: Combatant, action: str, cost: ActionCost) -> bool:
+        """Whether `creature` may spend `cost` on `action`, which a handler of
+        its own is about to take."""
+        ...
+
+    def acted(self, creature: Combatant, action: str, cost: ActionCost) -> None:
+        """Announce that a handler of `creature`'s own took `action`."""
+        ...
 
 
 # --- The mutable collections a feature appends to ---------------------------
@@ -1544,7 +1574,10 @@ class Context:
     _defaulted_fields: ClassVar[tuple[tuple[str, object], ...]] = ()
 
     _frame: _Frame = field(default_factory=_Frame, repr=False)
-    _pending: list[tuple[Combatant, Effect]] = field(default_factory=list, repr=False)
+    # Whom each effect is for, and the source that queued it.
+    _pending: list[tuple[Combatant, Effect, str]] = field(
+        default_factory=list, repr=False
+    )
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         """Leave every subclass holding a `reopen()` that raises until
@@ -1632,8 +1665,8 @@ class Context:
 
     def apply_effect(self, target: Combatant, effect: Effect) -> None:
         """Queue an effect to be applied to `target` once this event is over."""
-        _acting_source(self._frame, "ctx.apply_effect()")
-        self._pending.append((target, effect))
+        source = _acting_source(self._frame, "ctx.apply_effect()")
+        self._pending.append((target, effect, source))
 
     def follow_up(self, request: FollowUp) -> None:
         """Ask the engine to do `request` once this event is over.
@@ -1651,6 +1684,24 @@ class Context:
         source = _acting_source(self._frame, "ctx.roll_dice()")
         thrown = dice if isinstance(dice, Dice) else Dice.parse(dice)
         return self._referee("ctx.roll_dice()").roll(source, thrown)
+
+    def roll_save(
+        self,
+        creature: Combatant,
+        ability: Ability,
+        *,
+        dc: int,
+        by: Combatant | None,
+        against: Against = UNNAMED,
+    ) -> bool:
+        """Have `creature` make a saving throw now, while this event is still
+        open, and return whether it succeeded: for a save this event waits on.
+        One whose result comes after the event is a `ForceSave`. `by` is who
+        forces it, or `None` for nobody. Raises `EngineAssemblyError` for a
+        creature that is not in the encounter."""
+        source = _acting_source(self._frame, "ctx.roll_save()")
+        referee = self._referee("ctx.roll_save()")
+        return referee.save(source, creature, ability, dc=dc, by=by, against=against)
 
     def _referee(self, action: str) -> Referee:
         referee = self._frame.referee
@@ -1690,7 +1741,7 @@ class Context:
     @property
     def pending_effects(self) -> tuple[tuple[Combatant, Effect], ...]:
         """The effects queued during this event, for the engine to apply."""
-        return tuple(self._pending)
+        return tuple((target, effect) for target, effect, _ in self._pending)
 
 
 @_context
@@ -1752,6 +1803,20 @@ class D20TestContext(Context):
         """Every reason disadvantage was imposed, those taken away included,
         for the log."""
         return self._advantage.disadvantage_sources
+
+
+@_context
+class CreatureTestContext(D20TestContext):
+    """`on_observed_test` — OBSERVER: `creature` is about to make a D20 Test
+    that is not an attack roll.
+
+    What a handler is handed is the context of that test, of the class its
+    roller's own hook has: `AbilityCheckContext`, `InitiativeContext`,
+    `SavingThrowContext`, `DeathSaveContext` or `ConcentrationCheckContext`. A
+    handler that wants one kind asks with `isinstance()`.
+    """
+
+    creature: Combatant
 
 
 # --- Two more ledgers, for the two events a handler can overrule ------------
@@ -1959,11 +2024,9 @@ class EncounterContext(Context):
 
 
 @_context
-class InitiativeContext(D20TestContext):
+class InitiativeContext(CreatureTestContext):
     """`on_initiative_roll` — SELF: the owner rolls for its seat. The roll is
     then handed to `on_check_resolved`."""
-
-    creature: Combatant
 
 
 @_context
@@ -1975,7 +2038,8 @@ class RoundContext(Context):
 
 @_context
 class TurnContext(Context):
-    """`on_turn_start` / `on_turn_end` — SELF: the owner's turn.
+    """`on_turn_start` / `on_turn_end` — SELF: the owner's turn; and
+    `on_observed_turn_start` / `on_observed_turn_end` — OBSERVER: another's.
 
     `Reset.OWN_TURN` budgets are already back when `on_turn_start` runs
     (`core/timeline.py`).
@@ -1999,8 +2063,9 @@ class RestContext(Context):
 
 @_context
 class AttackDeclaredContext(D20TestContext):
-    """`on_declare_attack` (SELF) and `on_incoming_attack_declared` (TARGET) —
-    one attack, before the roll, seen from each end.
+    """`on_declare_attack` (SELF), `on_incoming_attack_declared` (TARGET), then
+    `on_observed_attack_declared` (OBSERVER) — one attack, before the roll, seen
+    from each end and by everyone else.
 
     `bonus` is added to the attack roll; `ac_bonus` to the defender's AC.
     `ranged` is whether this is a ranged attack, which a Thrown melee weapon
@@ -2068,7 +2133,8 @@ class AttackDeclaredContext(D20TestContext):
 
 @_context
 class AttackRollContext(Context):
-    """`on_attack_rolled` — SELF: the d20 is on the table, AC not yet consulted.
+    """`on_attack_rolled` — SELF, then `on_observed_attack_rolled` — OBSERVER:
+    the d20 is on the table, AC not yet consulted.
 
     `roll` can still be changed; `attack` is its declaration.
     `crit_threshold` is the attacker's derived stat and has no mutator
@@ -2091,11 +2157,13 @@ class AttackRollContext(Context):
 
 @_context
 class HitContext(Context):
-    """`on_hit_taken` (TARGET), then `on_hit` (SELF) — the attack landed.
+    """`on_hit_taken` (TARGET), `on_observed_hit` (OBSERVER), then `on_hit`
+    (SELF) — the attack landed.
 
-    The defender answers first and may still turn the hit into a miss, through
-    `make_miss()` or by lowering `roll`; `on_hit` then does not run, and
-    `on_miss` does if it has not. By `on_hit` the roll is settled.
+    The defender answers first, then the observers while it is still a hit;
+    each may turn it into a miss, through `make_miss()` or by lowering `roll`;
+    `on_hit` then does not run, and `on_miss` does if it has not. By `on_hit`
+    the roll is settled.
 
     `damage` is the attack's own bag, handed in; a rider added here is rolled
     with the rest of the attack's damage, and only if the attack still hits.
@@ -2127,7 +2195,8 @@ class HitContext(Context):
 
 @_context
 class MissContext(Context):
-    """`on_miss` — SELF: the attack did not land.
+    """`on_miss` — SELF, then `on_observed_miss` — OBSERVER, while it is still
+    a miss: the attack did not land.
 
     A handler may still turn it into a hit, through `make_hit()` or by raising
     `roll`. `damage` is the attack's own bag, handed in, for damage dealt on a
@@ -2155,7 +2224,8 @@ class MissContext(Context):
 
 @_context
 class AttackResolvedContext(Context):
-    """`on_attack_resolved` — SELF: the attack is over, hit or miss.
+    """`on_attack_resolved` — SELF, then `on_observed_attack_resolved` —
+    OBSERVER: the attack is over, hit or miss.
 
     `attack` is its declaration."""
 
@@ -2203,8 +2273,40 @@ class DamageRolledContext(Context):
 
 
 @_context
+class SpellDamageRollContext(Context):
+    """`on_spell_damage_roll` — SELF: the caster builds a spell's damage,
+    whether a saving throw, an attack or neither decides who takes it.
+
+    `targets` are who the one roll is for, and `slot_level` 0 for a cantrip.
+    """
+
+    caster: Combatant
+    spell: Spell
+    slot_level: int
+    targets: tuple[Combatant, ...]
+    damage: DamageBag
+
+
+@_context
+class SpellDamageRolledContext(Context):
+    """`on_spell_damage_rolled` — SELF: the dice of a spell's damage are on the
+    table.
+
+    `thrown` holds them, to reroll; what the damage is made of was settled at
+    `on_spell_damage_roll`, whose other fields these are.
+    """
+
+    caster: Combatant
+    spell: Spell
+    slot_level: int
+    targets: tuple[Combatant, ...]
+    thrown: DamageThrow
+
+
+@_context
 class IncomingDamageContext(Context):
-    """`on_incoming_damage` — TARGET: the victim's one chance to change it.
+    """`on_incoming_damage` — TARGET: the victim's one chance to change it; then
+    `on_observed_damage` — OBSERVER: everyone else's.
 
     `amounts` is the damage already rolled, per type. Everything a handler does
     here is recorded in `mitigation`, never applied (`docs/decisions.md` § w0f,
@@ -2277,7 +2379,8 @@ class DamageTakenContext(Context):
 
 @_context
 class ReducedToZeroContext(Context):
-    """`on_reduced_to_zero` — TARGET: the owner drops to 0 hit points.
+    """`on_reduced_to_zero` — TARGET: the owner drops to 0 hit points; then
+    `on_observed_drop` — OBSERVER, while nothing has prevented it: another does.
 
     `overflow` is the damage left over past 0.
     """
@@ -2322,11 +2425,17 @@ class KillContext(Context):
 
 @_context
 class HealContext(Context):
-    """`on_heal` — TARGET: the owner regains hit points; `healing` is what it
-    regains (`docs/decisions.md` § w0e, debt #17)."""
+    """`on_healing_given` — SELF: the owner is `healer`; then `on_heal` —
+    TARGET: the owner regains hit points.
+
+    `healing` is what `creature` regains, its dice not yet thrown; `spell` is
+    the spell that heals and `slot_level` the slot it was cast with, `None` for
+    healing that is no spell's (`docs/decisions.md` § w0e, § w3w)."""
 
     creature: Combatant
     healer: Combatant | None
+    spell: Spell | None = None
+    slot_level: int | None = None
     healing: HealingBag = field(default_factory=HealingBag)
 
 
@@ -2344,11 +2453,9 @@ class TempHpContext(Context):
 
 
 @_context
-class DeathSaveContext(D20TestContext):
+class DeathSaveContext(CreatureTestContext):
     """`on_death_save` — SELF: the owner rolls a death saving throw. The roll
     is then handed to `on_save_resolved`."""
-
-    creature: Combatant
 
 
 @_context
@@ -2362,7 +2469,7 @@ class StabilizeContext(Context):
 
 
 @_context
-class AbilityCheckContext(D20TestContext):
+class AbilityCheckContext(CreatureTestContext):
     """`on_ability_check` — SELF: the owner makes an ability check.
 
     `skill` is the skill's name or `None` for a bare ability check; `dc` is
@@ -2371,7 +2478,6 @@ class AbilityCheckContext(D20TestContext):
     without.
     """
 
-    creature: Combatant
     ability: Ability
     skill: str | None = None
     dc: int | None = None
@@ -2449,12 +2555,11 @@ class ForcedSaveContext(Context):
 
 
 @_context
-class SavingThrowContext(D20TestContext):
+class SavingThrowContext(CreatureTestContext):
     """`on_saving_throw` — TARGET: the owner rolls the save, against what
     `against` names. `halves_damage` is whether a success halves the damage of
     what forced it."""
 
-    creature: Combatant
     ability: Ability
     dc: int
     imposed_by: Combatant | None
@@ -2464,8 +2569,10 @@ class SavingThrowContext(D20TestContext):
 
 @_context
 class D20ResolvedContext(Context):
-    """A context for a check or a saving throw once it is rolled: `roll` can
-    still be changed, and the result declared either way.
+    """`on_observed_test_resolved` — OBSERVER: `creature`'s check or saving
+    throw is rolled; `roll` can still be changed, and the result declared
+    either way. What a handler is handed is the `CheckResolvedContext` or
+    `SaveResolvedContext` its roller's own hook had.
 
     `succeeded` and `failed` follow every change, so a handler that spends
     something on a failure asks `failed` first. A test with no `dc` neither
@@ -2599,14 +2706,61 @@ class SaveResolvedContext(D20ResolvedContext):
 # --- Casting ----------------------------------------------------------------
 
 
+class TargetLedger(_Bag):
+    """The targets handlers took out of one spell."""
+
+    __slots__ = ("_dropped",)
+
+    def __init__(self) -> None:
+        _Bag.__init__(self)
+        self._dropped: list[tuple[Combatant, str]] = []
+
+    def drop(self, target: Combatant, reason: str) -> None:
+        source = self._acting_source("ctx.drop_target()")
+        self._dropped.append((target, f"{source}: {reason}"))
+
+    def holds(self, target: Combatant) -> bool:
+        return any(target is dropped for dropped, _ in self._dropped)
+
+    @property
+    def reasons(self) -> tuple[str, ...]:
+        return tuple(reason for _, reason in self._dropped)
+
+    def clear(self) -> None:
+        self._dropped.clear()
+
+
 @_context
 class CastSpellContext(Context):
-    """`on_cast_spell` — SELF: the owner casts a spell."""
+    """`on_cast_spell` — SELF: the owner casts a spell; then `on_observed_cast`
+    — OBSERVER: another creature does.
+
+    `chosen` are the targets it was cast at, and `targets` those no handler
+    has taken out.
+    """
 
     caster: Combatant
     spell: Spell
     slot_level: int
-    targets: tuple[Combatant, ...]
+    chosen: tuple[Combatant, ...]
+    _dropped: TargetLedger = field(default_factory=TargetLedger, repr=False)
+
+    def drop_target(self, target: Combatant, reason: str) -> None:
+        """Take `target` out of the spell, which goes on without it. Raises
+        `ValueError` for a creature it was not cast at."""
+        if not any(target is each for each in self.chosen):
+            raise ValueError(f"{target.name} is not a target of {self.spell.name}")
+        self._dropped.drop(target, reason)
+
+    @property
+    def targets(self) -> tuple[Combatant, ...]:
+        """Whom the spell still targets."""
+        return tuple(each for each in self.chosen if not self._dropped.holds(each))
+
+    @property
+    def dropped_by(self) -> tuple[str, ...]:
+        """Who took a target out, and why."""
+        return self._dropped.reasons
 
 
 @_context
@@ -2622,14 +2776,13 @@ class ConcentrationContext(Context):
 
 
 @_context
-class ConcentrationCheckContext(D20TestContext):
+class ConcentrationCheckContext(CreatureTestContext):
     """`on_concentration_check` — SELF: the owner rolls to keep concentrating.
 
     `damage_taken` is what set the DC. The roll is then handed to
     `on_save_resolved`.
     """
 
-    creature: Combatant
     dc: int
     damage_taken: int
 
@@ -2701,6 +2854,43 @@ class LeaveReachContext(Context):
     mover: Combatant
     origin: Cell
     destination: Cell
+
+
+@_context
+class EnterRadiusContext(Context):
+    """`on_enter_radius` — OBSERVER: `mover` has come within the `radius_ft` of
+    the source whose handler this is, by its own movement or any other.
+
+    It stands on the square that brought it there, and `origin` is the one it
+    came from. A creature the owner moves up to has not entered.
+    """
+
+    creature: Combatant
+    mover: Combatant
+    origin: Cell
+
+
+@_context
+class ActionContext(Context):
+    """`on_action` — SELF: the owner is about to take an action, Bonus Action or
+    Reaction, and a veto refuses it. `on_action_taken` — SELF, then
+    `on_observed_action` — OBSERVER: it has taken it, and neither can be vetoed.
+
+    `action` is the Command's id, or the id of the feature whose handler takes
+    it. `kind` is which of the game's actions it is, `None` for one of its own.
+    `cost` is what it is paid with, `None` for an action taken as part of
+    another. The Attack action is about to be taken before its first attack and
+    has been taken after its last. A refused action is spent
+    (`docs/decisions.md` § w3w).
+
+    For a Bonus Action or a Reaction a handler takes, `on_action` comes before
+    that handler has said whether it will: only `on_action_taken` says it did.
+    """
+
+    creature: Combatant
+    action: str
+    kind: ActionKind | None
+    cost: ActionCost | None
 
 
 @_context

@@ -9,7 +9,8 @@ Sources:
   Tests" -> Attack Rolls, "Rolling 20 or 1" (`rules/constants.py`)
 - a Critical Hit below 20 still has to hit — `docs/decisions.md` § w1f
 - a miss turned into a hit, and a hit into a miss, before the hit's riders and
-  its damage — `docs/decisions.md` § w3r
+  its damage — `docs/decisions.md` § w3r; the observers after the two sides,
+  § w3w
 - Finesse — XPHB, "Equipment" -> Weapon Properties, Finesse; taking the better
   modifier is `docs/decisions.md` § w1f
 - damage on a miss is rolled without `on_damage_roll` or `on_damage_rolled` —
@@ -46,6 +47,7 @@ from dndsim.engine.damage import (
     land_damage,
     roll_damage,
 )
+from dndsim.engine.observers import observe, observed
 from dndsim.engine.query import enemies_of
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import (
@@ -73,6 +75,11 @@ from dndsim.hooks.definitions import (
     ON_HIT_TAKEN,
     ON_INCOMING_ATTACK_DECLARED,
     ON_MISS,
+    ON_OBSERVED_ATTACK_DECLARED,
+    ON_OBSERVED_ATTACK_RESOLVED,
+    ON_OBSERVED_ATTACK_ROLLED,
+    ON_OBSERVED_HIT,
+    ON_OBSERVED_MISS,
 )
 from dndsim.rules.constants import (
     CELL_SIZE_FT,
@@ -784,9 +791,9 @@ def _seal(ctx: Context, stage: str, attacker: Creature, defender: Creature) -> N
     ctx.close()
 
 
-def _write_roll(log: EventLog, declared: AttackDeclaredContext) -> None:
+def _write_roll(log: EventLog, declared: AttackDeclaredContext, since: int) -> None:
     roll = declared.roll
-    log.write(
+    log.credit(
         (
             ATTACK_ROLL,
             declared.attacker.name,
@@ -795,7 +802,8 @@ def _write_roll(log: EventLog, declared: AttackDeclaredContext) -> None:
             roll._total,
             roll._edge > 0,
             roll._edge < 0,
-        )
+        ),
+        since,
     )
 
 
@@ -818,6 +826,9 @@ def _miss(
         attack=declared,
     )
     attacker.dispatcher.dispatch(ON_MISS, miss)
+    if observed(attacker, ON_OBSERVED_MISS):
+        roll = declared.roll
+        observe(ON_OBSERVED_MISS, miss, attacker, still=lambda: not roll.outcome.is_hit)
     _seal(miss, "on_miss", attacker, defender)
     return bag
 
@@ -919,8 +930,14 @@ def resolve_attack(
     # Not a `with` block, for the hot path; like `release()`, not reached when
     # an exception escapes.
     follow_ups = attacker.effects.follow_ups
+    # Whether anybody here observes anything: asked once for the hot path.
+    watched = False
     if follow_ups is not None:
         follow_ups.begin()
+        watched = bool(follow_ups.observed)
+    # A `SUMMARY` log, the runner's, credits nobody and is spared the asking.
+    full = log is not None and log.full
+    began = log.mark() if log is not None and full else 0
     if trigger is not None:
         trigger.bind()
     declared = contexts.declared(
@@ -942,13 +959,17 @@ def resolve_attack(
         declared.impose_disadvantage(f"{weapon.name} is Heavy")
     strike(ON_DECLARE_ATTACK, declared)
     parry(ON_INCOMING_ATTACK_DECLARED, declared)
+    if watched:
+        observe(ON_OBSERVED_ATTACK_DECLARED, declared, attacker, defender)
     if declared._pending:
         apply_pending(declared, attacker, defender)
     if declared.vetoed:
         declared.close()
         contexts.release()
         if log is not None:
-            log.write((ATTACK, attacker.name, defender.name, weapon.name, None, 0))
+            log.credit(
+                (ATTACK, attacker.name, defender.name, weapon.name, None, 0), began
+            )
         if follow_ups is not None:
             follow_ups.end()
         return PREVENTED
@@ -969,11 +990,12 @@ def resolve_attack(
     rolled = contexts.rolled(
         attacker=attacker, defender=defender, weapon=weapon, attack=declared
     )
-    full = log is not None and log.full
     natural, total = roll._natural, roll._total
     if log is not None and full:
-        _write_roll(log, declared)
+        _write_roll(log, declared, began)
     strike(ON_ATTACK_ROLLED, rolled)
+    if watched:
+        observe(ON_OBSERVED_ATTACK_ROLLED, rolled, attacker)
     _seal(rolled, "on_attack_rolled", attacker, defender)
     roll.compare(
         defender.armour_class + ac_bonus,
@@ -1001,6 +1023,14 @@ def resolve_attack(
         bag = contexts.bag()
         hit = _land(declared, attacker, defender, weapon, modifier, bag, contexts)
         parry(ON_HIT_TAKEN, hit)
+        if watched:
+            observe(
+                ON_OBSERVED_HIT,
+                hit,
+                attacker,
+                defender,
+                still=lambda: roll.outcome.is_hit,
+            )
         landed, outcome = outcome, roll._outcome
         if outcome is not landed and not outcome.is_hit:
             _seal(hit, "on_hit_taken", attacker, defender)
@@ -1018,9 +1048,10 @@ def resolve_attack(
                     )
     roll.settle()
     if log is not None and full and (roll._natural != natural or roll._total != total):
-        _write_roll(log, declared)
+        _write_roll(log, declared, began)
 
     damage_dealt = 0
+    riding = log.mark() if log is not None and full else 0
     if hit is not None and bag is not None:
         critical = outcome.is_critical
         if trigger is not None and critical is not offered_crit:
@@ -1060,14 +1091,15 @@ def resolve_attack(
         else:
             amounts = roll_damage(bag, rng=rng, critical=critical)
         if log is not None and full:
-            log.write(
+            log.credit(
                 (
                     DAMAGE_ROLL,
                     attacker.name,
                     defender.name,
                     critical,
                     tuple(amounts.items()),
-                )
+                ),
+                riding,
             )
         if trigger is not None:
             # `bind()` replaces the offer, so `crit` is re-bound with the
@@ -1089,14 +1121,15 @@ def resolve_attack(
         # roll's two hooks (`docs/decisions.md` § w1f, § w3s).
         amounts = roll_damage(missed, rng=rng, critical=False)
         if log is not None and full:
-            log.write(
+            log.credit(
                 (
                     DAMAGE_ROLL,
                     attacker.name,
                     defender.name,
                     False,
                     tuple(amounts.items()),
-                )
+                ),
+                began,
             )
         if trigger is not None:
             trigger.bind(damage_estimate=sum(amounts.values()))
@@ -1119,12 +1152,23 @@ def resolve_attack(
         attack=declared,
     )
     strike(ON_ATTACK_RESOLVED, resolved)
+    if watched:
+        observe(ON_OBSERVED_ATTACK_RESOLVED, resolved, attacker)
     _seal(resolved, "on_attack_resolved", attacker, defender)
     contexts.release()
     if log is not None:
-        log.write(
-            (ATTACK, attacker.name, defender.name, weapon.name, outcome, damage_dealt)
+        record = (
+            ATTACK,
+            attacker.name,
+            defender.name,
+            weapon.name,
+            outcome,
+            damage_dealt,
         )
+        if full:
+            log.credit(record, began)
+        else:
+            log.write(record)
     if follow_ups is not None:
         follow_ups.end()
 
