@@ -119,7 +119,11 @@ class Action(ABC, Generic[_Result]):
         do nothing and return `None` when it cannot be done now."""
         if not (_able(command.actor) and command._permits()):
             return None
+        command._folded_into(self)
         return command._perform(rng)
+
+    def _folded_into(self, host: "Action[Any]") -> None:
+        """Called before this Command is carried out as part of `host`."""
 
     def take_riders(self, rng: Rng) -> None:
         """Let everything on the actor that rides this Command add to it, in

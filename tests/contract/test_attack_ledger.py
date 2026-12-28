@@ -48,6 +48,9 @@ from dndsim.engine.attack import ATTACK
 from dndsim.engine.turn import offers, take_turn
 from dndsim.engine.world import World
 from dndsim.features.base import Feature
+from dndsim.hooks.contexts import AttackDeclaredContext, MissContext
+from dndsim.hooks.decorator import R, hook
+from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost, ActionKind
 from interaction_fixtures import creature
 from weapon_fixtures import (
@@ -264,6 +267,13 @@ def test_extra_attacks_do_not_add_up(given: tuple[int, ...]) -> None:
     assert not economy.can_attack()
 
 
+def test_the_number_of_attacks_is_not_assigned() -> None:
+    economy = ActionEconomy()
+    with pytest.raises(AttributeError):
+        economy.attacks_per_action = 3  # type: ignore[misc]
+    assert economy.attacks_per_action == 1
+
+
 def test_one_attack_is_all_an_attack_action_is_without_it() -> None:
     world, hero, foe = duel(attacks=1)
     do(Attack(hero, foe, world=world))
@@ -385,6 +395,92 @@ def test_the_light_attack_is_beside_the_attack_action() -> None:
     assert (hero.economy.attacks, hero.economy.bonus_actions) == (1, 0)
     do(Attack(hero, foe, world=world))
     assert not hero.economy.can_attack()
+
+
+# --- An attack folded into another Command --------------------------------------
+
+
+class Listens(HookSource):
+    """Records whether each of its owner's attacks is part of the Attack action,
+    as declared and as it reads on the miss."""
+
+    __slots__ = ("heard",)
+
+    ID = "test.ledger_listens"
+
+    def __init__(self, owner: Creature) -> None:
+        super().__init__(owner)
+        self.heard: list[bool] = []
+
+    @hook("on_declare_attack")
+    def declared(self, ctx: AttackDeclaredContext) -> R:
+        self.heard.append(ctx.attack_action)
+        return R.SKIPPED
+
+    @hook("on_miss")
+    def missed(self, ctx: MissContext) -> R:
+        self.heard.append(ctx.attack.attack_action)
+        return R.SKIPPED
+
+
+def light_duel() -> tuple[World, Creature, Creature, Listens]:
+    """The hero with a Shortsword and a Dagger, both Light, in hand."""
+    world, hero, foe = duel(weapon=SHORTSWORD, carried={DAGGER: 1})
+    hero.draw(DAGGER)
+    listens = Listens(hero)
+    hero.attach(listens)
+    return world, hero, foe, listens
+
+
+def light_offered(world: World, hero: Creature) -> list[str]:
+    return [
+        offer.weapon.name
+        for offer in offers(world, hero)
+        if isinstance(offer, LightAttack) and offer.weapon is not None
+    ]
+
+
+@pytest.mark.parametrize("host", [CunningDash, FreeDodge, Dodge, BonusAttack])
+def test_an_attack_folded_outside_the_attack_action_is_no_part_of_it(
+    host: Any,
+) -> None:
+    """The Bonus Action is still in hand, so only the fold withholds the Light
+    attack."""
+    world, hero, foe, listens = light_duel()
+    into = host(hero, foe, world=world) if host is BonusAttack else host(hero)
+    folded = into.fold(shot(world, hero, foe, SHORTSWORD), rng=ScriptedRng(MISS))
+    assert folded is not None
+    assert listens.heard == [False, False]
+    assert hero.economy.light_attack is None
+    assert hero.economy.bonus_actions == 1
+    assert light_offered(world, hero) == []
+
+
+def test_an_attack_folded_into_one_of_the_attacks_is_part_of_the_action() -> None:
+    world, hero, foe, listens = light_duel()
+    host = Trick(hero)
+    do(host)
+    folded = host.fold(shot(world, hero, foe, SHORTSWORD), rng=ScriptedRng(MISS))
+    assert folded is not None
+    assert listens.heard == [True, True]
+    assert light_offered(world, hero) == ["Dagger"]
+    # The Trick took one of the two, and the folded attack none.
+    assert hero.economy.attacks == 1
+
+
+def test_an_unfolded_attack_is_part_of_the_attack_action() -> None:
+    world, hero, foe, listens = light_duel()
+    do(shot(world, hero, foe, SHORTSWORD))
+    assert listens.heard == [True, True]
+    assert light_offered(world, hero) == ["Dagger"]
+
+
+def test_a_folded_attack_leaves_the_light_attack_already_earned() -> None:
+    world, hero, foe, _ = light_duel()
+    do(shot(world, hero, foe, SHORTSWORD))
+    host = FreeDodge(hero)
+    host.fold(shot(world, hero, foe, DAGGER), rng=ScriptedRng(MISS))
+    assert light_offered(world, hero) == ["Dagger"]
 
 
 # --- An attack replaced -----------------------------------------------------------

@@ -9303,7 +9303,9 @@ why the answers have the shape they do.
   is a rider whose Command no feature of the build offers: it would add nothing,
   silently.
 - **`fold()` carries another Command out at no cost.** Wild Heart's Eagle is a
-  Dash and a Disengage inside Rage.
+  Dash and a Disengage inside Rage. An attack folded in is part of the Attack
+  action only when its host is, so a Bonus Action that holds one does not earn
+  the Light attack.
 
 ### The Attack action is counted
 

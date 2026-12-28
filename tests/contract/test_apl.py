@@ -1151,7 +1151,7 @@ def test_an_entry_the_action_economy_cannot_pay_for_is_not_taken() -> None:
 
 
 def answering(gate: Gate, gate_id: str, source: HookSource, ctx: Context) -> bool:
-    """`Gate.allows` called through the protocol, which is what the dispatcher
+    """`Gate.answer` called through the protocol, which is what the dispatcher
     holds."""
     return gate.answer(gate_id, source, ctx) is not None
 

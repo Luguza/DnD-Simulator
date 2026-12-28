@@ -54,10 +54,10 @@ class ActionEconomy:
     """
 
     __slots__ = (
+        "_attacks_per_action",
         "_barred",
         "_taken",
         "actions",
-        "attacks_per_action",
         "bonus_actions",
         "denied",
         "interactions",
@@ -80,7 +80,7 @@ class ActionEconomy:
         self.light_attack: int | None = None
         # How many attacks the Attack action is; the largest a feature gives,
         # since two Extra Attacks do not add up.
-        self.attacks_per_action = 1
+        self._attacks_per_action = 1
         # The Attack actions taken with attacks left.
         self._taken: list[_AttackAction] = []
         # One entry per Action in `actions` that some kinds may not use.
@@ -147,6 +147,11 @@ class ActionEconomy:
     # -- the Attack action ------------------------------------------------------
 
     @property
+    def attacks_per_action(self) -> int:
+        """How many attacks the Attack action is; `allow_attacks()` raises it."""
+        return self._attacks_per_action
+
+    @property
     def attacks(self) -> int:
         """Attacks left in the Attack actions already taken."""
         return sum(taken.left for taken in self._taken)
@@ -198,7 +203,7 @@ class ActionEconomy:
 
     def allow_attacks(self, count: int) -> None:
         """Make the Attack action `count` attacks, unless it is more already."""
-        self.attacks_per_action = max(self.attacks_per_action, count)
+        self._attacks_per_action = max(self._attacks_per_action, count)
 
     # -- what features and the turn loop do to it ------------------------------
 
