@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # A PR restores only caches saved by its own runs, its base branch or main.
+    branches: [main, "milestone/**"]
   pull_request:
 
 # A new push to a PR supersedes the previous run.
@@ -17,6 +18,8 @@ jobs:
   check:
     name: lint, types, tests
     runs-on: ubuntu-latest
+    env:
+      CONTENT_COMMIT: 59e39dfbedd660ddaa044eed05972fe52c1b1f0c
     steps:
       - uses: actions/checkout@v7
 
@@ -57,9 +60,18 @@ jobs:
       # The import's dataset test (docs/questions.md #20, answered A; debt #77).
       # The SHA is the 5etools commit the content tests were last run against;
       # `content fetch` with no argument would take upstream HEAD, which moves.
-      - name: Fetch the 5etools data
+      # The key hashes the two modules that name the fetched files.
+      - name: Restore the 5etools data
+        id: content-cache
         if: ${{ !cancelled() }}
-        run: uv run --frozen python -m dndsim.content.fetch 59e39dfbedd660ddaa044eed05972fe52c1b1f0c
+        uses: actions/cache@v6
+        with:
+          path: data/5etools
+          key: 5etools-${{ env.CONTENT_COMMIT }}-${{ hashFiles('src/dndsim/content/fetch.py', 'src/dndsim/content/refs.py') }}
+
+      - name: Fetch the 5etools data
+        if: ${{ !cancelled() && steps.content-cache.outputs.cache-hit != 'true' }}
+        run: uv run --frozen python -m dndsim.content.fetch "$CONTENT_COMMIT"
 
       - name: pytest -m content
         if: ${{ !cancelled() }}
