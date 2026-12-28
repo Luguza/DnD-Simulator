@@ -261,3 +261,16 @@ def test_a_charmed_creatures_damaging_follow_up_spares_its_charmer() -> None:
 def test_a_follow_ups_save_that_deals_damage_has_to_say_so() -> None:
     with pytest.raises(FeatureContractError, match="damaging=True"):
         _rider(Fight(9), damaging=False)
+
+
+def test_damage_that_targets_nobody_still_reaches_the_charmer() -> None:
+    """`Charmed.APPROXIMATED`: retaliation is not told from an ability."""
+    fight = Fight()
+    fight.hero.effects.apply(Charmed(fight.hero, caster=fight.foe))
+    with fight.world.aftermath:
+        fight.world.aftermath.ask(
+            "test.thorns",
+            DealDamage(fight.foe, Amount(flat=10), FIRE, by=fight.hero),
+        )
+    assert fight.foe.hp == fight.foe.max_hp - 10
+    assert any("on its own" in entry for entry in Charmed.APPROXIMATED)

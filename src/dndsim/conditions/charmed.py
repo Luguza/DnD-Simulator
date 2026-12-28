@@ -22,6 +22,8 @@ class Charmed(SourcedCondition):
     APPROXIMATED = (
         "a magical effect that is no spell and deals no damage, as a magic "
         "item's can be, does not say it is magical and still reaches the charmer",
+        "damage a handler asks for on its own, or after a save it had rolled at "
+        "once, does not say whether the charmer was targeted and still lands",
     )
 
     @hook("on_declare_attack", phase=Phase.EARLY)

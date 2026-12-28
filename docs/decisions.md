@@ -9614,6 +9614,10 @@ included, so nothing moves while its context is open.
   when a spell, a magic item or a rule that says so makes it (XPHB "Magical
   Effect"), so a class feature mostly is not. A save forced by a magic item that
   deals no damage does not say what forced it, and still reaches the charmer.
+  Nor is damage without an attack, a spell or a save that says it is `damaging`
+  refused. It could be, at `on_observed_damage`, but the clause forbids targeting:
+  damage that answers whoever struck its owner, or that burns from before the
+  charm, targets nobody, and the event does not tell it from an ability that does.
   `force_save()` still returns a result per target, since its callers pair them.
 
 ### A record says who
