@@ -6,8 +6,7 @@ initiative order, after the creatures it is about have answered. Whom each hook
 leaves out is `docs/decisions.md` § w3w.
 """
 
-from collections.abc import Callable, Mapping, Sequence
-from typing import Protocol
+from collections.abc import Callable, Sequence
 
 from dndsim.core.errors import FeatureContractError
 from dndsim.core.geometry import Cell, in_reach
@@ -25,28 +24,12 @@ from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = [
-    "Audience",
     "action_refused",
     "action_taken",
     "entered",
     "observe",
     "observed",
 ]
-
-
-class Audience(Protocol):
-    """An encounter, as an event looks for who observes it."""
-
-    @property
-    def observed(self) -> Mapping[HookSpec, int]:
-        """How many seated creatures listen to each observed hook, by hook;
-        one nobody listens to is absent."""
-        ...
-
-    def observers(self, spec: HookSpec) -> list[Creature]:
-        """The seated creatures that could answer `spec` now, in initiative
-        order."""
-        ...
 
 
 def observed(creature: Creature, spec: HookSpec) -> bool:

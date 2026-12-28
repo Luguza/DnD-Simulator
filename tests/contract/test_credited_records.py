@@ -204,6 +204,21 @@ def test_the_damage_of_a_miss_names_who_dealt_it() -> None:
     ]
 
 
+def test_a_miss_turned_and_turned_back_names_the_misss_own_handlers() -> None:
+    """The review of #134: what turned the hit back dealt none of the 3."""
+    fight = Fight(3, 14)
+    fight.hero.attach(Graze(fight.hero))
+    listen(fight.hero, "on_miss", lambda ctx: ctx.make_hit("turned"), name="test.turns")
+    listen(
+        fight.foe,
+        "on_hit_taken",
+        lambda ctx: ctx.make_miss("parried"),
+        name="test.parries",
+    )
+    assert fight.swing().damage_dealt == 3
+    assert credits(fight, DAMAGE_ROLL) == [(DAMAGE_ROLL, ("test.graze", "test.turns"))]
+
+
 @pytest.mark.parametrize("spec", ["on_hit_taken", "on_observed_hit"])
 def test_damage_added_as_the_hit_lands_names_who_added_it(spec: str) -> None:
     """The review of #134: the two hooks before the attacker's own `on_hit`."""

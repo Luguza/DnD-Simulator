@@ -106,13 +106,16 @@ class EventLog:
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError(f"EventLog.{name} is fixed at construction")
 
-    def credit(self, record: Record, since: int | None = None) -> None:
+    def credit(
+        self, record: Record, since: int | None = None, until: int | None = None
+    ) -> None:
         """Append `record`, credited to the handler running now and, with
-        `since`, to every one that applied after `mark()` returned it."""
+        `since`, to every one that applied after `mark()` returned it, as far as
+        `until`, another mark, or now."""
         self._records.append(record)
         if self.full:
             stamp = self.running[0]
-            now = self.mark()
+            now = self.mark() if until is None else until
             self._credits.append(
                 (
                     None if stamp is None else stamp.source,

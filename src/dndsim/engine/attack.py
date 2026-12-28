@@ -1017,9 +1017,15 @@ def resolve_attack(
         modifier = 0
     # Off the slot, for the hot path; every change to the roll keeps it true.
     outcome = roll._outcome
-    riding = log.mark() if log is not None and full else 0
+    # What of the log is the hit's damage, and what the miss's: each is credited
+    # to the handlers of its own.
+    riding = missing = missing_until = 0
     if not outcome.is_hit:
+        if log is not None and full:
+            missing = log.mark()
         missed = _miss(declared, attacker, defender, weapon, contexts)
+        if log is not None and full:
+            missing_until = log.mark()
         outcome = roll._outcome
     if outcome.is_hit:
         offered_crit = outcome.is_critical
@@ -1045,8 +1051,11 @@ def resolve_attack(
                 offered_crit = False
                 if trigger is not None:
                     trigger.bind()
-                riding = log.mark() if log is not None and full else 0
+                if log is not None and full:
+                    missing = log.mark()
                 missed = _miss(declared, attacker, defender, weapon, contexts)
+                if log is not None and full:
+                    missing_until = log.mark()
                 outcome = roll._outcome
                 if outcome.is_hit:
                     bag = contexts.bag()
@@ -1136,7 +1145,8 @@ def resolve_attack(
                     False,
                     tuple(amounts.items()),
                 ),
-                riding,
+                missing,
+                missing_until,
             )
         if trigger is not None:
             trigger.bind(damage_estimate=sum(amounts.values()))

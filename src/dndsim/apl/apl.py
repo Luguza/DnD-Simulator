@@ -478,7 +478,7 @@ class Apl:
             other = next(
                 (
                     each
-                    for name in ("mover", "creature", "defender")
+                    for name in ("mover", "creature", "caster", "defender")
                     if (each := getattr(ctx, name, None)) is not None
                 ),
                 None,

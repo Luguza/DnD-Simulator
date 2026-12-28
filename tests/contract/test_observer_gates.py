@@ -5,6 +5,7 @@ is asked. Sources: ROADMAP `w3w`; DESIGN.md § The APL.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Final
 
 import pytest
@@ -16,10 +17,11 @@ from dndsim.creatures.creature import Creature
 from dndsim.engine.d20 import ability_check
 from dndsim.engine.damage import resolve_damage
 from dndsim.engine.forced_movement import teleport
+from dndsim.engine.observers import observe
 from dndsim.engine.saves import saving_throw
 from dndsim.engine.turn import roll_initiative, take_turn
-from dndsim.hooks.contexts import TurnContext
-from dndsim.hooks.definitions import ON_TURN_START
+from dndsim.hooks.contexts import CastSpellContext, TurnContext
+from dndsim.hooks.definitions import ON_OBSERVED_CAST, ON_TURN_START
 from dndsim.rules.enums import Ability, DamageType
 from observer_fixtures import HIT, HP, MISS, Act, Fight, listen, ready
 
@@ -159,3 +161,21 @@ def test_a_target_is_the_event_at_hands_and_not_the_last_ones() -> None:
     )
     take_turn(fight.world, fight.far, 1, policy=Passive(), rng=fight.rng)
     assert targets == [fight.far]
+
+
+@dataclass(frozen=True, slots=True)
+class Burst:
+    name: str = "burst"
+    level: int = 1
+
+
+def test_the_target_of_an_observed_cast_is_its_caster() -> None:
+    """The review of #134, by hand: nothing casts yet."""
+    fight = Fight(*MISS)
+    targets = gated(fight, "on_observed_cast", nothing)
+    fight.swing()
+    ctx = CastSpellContext(
+        caster=fight.foe, spell=Burst(), slot_level=1, chosen=(fight.hero,)
+    )
+    observe(ON_OBSERVED_CAST, ctx, fight.foe)
+    assert targets == [fight.foe]
