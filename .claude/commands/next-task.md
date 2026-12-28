@@ -2,7 +2,8 @@
 description: Take the next task off docs/progress.md and drive it to a merged PR.
 ---
 
-Work the queue. One task, one branch, one PR, reviewed until clean.
+Work the queue. One task, one branch, one PR, reviewed until clean; two small
+rows may share one (step 3).
 `docs/workflow.md` is the procedure; this is the checklist.
 
 **If something stops you, resolve it — do not just report it.** A conflict, a
@@ -65,6 +66,9 @@ it through steps 5 and 6 like a task PR.
   and the reviewer contested it to the round cap (debt #91).
 - Add the `docs/decisions.md` § `<id>` section: the *why*, not the what.
 - Retire the `ROADMAP.md` § The W0 debt register rows this task owns.
+- If the task turned out small, check whether the next row fits in this run:
+  `docs/workflow.md` § Two small rows in one run. If it does, take it through
+  steps 1 to 3 on this branch before step 4.
 - Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).
 
 ## 4. Open the PR

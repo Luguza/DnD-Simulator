@@ -308,7 +308,8 @@ Add a section there when a task lands, rather than growing this file.
 
 ## How work is scheduled
 
-Tasks are taken one at a time off [`docs/progress.md`](docs/progress.md), the
+Tasks are taken one at a time, or two small ones together (`docs/workflow.md`
+§ Two small rows in one run), off [`docs/progress.md`](docs/progress.md), the
 serial queue, and driven to a merged pull request by the loop in
 [`docs/workflow.md`](docs/workflow.md): `/next-task` implements, the
 `claude-code-review.yml` reviewer answers, and the queue advances only by a
