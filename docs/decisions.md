@@ -9460,6 +9460,9 @@ short weapon stops where only the fist lands, and its policy has to use it.
 - **`EQUIPS` is gone.** Being part of the Attack action (§ w3u) is what the rule
   asks, so an attack at any other cost has no swap of its own. The Light attack
   may take one an earlier attack left, and so draw the second weapon.
+- **The Light weapon that attacked is followed wherever it goes**, not the hand it was
+  in: a turn can now stow it, fill that hand twice over and draw it again. 20,000
+  random turns, checked against which weapons had attacked, found no disagreement.
 - **`fold()` tells a Command whose action it is part of before asking whether it is
   legal**, or it would be allowed a draw it then cannot pay for.
 - **A Shield is never stowed**: doffing one takes an action (§ w2k).

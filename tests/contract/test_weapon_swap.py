@@ -41,6 +41,7 @@ from weapon_fixtures import (
     HANDAXE,
     LONGSWORD,
     MAUL,
+    RAPIER,
     SHORTSWORD,
 )
 
@@ -386,3 +387,23 @@ def test_the_interaction_gives_no_swap_back_once_the_turn_is_over() -> None:
     assert duel.can(DAGGER, LightAttack)
     duel.hero.economy.turn_ended()
     assert not duel.can(DAGGER, ReactionAttack)
+
+
+def test_the_light_weapon_that_attacked_is_remembered_past_a_second_swap() -> None:
+    """A Shield leaves one hand: the Dagger is stowed for the Longsword, and
+    that for the Rapier. The Dagger is still not "a different Light weapon"."""
+    duel = Duel(5, weapon=DAGGER, shield=True, carried={LONGSWORD: 1, RAPIER: 1})
+    for weapon in (DAGGER, DAGGER, DAGGER, LONGSWORD, RAPIER):
+        duel.swing(weapon)
+    assert not duel.can(DAGGER, LightAttack)
+
+
+def test_a_light_weapon_drawn_where_the_first_was_is_another() -> None:
+    """The Dagger attacked and is stowed; the Shortsword a follow-up drew into
+    the hand it left may make the extra attack, and the Dagger may not."""
+    duel = Duel(2, weapon=DAGGER, shield=True, carried={SHORTSWORD: 1})
+    duel.swing(DAGGER)
+    duel.swing(SHORTSWORD, FollowUpAttack)
+    assert duel.hero.held == (SHORTSWORD,)
+    assert duel.can(SHORTSWORD, LightAttack)
+    assert not duel.can(DAGGER, LightAttack)

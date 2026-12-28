@@ -100,7 +100,8 @@ class ActionEconomy:
         # -1 once every weapon in hand is another than one it attacked with, for
         # the Light property's extra attack (`docs/decisions.md` § w2k, § w3u).
         self.light_attack: int | None = None
-        # That weapon, once it is stowed.
+        # That weapon while it is stowed, when `light_attack` says nothing of
+        # what that hand holds since.
         self.light_stowed: Weapon | None = None
         # Whether this turn's extra attack is made.
         self.light_attack_made = False

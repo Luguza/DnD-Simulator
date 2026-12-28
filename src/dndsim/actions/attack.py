@@ -242,7 +242,11 @@ class Attack(Action[AttackResult]):
             one = (first or not another) and not plan.thrown
             economy.light_attack = hand if one else _LEFT_THE_HAND
             economy.light_stowed = None
-        elif economy.light_attack in plan.stow:
+        elif not another:
+            # Made by an attack that earns nothing, it is still the one.
+            economy.light_attack = _LEFT_THE_HAND if plan.thrown else hand
+            economy.light_stowed = None
+        elif economy.light_stowed is None and economy.light_attack in plan.stow:
             economy.light_stowed = held[economy.light_attack]
         if plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
             actor.let_go(hand)
@@ -264,9 +268,9 @@ class Attack(Action[AttackResult]):
         """Whether `weapon`, brought to hand by `plan`, is another than the one
         Light weapon this turn's Attack action attacked with."""
         economy = self.actor.economy
-        if plan.hand is not None:
-            return plan.hand != economy.light_attack
         away = economy.light_stowed
+        if plan.hand is not None:
+            return away is not None or plan.hand != economy.light_attack
         if away is None or away.name != weapon.name:
             return True
         # By name, as a thrown weapon's spare is found.
@@ -335,7 +339,10 @@ class LightAttack(Attack):
         )
 
     def _hands(self) -> tuple[int, ...]:
-        used = self.actor.economy.light_attack
+        economy = self.actor.economy
+        if economy.light_stowed is not None:
+            return super()._hands()
+        used = economy.light_attack
         return tuple(hand for hand in (0, 1) if hand != used)
 
     def _draws_another(self, weapon: Weapon) -> bool:
