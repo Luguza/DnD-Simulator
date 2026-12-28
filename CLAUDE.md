@@ -271,6 +271,7 @@ there is local to a module.
 | `engine/saves.py`, saving throws, save-for-half | § w1g |
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
+| a duration in rounds, a suppressed effect (`suppresses()`, `active`), Speed, a Fly Speed, `MovementRule` and reach changed by an effect, `swaps` | § w3v |
 | `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
 | what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
 | damage changed in the bag (`ctx.damage`), rolled dice (`ctx.thrown`), `on_damage_rolled`, a defence ignored, a reduction by type, a ward, `prevent()`'s hit points | § w3s |

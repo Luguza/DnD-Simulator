@@ -210,12 +210,13 @@ class Creature:
         """Speed now: 0 while an effect sets it so, otherwise the stat block's
         with what effects add to it and take off it, never below 0
         (`docs/decisions.md` § w2c, § w3v)."""
-        return self._changed(self._stats.speed_ft)
+        speed = self._stats.speed_ft
+        return self._changed(speed) if self.effects._pacing else speed
 
     @property
     def fly_speed_ft(self) -> int:
         """The Fly Speed an effect gives, changed as Speed is; 0 for none."""
-        base = max((effect.fly_speed_ft for effect in self.effects.active), default=0)
+        base = max((effect.fly_speed_ft for effect in self.effects.pacing), default=0)
         return self._changed(base) if base else 0
 
     @property
@@ -230,10 +231,16 @@ class Creature:
         """How far a turn's movement, or a Dash, takes it: its Speed, or its
         Fly Speed when that is more and it is not crawling (`docs/decisions.md`
         § w3v)."""
+        return self._pace_now()
+
+    def _pace_now(self) -> int:
         speed = self._stats.speed_ft
+        effects = self.effects
+        if not effects._pacing:
+            return speed
         fly = change = 0
         crawls = False
-        for effect in self.effects.active:
+        for effect in effects.pacing:
             if effect.SPEED_ZERO:
                 return 0
             change += effect.speed_change_ft
@@ -241,12 +248,12 @@ class Creature:
             crawls = crawls or effect.CRAWLS
         return max((speed if crawls else max(speed, fly)) + change, 0)
 
-    def _pace_now(self) -> int:
-        return self.pace_ft
-
     def _changed(self, speed: int) -> int:
         """`speed`, one of its speeds, as the effects held change it."""
-        for effect in self.effects.active:
+        effects = self.effects
+        if not effects._pacing:
+            return speed
+        for effect in effects.pacing:
             if effect.SPEED_ZERO:
                 return 0
             speed += effect.speed_change_ft

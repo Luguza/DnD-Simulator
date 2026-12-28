@@ -9370,3 +9370,107 @@ hit back and two that do not. The Rogue has no `apl:` and was given an attack.
 Sources: `ROADMAP.md` `w3u`, `w5a`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Actions", "Extra Attack", "Action
 Surge", "Loading", "Rage"; § w0g, § w2b, § w2k, § w3d, § w3e, § w3m, § w3o.
+
+## w3v — how long an effect lasts, and movement
+
+Debts #16, #31, #43, #49 and #101, and the map's `DUR`, `SPEED` and `REACH`. The
+row is the contract; this is why the answers have the shape they do.
+
+**The row's Produces cell omitted** `hooks/dispatch.py` and `hooks/contexts.py`,
+which switching handlers off has to go through, `engine/follow_ups.py` and
+`rules/`; it is corrected in the same diff.
+
+### A count of rounds is anchored to the turn it began on
+
+- **`Duration.rounds()` and `minutes()` take no creature.** The deadline is the
+  same boundary of the turn in progress, that many rounds on. A caster's
+  one-minute buff therefore covers ten of its turns, the one it was cast on
+  included, and the holder's save at the end of each of its turns is rolled ten
+  times.
+- **The clock has two points to a turn**, so an effect applied during a turn
+  ends as that turn begins, and one applied as a turn ends, once it has ended.
+  Ending a mid-turn effect later would give its caster an eleventh turn of it.
+- **Rage's ten minutes is `Raging`'s own**, a `refresh()` that caps the deadline.
+  No other feature extends an effect up to a limit; a second one would move the
+  cap to `Effect`.
+
+### An effect is suppressed, not removed
+
+- **`suppresses()` is asked each time and never stored.** An immunity lasts as
+  long as its effect, but an aura's follows who stands where and Invisible's what
+  the caster can see. A stored flag would need telling of every step and every
+  sense gained.
+- **One method answers for both halves**: Petrified and Invisible veto at
+  `on_effect_applied` what they would suppress if it were already held.
+- **`EffectStore.active` is what does something**, and iterating the store is what
+  is held. Speed, conditions, senses and the class flags read the first;
+  expiry, repeat saves and whoever removes an effect read the second. So a
+  suppressed effect's deadline runs and its save is still rolled, and its gain
+  or loss is not announced as it is switched.
+- **The dispatcher asks `muted` once per dispatch**, over the tuple it is about to
+  walk, and is given it only while something held can suppress.
+- **A question that turns on itself is answered "active".** Two Invisible creatures,
+  each Blinded by the other through an effect that needs sight, have no single
+  answer; the effect being asked about counts while it is asked about, so the
+  answer is the same every time.
+- **An aura is an effect the ally carries**, whose `suppresses()` asks for the
+  distance to its source.
+
+### Speed is read, not granted
+
+- **Movement left is Speed now, plus what was granted, less what was spent.** The
+  rules say it of a second Speed (XPHB "Speed"), and it is the only reading under
+  which a Speed gained mid-turn is worth its feet at once. It replaces the count
+  handed out when the turn began (§ w1a). A creature held at Speed 0 has
+  no movement left and has its unspent feet back when it is free, so escaping a
+  grapple now leaves the rest of the turn's movement.
+- **`speed_change_ft` is signed and additive.** Halving and doubling wait for the
+  spell that needs them (Slow, Haste: `w5a`).
+- **A Fly Speed is more ground and nothing else** (`docs/questions.md` #52). `pace_ft`
+  is the better of the two. A crawling creature is not flying, so Prone hides it.
+  **A Swim Speed is reported and moves nobody**: no field has water.
+- **`MovementRule` is a closed vocabulary** and an effect names the members it
+  brings. A feature that has one for good gives its owner an effect with no
+  deadline. Jump distance, Levitate and carrying an ally along (Heightened Focus)
+  stay unmodelled: the field has nothing to jump, no height, and the last is a
+  feature's own.
+- **Cloak of Shadows's shunt never happens**, since no walk ends in a creature's
+  space (§ w2j2).
+
+### Reach is asked with the weapon
+
+`reach_bonus_ft(weapon)`, because one feature lengthens the Unarmed Strike and
+the other Heavy and Versatile weapons. The three Unarmed Strike options, a
+grapple's range and the Opportunity Attack read the same reach. Where
+only the fist reaches the creature leaving, the fist is what strikes it. A walk
+closes to the longest reach in hand (§ w2k), so a monk with a lengthened fist and a
+short weapon stops where only the fist lands, and its policy has to use it.
+
+### One swap an attack
+
+- **Each attack of the Attack action adds one to `swaps`**, and drawing or stowing
+  a weapon takes one. "Before or after" then needs no choice from the policy: an
+  attack that used none has left one for whatever comes next in the turn.
+- **Swaps are spent before the object interaction**, which can also pick a weapon
+  up. The interaction still draws nothing (§ w2k).
+- **`EQUIPS` is gone.** Being part of the Attack action (§ w3u) is what the rule
+  asks, so an attack at any other cost has no swap of its own. The Light attack
+  may take one an earlier attack left, and so draw the second weapon.
+- **`fold()` tells a Command whose action it is part of before asking whether it is
+  legal**, or it would be allowed a draw it then cannot pay for.
+- **A Shield is never stowed**: doffing one takes an action (§ w2k).
+- **A swap serves an attack with a weapon alone.** Nothing on offer stows a weapon only to
+  free a hand for a Grapple; no feature in the map asks for it.
+
+### What it cost
+
+PRICE
+
+Every build in `builds/`, and the Fighter and the Rogue together, gave the same
+per-seed results as the milestone branch over 500 seeds, against two dummies that
+hit back and two that do not. The Rogue has no `apl:` and was given an attack.
+
+Sources: `ROADMAP.md` `w3v`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "Attack", "Dash", "Speed", "Immunity",
+"Invisible", "Petrified", "Prone", "Rage"; § w0d, § w1a, § w1c, § w1h, § w2c,
+§ w2c2, § w2j, § w2j2, § w2k, § w3e, § w3p, § w3u.

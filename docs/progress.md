@@ -79,8 +79,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 43 | w3s — the damage already in the bag 🔒 | done | |
 | 44 | w3t — a handler starts something 🔒 | done | |
 | 45 | w3u — what the policy chose, Commands that change 🔒 | done | |
-| 46 | w3v — how long an effect lasts, and movement 🔒 | next | |
-| 47 | w3w — the new hooks 🔒 | queued | |
+| 46 | w3v — how long an effect lasts, and movement 🔒 | done | |
+| 47 | w3w — the new hooks 🔒 | next | |
 | 48 | w3x — the levers of the hook rows 🔒 | queued | |
 | 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | queued | |
 | — | ⏸ plan review | queued | |

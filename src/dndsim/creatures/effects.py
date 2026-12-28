@@ -208,10 +208,20 @@ class Effect(HookSource):
     LENGTHENS_REACH: ClassVar[bool] = False
     """Whether it overrides `reach_bonus_ft()`. Derived like `SUPPRESSES`."""
 
+    CHANGES_PACE: ClassVar[bool] = False
+    """Whether it bears on how far its holder moves in a turn. Derived like
+    `SUPPRESSES`."""
+
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         cls.SUPPRESSES = cls.suppresses is not Effect.suppresses
         cls.LENGTHENS_REACH = cls.reach_bonus_ft is not Effect.reach_bonus_ft
+        cls.CHANGES_PACE = (
+            cls.SPEED_ZERO
+            or cls.CRAWLS
+            or cls.speed_change_ft is not Effect.speed_change_ft
+            or cls.fly_speed_ft is not Effect.fly_speed_ft
+        )
         named = (vars(klass).get("CONDITION") for klass in cls.__mro__)
         cls.CONDITIONS = frozenset(one for one in named if one is not None)
 
@@ -403,6 +413,7 @@ class EffectStore:
         "_holder",
         "_judging",
         "_lengthening",
+        "_pacing",
         "_suppressors",
         "follow_ups",
         "log",
@@ -412,9 +423,11 @@ class EffectStore:
     def __init__(self, holder: Holder, *, now: TimeKey) -> None:
         self._holder = holder
         self._held: list[Effect] = []
-        # Those of `_held` that `SUPPRESSES` and that `LENGTHENS_REACH`.
+        # Those of `_held` that `SUPPRESSES`, that `LENGTHENS_REACH` and that
+        # `CHANGES_PACE`, so that the hot path asks nothing of the rest.
         self._suppressors: list[Effect] = []
         self._lengthening: list[Effect] = []
+        self._pacing: list[Effect] = []
         # The effects `suppressed()` is being asked about right now.
         self._judging: list[Effect] = []
         self._clock = Clock(now)
@@ -451,6 +464,13 @@ class EffectStore:
         if not self._suppressors:
             return self._held
         return [held for held in self._held if not self.suppressed(held)]
+
+    @property
+    def pacing(self) -> Sequence[Effect]:
+        """Those of `active` that `CHANGES_PACE`."""
+        if not self._suppressors:
+            return self._pacing
+        return [held for held in self._pacing if not self.suppressed(held)]
 
     def suppressed(self, source: HookSource) -> bool:
         """Whether `source` is an effect that another one held, itself not
@@ -514,6 +534,8 @@ class EffectStore:
             held.append(effect)
             if effect.LENGTHENS_REACH:
                 self._lengthening.append(effect)
+            if effect.CHANGES_PACE:
+                self._pacing.append(effect)
             if effect.SUPPRESSES:
                 self._suppressors.append(effect)
                 self._holder.mute(self.suppressed)
@@ -556,6 +578,8 @@ class EffectStore:
             self._clock._holding.remove(self)
         if effect.LENGTHENS_REACH:
             self._lengthening.remove(effect)
+        if effect.CHANGES_PACE:
+            self._pacing.remove(effect)
         if effect.SUPPRESSES:
             self._suppressors.remove(effect)
             if not self._suppressors:
