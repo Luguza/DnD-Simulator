@@ -32,6 +32,14 @@ touch, and the files themselves.
 - `grep -n "^| <id> " ROADMAP.md` → the task row: scope, depends, produces,
   done-when. Read `ROADMAP.md` § Task packet template and § Standing rules once.
 - Confirm every dependency is `done` in the queue.
+- Claim the task before you read further, so no other session takes it:
+  1. `git checkout -b claude/task-<id> origin/<M>`
+  2. `git commit --allow-empty -m "<id>: claim"`
+  3. `git push -u origin claude/task-<id>`
+  4. Open a **draft** PR with base M, titled `<id>: <task name>`.
+
+  If the push is rejected, the branch already exists. If it has an open PR,
+  another session has the task: stop. If not, check it out and continue there.
 
 ## 2. Criticise the spec before writing code
 
@@ -45,11 +53,12 @@ cell: an open row in a file you are changing is a defect your change can meet,
 and `w1j` was held at the round cap on one (`docs/decisions.md` § The M0 / W1
 milestone review). If you find a real one, do **not** guess: open a spec PR on
 `claude/task-<id>-spec` per `docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
-it through steps 5 and 6 like a task PR.
+it through steps 5 and 6 like a task PR. Once the spec PR is open, close the
+claim PR and delete its branch.
 
 ## 3. Implement
 
-- `git checkout -b claude/task-<id> origin/<M>`, then `uv sync` and
+- On the claimed branch, run `uv sync` and
   `uv run pre-commit install`: a fresh clone has no hook, and three of W2's
   seven code PRs went red on their first push on ruff alone
   (`docs/decisions.md` § The M1 / W2 milestone review).
@@ -67,10 +76,14 @@ it through steps 5 and 6 like a task PR.
 - Retire the `ROADMAP.md` § The W0 debt register rows this task owns.
 - Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).
 
-## 4. Open the PR
+## 4. Finish the PR
 
-Open it as a **draft** with base M — never `main` — push everything, then mark it ready for review. One
-review against the finished diff, not one per push.
+A draft you took over may be only a claim, or half the work: go back to step 2
+unless the done-when is met.
+
+Push everything to the draft from step 1, check that its base is M and never
+`main`, then mark it ready for review. One review against the finished diff,
+not one per push.
 
 Write the body with the `pr` skill: Summary, Evidence, Merge Danger, then the
 done-when, the debt rows retired and anything you deliberately did not do. Then

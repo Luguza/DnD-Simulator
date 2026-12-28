@@ -56,11 +56,13 @@ at the end, not a gate they pass on the way.
 
 ## The cycle
 
-1. A session starts with `/next-task`. It reads the queue, takes the `next` row,
-   and criticises the ROADMAP spec **before** implementing it.
-2. It branches `claude/task-<id>` off the milestone branch, implements, and proves it locally:
+1. A session starts with `/next-task`. It reads the queue, takes the `next` row
+   and claims it: it pushes `claude/task-<id>`, cut from the milestone branch,
+   and opens the PR **as a draft**. Then it criticises the ROADMAP spec
+   **before** implementing it.
+2. It implements the task and proves it locally:
    `uv run pre-commit run --all-files` and `uv run pytest`.
-3. It opens the PR **as a draft** against the milestone branch, body per `.claude/skills/pr/SKILL.md`, pushes everything, then marks it ready. That
+3. It pushes everything, writes the PR body per `.claude/skills/pr/SKILL.md`, then marks the PR ready. That
    is what makes `claude-code-review.yml` fire once against a complete diff
    instead of once per push — drafts are skipped and reviewed on
    `ready_for_review`.
@@ -305,6 +307,8 @@ loop's own work:
   died or been archived. Adopt the PR: subscribe to it and take it through
   `/next-task` steps 5 and 6, counting the PR's verdicts, not your own
   (§ The review loop).
+- **A draft task PR nobody finished.** Its session died after the claim. Adopt
+  the PR and take it from `/next-task` step 4.
 - **A milestone PR left ready and unmerged.** The milestone review died. Fix
   its CI or conflict as § Plan reviews says and merge it, unless its diff
   touches `.github/workflows/` or the merge is refused, which are the human's.
@@ -333,8 +337,9 @@ worker, and both paths below drive the Routine rather than spawn around it.
   that conflicts with M is brought up to date instead, since nothing else
   would wake its session (§ The milestone branch). The checks are what
   stop it double-starting a task or starting the next milestone on a branch
-  whose merge is waiting (§ Plan reviews); firing no more often than the slowest
-  task reaches its PR is the other half of that guard. Two hours without
+  whose merge is waiting (§ Plan reviews); claiming the task
+  before any work is the other half of that guard, because GitHub accepts only
+  the first push of a task branch. Two hours without
   activity on an open PR means its session is gone, and the watchdog adopts
   it rather than reporting it (§ When the loop is stuck).
 - **Fast path.** On merging, the session fires the Routine (`fire_trigger`)
