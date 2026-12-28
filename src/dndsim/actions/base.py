@@ -45,7 +45,8 @@ class Action(ABC, Generic[_Result]):
 
     ATTACKS: ClassVar[int] = 0
     """How many attacks of the Attack action it is, or takes the place of: it
-    spends those, and an Action only when that action is not taken yet."""
+    spends those, and `COST`, an Action, only when that action is not taken
+    yet."""
 
     ONCE_PER_ATTACK_ACTION: ClassVar[bool] = False
     """Whether one Attack action may hold it only once ("you can replace one
@@ -173,10 +174,12 @@ def _able(actor: Creature) -> bool:
 def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]:
     """Those of `commands`, each `actor`'s, whose `is_legal()` is true, in
     their order, with `Action.is_legal()`'s actor half asked once and each
-    class's affordability once. A Command that overrides `is_legal()` is asked
+    affordability once. A Command that overrides `is_legal()` is asked
     it. Changes nothing."""
-    able = _able(actor)
-    affordable: dict[type[Action[Any]], bool] = {}
+    able = not (actor.dead or actor.is_down or actor.incapacitated)
+    economy = actor.economy
+    bars = economy.bars
+    affordable: dict[type[Action[Any]] | ActionCost, bool] = {}
     found: list[Action[Any]] = []
     for command in commands:
         # Trap: a copy of `is_legal()`'s first half;
@@ -188,10 +191,20 @@ def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]
             continue
         if not able:
             continue
-        payable = affordable.get(kind)
-        if payable is None:
-            payable = affordable[kind] = kind.affordable(actor)
-        if payable and command._permits():
+        cost = kind.COST
+        if cost is not None:
+            # A cost is the whole question unless its kind is asked too.
+            if bars or kind.ATTACKS:
+                payable = affordable.get(kind)
+                if payable is None:
+                    payable = affordable[kind] = kind.affordable(actor)
+            else:
+                payable = affordable.get(cost)
+                if payable is None:
+                    payable = affordable[cost] = economy.can_spend(cost)
+            if not payable:
+                continue
+        if command._permits():
             found.append(command)
     return found
 

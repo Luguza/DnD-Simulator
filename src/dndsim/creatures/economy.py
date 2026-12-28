@@ -95,6 +95,11 @@ class ActionEconomy:
             return self.bonus_actions > 0
         return self.reactions > 0
 
+    @property
+    def bars(self) -> bool:
+        """Whether an Action in hand may not be used for some kinds."""
+        return bool(self._barred)
+
     def spend(self, cost: ActionCost, kind: ActionKind | None = None) -> None:
         """Spend one of `cost`, or raise if there was none to spend or it may
         not be spent. An Action spent on a `kind` that a barred one allows is
@@ -148,15 +153,21 @@ class ActionEconomy:
     def attack(self, count: int = 1, *, once: str | None = None) -> None:
         """Spend `count` attacks of the Attack action, taking it when what is
         left of the last is not enough, or raise if it cannot be taken."""
-        if not self.can_attack(count, once=once):
-            raise EconomyError(
-                f"this creature has not {count} of the Attack action's attacks "
-                "left, nor an Action to take it with. Ask `can_attack()` first."
-            )
         if self.attacks < count or once in self._once:
+            if self.attacks_per_action < count:
+                raise EconomyError(
+                    f"{count} attacks are more than this creature's Attack action "
+                    f"is, which is {self.attacks_per_action}. Ask `can_attack()` "
+                    "first."
+                )
             self.spend(_ACTION, ActionKind.ATTACK)
             self.attacks += self.attacks_per_action
             self._once.clear()
+        elif self.denied is not None and self.denied():
+            raise EconomyError(
+                "this creature cannot attack while it is Incapacitated. Ask "
+                "`can_attack()` first."
+            )
         self.attacks -= count
         if once is not None:
             self._once.add(once)
@@ -240,8 +251,10 @@ class ActionEconomy:
         self.interactions = 1
         self.light_attack = None
         self.attacks = 0
-        self._once.clear()
-        self._barred.clear()
+        if self._once:
+            self._once.clear()
+        if self._barred:
+            self._barred.clear()
 
     def _nothing_to_spend(self, cost: ActionCost) -> str:
         if cost is ActionCost.REACTION:
