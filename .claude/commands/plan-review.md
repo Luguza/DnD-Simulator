@@ -17,6 +17,10 @@ Claim the gate before you read, as `/next-task` step 1 claims a task, on branch
 `claude/task-review-<next id>`: push it, then open the draft PR. A rejected push
 means the same as there. Push your edits as you go, at least once an hour.
 
+`<next id>` is the first task id below the `⏸` row whose row is not `done`, in
+`docs/progress.md` on M as you find it, before this gate reorders anything. Two
+sessions must arrive at the same name, or both claims succeed.
+
 ## Read
 
 The `docs/decisions.md` sections for the tasks since the last `⏸`, their merged

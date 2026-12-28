@@ -4971,7 +4971,9 @@ one, that took 4 to 18 minutes; #108 and #109 were one gate, started twice.
 
 - **The claim is the first push of the branch**, not the PR: two sessions can
   both find no open PR, but GitHub accepts one first push. The draft PR follows
-  it, because the open PR is what the watchdog looks for.
+  it, because the open PR is what the watchdog looks for. It holds only if both
+  sessions pick the same name: #108 and #109 used `w3h` and `w3e` for one gate,
+  so `/plan-review` now fixes which id a gate's branch takes.
 - **The claim commit is empty** because GitHub refuses a PR with no commits.
   That costs one empty commit per task in the history.
 - **A live session pushes at least hourly.** The PR now opens before the work,
