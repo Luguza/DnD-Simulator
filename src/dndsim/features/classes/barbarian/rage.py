@@ -60,7 +60,7 @@ class Rage(Feature):
 
 class EnterRage(Action[None]):
     """Enters a Rage for one use, or "Take a Bonus Action to extend your
-    Rage" for none while one is active."""
+    Rage" for none while one is active. What rides it is part of entering."""
 
     __slots__ = ("rage",)
 
@@ -90,3 +90,4 @@ class EnterRage(Action[None]):
         actor.resources.spend(Rage.ID)
         duration = Duration.until_end_of_next_turn_of(actor.initiative)
         actor.effects.apply(Raging(actor, duration=duration, bonus=self.rage.bonus))
+        self.take_riders(rng)

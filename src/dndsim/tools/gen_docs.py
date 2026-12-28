@@ -27,6 +27,7 @@ from dndsim.apl.apl import (
 )
 from dndsim.apl.expr import MOVE_FORMS, compile_selector
 from dndsim.apl.schema import PICKERS, ROOTS, Field, Kind, NamespaceSchema
+from dndsim.features.params import Param
 from dndsim.hooks import contexts, definitions
 from dndsim.hooks.registry import HookGroup, all_hooks
 
@@ -275,6 +276,9 @@ def render_apl() -> str:
         "",
         f"- `{WEAPON_PARAM}` — {_attribute_doc(apl, 'WEAPON_PARAM')}",
         f"- `{OPTION_PARAM}` — {_attribute_doc(apl, 'OPTION_PARAM')}",
+        "",
+        "Every other one is a feature's, declared as a `Param` "
+        "(`features/params.py`). " + " ".join(_paragraphs(Param.__doc__)),
         "",
         _attribute_doc(apl, "OPPORTUNITY_OPTIONS"),
         "",

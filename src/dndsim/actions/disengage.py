@@ -7,7 +7,7 @@ from dndsim.core.rng import Rng
 from dndsim.core.timeline import Duration
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
-from dndsim.rules.enums import ActionCost
+from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = ["Disengage", "Disengaged", "disengaged"]
 
@@ -32,6 +32,7 @@ class Disengage(Action[None]):
 
     ID: ClassVar[str] = "disengage"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.DISENGAGE
 
     def _permits(self) -> bool:
         return True

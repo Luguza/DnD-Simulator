@@ -144,7 +144,9 @@ def load(scenario: Scenario) -> Loaded:
         builds.append(
             build
             if entries is None
-            else build.with_apl(Apl(entries, actions=build.provides))
+            else build.with_apl(
+                Apl(entries, actions=build.provides, params=build.params)
+            )
         )
     for build in builds:
         _check_acts(build)

@@ -20,12 +20,13 @@ from dndsim.engine.attack import (
     within_reach,
 )
 from dndsim.engine.world import World
-from dndsim.rules.enums import ActionCost, WeaponProperty
+from dndsim.rules.enums import ActionCost, ActionKind, WeaponProperty
 
 __all__ = ["Attack", "LightAttack"]
 
 _THROWN = WeaponProperty.THROWN
 _LIGHT = WeaponProperty.LIGHT
+_LOADING = WeaponProperty.LOADING
 _LEFT_THE_HAND = -1
 
 
@@ -46,7 +47,7 @@ class Attack(Action[AttackResult]):
     """`actor` attacks `target` with `weapon`, or with what it holds in its
     main hand.
 
-    One attack per action; Extra Attack is not modelled. The weapon is held,
+    One attack of the Attack action. The weapon is held,
     or carried and drawn as the attack's one equip, stowing a held one first
     with the turn's object interaction when the hands are full; a Thrown
     weapon thrown leaves the hand and the next carried of its name is drawn;
@@ -60,10 +61,10 @@ class Attack(Action[AttackResult]):
 
     ID: ClassVar[str] = "attack"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.ATTACK
+    ATTACKS: ClassVar[int] = 1
     EQUIPS: ClassVar[bool] = True
     """Whether the attack may draw a weapon that is not thrown."""
-    ATTACK_ACTION: ClassVar[bool] = True
-    """Whether it is part of the Attack action."""
     OPPORTUNITY: ClassVar[bool] = False
     """Whether it is an Opportunity Attack."""
     LIGHT: ClassVar[bool] = False
@@ -100,7 +101,20 @@ class Attack(Action[AttackResult]):
             and not target.dead
             and self._reaches(weapon)
             and self._plan(weapon) is not None
+            and (
+                not self.ATTACKS
+                or _LOADING not in weapon.properties
+                or actor.economy.can_attack(self.ATTACKS, once=weapon.name)
+            )
         )
+
+    def _once(self) -> str | None:
+        """The Loading weapon it fires, one piece of whose ammunition is all
+        an action fires (XPHB "Loading")."""
+        weapon = self._wielding()
+        if weapon is None or _LOADING not in weapon.properties:
+            return super()._once()
+        return weapon.name
 
     def _reaches(self, weapon: Weapon) -> bool:
         return within_range(self.actor, self.target, weapon)
@@ -181,7 +195,7 @@ class Attack(Action[AttackResult]):
             actor.economy.interact()
         if weapon.ammunition is not None:
             actor.spend_ammunition(weapon.ammunition)
-        if self.COST is ActionCost.ACTION and weapon.has(_LIGHT):
+        if self.ATTACKS and weapon.has(_LIGHT):
             actor.economy.light_attack = _LEFT_THE_HAND if plan.thrown else hand
         if plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
             actor.let_go(hand)
@@ -209,7 +223,7 @@ class Attack(Action[AttackResult]):
             trigger=self.trigger,
             log=self.log,
             world=self.world,
-            attack_action=self.ATTACK_ACTION,
+            attack_action=self.ATTACKS > 0,
             opportunity=self.OPPORTUNITY,
             light=self.LIGHT,
         )
@@ -226,7 +240,7 @@ class LightAttack(Attack):
     ID: ClassVar[str] = "light_attack"
     COST: ClassVar[ActionCost | None] = ActionCost.BONUS_ACTION
     EQUIPS: ClassVar[bool] = False
-    ATTACK_ACTION: ClassVar[bool] = False
+    ATTACKS: ClassVar[int] = 0
     LIGHT: ClassVar[bool] = True
 
     def __init__(

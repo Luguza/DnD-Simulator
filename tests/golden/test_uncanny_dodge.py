@@ -5,8 +5,9 @@ The attacker swings a greatsword at Strength 18 (+4) and proficiency +3 for
 2d6 + 4 slashing; the Rogue has AC 15 and 40 hit points.
 """
 
+from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 from dndsim.conditions.blinded import Blinded
 from dndsim.conditions.invisible import Invisible
@@ -16,7 +17,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Armour, StatBlock
 from dndsim.engine.damage import resolve_damage
 from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
-from dndsim.hooks.contexts import Context, MissContext
+from dndsim.hooks.contexts import NO_CHOICES, Context, MissContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost, DamageType, Outcome
@@ -30,12 +31,14 @@ class Policy:
     """Answers every gate the same way, and records what it was asked."""
 
     def __init__(self, *, allows: bool) -> None:
-        self.answer = allows
+        self.takes = allows
         self.asked: list[str] = []
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         self.asked.append(gate_id)
-        return self.answer
+        return NO_CHOICES if self.takes else None
 
 
 class Graze(HookSource):
@@ -144,7 +147,7 @@ def test_after_a_refused_dodge_later_damage_is_not_dodged(strike: Strike) -> Non
     policy = Policy(allows=False)
     attacker, target = fighter(), rogue(policy)
     assert strike(attacker, target, [10, 3, 4]).damage_dealt == 11
-    policy.answer = True
+    policy.takes = True
     # The hit has landed; 9 fire from the same attacker afterwards is not it.
     taken = resolve_damage(
         target, {DamageType.FIRE: 9}, rng=ScriptedRng([]), attacker=attacker

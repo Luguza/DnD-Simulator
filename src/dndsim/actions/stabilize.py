@@ -8,7 +8,7 @@ from dndsim.core.geometry import in_reach
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.engine.dying import dying, stabilize
-from dndsim.rules.enums import ActionCost
+from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = ["REACH_FT", "Stabilize"]
 
@@ -28,6 +28,7 @@ class Stabilize(Action[bool]):
 
     ID: ClassVar[str] = "stabilize"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.HELP
 
     def __init__(self, actor: Creature, target: Creature) -> None:
         super().__init__(actor)

@@ -19,7 +19,7 @@ The Commands in `actions/`, which no feature has to provide.
 
 | Id | Command |
 |---|---|
-| `attack` | `Attack`: `actor` attacks `target` with `weapon`, or with what it holds in its main hand. One attack per action; Extra Attack is not modelled. The weapon is held, or carried and drawn as the attack's one equip, stowing a held one first with the turn's object interaction when the hands are full; a Thrown weapon thrown leaves the hand and the next carried of its name is drawn; an Ammunition weapon spends a piece and needs a hand free to load when it is one-handed (`docs/decisions.md` § w2k). `contexts`, `trigger`, `log` and `world` are handed to `resolve_attack()`, which a ranged attack cannot be resolved without a `world` for (`docs/decisions.md` § w2f2). |
+| `attack` | `Attack`: `actor` attacks `target` with `weapon`, or with what it holds in its main hand. One attack of the Attack action. The weapon is held, or carried and drawn as the attack's one equip, stowing a held one first with the turn's object interaction when the hands are full; a Thrown weapon thrown leaves the hand and the next carried of its name is drawn; an Ammunition weapon spends a piece and needs a hand free to load when it is one-handed (`docs/decisions.md` § w2k). `contexts`, `trigger`, `log` and `world` are handed to `resolve_attack()`, which a ranged attack cannot be resolved without a `world` for (`docs/decisions.md` § w2f2). |
 | `dash` | `Dash`: "you gain extra movement for the current turn. The increase equals your Speed." Not offered at Speed 0, where it would buy nothing. |
 | `disengage` | `Disengage`: Applies `Disengaged` until the end of the current turn. |
 | `dodge` | `Dodge`: Applies `Dodging` "until the start of your next turn". |
@@ -43,6 +43,8 @@ The Commands in `actions/`, which no feature has to provide.
 
 - `weapon` — The `with:` parameter naming the weapon an attack is made with, by the name the XPHB prints; a name, not an expression (`docs/decisions.md` § w2k).
 - `option` — The `with:` parameter naming which option of an opportunity attack an entry takes; a name, not an expression (`docs/decisions.md` § w3m).
+
+Every other one is a feature's, declared as a `Param` (`features/params.py`). A parameter by the name a `with:` key gives it, and what it sets. Its value is a number or a truth value; or one of `options`, written as the name itself; or, when it `selects`, the creatures a selector picks, in order, as a tuple. An entry that leaves it out gets `default`, written as the entry would write it, and is refused when there is none. Raises `ValueError` for a name that is not a lowercase identifier, and for a default that is not one of `options`.
 
 The closed vocabulary of `with: option:`, the Damage option first.
 

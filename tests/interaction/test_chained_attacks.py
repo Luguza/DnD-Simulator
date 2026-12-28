@@ -115,7 +115,7 @@ def test_a_reaction_kept_on_the_first_hit_dodges_the_second(strike: Strike) -> N
     dodge(target, policy)
     # Refused: 11 resisted 5. Then taken: 11 halved 5, resisted 2.
     assert strike(attacker, target, HIT).damage_dealt == 5
-    policy.answer = True
+    policy.takes = True
     assert strike(attacker, target, HIT).damage_dealt == 2
     assert target.hp == 53
     assert not target.economy.can_spend(ActionCost.REACTION)

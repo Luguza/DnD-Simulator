@@ -11,7 +11,9 @@ new event. `docs/decisions.md` § w0f has the design, § w0i the pooling.
 import dataclasses
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from types import MappingProxyType
 from typing import (
+    Any,
     ClassVar,
     Final,
     NamedTuple,
@@ -23,7 +25,7 @@ from typing import (
 )
 
 from dndsim.core.dice import AS_ROLLED, Dice, DiceRules
-from dndsim.core.errors import EngineAssemblyError, PhaseError
+from dndsim.core.errors import EngineAssemblyError, FeatureContractError, PhaseError
 from dndsim.core.geometry import Cell as Square
 from dndsim.core.rng import Rng
 from dndsim.core.timeline import InitiativeKey, TimeKey
@@ -510,6 +512,10 @@ FollowUp: TypeAlias = (
     | ForceSave
 )
 """Everything a handler can ask the engine to do once the event is over."""
+
+
+NO_CHOICES: Final[Mapping[str, Any]] = MappingProxyType({})
+"""What a policy entry with no `with:` parameters chose."""
 
 
 class Referee(Protocol):
@@ -1336,15 +1342,25 @@ def _as_dice(dice: str | Dice | None) -> Dice | None:
 class _Frame:
     """The one mutable cell in an otherwise frozen context: the provenance
     stamp, the current handler's band, whether the moment is open, the veto if
-    one was cast, and the encounter of the creature last dispatched to."""
+    one was cast, the encounter of the creature last dispatched to, and what
+    the policy chose for the gated handler now running."""
 
-    __slots__ = ("open", "owner", "phase", "referee", "source", "veto_reason")
+    __slots__ = (
+        "choices",
+        "open",
+        "owner",
+        "phase",
+        "referee",
+        "source",
+        "veto_reason",
+    )
 
     def __init__(self) -> None:
         self.owner = "context"
         self.source: str | None = None
         self.phase: Phase | None = None
         self.referee: Referee | None = None
+        self.choices: Mapping[str, Any] | None = None
         self.open = True
         self.veto_reason: str | None = None
 
@@ -1641,6 +1657,20 @@ class Context:
         return referee
 
     # -- what anyone may read ------------------------------------------------
+
+    @property
+    def choices(self) -> Mapping[str, Any]:
+        """The `with:` parameters of the policy's entry that let this gated
+        handler act, by name. Raises `FeatureContractError` in a handler with
+        no gate, which no entry answered."""
+        choices = self._frame.choices
+        if choices is None:
+            raise FeatureContractError(
+                f"{self._frame.source} read ctx.choices in a handler that no "
+                "policy entry answered; only a handler declared with gate= has "
+                "an entry to read"
+            )
+        return choices
 
     @property
     def vetoed(self) -> bool:
