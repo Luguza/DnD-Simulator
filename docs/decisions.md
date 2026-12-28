@@ -1394,6 +1394,7 @@ Three decisions worth keeping:
 - **`turn_started()` is given the speed rather than storing one.** A Rage, a
   Longstrider or a set of heavy armour changes a creature's speed between turns,
   and a ledger holding its own copy would be a second place a speed is written.
+  Since § w3v it also asks the creature for its Speed as the movement is spent.
 
 **A creature owns its economy and hands it to its own dispatcher** at
 construction. That makes "a creature spending out of somebody else's economy"
@@ -9458,8 +9459,8 @@ short weapon stops where only the fist lands, and its policy has to use it.
   up. The interaction still draws nothing (§ w2k), so a draw that finds no swap
   left may move an earlier stow onto it: a Greatsword, a Shortsword and the Light
   attack's Dagger are two draws and one stow, whatever order pays for them.
-- **What is left goes with the turn**, or a Reaction later in the round would draw
-  with it.
+- **What is left goes with the turn**, the object interaction included, or a
+  Reaction later in the round would draw or stow with it.
 - **`EQUIPS` is gone.** Being part of the Attack action (§ w3u) is what the rule
   asks, so an attack at any other cost has no swap of its own. The Light attack
   may take one an earlier attack left, and so draw the second weapon.

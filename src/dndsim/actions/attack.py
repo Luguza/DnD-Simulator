@@ -193,9 +193,11 @@ class Attack(Action[AttackResult]):
         if plan is None:
             raise ValueError(f"{actor.name} cannot bring {weapon.name} to hand")
         if plan is _UNARMED:
-            result = self._resolve(rng, weapon)
-            if self.attack_action and result is not PREVENTED:
-                actor.economy.swaps += 1
+            # What follows from it finds the swap it left.
+            with one_event(actor):
+                result = self._resolve(rng, weapon)
+                if self.attack_action and result is not PREVENTED:
+                    actor.economy.swaps += 1
             return result
         # What the attack costs, the piece shot and the weapon thrown, is gone
         # before anything that follows from it starts.

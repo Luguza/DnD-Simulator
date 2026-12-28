@@ -25,13 +25,16 @@ from dndsim.actions.unarmed import Grapple, ShoveDown, ShovePush, UnarmedStrike
 from dndsim.conditions.charmed import Charmed
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
-from dndsim.core.timeline import InitiativeKey
+from dndsim.core.timeline import InitiativeKey, Reset
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import StatBlock, Weapon
 from dndsim.engine.attack import PREVENTED
 from dndsim.engine.follow_ups import FollowUpAttack
 from dndsim.engine.turn import take_turn
 from dndsim.engine.world import World
+from dndsim.hooks.contexts import AttackResolvedContext, MakeAttack
+from dndsim.hooks.decorator import R, hook
+from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost
 from weapon_fixtures import (
     BLOWGUN,
@@ -407,3 +410,36 @@ def test_a_light_weapon_drawn_where_the_first_was_is_another() -> None:
     assert duel.hero.held == (SHORTSWORD,)
     assert duel.can(SHORTSWORD, LightAttack)
     assert not duel.can(DAGGER, LightAttack)
+
+
+def test_an_interaction_left_over_is_gone_when_the_turn_is() -> None:
+    """One interaction, "during either your move or action": none is left to
+    stow the Shortsword with and load the Hand Crossbow on another's turn."""
+    duel = Duel(1, weapon=HAND_CROSSBOW, off_hand=SHORTSWORD, ammunition={"Bolt": 20})
+    assert duel.can(HAND_CROSSBOW, FollowUpAttack)
+    duel.hero.economy.turn_ended()
+    assert not duel.can(HAND_CROSSBOW, FollowUpAttack)
+
+
+class FollowsWithADagger(HookSource):
+    """Asks once for an attack with the Dagger after its owner's first."""
+
+    ID = "test.follows_with_a_dagger"
+
+    @hook("on_attack_resolved", once_per=Reset.TURN)
+    def follow(self, ctx: AttackResolvedContext) -> R:
+        ctx.follow_up(MakeAttack(ctx.attacker, ctx.defender, DAGGER))
+        return R.APPLIED
+
+
+def test_what_follows_an_unarmed_strike_may_use_the_swap_it_left() -> None:
+    world = World(rng=ScriptedRng([1]))
+    hero = creature("hero", 0, 20, carried={DAGGER: 1})
+    goblin = creature("goblin", 1, 10)
+    world.seat(hero, "heroes")
+    world.seat(goblin, "monsters")
+    hero.attach(FollowsWithADagger(hero))
+    hero.economy.turn_started(30)
+    UnarmedStrike(hero, goblin, world=world).execute(rng=ScriptedRng([1]))
+    assert hero.held == (DAGGER,)
+    assert hero.economy.swaps == 0

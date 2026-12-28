@@ -327,8 +327,9 @@ class ActionEconomy:
             self._barred.clear()
 
     def turn_ended(self) -> None:
-        """The creature's own turn is over, and with it what its attacks left
-        to equip or unequip."""
+        """The creature's own turn is over, and with it its object interaction
+        and what its attacks left to equip or unequip."""
+        self.interactions = 0
         self.swaps = 0
         self.swap_stowed = False
 
