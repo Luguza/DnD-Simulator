@@ -675,7 +675,7 @@ def attack_ability(attacker: Creature, weapon: Weapon) -> Ability:
     of the two for a Finesse weapon. A Thrown melee weapon keeps its melee
     ability when thrown (`docs/decisions.md` § w1f, § w2f2).
     """
-    if weapon.has(WeaponProperty.FINESSE):
+    if WeaponProperty.FINESSE in weapon.properties:
         dexterity = attacker.modifier(Ability.DEXTERITY)
         strength = attacker.modifier(Ability.STRENGTH)
         return Ability.DEXTERITY if dexterity > strength else Ability.STRENGTH
@@ -767,10 +767,8 @@ def _ranged_disadvantage(
 
 
 def _too_heavy(attacker: Creature, weapon: Weapon) -> bool:
-    """Whether `weapon` is Heavy and `attacker`'s score is below what the
-    property asks: Strength for a Melee weapon, Dexterity for a Ranged one."""
-    if WeaponProperty.HEAVY not in weapon.properties:
-        return False
+    """Whether `attacker`'s score is below what `weapon`, a Heavy one, asks:
+    Strength for a Melee weapon, Dexterity for a Ranged one."""
     ability = Ability.DEXTERITY if weapon.ranged else Ability.STRENGTH
     return attacker.stats.abilities[ability] < HEAVY_MINIMUM_SCORE
 
@@ -813,7 +811,7 @@ def _write_roll(
         ),
         since,
         until,
-        named=roll.changed_by,
+        named=roll.changed_by if roll._changes else (),
     )
 
 
@@ -827,6 +825,9 @@ def _miss(
     """Offer the attacker its miss, and return the damage to deal if the
     attack stays one. Whether it did is on the roll."""
     bag = contexts.miss_bag()
+    watched = observed(attacker, ON_OBSERVED_MISS)
+    if not watched and ON_MISS not in attacker.dispatcher.listened:
+        return bag
     bag._type = weapon.damage_type
     miss = contexts.missed(
         attacker=attacker,
@@ -836,7 +837,7 @@ def _miss(
         attack=declared,
     )
     attacker.dispatcher.dispatch(ON_MISS, miss)
-    if observed(attacker, ON_OBSERVED_MISS):
+    if watched:
         roll = declared.roll
         observe(ON_OBSERVED_MISS, miss, attacker, still=lambda: not roll.outcome.is_hit)
     _seal(miss, "on_miss", attacker, defender)
@@ -936,6 +937,10 @@ def resolve_attack(
     # (`docs/decisions.md` § w0i).
     strike = attacker.dispatcher.dispatch
     parry = defender.dispatcher.dispatch
+    # What each side listens to. A hook nobody does is not dispatched, and a
+    # context only it would be handed is not built (`docs/decisions.md` § w3x).
+    striking = attacker.dispatcher.listened
+    parrying = defender.dispatcher.listened
 
     # Not a `with` block, for the hot path; like `release()`, not reached when
     # an exception escapes.
@@ -964,16 +969,18 @@ def resolve_attack(
     for reason in disadvantages:
         declared.stamp(WEAPON_SOURCE, None)
         declared.impose_disadvantage(reason)
-    if _too_heavy(attacker, weapon):
+    if WeaponProperty.HEAVY in weapon.properties and _too_heavy(attacker, weapon):
         declared.stamp(WEAPON_SOURCE, None)
         declared.impose_disadvantage(f"{weapon.name} is Heavy")
-    strike(ON_DECLARE_ATTACK, declared)
-    parry(ON_INCOMING_ATTACK_DECLARED, declared)
+    if ON_DECLARE_ATTACK in striking:
+        strike(ON_DECLARE_ATTACK, declared)
+    if ON_INCOMING_ATTACK_DECLARED in parrying:
+        parry(ON_INCOMING_ATTACK_DECLARED, declared)
     if watched:
         observe(ON_OBSERVED_ATTACK_DECLARED, declared, attacker, defender)
     if declared._pending:
         apply_pending(declared, attacker, defender)
-    if declared.vetoed:
+    if declared._frame.veto_reason is not None:
         declared.close()
         contexts.release()
         if log is not None:
@@ -983,11 +990,12 @@ def resolve_attack(
         if follow_ups is not None:
             follow_ups.end()
         return PREVENTED
-    attack_bonus = modifier_total(declared.bonus, rng)
+    bonus, ac_bonus = declared.bonus, declared.ac_bonus
+    attack_bonus = modifier_total(bonus, rng) if bonus._parts else 0
     # Rolled here rather than at the comparison below, which a natural 1 or 20
     # never reaches: a die drawn on some paths and not others would make the
     # stream depend on the outcome it is deciding.
-    ac_bonus = modifier_total(declared.ac_bonus, rng)
+    armour_bonus = modifier_total(ac_bonus, rng) if ac_bonus._parts else 0
     declared.close()
 
     trained = attacker.stats.trained_weapons
@@ -997,20 +1005,21 @@ def resolve_attack(
     roll = declared.roll
     roll.throw(rng, declared._advantage, modifier + attack_bonus)
 
-    rolled = contexts.rolled(
-        attacker=attacker, defender=defender, weapon=weapon, attack=declared
-    )
     natural, total = roll._natural, roll._total
     rolled_at = 0
     if log is not None and full:
         rolled_at = log.mark()
         _write_roll(log, declared, began, rolled_at)
-    strike(ON_ATTACK_ROLLED, rolled)
-    if watched:
-        observe(ON_OBSERVED_ATTACK_ROLLED, rolled, attacker)
-    _seal(rolled, "on_attack_rolled", attacker, defender)
+    if ON_ATTACK_ROLLED in striking or ON_OBSERVED_ATTACK_ROLLED in watched:
+        rolled = contexts.rolled(
+            attacker=attacker, defender=defender, weapon=weapon, attack=declared
+        )
+        strike(ON_ATTACK_ROLLED, rolled)
+        if watched:
+            observe(ON_OBSERVED_ATTACK_ROLLED, rolled, attacker)
+        _seal(rolled, "on_attack_rolled", attacker, defender)
     roll.compare(
-        defender.armour_class + ac_bonus,
+        defender.armour_class + armour_bonus,
         crit_threshold=attacker.crit_threshold,
         critical=bool(declared._critical._reasons),
     )
@@ -1042,7 +1051,8 @@ def resolve_attack(
         bag = contexts.bag()
         riding = log.mark() if log is not None and full else 0
         hit = _land(declared, attacker, defender, weapon, modifier, bag, contexts)
-        parry(ON_HIT_TAKEN, hit)
+        if ON_HIT_TAKEN in parrying:
+            parry(ON_HIT_TAKEN, hit)
         if watched:
             observe(
                 ON_OBSERVED_HIT,
@@ -1080,21 +1090,25 @@ def resolve_attack(
         critical = outcome.is_critical
         if trigger is not None and critical is not offered_crit:
             trigger.bind(crit=critical)
-        strike(ON_HIT, hit)
+        if ON_HIT in striking:
+            strike(ON_HIT, hit)
         _seal(hit, "on_hit or on_hit_taken", attacker, defender)
 
-        damage_roll = contexts.damage_roll(
-            attacker=attacker,
-            defender=defender,
-            weapon=weapon,
-            is_critical=critical,
-            damage=bag,
-            attack=declared,
-        )
-        strike(ON_DAMAGE_ROLL, damage_roll)
-        _seal(damage_roll, "on_damage_roll", attacker, defender)
+        if ON_DAMAGE_ROLL in striking:
+            damage_roll = contexts.damage_roll(
+                attacker=attacker,
+                defender=defender,
+                weapon=weapon,
+                is_critical=critical,
+                damage=bag,
+                attack=declared,
+            )
+            strike(ON_DAMAGE_ROLL, damage_roll)
+            _seal(damage_roll, "on_damage_roll", attacker, defender)
 
-        if attacker.dispatcher.handlers(ON_DAMAGE_ROLLED):
+        if ON_DAMAGE_ROLLED in striking and attacker.dispatcher.handlers(
+            ON_DAMAGE_ROLLED
+        ):
             thrown = bag.throw(rng, critical=critical)
             if trigger is not None:
                 trigger.bind(
@@ -1168,18 +1182,19 @@ def resolve_attack(
             bypass=missed._bypass,
         )
 
-    resolved = contexts.resolved(
-        attacker=attacker,
-        defender=defender,
-        weapon=weapon,
-        outcome=outcome,
-        damage_dealt=damage_dealt,
-        attack=declared,
-    )
-    strike(ON_ATTACK_RESOLVED, resolved)
-    if watched:
-        observe(ON_OBSERVED_ATTACK_RESOLVED, resolved, attacker)
-    _seal(resolved, "on_attack_resolved", attacker, defender)
+    if ON_ATTACK_RESOLVED in striking or ON_OBSERVED_ATTACK_RESOLVED in watched:
+        resolved = contexts.resolved(
+            attacker=attacker,
+            defender=defender,
+            weapon=weapon,
+            outcome=outcome,
+            damage_dealt=damage_dealt,
+            attack=declared,
+        )
+        strike(ON_ATTACK_RESOLVED, resolved)
+        if watched:
+            observe(ON_OBSERVED_ATTACK_RESOLVED, resolved, attacker)
+        _seal(resolved, "on_attack_resolved", attacker, defender)
     contexts.release()
     if log is not None:
         record = (

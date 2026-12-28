@@ -9,7 +9,8 @@ Sources: XPHB (2024) "Playing the Game" (abilities, damage types, sizes),
 properties), and "Spells" (schools of magic).
 """
 
-from enum import Enum, unique
+from enum import Enum as _Enum
+from enum import unique
 
 __all__ = [
     "Ability",
@@ -29,6 +30,14 @@ __all__ = [
     "Size",
     "WeaponProperty",
 ]
+
+
+class Enum(_Enum):
+    """A standard `Enum` hashed by identity, which its members compare by: the
+    standard one hashes the name through a Python call, on every lookup in a
+    dict or set (`docs/decisions.md` § w3x)."""
+
+    __hash__ = object.__hash__
 
 
 @unique

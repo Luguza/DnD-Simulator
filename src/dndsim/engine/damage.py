@@ -19,7 +19,7 @@ Sources:
   `docs/decisions.md` § w3s
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Protocol
 
@@ -39,6 +39,7 @@ from dndsim.hooks.contexts import (
     IncomingDamageContext,
     MitigationLedger,
     Reduction,
+    Ward,
 )
 from dndsim.hooks.definitions import (
     ON_DAMAGE_TAKEN,
@@ -180,7 +181,11 @@ class Mitigated:
         An untyped step can empty a type out of this set, not just immunity
         (`docs/decisions.md` § w1e).
         """
-        return frozenset(t for t, amount in self.amounts.items() if amount > 0)
+        return _dealt(self.amounts)
+
+
+def _dealt(amounts: Mapping[DamageType, int]) -> frozenset[DamageType]:
+    return frozenset([t for t, amount in amounts.items() if amount > 0])
 
 
 def _apportion(amounts: Mapping[DamageType, int], target: int) -> dict[DamageType, int]:
@@ -211,6 +216,13 @@ def _breadth(reduction: Reduction) -> int:
     return len(DamageType if reduction.types is None else reduction.types)
 
 
+def _undefended(amounts: Mapping[DamageType, int]) -> int:
+    """What `amounts` come to when no defence was recorded. The clamp is not
+    the identity there either (`docs/decisions.md` § w0i)."""
+    total = sum(amounts.values())
+    return total if total > 0 else 0
+
+
 def mitigate(
     amounts: Mapping[DamageType, int],
     ledger: MitigationLedger,
@@ -227,10 +239,7 @@ def mitigate(
     the damage itself was rolled from.
     """
     if ledger.untouched:
-        # The clamp is not the identity on an empty ledger, so the shortcut
-        # keeps it (`docs/decisions.md` § w0i).
-        total = sum(amounts.values())
-        return Mitigated(amounts=amounts, total=total if total > 0 else 0)
+        return Mitigated(amounts=amounts, total=_undefended(amounts))
 
     surviving = {
         damage_type: amount
@@ -338,49 +347,61 @@ def land_damage(
     defence, temporary hit points included, whenever that total is above zero.
     """
     began = 0 if log is None else log.mark()
-    incoming = contexts.incoming(
-        defender=defender,
-        attacker=attacker,
-        amounts=amounts,
-        attack=attack,
-        is_hit=is_hit,
-    )
-    if halved_by is not None:
-        # Stamped, because a ledger mutator refuses an unattributed change;
-        # seeded before the dispatch, so handlers read the ledger that is applied.
-        incoming.stamp("engine.damage", None)
-        incoming.halve(halved_by)
-        incoming.stamp(None, None)
-    defender.dispatch(ON_INCOMING_DAMAGE, incoming)
+    listened = defender.dispatcher.listened
     follow_ups = defender.effects.follow_ups
-    if follow_ups is not None and follow_ups.observed:
-        observe(ON_OBSERVED_DAMAGE, incoming, defender)
-    if incoming._pending:
-        apply_pending(incoming, defender, attacker)
-    if incoming.vetoed:
+    watched = follow_ups is not None and ON_OBSERVED_DAMAGE in follow_ups.observed
+    landing = amounts
+    wards: Sequence[Ward] = ()
+    if ON_INCOMING_DAMAGE in listened or watched or halved_by is not None:
+        incoming = contexts.incoming(
+            defender=defender,
+            attacker=attacker,
+            amounts=amounts,
+            attack=attack,
+            is_hit=is_hit,
+        )
+        if halved_by is not None:
+            # Stamped, because a ledger mutator refuses an unattributed change;
+            # seeded before the dispatch, so handlers read the ledger that is
+            # applied.
+            incoming.stamp("engine.damage", None)
+            incoming.halve(halved_by)
+            incoming.stamp(None, None)
+        defender.dispatch(ON_INCOMING_DAMAGE, incoming)
+        if watched:
+            observe(ON_OBSERVED_DAMAGE, incoming, defender)
+        if incoming._pending:
+            apply_pending(incoming, defender, attacker)
+        if incoming.vetoed:
+            incoming.close()
+            return 0
+        ledger = incoming.mitigation
+        mitigated = mitigate(amounts, ledger, rng=rng, bypass=bypass)
         incoming.close()
-        return 0
-    ledger = incoming.mitigation
-    mitigated = mitigate(amounts, ledger, rng=rng, bypass=bypass)
-    incoming.close()
+        landing, total = mitigated.amounts, mitigated.total
+        wards = ledger._wards
+    else:
+        # Nobody to hand the context to, so no defence (§ w3x).
+        total = _undefended(amounts)
     # The total is settled: what the damage leads to had no hand in it.
     decided = 0 if log is None else log.mark()
 
-    if not mitigated.total:
+    if not total:
         return 0
-    taking = mitigated.total
-    if ledger._wards:
-        for ward in ledger._wards:
+    taking = total
+    if wards:
+        for ward in wards:
             taking -= ward.absorb(taking)
         if not taking:
             if log is not None:
-                _write_damage(
-                    log, attacker, defender, mitigated.total, (began, decided)
-                )
-            return mitigated.total
-    absorbed = min(defender.temp_hp, taking)
-    defender.temp_hp -= absorbed
-    landed = taking - absorbed
+                _write_damage(log, attacker, defender, total, (began, decided))
+            return total
+    if defender.temp_hp:
+        absorbed = min(defender.temp_hp, taking)
+        defender.temp_hp -= absorbed
+        landed = taking - absorbed
+    else:
+        landed = taking
     hp = defender.hp
     if not hp:
         if landed:
@@ -393,19 +414,20 @@ def land_damage(
             defender.hp = 0
             dropped_to_zero(defender, attacker=attacker, overflow=-hp)
     if log is not None:
-        _write_damage(log, attacker, defender, mitigated.total, (began, decided))
+        _write_damage(log, attacker, defender, total, (began, decided))
 
-    taken = contexts.taken(
-        defender=defender,
-        attacker=attacker,
-        amount=taking,
-        damage_types=mitigated.types,
-    )
-    defender.dispatch(ON_DAMAGE_TAKEN, taken)
-    if taken._pending:
-        apply_pending(taken, defender, attacker)
-    taken.close()
-    return mitigated.total
+    if ON_DAMAGE_TAKEN in listened:
+        taken = contexts.taken(
+            defender=defender,
+            attacker=attacker,
+            amount=taking,
+            damage_types=_dealt(landing),
+        )
+        defender.dispatch(ON_DAMAGE_TAKEN, taken)
+        if taken._pending:
+            apply_pending(taken, defender, attacker)
+        taken.close()
+    return total
 
 
 def _write_damage(
