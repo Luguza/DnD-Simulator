@@ -8683,10 +8683,10 @@ the benchmark's workload stays what it was.
 - **`ranged` is the attack's, not the weapon's.** A Thrown melee weapon makes a
   ranged attack out of reach and a melee one within it (§ w2f2), and the
   pipeline had already decided which.
-- **The Command says what it is part of**: `ATTACK_ACTION`, `OPPORTUNITY` and
-  `LIGHT` on the class, rather than reading `COST`. A Flurry of Blows is a Bonus
-  Action and no Light attack, and Nick makes the Light attack part of the
-  Attack action. A dummy's `Routine` is none of the three.
+- **The Command says what it is part of**: `OPPORTUNITY` and `LIGHT` on the
+  class, and `attack_action`, which is `ATTACKS` unless the Command sets it
+  (§ w3u), rather than reading `COST`. A Flurry of Blows is a Bonus Action and no
+  Light attack, and Nick makes the Light attack part of the Attack action. A dummy's `Routine` is none of the three.
 - **`spell` is the spell, not a flag**, since Repelling Blast asks which cantrip.
 - **The grip is `Weapon.two_handed`**, off the die a Versatile weapon is held
   with (§ w2k), which `hands_for()` already derived.
@@ -9305,7 +9305,10 @@ why the answers have the shape they do.
 - **`fold()` carries another Command out at no cost.** Wild Heart's Eagle is a
   Dash and a Disengage inside Rage. An attack folded in is part of the Attack
   action only when its host is, so a Bonus Action that holds one does not earn
-  the Light attack.
+  the Light attack, and neither does a Light attack folded into the Attack
+  action, as Nick does it. A folded Command shares its host's list of what the
+  action has done once, or two Loading shots would fit in one action. Another
+  creature's shares nothing: Commander's Strike is the ally's own Reaction.
 
 ### The Attack action is counted
 
@@ -9343,12 +9346,13 @@ By `tests/bench/pair.py` against the milestone branch, the calls go from
 (quartiles 0.973 to 1.008) and 0.995 (0.983 to 1.014).
 
 The runner pays more, since it asks what is legal before every Command:
-3,612,641 calls to 3,685,367 (+2.0%) over 300 iterations of
-`fighter_gwm_l5.yaml`, and medians of 0.973 and 0.966 over 14 alternated runs
-an arm. That is the Attack action asked through the ledger and a slot for the
-choices on every Command. The first cut asked each class's affordability apart
-and cost +3.9% of the calls; `legal()` asks once per cost again, except where the
-kind of action decides. The rest is left to `w3x`.
+3,612,641 calls to 3,683,621 (+2.0%) over 300 iterations of
+`fighter_gwm_l5.yaml`, and medians of 0.957 and 0.954 over 14 alternated runs
+an arm. That is the Attack action asked through the ledger, and three slots more
+on every Command: its choices, whether it is part of the Attack action, and what
+that action has done once. The first cuts asked each Command's price apart and
+cost up to +3.9% of the calls; `legal()` asks once per cost again while no
+Attack action is open and no Action is barred. The rest is left to `w3x`.
 
 Each file in `builds/`, and the Fighter and the Rogue together, gave the same
 per-seed results as the milestone branch over 500 seeds, against two dummies that

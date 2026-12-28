@@ -103,9 +103,10 @@ class ActionEconomy:
         return self.reactions > 0
 
     @property
-    def bars(self) -> bool:
-        """Whether an Action in hand may not be used for some kinds."""
-        return bool(self._barred)
+    def plain(self) -> bool:
+        """Whether `can_spend(cost)` answers for every use of that cost: no
+        Action in hand is barred from a kind, and no Attack action is open."""
+        return not self._barred and not self._taken
 
     def spend(self, cost: ActionCost, kind: ActionKind | None = None) -> None:
         """Spend one of `cost`, or raise if there was none to spend or it may
@@ -163,29 +164,26 @@ class ActionEconomy:
         if self._taken and self._open(count, once) is not None:
             denied = self.denied
             return denied is None or not denied()
-        return self.attacks_per_action >= count and self.can_spend(
+        return self._attacks_per_action >= count and self.can_spend(
             _ACTION, ActionKind.ATTACK
         )
 
-    def attack(self, count: int = 1, *, once: tuple[str, ...] = ()) -> None:
+    def attack(self, count: int = 1, *, once: tuple[str, ...] = ()) -> set[str]:
         """Spend `count` attacks of one Attack action, the first taken that has
         them, or a new one; raise if none can be taken. That action has then
-        done each of `once`."""
+        done each of `once`. Returns the live set of what it has done."""
         taken = self._open(count, once)
         if taken is None:
-            if self.attacks_per_action < count:
+            if self._attacks_per_action < count:
                 raise EconomyError(
                     f"{count} attacks are more than this creature's Attack action "
-                    f"is, which is {self.attacks_per_action}. Ask `can_attack()` "
+                    f"is, which is {self._attacks_per_action}. Ask `can_attack()` "
                     "first."
                 )
             self.spend(_ACTION, ActionKind.ATTACK)
-            if self.attacks_per_action > count:
-                self._taken.append(
-                    _AttackAction(self.attacks_per_action - count, set(once))
-                )
-            return
-        if self.denied is not None and self.denied():
+            taken = _AttackAction(self._attacks_per_action, set())
+            self._taken.append(taken)
+        elif self.denied is not None and self.denied():
             raise EconomyError(
                 "this creature cannot attack while it is Incapacitated. Ask "
                 "`can_attack()` first."
@@ -194,6 +192,7 @@ class ActionEconomy:
         taken.done.update(once)
         if not taken.left:
             self._taken.remove(taken)
+        return taken.done
 
     def _open(self, count: int, once: tuple[str, ...]) -> "_AttackAction | None":
         for taken in self._taken:

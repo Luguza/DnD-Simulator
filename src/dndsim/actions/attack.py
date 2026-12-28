@@ -1,7 +1,7 @@
 """The Attack action: one attack with a weapon (XPHB, "Actions" -> Attack), and
 the Light property's Bonus Action attack (XPHB, "Equipment" -> Light)."""
 
-from typing import Any, ClassVar, NamedTuple
+from typing import ClassVar, NamedTuple
 
 from dndsim.actions.base import Action
 from dndsim.core.log import EventLog
@@ -58,7 +58,6 @@ class Attack(Action[AttackResult]):
     """
 
     __slots__ = (
-        "attack_action",
         "contexts",
         "log",
         "target",
@@ -92,8 +91,6 @@ class Attack(Action[AttackResult]):
         super().__init__(actor)
         self.target = target
         self.weapon = weapon
-        self.attack_action = self.ATTACKS > 0
-        """Whether it is part of the Attack action; folded, as its host is."""
         self.contexts = contexts
         self.trigger = trigger
         self.log = log
@@ -112,9 +109,6 @@ class Attack(Action[AttackResult]):
             and self._reaches(weapon)
             and self._plan(weapon) is not None
         )
-
-    def _folded_into(self, host: Action[Any]) -> None:
-        self.attack_action = host.ATTACKS > 0
 
     def _once(self) -> tuple[str, ...]:
         """With the Loading weapon it fires, one piece of whose ammunition is
@@ -203,7 +197,7 @@ class Attack(Action[AttackResult]):
             actor.economy.interact()
         if weapon.ammunition is not None:
             actor.spend_ammunition(weapon.ammunition)
-        if self.attack_action and weapon.has(_LIGHT):
+        if self.attack_action and not self.LIGHT and weapon.has(_LIGHT):
             actor.economy.light_attack = _LEFT_THE_HAND if plan.thrown else hand
         if plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
             actor.let_go(hand)

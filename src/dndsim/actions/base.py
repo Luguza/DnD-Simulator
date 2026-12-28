@@ -37,7 +37,7 @@ class Action(ABC, Generic[_Result]):
     what rides the parent rides too.
     """
 
-    __slots__ = ("actor", "choices")
+    __slots__ = ("_done", "actor", "attack_action", "choices")
 
     ID: ClassVar[str]
     """The action's id, as an APL entry names it."""
@@ -53,8 +53,8 @@ class Action(ABC, Generic[_Result]):
     yet. 0 for a Command at any other cost."""
 
     ONCE_PER_ATTACK_ACTION: ClassVar[bool] = False
-    """Whether one Attack action may hold it only once ("you can replace one
-    of the attacks")."""
+    """Whether one Attack action, or one Command others are folded into, may
+    hold it only once ("you can replace one of the attacks")."""
 
     IDS: ClassVar[frozenset[str]] = frozenset()
     """Its `ID` and those of the Commands it subclasses."""
@@ -74,6 +74,11 @@ class Action(ABC, Generic[_Result]):
         self.actor = actor
         self.choices: Mapping[str, Any] = NO_CHOICES
         """The `with:` parameters the policy took it with, by name."""
+        self.attack_action = self.ATTACKS > 0
+        """Whether it is part of the Attack action; folded, as its host is. A
+        Command that is part of it at another cost sets it."""
+        # What the action it is part of has done that it may do only once.
+        self._done: set[str] | None = None
 
     def affordable(self) -> bool:
         """Whether the actor can pay for this Command now."""
@@ -105,25 +110,38 @@ class Action(ABC, Generic[_Result]):
             )
         economy = self.actor.economy
         if self.ATTACKS:
-            economy.attack(self.ATTACKS, once=self._once())
-        elif self.COST is not None:
-            economy.spend(self.COST, self.KIND)
+            self._done = economy.attack(self.ATTACKS, once=self._once())
+        else:
+            self._done = None
+            if self.COST is not None:
+                economy.spend(self.COST, self.KIND)
         return self._perform(rng)
 
     def _once(self) -> tuple[str, ...]:
-        """What it does that one Attack action may hold only once."""
+        """What it does that the action it is part of may do only once."""
         return (self.ID,) if self.ONCE_PER_ATTACK_ACTION else ()
 
     def fold(self, command: "Action[_Folded]", *, rng: Rng) -> "_Folded | None":
         """Carry `command` out as part of this one, at no cost of its own, or
-        do nothing and return `None` when it cannot be done now."""
-        if not (_able(command.actor) and command._permits()):
+        do nothing and return `None` when it cannot be done now or this one's
+        action may not do it again. Another creature's is part of nothing of
+        this one's."""
+        done: set[str] = set()
+        attack_action = False
+        if command.actor is self.actor:
+            attack_action = self.attack_action
+            if self._done is None:
+                self._done = set(self._once())
+            done = self._done
+        once = command._once()
+        if not (done.isdisjoint(once) and _able(command.actor) and command._permits()):
             return None
-        command._folded_into(self)
-        return command._perform(rng)
-
-    def _folded_into(self, host: "Action[Any]") -> None:
-        """Called before this Command is carried out as part of `host`."""
+        done.update(once)
+        was = command.attack_action
+        command._done, command.attack_action = done, attack_action
+        result = command._perform(rng)
+        command._done, command.attack_action = None, was
+        return result
 
     def take_riders(self, rng: Rng) -> None:
         """Let everything on the actor that rides this Command add to it, in
@@ -187,7 +205,7 @@ def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]
     it. Changes nothing."""
     able = not (actor.dead or actor.is_down or actor.incapacitated)
     economy = actor.economy
-    bars = economy.bars
+    plain = economy.plain
     affordable: dict[ActionCost, bool] = {}
     found: list[Action[Any]] = []
     for command in commands:
@@ -202,13 +220,12 @@ def legal(actor: Creature, commands: Iterable[Action[Any]]) -> list[Action[Any]]
             continue
         cost = kind.COST
         if cost is not None:
-            # A cost is the whole question unless its kind is asked too.
-            if bars or kind.ATTACKS:
-                payable: bool | None = command.affordable()
-            else:
+            if plain and kind.ATTACKS < 2:
                 payable = affordable.get(cost)
                 if payable is None:
                     payable = affordable[cost] = economy.can_spend(cost)
+            else:
+                payable = command.affordable()
             if not payable:
                 continue
         if command._permits():

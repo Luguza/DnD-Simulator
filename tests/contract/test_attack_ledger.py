@@ -906,6 +906,368 @@ def test_a_once_only_attack_with_a_loading_weapon_is_still_once_only() -> None:
     assert shot(world, hero, foe, DAGGER).is_legal()
 
 
+# --- What a folded Command shares with its host ---------------------------------
+
+
+class Hosts(Action[list[Any]]):
+    """One attack of the Attack action that folds `inner` in, in order, and
+    returns what each came to."""
+
+    ID: ClassVar[str] = "test.ledger_hosts"
+    COST: ClassVar[ActionCost | None] = ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.ATTACK
+    ATTACKS: ClassVar[int] = 1
+
+    def __init__(self, actor: Creature, *inner: Action[Any]) -> None:
+        super().__init__(actor)
+        self.inner = inner
+
+    def _permits(self) -> bool:
+        return True
+
+    def _perform(self, rng: Rng) -> list[Any]:
+        return [self.fold(command, rng=rng) for command in self.inner]
+
+
+class BonusHosts(Hosts):
+    ID: ClassVar[str] = "test.ledger_bonus_hosts"
+    COST: ClassVar[ActionCost | None] = BONUS
+
+
+class FreeHosts(Hosts):
+    ID: ClassVar[str] = "test.ledger_free_hosts"
+    COST: ClassVar[ActionCost | None] = None
+
+
+class DodgeHosts(Hosts):
+    """An Action that is not the Attack action."""
+
+    ID: ClassVar[str] = "test.ledger_dodge_hosts"
+    KIND: ClassVar[ActionKind | None] = ActionKind.DODGE
+    ATTACKS: ClassVar[int] = 0
+
+
+class ShootsOn(Attack):
+    """An attack that folds `inner` in after it."""
+
+    ID: ClassVar[str] = "test.ledger_shoots_on"
+    inner: tuple[Action[Any], ...] = ()
+    came_to: list[Any]
+
+    def _perform(self, rng: Rng) -> Any:
+        result = super()._perform(rng)
+        self.came_to = [self.fold(command, rng=rng) for command in self.inner]
+        return result
+
+
+class Nick(LightAttack):
+    """The Light attack made as part of the Attack action, for nothing."""
+
+    ID: ClassVar[str] = "test.ledger_nick"
+    COST: ClassVar[ActionCost | None] = None
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.attack_action = True
+
+
+class Marks(_Free):
+    """Once an action; records that it happened."""
+
+    ID: ClassVar[str] = "test.ledger_marks"
+    COST: ClassVar[ActionCost | None] = None
+    ONCE_PER_ATTACK_ACTION: ClassVar[bool] = True
+
+    def __init__(self, actor: Creature, made: list[str]) -> None:
+        super().__init__(actor)
+        self.made = made
+
+    def _perform(self, rng: Rng) -> None:
+        self.made.append(self.ID)
+
+
+OUTSIDE: Final = (BonusHosts, FreeHosts, DodgeHosts)
+
+
+def ones() -> ScriptedRng:
+    """Every d20 a natural 1, to spare."""
+    return ScriptedRng([1] * 20)
+
+
+def fired(results: list[Any]) -> list[bool]:
+    return [result is not None for result in results]
+
+
+@pytest.mark.parametrize("weapon", [BLOWGUN, HAND_CROSSBOW])
+def test_a_shot_folded_into_the_attack_that_fired_it_is_refused(
+    weapon: Weapon,
+) -> None:
+    """One piece spent of 9, and the Dagger folds all the same."""
+    kind = weapon.ammunition
+    assert kind is not None
+    world, hero, foe = duel(
+        weapon=weapon, carried={DAGGER: 1}, ammunition={kind: 9}, foe_cell=FAR
+    )
+    host = ShootsOn(hero, foe, weapon=weapon, world=world)
+    host.inner = (
+        shot(world, hero, foe, weapon),
+        shot(world, hero, foe, DAGGER),
+        shot(world, hero, foe, weapon),
+    )
+    host.execute(rng=ones())
+    assert fired(host.came_to) == [False, True, False]
+    assert hero.ammunition(kind) == 8
+
+
+def test_a_folded_shot_is_the_attack_action_s_one() -> None:
+    """The second attack may not fire, and may be anything else."""
+    world, hero, foe, fire = archer()
+    results = Hosts(hero, shot(world, hero, foe, BLOWGUN)).execute(rng=ones())
+    assert fired(results) == [True]
+    assert not fire.is_legal()
+    assert legal(hero, [fire]) == []
+    assert "attack Blowgun" not in _named(offers(world, hero))
+    results = Hosts(hero, shot(world, hero, foe, BLOWGUN)).execute(rng=ones())
+    assert fired(results) == [False]
+    assert hero.ammunition("Needle") == 8
+
+
+def test_a_shot_before_the_host_counts_against_a_folded_one() -> None:
+    world, hero, foe, fire = archer()
+    do(fire)
+    host = Hosts(hero, shot(world, hero, foe, BLOWGUN))
+    assert fired(host.execute(rng=ones())) == [False]
+    assert hero.ammunition("Needle") == 8
+
+
+def test_the_last_attack_of_the_action_still_holds_what_it_did() -> None:
+    """One attack to the action, so none is left when the folds are asked."""
+    world, hero, foe, _ = archer(attacks=1)
+    host = Hosts(hero, *(shot(world, hero, foe, BLOWGUN) for _ in range(2)))
+    assert fired(host.execute(rng=ones())) == [True, False]
+    assert hero.ammunition("Needle") == 8
+
+
+@pytest.mark.parametrize("kind", [Hosts, *OUTSIDE])
+def test_two_shots_folded_into_one_command_fire_one(kind: type[Hosts]) -> None:
+    world, hero, foe, _ = archer(foe_cell=FAR)
+    host = kind(
+        hero,
+        shot(world, hero, foe, BLOWGUN),
+        shot(world, hero, foe, BLOWGUN),
+        shot(world, hero, foe, DAGGER),
+    )
+    assert fired(host.execute(rng=ones())) == [True, False, True]
+    assert hero.ammunition("Needle") == 8
+
+
+@pytest.mark.parametrize("kind", OUTSIDE)
+def test_a_shot_outside_the_attack_action_leaves_the_action_its_own(
+    kind: type[Hosts],
+) -> None:
+    """XPHB "Loading": one by "an action, a Bonus Action, or a Reaction"."""
+    world, hero, foe, fire = archer()
+    hero.economy.grant(ACTION)
+    do(fire)
+    host = kind(hero, shot(world, hero, foe, BLOWGUN))
+    assert fired(host.execute(rng=ones())) == [True]
+    assert hero.ammunition("Needle") == 7
+
+
+@pytest.mark.parametrize("kind", [Hosts, *OUTSIDE])
+def test_a_once_only_command_folded_twice_happens_once(kind: type[Hosts]) -> None:
+    _, hero, _ = duel()
+    made: list[str] = []
+    kind(hero, Marks(hero, made), Marks(hero, made)).execute(rng=ones())
+    assert made == [Marks.ID]
+
+
+def test_a_once_only_command_does_not_fold_into_itself() -> None:
+    _, hero, _ = duel()
+    made: list[str] = []
+    host = Marks(hero, made)
+    host.execute(rng=ones())
+    host.fold(Marks(hero, made), rng=ones())
+    assert made == [Marks.ID]
+
+
+def test_a_fold_that_cannot_be_done_uses_up_nothing() -> None:
+    """The Blowgun at a foe out of its range, then at one within it."""
+    world, hero, foe, fire = archer()
+    far = creature("far", cell=30)
+    world.seat(far, "monsters")
+    host = Hosts(hero, shot(world, hero, far, BLOWGUN), fire)
+    assert fired(host.execute(rng=ones())) == [False, True]
+    assert hero.ammunition("Needle") == 8
+
+    world, hero, foe, fire = archer()
+    far = creature("far", cell=30)
+    world.seat(far, "monsters")
+    Hosts(hero, shot(world, hero, far, BLOWGUN)).execute(rng=ones())
+    assert fire.is_legal()
+
+
+def test_what_was_folded_is_forgotten_by_the_next_attack_action() -> None:
+    world, hero, foe, fire = archer(attacks=1)
+    made: list[str] = []
+    for count in (1, 2):
+        host = Hosts(hero, shot(world, hero, foe, BLOWGUN), Marks(hero, made))
+        host.execute(rng=ones())
+        assert len(made) == count
+        assert hero.ammunition("Needle") == 9 - count
+        hero.economy.grant(ACTION)
+    hero.economy.turn_started(30)
+    assert fire.is_legal()
+
+
+@pytest.mark.parametrize("kind", [Hosts, *OUTSIDE])
+def test_a_command_carried_out_again_starts_afresh(kind: type[Hosts]) -> None:
+    """The same object, paid for by another Action or Bonus Action."""
+    world, hero, foe, _ = archer(attacks=1)
+    hero.economy.grant(ACTION)
+    hero.economy.grant(BONUS)
+    host = kind(hero, shot(world, hero, foe, BLOWGUN))
+    assert fired(host.execute(rng=ones())) == [True]
+    assert fired(host.execute(rng=ones())) == [True]
+    assert hero.ammunition("Needle") == 7
+
+
+def test_an_attack_folded_and_then_made_is_part_of_the_attack_action() -> None:
+    world, hero, foe, listens = light_duel()
+    attack = shot(world, hero, foe, SHORTSWORD)
+    FreeHosts(hero, attack).execute(rng=ones())
+    attack.execute(rng=ones())
+    assert listens.heard == [False, False, True, True]
+    assert light_offered(world, hero) == ["Dagger"]
+
+
+@pytest.mark.parametrize("middle", [Hosts, *OUTSIDE])
+def test_a_fold_in_a_fold_is_part_of_the_outermost(middle: type[Hosts]) -> None:
+    """The host fires and folds `middle`, which may not fire; the Dagger it
+    folds instead is part of the Attack action."""
+    world, hero, foe, _ = archer()
+    listens = Listens(hero)
+    hero.attach(listens)
+    host = ShootsOn(hero, foe, weapon=BLOWGUN, world=world)
+    blowgun, dagger = (shot(world, hero, foe, arm) for arm in (BLOWGUN, DAGGER))
+    host.inner = (middle(hero, blowgun, dagger),)
+    host.execute(rng=ones())
+    (results,) = host.came_to
+    assert fired(results) == [False, True]
+    assert listens.heard == [True] * 4
+    assert hero.ammunition("Needle") == 8
+
+
+# --- Another creature's Command folded in ----------------------------------------
+
+
+def ally_of(
+    world: World,
+    *,
+    weapon: Weapon,
+    off_hand: Weapon | None = None,
+    ammunition: dict[str, int] | None = None,
+) -> tuple[Creature, Listens]:
+    """An ally on the foe's other side, its turn not started."""
+    ally = Creature(
+        name="ally",
+        stats=StatBlock(abilities=dict.fromkeys(Ability, 10), max_hp=60, level=5),
+        position=Cell(2, 0),
+        weapon=weapon,
+        off_hand=off_hand,
+        ammunition=ammunition,
+    )
+    world.seat(ally, "heroes")
+    listens = Listens(ally)
+    ally.attach(listens)
+    return ally, listens
+
+
+def test_an_ally_s_shot_folds_in_beside_the_host_s_own() -> None:
+    world, hero, foe, fire = archer()
+    ally, listens = ally_of(world, weapon=BLOWGUN, ammunition={"Needle": 3})
+    host = ShootsOn(hero, foe, weapon=BLOWGUN, world=world)
+    host.inner = (
+        shot(world, ally, foe, BLOWGUN),
+        shot(world, hero, foe, BLOWGUN),
+    )
+    host.execute(rng=ones())
+    assert fired(host.came_to) == [True, False]
+    assert (hero.ammunition("Needle"), ally.ammunition("Needle")) == (8, 2)
+    assert listens.heard == [False, False]
+    assert not fire.is_legal()
+
+
+@pytest.mark.parametrize("kind", [Hosts, *OUTSIDE])
+def test_an_ally_s_shot_leaves_the_host_s_action_its_own(kind: type[Hosts]) -> None:
+    """The ally's first, then the hero's, then a second of the hero's."""
+    world, hero, foe, _ = archer()
+    ally, _ = ally_of(world, weapon=BLOWGUN, ammunition={"Needle": 3})
+    needles = [shot(world, one, foe, BLOWGUN) for one in (ally, hero, hero)]
+    results = kind(hero, *needles).execute(rng=ones())
+    assert fired(results) == [True, True, False]
+    assert (hero.ammunition("Needle"), ally.ammunition("Needle")) == (8, 2)
+
+
+def test_an_ally_s_folded_attack_earns_nobody_a_light_attack() -> None:
+    """The ally has a Bonus Action and a second Light weapon in hand."""
+    world, hero, foe = duel()
+    ally, listens = ally_of(world, weapon=SHORTSWORD, off_hand=DAGGER)
+    ally.economy.turn_started(30)
+    strike = shot(world, ally, foe, SHORTSWORD)
+    assert fired(Hosts(hero, strike).execute(rng=ones())) == [True]
+    assert listens.heard == [False, False]
+    assert (ally.economy.light_attack, hero.economy.light_attack) == (None, None)
+    assert light_offered(world, ally) == []
+    assert (ally.economy.actions, ally.economy.attacks) == (1, 0)
+
+
+def test_a_shot_in_a_fold_in_a_fold_is_the_action_s_one() -> None:
+    world, hero, foe, fire = archer()
+    inner = FreeHosts(hero, shot(world, hero, foe, BLOWGUN))
+    after = shot(world, hero, foe, BLOWGUN)
+    (first, second) = Hosts(hero, inner, after).execute(rng=ones())
+    assert fired(first) == [True]
+    assert second is None
+    assert not fire.is_legal()
+    assert hero.ammunition("Needle") == 8
+
+
+@pytest.mark.parametrize("outer", OUTSIDE)
+def test_an_attack_folded_outside_carries_that_to_what_it_folds(
+    outer: type[Hosts],
+) -> None:
+    """The middle Command is one that would itself be of the Attack action."""
+    world, hero, foe, listens = light_duel()
+    middle = Hosts(hero, shot(world, hero, foe, SHORTSWORD))
+    outer(hero, middle).execute(rng=ones())
+    assert listens.heard == [False, False]
+    assert light_offered(world, hero) == []
+
+
+def test_a_light_attack_folded_into_the_attack_action_earns_no_other() -> None:
+    """The Shortsword, then the Dagger's Light attack inside the second attack:
+    the Shortsword may not follow as the Dagger's own Light attack."""
+    world, hero, foe, listens = light_duel()
+    do(shot(world, hero, foe, SHORTSWORD))
+    earned = hero.economy.light_attack
+    light = LightAttack(hero, foe, weapon=DAGGER, world=world)
+    assert fired(Hosts(hero, light).execute(rng=ones())) == [True]
+    assert listens.heard == [True] * 4
+    assert hero.economy.light_attack == earned
+    assert hero.economy.bonus_actions == 1
+    assert "Shortsword" not in light_offered(world, hero)
+
+
+def test_a_command_may_say_it_is_part_of_the_attack_action() -> None:
+    world, hero, foe, listens = light_duel()
+    do(shot(world, hero, foe, SHORTSWORD))
+    do(Nick(hero, foe, weapon=DAGGER, world=world))
+    assert listens.heard == [True] * 4
+    assert (hero.economy.attacks, hero.economy.bonus_actions) == (1, 1)
+    assert "Shortsword" not in light_offered(world, hero)
+
+
 # --- Asked once, or asked each ------------------------------------------------
 
 
@@ -976,12 +1338,40 @@ def test_what_is_offered_is_exactly_what_is_legal(
         commands = _every_command(world, hero, foe)
         expected = [command for command in commands if command.is_legal()]
         assert legal(hero, commands) == expected, steps
+        # What is asked first must not answer for what is asked later.
+        assert legal(hero, commands[::-1]) == expected[::-1], steps
         assert _named(offers(world, hero)) == _named(expected), steps
         unarmed = [one for one in expected if type(one) in UNARMED]
         assert _named(unarmed_options(world, hero, [foe])) == _named(unarmed), steps
         if incapacitated:
             assert expected == []
     assert reached > 100
+
+
+@pytest.mark.parametrize(
+    ("attacks", "barred", "paid"),
+    [
+        (1, None, (Trick, Cast)),
+        (2, None, (Trick, Volley, Cast)),
+        (1, MAGIC, (Trick,)),
+        (2, MAGIC, (Trick, Volley)),
+        (1, ActionKind.ATTACK, (Cast,)),
+        (2, ActionKind.ATTACK, (Cast,)),
+    ],
+)
+def test_two_attacks_and_a_barred_action_are_asked_apart(
+    attacks: int, barred: ActionKind | None, paid: tuple[type[Action[Any]], ...]
+) -> None:
+    """One Action in hand, which may not be used for `barred`."""
+    _, hero, _ = duel(attacks=attacks)
+    if barred is not None:
+        hero.economy.spend(ACTION)
+        hero.economy.grant(ACTION, barred={barred})
+    for order in itertools.permutations((Trick, Volley, Cast)):
+        commands: list[Action[Any]] = [kind(hero) for kind in order]
+        expected = [one for one in commands if type(one) in paid]
+        assert legal(hero, commands) == expected
+        assert [one for one in commands if one.is_legal()] == expected
 
 
 @pytest.mark.parametrize("attacks", [1, 2, 3])
