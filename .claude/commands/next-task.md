@@ -68,7 +68,8 @@ it through steps 5 and 6 like a task PR.
 - Retire the `ROADMAP.md` § The W0 debt register rows this task owns.
 - If the task turned out small, check whether the next row fits in this run:
   `docs/workflow.md` § Two small rows in one run. If it does, take it through
-  steps 1 to 3 on this branch before step 4.
+  steps 1 to 3 on this branch before step 4. A spec gap in it is the one
+  exception to step 2: its spec PR waits until step 6.
 - Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).
 
 ## 4. Open the PR
@@ -110,7 +111,9 @@ is no conflict — never while the review of a later push is still running:
   `.github/workflows/` — take the edit out, add it to `docs/questions.md` as a
   proposal for the human, and wait for the new verdict (`docs/workflow.md` § Merge
   authority).
-- Otherwise merge into M — contract files included — then hand off by firing the
+- Otherwise merge into M — contract files included. If a second row met a spec
+  gap (`docs/workflow.md` § Two small rows in one run), open its spec PR now and
+  take it through steps 5 and 6 before you hand off. Then hand off by firing the
   watchdog Routine (`fire_trigger`, `trig_01P3i9g4LRN6i4nakMEH32hq`), which
   re-runs its checks (`docs/workflow.md` § The chain) and takes the next row in a fresh session, and
   archive yourself. Never `create_session`: a Routine session has no
