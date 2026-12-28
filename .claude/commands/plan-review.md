@@ -9,6 +9,12 @@ debt register and the `w1k` task, and both came from comparing what the plan
 assumed against what the wave actually measured. Do that again, over the tasks
 completed since the last gate.
 
+## Claim
+
+Claim the gate before you read, as `/next-task` step 1 claims a task, on branch
+`claude/task-review-<next id>`: push it, then open the draft PR. A rejected push
+means the same as there. Push your edits as you go, at least once an hour.
+
 ## Read
 
 The `docs/decisions.md` sections for the tasks since the last `⏸`, their merged
@@ -48,8 +54,7 @@ for the review itself. Add the next wave's queue rows if this gate is what
 unblocks them. Flip the `⏸` row to `done` and the first row below it that is not `done` to
 `next` (`docs/progress.md`).
 
-Branch `claude/task-review-<next id>` so the watchdog sees it in flight, and
-answer the review per `/next-task` step 5.
+Finish the draft PR per `/next-task` step 4 and answer the review per step 5.
 
 The PR's base is the milestone branch M, like any task's. Merge on a clean
 verdict.

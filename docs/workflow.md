@@ -338,10 +338,11 @@ worker, and both paths below drive the Routine rather than spawn around it.
   would wake its session (§ The milestone branch). The checks are what
   stop it double-starting a task or starting the next milestone on a branch
   whose merge is waiting (§ Plan reviews); claiming the task
-  before any work is the other half of that guard, because GitHub accepts only
-  the first push of a task branch. Two hours without
-  activity on an open PR means its session is gone, and the watchdog adopts
-  it rather than reporting it (§ When the loop is stuck).
+  or gate before any work is the other half of that guard, because GitHub
+  accepts only the first push of a branch. A live session pushes at least once
+  an hour, so two hours without activity on an open PR means its session is
+  gone, and the watchdog adopts it rather than reporting it (§ When the loop is
+  stuck).
 - **Fast path.** On merging, the session fires the Routine (`fire_trigger`)
   instead of waiting for the schedule, so the next task starts in a fresh
   session with a clean context. The checks run again on that firing, which is
@@ -379,9 +380,10 @@ worker, and both paths below drive the Routine rather than spawn around it.
      else will wake its session. If you cannot resolve it, say so in one
      sentence naming the PR and the files. Otherwise stop silently.
      Exception: if its last activity is over two hours old, its session is
-     gone: adopt the PR and drive it to a merge into M with `/next-task`
-     steps 5 and 6 (docs/workflow.md § When the loop is stuck), notifying
-     the user in one sentence only for what that section reserves to them.
+     gone: adopt the PR and drive it to a merge into M from `/next-task`
+     step 5, or from step 4 if it is still a draft (docs/workflow.md § When
+     the loop is stuck), notifying the user in one sentence only for what
+     that section reserves to them.
 
   Only if all of these pass: run `/next-task` yourself, in this session, on M,
   and drive it to a PR merged into M. Never call `create_session` — a Routine

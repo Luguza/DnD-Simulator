@@ -38,8 +38,10 @@ touch, and the files themselves.
   3. `git push -u origin claude/task-<id>`
   4. Open a **draft** PR with base M, titled `<id>: <task name>`.
 
-  If the push is rejected, the branch already exists. If it has an open PR,
-  another session has the task: stop. If not, check it out and continue there.
+  If the push is rejected, another session has the task: stop. The one
+  exception is a branch with no open PR whose last commit is over two hours
+  old: its session died before step 4 of the claim. Check it out, open the
+  draft PR, and continue there; if GitHub refuses the PR, someone else did.
 
 ## 2. Criticise the spec before writing code
 
@@ -63,8 +65,13 @@ claim PR and delete its branch.
   seven code PRs went red on their first push on ruff alone
   (`docs/decisions.md` § The M1 / W2 milestone review).
 - Write the code and the tests. The done-when column is the acceptance test.
+- Commit and push to the draft after each finished part, and at least once an
+  hour: a PR quiet for two hours is taken over as dead
+  (`docs/workflow.md` § The chain). A draft gets no review, so these pushes
+  cost none.
 - `uv run pre-commit run --all-files` and `uv run pytest` — both green before
-  you push, every time. A push that turns CI red costs a review round.
+  you mark the PR ready, and before every push after that. A push that turns CI
+  red then costs a review round.
 - Before marking it ready, read your own docstrings against
   `CODING_STANDARDS.md` § Citations and comments: one describing another
   module's code was a finding on five of W2's seven code PRs.
@@ -79,15 +86,17 @@ claim PR and delete its branch.
 ## 4. Finish the PR
 
 A draft you took over may be only a claim, or half the work: go back to step 2
-unless the done-when is met.
+unless the done-when is met. A `claude/task-review-*` one goes back to
+`/plan-review` instead.
 
-Push everything to the draft from step 1, check that its base is M and never
-`main`, then mark it ready for review. One review against the finished diff,
-not one per push.
-
-Write the body with the `pr` skill: Summary, Evidence, Merge Danger, then the
-done-when, the debt rows retired and anything you deliberately did not do. Then
-`subscribe_pr_activity` and end your turn.
+1. Push everything to the draft from step 1, and check that its base is M and
+   never `main`.
+2. Write the body with the `pr` skill: Summary, Evidence, Merge Danger, then
+   the done-when, the debt rows retired and anything you deliberately did not
+   do.
+3. Mark it ready for review. One review against the finished diff, not one per
+   push.
+4. `subscribe_pr_activity` and end your turn.
 
 ## 5. Answer the review
 
