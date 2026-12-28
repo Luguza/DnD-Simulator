@@ -42,7 +42,8 @@ __all__ = ["FollowUpAttack", "resolve_follow_up"]
 
 class FollowUpAttack(Attack):
     """An attack a handler asked for: no action of its own, not part of the
-    Attack action, and made with what is in hand or thrown."""
+    Attack action, and made with what is in hand, thrown, or drawn as an equip
+    an attack of that action left this turn."""
 
     __slots__ = ()
 

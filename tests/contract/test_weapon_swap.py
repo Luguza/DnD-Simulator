@@ -375,3 +375,14 @@ def test_an_equip_left_over_is_gone_when_the_turn_is() -> None:
         take_turn(duel.world, one, 1, policy=policy, rng=ScriptedRng([1]))
     assert policy.swung
     assert drew == [False]
+
+
+def test_the_interaction_gives_no_swap_back_once_the_turn_is_over() -> None:
+    """The second attack stowed the Greatsword with a swap; moving that onto the
+    interaction would leave one to draw the Dagger with, on this turn alone."""
+    duel = Duel(2, weapon=GREATSWORD, carried={SHORTSWORD: 1, DAGGER: 1})
+    duel.swing(GREATSWORD)
+    duel.swing(SHORTSWORD)
+    assert duel.can(DAGGER, LightAttack)
+    duel.hero.economy.turn_ended()
+    assert not duel.can(DAGGER, ReactionAttack)

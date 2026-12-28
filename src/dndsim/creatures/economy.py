@@ -329,6 +329,7 @@ class ActionEconomy:
         """The creature's own turn is over, and with it what its attacks left
         to equip or unequip."""
         self.swaps = 0
+        self.swap_stowed = False
 
     def _nothing_to_spend(self, cost: ActionCost) -> str:
         if cost is ActionCost.REACTION:

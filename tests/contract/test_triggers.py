@@ -551,6 +551,33 @@ def test_a_mover_halted_partway_keeps_the_steps_it_took() -> None:
     assert mover.economy.movement_ft == 25
 
 
+class Slowed(Effect):
+    __slots__ = ()
+
+    ID = "test.slowed"
+
+    @property
+    def speed_change_ft(self) -> int:
+        return -10
+
+
+def test_a_mover_slowed_partway_walks_what_its_speed_still_pays_for() -> None:
+    """Slowed by 10 feet as it takes its first step: 30 - 10 = 20 feet, four
+    squares of the six. The watcher it would leave on the fifth, at 5 feet
+    from (4, 0), is offered nothing."""
+    mover = _creature("Runner", Cell(0, 0))
+    guard, _, _, _ = _threatener("Guard", Cell(-1, 0))
+    last, swing, _, _ = _threatener("Last", Cell(3, 1))
+    _rearm(guard, Queues(guard, onto=lambda ctx: mover, make=Slowed))
+
+    walked = walk_provoking(mover, _east(Cell(0, 0), 6), [guard, last])
+
+    assert walked == _east(Cell(0, 0), 4)
+    assert mover.position == Cell(4, 0)
+    assert mover.economy.movement_ft == 0
+    assert swing.swings == []
+
+
 def test_a_halted_mover_is_not_offered_to_the_watchers_after_the_halt() -> None:
     """The parallel of the dropped mover below: a creature held to its square
     leaves nobody's reach, so the lower-initiative watcher left on the same

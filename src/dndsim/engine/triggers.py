@@ -222,8 +222,8 @@ def walk_provoking(
 
     Returns the part of the route actually walked: the whole of it unless a
     reaction dropped the mover, moved it, set it crawling, let go of one of
-    `towing`, or, on a walk it pays for, brought its Speed to 0 partway. It
-    does not choose the route or dispatch `on_move`.
+    `towing`, or, on a walk it pays for, left it too little movement for the
+    next step. It does not choose the route or dispatch `on_move`.
 
     Each offer is made while the mover is still on the square it is leaving,
     and the position moves afterwards (`docs/decisions.md` § w0g3). With
@@ -272,15 +272,24 @@ def walk_provoking(
         mover.position = route[-1]
         return tuple(route)
     walked = []
+    left = economy.movement_ft
     for index, square in enumerate(route):
-        if watch.leaving(square) or mover.is_down or (charge and mover.pace_ft == 0):
+        cost = CELL_SIZE_FT if costs is None else costs[index]
+        if charge and left < cost:
             break
+        if watch.leaving(square) or mover.is_down:
+            break
+        if charge:
+            # Read again: an offer may have changed its Speed.
+            left = economy.movement_ft - cost
+            if left < 0:
+                break
         if towing:
             if holding is not None and not all(map(holding, towing)):
                 break
             _tow(mover, square, towing)
         if charge:
-            economy.move(CELL_SIZE_FT if costs is None else costs[index])
+            economy.move(cost)
         mover.position = square
         walked.append(square)
     return tuple(walked)

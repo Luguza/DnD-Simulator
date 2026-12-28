@@ -4839,7 +4839,7 @@ an `isinstance` against `conditions/`, for the reason `Effect.CONDITION` is
 ### Speed has an answer (#47)
 
 `Creature.speed_ft` is 0 while any held effect is `SPEED_ZERO`, and otherwise
-the stat block's Speed less each effect's `speed_reduction_ft`, floored at 0.
+the stat block's Speed with each effect's `speed_change_ft` added, floored at 0.
 The zero is checked before any reduction or, later, any increase, which is
 "Your Speed is 0 and can't increase" made structural rather than a matter of
 attachment order. Grappled, Paralyzed, Petrified, Restrained and Unconscious
@@ -8564,7 +8564,7 @@ is Blinded, or when the other creature is Invisible, unless a sense reaches it.
 - **Two senses, by what they get past.** `blindsight_ft` gets past Blinded
   and Invisible, `sees_invisible_ft` (Truesight, See Invisibility) past Invisible
   alone. A permanent one is set on the creature, as `crit_threshold` is; one
-  that ends is a property of its `Effect`, as `speed_reduction_ft` is. A single
+  that ends is a property of its `Effect`, as `speed_change_ft` is. A single
   place was rejected: an effect writing the creature's number would have to put
   back whatever it found, and two of them ending out of order would not.
 - **Darkvision is not a sense here**: light is not modelled (the map's `LIGHT`).
@@ -9423,7 +9423,8 @@ which switching handlers off has to go through, `engine/follow_ups.py` and
   which a Speed gained mid-turn is worth its feet at once. It replaces the count
   handed out when the turn began (§ w1a). A creature held at Speed 0 has
   no movement left and has its unspent feet back when it is free, so escaping a
-  grapple now leaves the rest of the turn's movement.
+  grapple now leaves the rest of the turn's movement. A reaction can slow a walk
+  under way, so the walk asks again before each step what it can still pay for.
 - **`speed_change_ft` is signed and additive.** Halving and doubling wait for the
   spell that needs them (Slow, Haste: `w5a`).
 - **A Fly Speed is more ground and nothing else** (`docs/questions.md` #52). `pace_ft`
@@ -9468,10 +9469,10 @@ short weapon stops where only the fist lands, and its policy has to use it.
 
 ### What it cost
 
-By `tests/bench/pair.py --launches 10` against the milestone branch, the calls go
-from 3,032,941 to 3,032,741 under `--no-provoking` and from 5,235,503 to
-5,265,525 (+0.6%) in the default configuration, over the same fight; the rate is
-0.997 (quartiles 0.968 to 1.011) and 0.958 (0.932 to 0.970). The default pays for
+By `tests/bench/pair.py --launches 8` against the milestone branch, the calls go
+from 3,032,941 to 3,032,741 under `--no-provoking` and from 5,225,303 to
+5,282,025 (+1.1%) in the default configuration, over the same fight; the rate is
+0.994 (quartiles 0.977 to 1.029) and 0.968 (0.944 to 0.975). The default pays for
 movement left being asked of Speed at every step of a walk, and is left to
 `w3x`. The first cut read every effect held for each of Speed and reach and cost
 +2.8% and +9.1% of the calls; the store now keeps apart the effects that bear on
