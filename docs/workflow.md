@@ -232,8 +232,10 @@ A session that finds a real gap in the task spec does not guess. It opens a
 **spec PR** on branch `claude/task-<id>-spec` — the watchdog sees only
 `claude/task-*` heads, and #95, on `claude/spec-w2h`, ran beside #94 for the
 same correction for five days — describing the gap and its resolution, leaves
-the queue row at `next`, and drives the PR through § The review loop like any other. On merge it
-starts a fresh `/next-task` session, which re-reads the corrected row. The W0 debt
+the queue row at `next`, and drives the PR through § The review loop like any other. On merge, if it
+closed the claim, a fresh `/next-task` session starts and re-reads the corrected
+row; if the claim's branch already held work, its draft PR stayed open, and the
+same session takes that up again (`/next-task` step 4). The W0 debt
 register is what this project gets when specs are read critically; an
 implementer that can only ever implement is worse than one that can stop.
 

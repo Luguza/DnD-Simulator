@@ -57,8 +57,8 @@ milestone review). If you find a real one, do **not** guess: open a spec PR on
 `claude/task-<id>-spec` per `docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
 it through steps 5 and 6 like a task PR. Once the spec PR is open, close the
 claim PR and delete its branch, but only if the branch holds nothing except the
-claim commit. A branch with work on it stays, with its draft PR open: the
-watchdog adopts it after the spec PR has merged, and starts by merging M in.
+claim commit. A branch with work on it stays, with its draft PR open: once the
+spec PR has merged, take the draft up again at step 4 instead of handing off.
 
 ## 3. Implement
 
@@ -87,8 +87,10 @@ watchdog adopts it after the spec PR has merged, and starts by merging M in.
 
 ## 4. Finish the PR
 
-A draft you took over may be only a claim, or half the work: go back to step 2
-unless the done-when is met. A `claude/task-review-*` one goes back to
+A draft you took over, or came back to after its spec PR, may be only a claim, or
+half the work. If a `claude/task-<id>-spec` PR for it is open, drive that to a
+merge first. Then merge M into the draft's branch, re-read the row, and go back
+to step 2 unless the done-when is met. A `claude/task-review-*` one goes back to
 `/plan-review` instead.
 
 1. Push everything to the draft from step 1, and check that its base is M and
