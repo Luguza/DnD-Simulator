@@ -57,11 +57,13 @@ at the end, not a gate they pass on the way.
 
 ## The cycle
 
-1. A session starts with `/next-task`. It reads the queue, takes the `next` row,
-   and criticises the ROADMAP spec **before** implementing it.
-2. It branches `claude/task-<id>` off the milestone branch, implements, and proves it locally:
+1. A session starts with `/next-task`. It reads the queue, takes the `next` row
+   and claims it: it pushes `claude/task-<id>`, cut from the milestone branch,
+   and opens the PR **as a draft**. Then it criticises the ROADMAP spec
+   **before** implementing it.
+2. It implements the task and proves it locally:
    `uv run pre-commit run --all-files` and `uv run pytest`.
-3. It opens the PR **as a draft** against the milestone branch, body per `.claude/skills/pr/SKILL.md`, pushes everything, then marks it ready. That
+3. It pushes everything, writes the PR body per `.claude/skills/pr/SKILL.md`, then marks the PR ready. That
    is what makes `claude-code-review.yml` fire once against a complete diff
    instead of once per push — drafts are skipped and reviewed on
    `ready_for_review`.
@@ -157,7 +159,7 @@ mode, not the loop's, and the loop does not start one itself
 - **Every row's Depends are `done`.**
 - **Produces cells disjoint from each other's and from any row in flight.** A
   file two of them need is given to one by a spec PR merged *before* the other
-  opens its PR; `w2a`'s correction (#69) landed mid-review and cost it two
+  starts implementing; `w2a`'s correction (#69) landed mid-review and cost it two
   rounds of findings against a row that was about to change.
 - **At most one priced row**, and its paired runs taken while nothing else
   runs on its container: § Sequencing principles, 10 asks for the spike paired
@@ -255,8 +257,10 @@ A session that finds a real gap in the task spec does not guess. It opens a
 **spec PR** on branch `claude/task-<id>-spec` — the watchdog sees only
 `claude/task-*` heads, and #95, on `claude/spec-w2h`, ran beside #94 for the
 same correction for five days — describing the gap and its resolution, leaves
-the queue row at `next`, and drives the PR through § The review loop like any other. On merge it
-starts a fresh `/next-task` session, which re-reads the corrected row. The W0 debt
+the queue row at `next`, and drives the PR through § The review loop like any other. On merge, if it
+closed the claim, a fresh `/next-task` session starts and re-reads the corrected
+row; if the claim's branch already held work, its draft PR stayed open, and the
+same session takes that up again (`/next-task` step 4). The W0 debt
 register is what this project gets when specs are read critically; an
 implementer that can only ever implement is worse than one that can stop.
 
@@ -330,6 +334,8 @@ loop's own work:
   died or been archived. Adopt the PR: subscribe to it and take it through
   `/next-task` steps 5 and 6, counting the PR's verdicts, not your own
   (§ The review loop).
+- **A draft task PR nobody finished.** Its session died after the claim. Adopt
+  the PR and take it from `/next-task` step 4.
 - **A milestone PR left ready and unmerged.** The milestone review died. Fix
   its CI or conflict as § Plan reviews says and merge it, unless its diff
   touches `.github/workflows/` or the merge is refused, which are the human's.
@@ -358,10 +364,13 @@ worker, and both paths below drive the Routine rather than spawn around it.
   that conflicts with M is brought up to date instead, since nothing else
   would wake its session (§ The milestone branch). The checks are what
   stop it double-starting a task or starting the next milestone on a branch
-  whose merge is waiting (§ Plan reviews); firing no more often than the slowest
-  task reaches its PR is the other half of that guard. Two hours without
-  activity on an open PR means its session is gone, and the watchdog adopts
-  it rather than reporting it (§ When the loop is stuck).
+  whose merge is waiting (§ Plan reviews); claiming the task
+  or gate before any work is the other half of that guard, because GitHub
+  accepts only the first push of a branch. A live session pushes at least once
+  an hour, so two hours without activity on an open PR means its session is
+  gone (a draft parked behind its open `-spec` PR counts that PR's activity as
+  its own), and the watchdog adopts it rather than reporting it (§ When the loop is
+  stuck).
 - **Fast path.** On merging, the session fires the Routine (`fire_trigger`)
   instead of waiting for the schedule, so the next task starts in a fresh
   session with a clean context. The checks run again on that firing, which is
@@ -399,9 +408,10 @@ worker, and both paths below drive the Routine rather than spawn around it.
      else will wake its session. If you cannot resolve it, say so in one
      sentence naming the PR and the files. Otherwise stop silently.
      Exception: if its last activity is over two hours old, its session is
-     gone: adopt the PR and drive it to a merge into M with `/next-task`
-     steps 5 and 6 (docs/workflow.md § When the loop is stuck), notifying
-     the user in one sentence only for what that section reserves to them.
+     gone: adopt the PR and drive it to a merge into M from `/next-task`
+     step 5, or from step 4 if it is still a draft (docs/workflow.md § When
+     the loop is stuck), notifying the user in one sentence only for what
+     that section reserves to them.
 
   Only if all of these pass: run `/next-task` yourself, in this session, on M,
   and drive it to a PR merged into M. Never call `create_session` — a Routine

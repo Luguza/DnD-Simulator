@@ -33,6 +33,16 @@ touch, and the files themselves.
 - `grep -n "^| <id> " ROADMAP.md` → the task row: scope, depends, produces,
   done-when. Read `ROADMAP.md` § Task packet template and § Standing rules once.
 - Confirm every dependency is `done` in the queue.
+- Claim the task before you read further, so no other session takes it:
+  1. `git checkout -b claude/task-<id> origin/<M>`
+  2. `git commit --allow-empty -m "<id>: claim"`
+  3. `git push -u origin claude/task-<id>`
+  4. Open a **draft** PR with base M, titled `<id>: <task name>`.
+
+  If the push is rejected, another session has the task: stop. The one
+  exception is a branch with no open PR whose last commit is over two hours
+  old: its session died before step 4 of the claim. Check it out, open the
+  draft PR, and continue there; if GitHub refuses the PR, someone else did.
 
 ## 2. Criticise the spec before writing code
 
@@ -46,17 +56,25 @@ cell: an open row in a file you are changing is a defect your change can meet,
 and `w1j` was held at the round cap on one (`docs/decisions.md` § The M0 / W1
 milestone review). If you find a real one, do **not** guess: open a spec PR on
 `claude/task-<id>-spec` per `docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
-it through steps 5 and 6 like a task PR.
+it through steps 5 and 6 like a task PR. Once the spec PR is open, close the
+claim PR and delete its branch, but only if the branch holds nothing except the
+claim commit. A branch with work on it stays, with its draft PR open: once the
+spec PR has merged, take the draft up again at step 4 instead of handing off.
 
 ## 3. Implement
 
-- `git checkout -b claude/task-<id> origin/<M>`, then `uv sync` and
+- On the claimed branch, run `uv sync` and
   `uv run pre-commit install`: a fresh clone has no hook, and three of W2's
   seven code PRs went red on their first push on ruff alone
   (`docs/decisions.md` § The M1 / W2 milestone review).
 - Write the code and the tests. The done-when column is the acceptance test.
+- Commit and push to the draft after each finished part, and at least once an
+  hour: a PR quiet for two hours is taken over as dead
+  (`docs/workflow.md` § The chain). A draft gets no review, so these pushes
+  cost none.
 - `uv run pre-commit run --all-files` and `uv run pytest` — both green before
-  you push, every time. A push that turns CI red costs a review round.
+  you mark the PR ready, and before every push after that. A push that turns CI
+  red then costs a review round.
 - Before marking it ready, read your own docstrings against
   `CODING_STANDARDS.md` § Citations and comments: one describing another
   module's code was a finding on five of W2's seven code PRs.
@@ -72,14 +90,24 @@ it through steps 5 and 6 like a task PR.
   exception to step 2: its spec PR waits until step 6.
 - Flip your queue row to `done` and the first row below it that is not `done` to `next` (`docs/progress.md`).
 
-## 4. Open the PR
+## 4. Finish the PR
 
-Open it as a **draft** with base M — never `main` — push everything, then mark it ready for review. One
-review against the finished diff, not one per push.
+A draft you took over, or came back to after its spec PR, may be only a claim, or
+half the work. If a `claude/task-<id>-spec` PR for it is open and is not your
+own, look at that PR's last activity: under two hours old, its session is alive
+and the draft is only parked, so stop. Otherwise drive the spec PR to a merge
+first. Then merge M into the draft's branch, re-read the row, and go back
+to step 2 unless the done-when is met. A `claude/task-review-*` one goes back to
+`/plan-review` instead.
 
-Write the body with the `pr` skill: Summary, Evidence, Merge Danger, then the
-done-when, the debt rows retired and anything you deliberately did not do. Then
-`subscribe_pr_activity` and end your turn.
+1. Push everything to the draft from step 1, and check that its base is M and
+   never `main`.
+2. Write the body with the `pr` skill: Summary, Evidence, Merge Danger, then
+   the done-when, the debt rows retired and anything you deliberately did not
+   do.
+3. Mark it ready for review. One review against the finished diff, not one per
+   push.
+4. `subscribe_pr_activity` and end your turn.
 
 ## 5. Answer the review
 
