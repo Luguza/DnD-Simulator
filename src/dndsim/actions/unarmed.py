@@ -30,7 +30,7 @@ from dndsim.hooks.contexts import Against, ConditionContext, ReducedToZeroContex
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
 from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER
-from dndsim.rules.enums import Ability, ActionCost, Condition, SaveOutcome
+from dndsim.rules.enums import Ability, ActionCost, ActionKind, Condition, SaveOutcome
 
 __all__ = [
     "EscapeGrapple",
@@ -118,6 +118,8 @@ class _Option(Action[SaveOutcome | None]):
     __slots__ = ("log", "target", "world")
 
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.ATTACK
+    ATTACKS: ClassVar[int] = 1
     AGAINST: ClassVar[Against]
     """What the target's save is against."""
 
@@ -305,7 +307,7 @@ def unarmed_options(
         actor.dead
         or actor.is_down
         or actor.incapacitated
-        or not actor.economy.can_spend(ActionCost.ACTION)
+        or not actor.economy.can_attack()
     ):
         return []
     log = world.log

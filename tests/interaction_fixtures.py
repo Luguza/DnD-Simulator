@@ -4,8 +4,9 @@ Every creature has 10 in each ability it does not name. The XPHB columns are
 copied from the Barbarian and Rogue Features tables for levels 1-20.
 """
 
+from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 from dndsim.content.tables import ClassTable
 from dndsim.core.dice import Dice
@@ -19,6 +20,7 @@ from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.features.classes.rogue.sneak_attack import SneakAttack
 from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
 from dndsim.hooks.contexts import (
+    NO_CHOICES,
     AttackDeclaredContext,
     Context,
     DamageRollContext,
@@ -67,10 +69,12 @@ class Policy:
     """Answers every gate the same way."""
 
     def __init__(self, *, allows: bool = True) -> None:
-        self.answer = allows
+        self.takes = allows
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
-        return self.answer
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
+        return NO_CHOICES if self.takes else None
 
 
 class Unseen(HookSource):

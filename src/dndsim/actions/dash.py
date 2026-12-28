@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from dndsim.actions.base import Action
 from dndsim.core.rng import Rng
-from dndsim.rules.enums import ActionCost
+from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = ["Dash"]
 
@@ -17,6 +17,7 @@ class Dash(Action[None]):
 
     ID: ClassVar[str] = "dash"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.DASH
 
     def _permits(self) -> bool:
         return self.actor.speed_ft > 0

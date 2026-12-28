@@ -12,12 +12,14 @@ XPHB (2024) "Combat" (Your Turn, Reactions, Movement); `docs/decisions.md`
 § w1a, § w2k.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
 from dndsim.core.errors import EconomyError
-from dndsim.rules.enums import ActionCost
+from dndsim.creatures.stats import Weapon
+from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = ["ActionEconomy"]
 
@@ -34,19 +36,35 @@ _NAMES: Final = MappingProxyType(
 """What the rules call each slot, for the errors a caller reads."""
 
 
+@dataclass(slots=True, eq=False)
+class _AttackAction:
+    """An Attack action under way: the attacks left in it, and what it has done
+    that it may do only once."""
+
+    left: int
+    done: set[str]
+
+
 class ActionEconomy:
     """One creature's unspent Actions, Bonus Actions, Reactions and movement.
 
     Satisfies the `Economy` protocol (`can_spend`, `spend`). Each slot is a
     count, not a flag, so a grant adds one more (`docs/decisions.md` § w1a).
+    The Attack action is a slot opened onto `attacks_per_action` attacks, spent
+    one at a time (`docs/decisions.md` § w3u).
     """
 
     __slots__ = (
+        "_attacks_per_action",
+        "_barred",
+        "_taken",
         "actions",
         "bonus_actions",
         "denied",
         "interactions",
         "light_attack",
+        "light_attack_made",
+        "light_stowed",
         "movement_ft",
         "reactions",
     )
@@ -60,27 +78,47 @@ class ActionEconomy:
         self.movement_ft = 0
         self.interactions = 0
         # The hand whose Light weapon this turn's Attack action attacked with,
-        # -1 once it left the hand, for the Light property's Bonus Action
-        # attack (`docs/decisions.md` § w2k).
+        # -1 once every weapon in hand is another than one it attacked with, for
+        # the Light property's extra attack (`docs/decisions.md` § w2k, § w3u).
         self.light_attack: int | None = None
+        # That weapon, once it is stowed.
+        self.light_stowed: Weapon | None = None
+        # Whether this turn's extra attack is made.
+        self.light_attack_made = False
+        # How many attacks the Attack action is; the largest a feature gives,
+        # since two Extra Attacks do not add up.
+        self._attacks_per_action = 1
+        # The Attack actions taken with attacks left.
+        self._taken: list[_AttackAction] = []
+        # One entry per Action in `actions` that some kinds may not use.
+        self._barred: list[Collection[ActionKind]] = []
 
     # -- the `Economy` protocol ------------------------------------------------
 
-    def can_spend(self, cost: ActionCost) -> bool:
-        """Whether one of `cost` is still in hand and may be spent. Changes
-        nothing."""
+    def can_spend(self, cost: ActionCost, kind: ActionKind | None = None) -> bool:
+        """Whether one of `cost` is still in hand and may be spent, an Action
+        on a `kind` of action. Changes nothing."""
         denied = self.denied
         if denied is not None and denied():
             return False
         if cost is _ACTION:
+            if self._barred and kind is not None:
+                return self.actions > sum(kind in barred for barred in self._barred)
             return self.actions > 0
         if cost is _BONUS_ACTION:
             return self.bonus_actions > 0
         return self.reactions > 0
 
-    def spend(self, cost: ActionCost) -> None:
+    @property
+    def plain(self) -> bool:
+        """Whether `can_spend(cost)` answers for every use of that cost: no
+        Action in hand is barred from a kind, and no Attack action is open."""
+        return not self._barred and not self._taken
+
+    def spend(self, cost: ActionCost, kind: ActionKind | None = None) -> None:
         """Spend one of `cost`, or raise if there was none to spend or it may
-        not be spent."""
+        not be spent. An Action spent on a `kind` that a barred one allows is
+        the barred one."""
         denied = self.denied
         if denied is not None and denied():
             raise EconomyError(
@@ -91,6 +129,8 @@ class ActionEconomy:
         if cost is _ACTION:
             if self.actions < 1:
                 raise EconomyError(self._nothing_to_spend(cost))
+            if self._barred:
+                self._spend_barred(kind)
             self.actions -= 1
         elif cost is _BONUS_ACTION:
             if self.bonus_actions < 1:
@@ -101,13 +141,95 @@ class ActionEconomy:
                 raise EconomyError(self._nothing_to_spend(cost))
             self.reactions -= 1
 
+    def _spend_barred(self, kind: ActionKind | None) -> None:
+        for index, barred in enumerate(self._barred):
+            if kind not in barred:
+                del self._barred[index]
+                return
+        if kind is not None and self.actions <= len(self._barred):
+            raise EconomyError(
+                f"this creature's only Action left may not be used to take the "
+                f"{kind.value} action. Ask `can_spend()` first."
+            )
+
+    # -- the Attack action ------------------------------------------------------
+
+    @property
+    def attacks_per_action(self) -> int:
+        """How many attacks the Attack action is; `allow_attacks()` raises it."""
+        return self._attacks_per_action
+
+    @property
+    def attacks(self) -> int:
+        """Attacks left in the Attack actions already taken."""
+        return sum(taken.left for taken in self._taken)
+
+    def can_attack(self, count: int = 1, *, once: tuple[str, ...] = ()) -> bool:
+        """Whether an Attack action already taken has `count` attacks left, or
+        one can be taken now for as many. One that did any of `once` already
+        does not count. Changes nothing."""
+        if self._taken and self._open(count, once) is not None:
+            denied = self.denied
+            return denied is None or not denied()
+        return self._attacks_per_action >= count and self.can_spend(
+            _ACTION, ActionKind.ATTACK
+        )
+
+    def attack(self, count: int = 1, *, once: tuple[str, ...] = ()) -> set[str]:
+        """Spend `count` attacks of one Attack action, the first taken that has
+        them, or a new one; raise if none can be taken. That action has then
+        done each of `once`. Returns the live set of what it has done."""
+        taken = self._open(count, once)
+        if taken is None:
+            if self._attacks_per_action < count:
+                raise EconomyError(
+                    f"{count} attacks are more than this creature's Attack action "
+                    f"is, which is {self._attacks_per_action}. Ask `can_attack()` "
+                    "first."
+                )
+            self.spend(_ACTION, ActionKind.ATTACK)
+            taken = _AttackAction(self._attacks_per_action, set())
+            self._taken.append(taken)
+        elif self.denied is not None and self.denied():
+            raise EconomyError(
+                "this creature cannot attack while it is Incapacitated. Ask "
+                "`can_attack()` first."
+            )
+        taken.left -= count
+        taken.done.update(once)
+        if not taken.left:
+            self._taken.remove(taken)
+        return taken.done
+
+    def _open(self, count: int, once: tuple[str, ...]) -> "_AttackAction | None":
+        for taken in self._taken:
+            if taken.left >= count and taken.done.isdisjoint(once):
+                return taken
+        return None
+
+    def allow_attacks(self, count: int) -> None:
+        """Make the Attack action `count` attacks, unless it is more already."""
+        self._attacks_per_action = max(self._attacks_per_action, count)
+
     # -- what features and the turn loop do to it ------------------------------
 
-    def grant(self, cost: ActionCost, count: int = 1) -> None:
+    def grant(
+        self,
+        cost: ActionCost,
+        count: int = 1,
+        *,
+        barred: Collection[ActionKind] = (),
+    ) -> None:
         """Hand the creature `count` more of an Action, Bonus Action or
-        Reaction."""
+        Reaction; an Action that may not be used for the kinds in `barred`."""
         if count < 1:
             raise EconomyError(f"a grant of {count} {_NAMES[cost]}s grants nothing")
+        if barred:
+            if cost is not _ACTION:
+                raise EconomyError(
+                    f"only an Action is of a kind; a {_NAMES[cost]} bars nothing"
+                )
+            self._barred.extend([barred] * count)
         if cost is _ACTION:
             self.actions += count
         elif cost is _BONUS_ACTION:
@@ -163,6 +285,12 @@ class ActionEconomy:
         self.movement_ft = movement_ft
         self.interactions = 1
         self.light_attack = None
+        self.light_attack_made = False
+        self.light_stowed = None
+        if self._taken:
+            self._taken.clear()
+        if self._barred:
+            self._barred.clear()
 
     def _nothing_to_spend(self, cost: ActionCost) -> str:
         if cost is ActionCost.REACTION:

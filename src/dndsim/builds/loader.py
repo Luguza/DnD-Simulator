@@ -15,6 +15,7 @@ from typing import Any, TypeVar
 import yaml
 from pydantic import ValidationError
 
+from dndsim.actions.base import LINEAGE
 from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.apl.apl import BEST_SCORED, Apl, Entry, unprovided
 from dndsim.apl.expr import AplLoadError, Compiled, compile_condition
@@ -33,6 +34,7 @@ from dndsim.creatures.character import BuildError, Character, CharacterBuilder
 from dndsim.creatures.stats import Armour, Weapon
 from dndsim.engine.world import World
 from dndsim.features.base import Feature, Tables, import_features
+from dndsim.features.params import Param
 from dndsim.rules.enums import Ability, Size
 
 __all__ = [
@@ -103,6 +105,11 @@ class Build:
         """The APL action ids this build's features give it."""
         return frozenset().union(*(feature.provides() for feature in self.features))
 
+    @property
+    def params(self) -> dict[str, tuple[Param, ...]]:
+        """What the `with:` of an APL entry may pass, by action id."""
+        return _params(self.features)
+
     def character(self, position: Cell) -> Character:
         """A fresh character of this build at `position`, its features
         attached in the order the build names them."""
@@ -112,11 +119,13 @@ class Build:
         return character
 
     def with_apl(self, apl: Apl) -> "Build":
-        """This build with `apl` in place of its own. Raises `AplLoadError`
+        """This build with the entries of `apl`, compiled against its own
+        features' parameters, in place of its own. Raises `AplLoadError`
         for an entry whose action no Command and none of this build's
         features provides, or attacking with a weapon the build neither
         holds nor carries."""
         _check_actions(self.spec.name, apl, self.provides)
+        apl = Apl(apl.entries, actions=self.provides, params=self.params)
         _check_weapons(self.spec.name, apl, self.character(Cell(0, 0)))
         return Build(self.spec, apl, self._builder, self.features, self.tables)
 
@@ -213,10 +222,15 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     )
     features = _features(spec)
     provided = frozenset().union(*(feature.provides() for feature in features))
+    params = _params(features)
     apl = (
         DEFAULT_APL
         if spec.apl is None
-        else Apl((Entry.from_mapping(row) for row in spec.apl), actions=provided)
+        else Apl(
+            (Entry.from_mapping(row) for row in spec.apl),
+            actions=provided,
+            params=params,
+        )
     )
     build = Build(spec, apl, builder, features, catalogue.tables)
     # Built once here so that a choice its level owes, or a table a feature
@@ -227,7 +241,7 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
 
 def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
     """The feature classes `spec` names, each checked against the class and
-    subclass it is written for."""
+    subclass it is written for, and for the Commands it adds to."""
     registry = import_features()
     found: list[type[Feature]] = []
     for name in spec.features:
@@ -249,7 +263,44 @@ def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
                 f"is level {spec.level}"
             )
         found.append(feature)
+    commands = {
+        ridden
+        for feature in found
+        for command in feature.COMMANDS
+        for ridden in LINEAGE.get(command, frozenset({command}))
+    }
+    for feature in found:
+        for ridden in feature.RIDES:
+            if ridden not in commands:
+                raise BuildError(
+                    f"{feature.ID!r} adds to {ridden!r}, which no feature of "
+                    f"{spec.name} offers"
+                )
     return tuple(found)
+
+
+def _params(features: Iterable[type[Feature]]) -> dict[str, tuple[Param, ...]]:
+    """Each action id's `with:` parameters: those of the feature that provides
+    it or a Command it subclasses, and of each that rides either, in the
+    build's order. Raises `BuildError` for two of one name."""
+    features = tuple(features)
+    actions = sorted(frozenset().union(*(each.provides() for each in features)))
+    found: dict[str, tuple[Param, ...]] = {}
+    for action in actions:
+        ids = LINEAGE.get(action, frozenset()) | {action}
+        named: dict[str, Param] = {}
+        for feature in features:
+            if ids.isdisjoint(feature.provides().union(feature.RIDES)):
+                continue
+            for param in feature.PARAMS:
+                if param.name in named:
+                    raise BuildError(
+                        f"two features take the `with:` parameter {param.name!r} "
+                        f"on {action}; {feature.ID!r} is the second"
+                    )
+                named[param.name] = param
+        found[action] = tuple(named.values())
+    return found
 
 
 def _written(*names: str | None) -> str:

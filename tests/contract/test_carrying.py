@@ -242,11 +242,10 @@ def test_a_one_handed_weapon_loads_only_with_a_hand_free(
     assert Attack(shooter, goblin, world=world).is_legal() is legal
 
 
-def test_loading_limits_nothing_while_every_action_makes_one_attack() -> None:
+def test_a_hand_crossbow_fires_one_bolt_when_the_action_is_one_attack() -> None:
     """One bolt with the Attack action and no second shot from the Hand
-    Crossbow that turn: the Light attack needs a different Light weapon.
-    The row that lands Extra Attack meets this test (`docs/decisions.md`
-    § The `w2k` spec correction)."""
+    Crossbow that turn: the Light attack needs a different Light weapon
+    (`docs/decisions.md` § The `w2k` spec correction)."""
     shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20})
     world, shooter, goblin = duel(shooter, FAR)
     Attack(shooter, goblin, world=world).execute(rng=ScriptedRng([1]))

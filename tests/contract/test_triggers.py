@@ -8,9 +8,9 @@ Sources: XPHB (2024) "Combat" — Opportunity Attacks; DESIGN.md § Module layou
 w2c, w2e.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 import pytest
 
@@ -23,8 +23,8 @@ from dndsim.creatures.effects import Effect
 from dndsim.creatures.stats import StatBlock
 from dndsim.engine.triggers import walk_provoking, watch_movement
 from dndsim.engine.world import World
+from dndsim.hooks.contexts import NO_CHOICES, Context, LeaveReachContext
 from dndsim.hooks.contexts import Cell as CellRef
-from dndsim.hooks.contexts import Context, LeaveReachContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost, Size
@@ -51,9 +51,11 @@ class Policy:
         self.claims = claims
         self.asked: list[str] = []
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         self.asked.append(gate_id)
-        return self.takes and gate_id == self.claims
+        return NO_CHOICES if self.takes and gate_id == self.claims else None
 
 
 class OpportunityAttack(HookSource):

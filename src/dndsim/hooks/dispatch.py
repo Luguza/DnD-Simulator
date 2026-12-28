@@ -12,9 +12,9 @@ that owns the event does both, once (`docs/decisions.md` § w0g).
 """
 
 from bisect import insort
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from operator import attrgetter
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.timeline import ResetManager
@@ -44,7 +44,12 @@ class Economy(Protocol):
 class Gate(Protocol):
     """The action list, asked whether a gated handler may act."""
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool: ...
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
+        """The `with:` parameters of the entry that lets it act, by name, or
+        `None` when none does."""
+        ...
 
 
 class BoundHandler:
@@ -254,11 +259,18 @@ class Dispatcher:
         frame.referee = self.referee
         try:
             for bound in handlers:
-                if bound.guarded and not self._permits(bound, ctx):
-                    continue
-                frame.source = bound.source_id
-                frame.phase = bound.phase
-                result = bound.fn(bound.source, ctx)
+                if bound.guarded:
+                    if not self._permits(bound, ctx):
+                        continue
+                    frame.source = bound.source_id
+                    frame.phase = bound.phase
+                    result = bound.fn(bound.source, ctx)
+                    # A later handler with no gate has no entry to read.
+                    frame.choices = None
+                else:
+                    frame.source = bound.source_id
+                    frame.phase = bound.phase
+                    result = bound.fn(bound.source, ctx)
                 if result is _APPLIED:
                     bound.applied += 1
                     if bound.guarded:
@@ -279,8 +291,9 @@ class Dispatcher:
 
     def _permits(self, bound: BoundHandler, ctx: Context) -> bool:
         """Whether a guarded handler may run: `once_per`, then `costs`, then
-        `gate`. Raises `EngineAssemblyError` when the economy or the action
-        list it needs is not wired in."""
+        `gate`, whose answer is left on the frame for `ctx.choices`. Raises
+        `EngineAssemblyError` when the economy or the action list it needs is
+        not wired in."""
         once_per = bound.once_per
         if once_per is not None and self._resets.is_spent(bound):
             return False
@@ -303,8 +316,10 @@ class Dispatcher:
                     "no action list to ask (w2f). A gate nobody answers is not "
                     "an open one."
                 )
-            if not gate.allows(gate_id, bound.source, ctx):
+            choices = gate.answer(gate_id, bound.source, ctx)
+            if choices is None:
                 return False
+            ctx._frame.choices = choices
         return True
 
     def _spend(self, bound: BoundHandler) -> None:

@@ -14,6 +14,7 @@ from enum import Enum, unique
 __all__ = [
     "Ability",
     "ActionCost",
+    "ActionKind",
     "CasterProgression",
     "Condition",
     "DamageShare",
@@ -253,6 +254,19 @@ class ActionCost(Enum):
     ACTION = "action"
     BONUS_ACTION = "bonus_action"
     REACTION = "reaction"
+
+
+@unique
+class ActionKind(Enum):
+    """Which of the game's actions a Command is, for what may be barred from
+    one (XPHB "Actions")."""
+
+    ATTACK = "attack"
+    DASH = "dash"
+    DISENGAGE = "disengage"
+    DODGE = "dodge"
+    HELP = "help"
+    MAGIC = "magic"
 
 
 @unique

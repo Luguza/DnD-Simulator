@@ -65,6 +65,7 @@ from dndsim.creatures.stats import StatBlock, Weapon
 from dndsim.engine.attack import ATTACK, resolve_attack
 from dndsim.engine.turn import Policy, take_turn
 from dndsim.engine.world import World
+from dndsim.features.params import Param
 from dndsim.hooks.contexts import (
     Context,
     HitContext,
@@ -191,7 +192,7 @@ def reaches(actor: Creature, target: Creature) -> bool:
 
 
 class Marker(HookSource):
-    """A source with no handlers; `allows()` is given one and ignores it."""
+    """A source with no handlers; `answer()` is given one and ignores it."""
 
     __slots__ = ()
 
@@ -437,8 +438,8 @@ def test_a_gate_no_entry_claims_is_off() -> None:
     apl = Apl([Entry("attack")]).bind(hero, world)
     source = Marker(hero)
 
-    assert not apl.allows(OpportunityAttack.ID, source, leaving(hero, runner))
-    assert not apl.allows("paladin.divine_smite", source, leaving(hero, runner))
+    assert apl.answer(OpportunityAttack.ID, source, leaving(hero, runner)) is None
+    assert apl.answer("paladin.divine_smite", source, leaving(hero, runner)) is None
 
 
 def test_a_list_with_no_move_clause_closes_on_its_nearest_enemy() -> None:
@@ -604,7 +605,10 @@ def test_the_first_passing_entry_for_a_gate_answers_it() -> None:
         """
     ).bind(guard, world)
 
-    assert apl.allows(OpportunityAttack.ID, Marker(guard), leaving(guard, runner))
+    assert (
+        apl.answer(OpportunityAttack.ID, Marker(guard), leaving(guard, runner))
+        is not None
+    )
 
 
 @pytest.mark.parametrize(
@@ -646,9 +650,9 @@ def test_a_square_comparison_is_answered_on_a_movement_offer(
     apl = Apl([Entry(OpportunityAttack.ID, if_=clause)]).bind(guard, world)
 
     assert (
-        apl.allows(OpportunityAttack.ID, Marker(guard), leaving(guard, runner))
-        is answer
-    )
+        apl.answer(OpportunityAttack.ID, Marker(guard), leaving(guard, runner))
+        is not None
+    ) is answer
 
 
 # --- 5. the protocols it fills ----------------------------------------------
@@ -663,7 +667,7 @@ def test_an_apl_is_the_dispatchers_gate_and_the_turn_loops_policy() -> None:
     policy: Policy = apl
 
     assert gate is apl and policy is apl
-    assert callable(gate.allows)
+    assert callable(gate.answer)
     assert callable(policy.choose)
 
 
@@ -1103,7 +1107,10 @@ def test_an_unarmed_dummy_offered_the_reaction_still_answers_its_gate() -> None:
     apl = arm_dummy(dummy, world, rng=no_dice())
 
     assert dummy.weapon is None
-    assert apl.allows(OpportunityAttack.ID, Marker(dummy), leaving(dummy, runner))
+    assert (
+        apl.answer(OpportunityAttack.ID, Marker(dummy), leaving(dummy, runner))
+        is not None
+    )
 
 
 # --- the gate the engine asks, end to end ------------------------------------
@@ -1144,9 +1151,9 @@ def test_an_entry_the_action_economy_cannot_pay_for_is_not_taken() -> None:
 
 
 def answering(gate: Gate, gate_id: str, source: HookSource, ctx: Context) -> bool:
-    """`Gate.allows` called through the protocol, which is what the dispatcher
+    """`Gate.answer` called through the protocol, which is what the dispatcher
     holds."""
-    return gate.allows(gate_id, source, ctx)
+    return gate.answer(gate_id, source, ctx) is not None
 
 
 def test_the_gate_protocol_is_what_the_dispatcher_calls() -> None:
@@ -1379,6 +1386,13 @@ def test_division_by_a_written_non_zero_number_compiles(clause: str) -> None:
 
 # --- `with:` parameters -------------------------------------------------------
 
+SLOT: Final = {
+    "attack": (
+        Param("slot_level", "the slot spent"),
+        Param("upcast", "levels above it", default="0"),
+    )
+}
+
 WITH_YAML: Final = """
 - action: attack
   with:
@@ -1388,7 +1402,7 @@ WITH_YAML: Final = """
 
 
 def test_a_with_mapping_is_held_as_pairs_in_written_order() -> None:
-    (entry,) = Apl.from_yaml(WITH_YAML).entries
+    (entry,) = Apl.from_yaml(WITH_YAML, params=SLOT).entries
 
     assert entry.with_ == (
         ("slot_level", "3 if trigger.crit else self.slots.highest"),
@@ -1397,14 +1411,16 @@ def test_a_with_mapping_is_held_as_pairs_in_written_order() -> None:
 
 
 def test_a_bare_number_in_with_is_its_own_expression() -> None:
-    (entry,) = Apl.from_yaml("- {action: attack, with: {slot_level: 3}}").entries
+    (entry,) = Apl.from_yaml(
+        "- {action: attack, with: {slot_level: 3}}", params=SLOT
+    ).entries
 
     assert entry.with_ == (("slot_level", "3"),)
 
 
 def test_with_round_trips_through_serialisation() -> None:
-    parsed = Apl.from_yaml(WITH_YAML)
-    again = Apl.from_yaml(parsed.to_yaml())
+    parsed = Apl.from_yaml(WITH_YAML, params=SLOT)
+    again = Apl.from_yaml(parsed.to_yaml(), params=SLOT)
 
     assert again == parsed
     assert again.entries[0].with_ == parsed.entries[0].with_
@@ -1412,8 +1428,8 @@ def test_with_round_trips_through_serialisation() -> None:
 
 
 def test_the_canonical_hash_moves_with_a_with_value() -> None:
-    three = Apl.from_yaml("- {action: attack, with: {slot_level: 3}}")
-    four = Apl.from_yaml("- {action: attack, with: {slot_level: 4}}")
+    three = Apl.from_yaml("- {action: attack, with: {slot_level: 3}}", params=SLOT)
+    four = Apl.from_yaml("- {action: attack, with: {slot_level: 4}}", params=SLOT)
     none = Apl.from_yaml("- {action: attack}")
 
     assert three.canonical_hash != four.canonical_hash
@@ -1421,8 +1437,10 @@ def test_the_canonical_hash_moves_with_a_with_value() -> None:
 
 
 def test_an_unknown_path_in_a_with_expression_fails_at_load() -> None:
-    with pytest.raises(AplLoadError):
-        Apl.from_yaml("- {action: attack, with: {slot_level: self.slots.hihgest}}")
+    with pytest.raises(AplLoadError, match="hihgest"):
+        Apl.from_yaml(
+            "- {action: attack, with: {slot_level: self.slots.hihgest}}", params=SLOT
+        )
 
 
 @pytest.mark.parametrize("written", ["3", "[3]", '"slot_level"'])
@@ -1432,10 +1450,12 @@ def test_a_with_that_is_not_a_mapping_fails_at_load(written: str) -> None:
 
 
 def test_with_is_constructible_from_entry_objects() -> None:
-    apl = Apl([Entry("attack", with_=(("slot_level", "3"),))])
+    apl = Apl([Entry("attack", with_=(("slot_level", "3"),))], params=SLOT)
 
     assert apl.entries[0].with_ == (("slot_level", "3"),)
-    assert apl == Apl.from_yaml("- {action: attack, with: {slot_level: 3}}")
+    assert apl == Apl.from_yaml(
+        "- {action: attack, with: {slot_level: 3}}", params=SLOT
+    )
 
 
 # --- the creature field list agrees everywhere ------------------------------
@@ -1615,7 +1635,10 @@ def test_a_movement_offer_after_a_crit_does_not_read_the_crit() -> None:
     apl = Apl([Entry(OpportunityAttack.ID, if_="not trigger.crit")]).bind(guard, world)
     apl.namespace.trigger.bind(crit=True, damage_estimate=9)
 
-    assert apl.allows(OpportunityAttack.ID, Marker(guard), leaving(guard, runner))
+    assert (
+        apl.answer(OpportunityAttack.ID, Marker(guard), leaving(guard, runner))
+        is not None
+    )
     assert apl.namespace.trigger.damage_estimate == 0
 
 
@@ -1843,13 +1866,13 @@ def test_a_defender_s_newer_offer_is_not_overwritten_by_an_older_attacker_s() ->
 
     trigger = mine.namespace.trigger
 
-    assert mine.allows(DODGE, Marker(hero), incoming)
+    assert mine.answer(DODGE, Marker(hero), incoming) is not None
     assert (trigger.crit, trigger.damage_estimate) == (False, 4)
     assert mine.namespace.target.creature is ogre
 
     theirs.bind(crit=True, damage_estimate=30)
 
-    assert not mine.allows(DODGE, Marker(hero), incoming)
+    assert mine.answer(DODGE, Marker(hero), incoming) is None
     assert (trigger.crit, trigger.damage_estimate) == (True, 30)
 
 
@@ -1857,7 +1880,10 @@ def test_a_defender_s_newer_offer_is_not_overwritten_by_an_older_attacker_s() ->
 
 
 def with_pairs(*pairs: tuple[str, str]) -> Apl:
-    return Apl([Entry("attack", with_=pairs)])
+    return Apl(
+        [Entry("attack", with_=pairs)],
+        params={"attack": (Param("a", "one"), Param("b", "another"))},
+    )
 
 
 def test_with_pairs_in_another_order_are_unequal_and_hash_apart() -> None:

@@ -12,6 +12,9 @@
   the event that applied it.
 """
 
+from collections.abc import Mapping
+from typing import Any
+
 import pytest
 
 from combatant_fixtures import FakeCreature, attack_roll
@@ -23,6 +26,7 @@ from dndsim.core.errors import (
 )
 from dndsim.core.timeline import InitiativeKey, Reset, ResetManager, TimeKey, TurnPhase
 from dndsim.hooks.contexts import (
+    NO_CHOICES,
     AttackDeclaredContext,
     AttackRollContext,
     Context,
@@ -526,9 +530,11 @@ class FakeGate:
         self.open_ids = set(open_ids)
         self.asked: list[str] = []
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         self.asked.append(gate_id)
-        return gate_id in self.open_ids
+        return NO_CHOICES if gate_id in self.open_ids else None
 
 
 def test_a_closed_gate_stops_the_handler_and_an_open_one_does_not() -> None:

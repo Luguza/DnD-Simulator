@@ -11,12 +11,12 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, TypeAlias
 
+from dndsim.actions.base import Rider
 from dndsim.content.tables import ClassTable, TableValue, table_value
 from dndsim.core.dice import Dice
 from dndsim.core.errors import FeatureDeclarationError
 from dndsim.creatures.creature import Creature
 from dndsim.features.params import Param
-from dndsim.hooks.source import HookSource
 
 if TYPE_CHECKING:
     from dndsim.actions.base import Action
@@ -44,7 +44,7 @@ FEATURE_REGISTRY: Final[dict[str, type["Feature"]]] = {}
 """Every `Feature` subclass imported so far, by its `ID`."""
 
 
-class Feature(HookSource):
+class Feature(Rider):
     """A rules feature attached to the creature that has it.
 
     `creature` is the owner as a `Creature`; `tables` are what
@@ -70,7 +70,9 @@ class Feature(HookSource):
     """The level of `CLASS` (or `SUBCLASS`) at which a character has it."""
 
     PARAMS: ClassVar[tuple[Param, ...]] = ()
-    """The `with:` parameters this feature's APL entry may pass."""
+    """The `with:` parameters an APL entry may pass this feature: under its own
+    ids, where `ctx.choices` or the Command's `choices` holds them, and under
+    the ids it `RIDES`."""
 
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = ()
     """Clauses that cannot be expressed at all, as `<what is missing>:

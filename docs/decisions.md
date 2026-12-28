@@ -4975,7 +4975,9 @@ one, that took 4 to 18 minutes; #108 and #109 were one gate, started twice.
   sessions pick the same name: #108 and #109 used `w3h` and `w3e` for one gate,
   so `/plan-review` now fixes which id a gate's branch takes.
 - **The claim commit is empty** because GitHub refuses a PR with no commits.
-  That costs one empty commit per task in the history.
+  That costs one empty commit per task in the history, and one red
+  `human-merge-required` run, which has no files to classify and passes on the
+  next push (#132).
 - **A live session pushes at least hourly.** The PR now opens before the work,
   so the two-hour rule (§ The `w2c` merge conflict) needs pushes during it.
 - **A dead session leaves a claim.** Whoever adopts the draft owns it
@@ -8681,10 +8683,10 @@ the benchmark's workload stays what it was.
 - **`ranged` is the attack's, not the weapon's.** A Thrown melee weapon makes a
   ranged attack out of reach and a melee one within it (§ w2f2), and the
   pipeline had already decided which.
-- **The Command says what it is part of**: `ATTACK_ACTION`, `OPPORTUNITY` and
-  `LIGHT` on the class, rather than reading `COST`. A Flurry of Blows is a Bonus
-  Action and no Light attack, and Nick makes the Light attack part of the
-  Attack action. A dummy's `Routine` is none of the three.
+- **The Command says what it is part of**: `OPPORTUNITY` and `LIGHT` on the
+  class, and `attack_action`, which is `ATTACKS` unless the Command sets it
+  (§ w3u), rather than reading `COST`. A Flurry of Blows is a Bonus Action and no
+  Light attack, and Nick makes the Light attack part of the Attack action. A dummy's `Routine` is none of the three.
 - **`spell` is the spell, not a flag**, since Repelling Blast asks which cantrip.
 - **The grip is `Weapon.two_handed`**, off the die a Versatile weapon is held
   with (§ w2k), which `hands_for()` already derived.
@@ -9259,3 +9261,112 @@ Sources: `ROADMAP.md` `w3t`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Combat" and Rules Glossary,
 "Exhaustion"; § w0g, § w1b, § w1c, § w1h, § w2j, § w3q; § The `w3t` spec
 correction.
+
+## w3u — what the policy chose, Commands that change
+
+Debt #92, and the map's `RIDER` and `ACTION`; #101 opened. The row is the contract; this is
+why the answers have the shape they do.
+
+### The gate answers with the entry's parameters
+
+- **`Gate.answer()` replaces `allows()`** and returns the `with:` parameters of
+  the entry that passed, or `None`. It is one question: a handler that asked the
+  policy again would evaluate the `if:` twice (§ w3e).
+- **The values and not the entry**, because `hooks/` cannot name a `CompiledEntry`,
+  and because they are read over the roots the question was asked with. Those
+  roots move before a handler's follow-up does.
+- **`ctx.choices` raises in an ungated handler** instead of being empty. The
+  dispatcher clears it after each gated one, so a later handler cannot read a
+  choice made for another.
+- **A `Param` is an expression, a name or a selector**, the three things the map's
+  `#92` rows ask for: how much, which option, and which creatures. Two options
+  chosen at once, as Improved Brutal Strike has, are two parameters.
+- **A parameter left out with no default is refused at load.** A handler that
+  met a missing one could only guess, mid-fight.
+- **An undeclared parameter is refused on every action**, the engine's Commands
+  included. Before this row they compiled and nothing read them.
+- **`with_apl()` compiles the entries again** against its own build's features. An
+  `Apl` built elsewhere has no way to know them.
+
+### A rider names the Command
+
+- **`RIDES` is on the feature that adds**, so Rage's file is not edited when a
+  subclass adds to it. The Command says only when, by calling `take_riders()`:
+  Rage calls it on entering, since "when you activate your Rage" is not extending
+  it.
+- **Not a hook.** The registry's additions are `w3w`'s, and `ON-ACTION`, any
+  creature taking any action, is a different question from adding to one Command.
+- **`ride()` is handed the referee** a handler's context has, so what it starts
+  is the same follow-up, resolved after every rider has run (§ w3t).
+- **A rider's parameters are written on the ridden Command's entry**, where the
+  choice is made. Two features giving one name there are refused at load, and so
+  is a rider whose Command no feature of the build offers: it would add nothing,
+  silently.
+- **`fold()` carries another Command out at no cost.** Wild Heart's Eagle is a
+  Dash and a Disengage inside Rage. An attack folded in is part of the Attack
+  action only when its host is, so a Bonus Action that holds one does not earn
+  the Light attack, and neither does a Light attack folded into the Attack
+  action, as Nick does it. A folded Command shares its host's list of what the
+  action has done once, or two Loading shots would fit in one action. Another
+  creature's shares nothing: Commander's Strike is the ally's own Reaction.
+
+### The Attack action is counted
+
+- **The ledger counts attacks** because "replace one of the attacks" has no
+  meaning while an Action is one attack. A Command says how many it is or takes
+  the place of (`ATTACKS`). Extra Attack itself is still `w4d`'s: it calls
+  `allow_attacks()`, which keeps the largest, since several do not add up.
+- **Each Attack action taken keeps its own attacks**, and what it did. With
+  Action Surge two can be open at once, and one count over both let an attack
+  left in the first be replaced a second time.
+- **"One of the attacks" is once per Attack action** (`ONCE_PER_ATTACK_ACTION`),
+  and Loading is the same limit with the weapon's name in place of the Command's.
+  An attack vetoed at its declaration fires nothing and leaves the shot (§ w2k).
+  § w2k left Loading to the row that made a second attack possible, and this is
+  it.
+- **The Light attack counts too.** The extra attack needs another Light weapon
+  than one that earned it, so after both hands have attacked either may make it.
+  It is made once a turn, by the Bonus Action or folded in: Nick's words, and
+  what one Bonus Action a turn already came to.
+  "Another weapon" is the piece and not the hand: one stowed after it attacked is
+  still the one that did.
+- **Swapping weapons between two attacks still costs the object interaction**,
+  which the rules do not ask for (debt #101).
+- **A cheaper Command is a subclass** with its own id, as the Light attack is one
+  of `Attack`. The policy then names which it takes, and what rides the parent
+  rides it too, as do the `with:` parameters written for it (`LINEAGE`). At any
+  cost but an Action it spends no attacks. A Command whose cost another object could rewrite would
+  leave one id meaning two prices.
+- **An Action barred from a kind is spent first**, when it can be, so Action
+  Surge's leaves the unrestricted one for the Magic action.
+
+### What waits for a spell
+
+A Command that casts, or whose attack is replaced by a cast, needs `w5a`. The
+pieces it needs from here are `KIND` and `ATTACKS`; until then such a feature
+declares `NEEDS_HOOK`. A feature waiving another's Sorcery Points (Arcane
+Apotheosis) is a resource cost and not the economy's, and is `w5a`'s too.
+
+### What it cost
+
+By `tests/bench/pair.py` against the milestone branch, the calls go from
+3,033,241 to 3,032,941 under `--no-provoking` and from 5,213,603 to 5,222,903
+(+0.2%) in the default configuration, over the same fight; the rate is 0.987
+(quartiles 0.973 to 1.008) and 0.995 (0.983 to 1.014).
+
+The runner pays more, since it asks what is legal before every Command:
+3,612,641 calls to 3,683,621 (+2.0%) over 300 iterations of
+`fighter_gwm_l5.yaml`, and medians of 0.957 and 0.954 over 14 alternated runs
+an arm. That is the Attack action asked through the ledger, and three slots more
+on every Command: its choices, whether it is part of the Attack action, and what
+that action has done once. The first cuts asked each Command's price apart and
+cost up to +3.9% of the calls; `legal()` asks once per cost again while no
+Attack action is open and no Action is barred. The rest is left to `w3x`.
+
+Each file in `builds/`, and the Fighter and the Rogue together, gave the same
+per-seed results as the milestone branch over 500 seeds, against two dummies that
+hit back and two that do not. The Rogue has no `apl:` and was given an attack.
+
+Sources: `ROADMAP.md` `w3u`, `w5a`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "Actions", "Extra Attack", "Action
+Surge", "Loading", "Rage"; § w0g, § w2b, § w2k, § w3d, § w3e, § w3m, § w3o.

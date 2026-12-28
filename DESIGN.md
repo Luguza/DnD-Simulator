@@ -574,7 +574,7 @@ apl:
 
 What differs from a turn entry is only *when* the question is asked. A turn
 entry is filtered against the ids the turn loop is currently offering; a
-reaction entry is answered through `Apl.allows()` at the moment
+reaction entry is answered through `Apl.answer()` at the moment
 `engine/triggers.py` makes the offer — inside somebody else's move, or inside
 the attack that is landing on you. Four consequences are worth stating because
 each one is a rule somewhere else in this document paying off here:

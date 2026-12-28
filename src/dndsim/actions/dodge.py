@@ -9,7 +9,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.hooks.contexts import AttackDeclaredContext, SavingThrowContext
 from dndsim.hooks.decorator import R, hook
-from dndsim.rules.enums import Ability, ActionCost
+from dndsim.rules.enums import Ability, ActionCost, ActionKind
 
 __all__ = ["Dodge", "Dodging"]
 
@@ -55,6 +55,7 @@ class Dodge(Action[None]):
 
     ID: ClassVar[str] = "dodge"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.DODGE
 
     def _permits(self) -> bool:
         return True
