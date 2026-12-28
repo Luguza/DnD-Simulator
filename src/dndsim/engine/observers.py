@@ -6,7 +6,7 @@ initiative order, after the creatures it is about have answered. Whom each hook
 leaves out is `docs/decisions.md` § w3w.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 
 from dndsim.core.errors import FeatureContractError
 from dndsim.core.geometry import Cell, in_reach
@@ -59,41 +59,42 @@ def observe(
         creature.dispatch(spec, ctx)
 
 
-def entered(mover: Creature, origin: Cell, moved: Sequence[Creature] = ()) -> None:
-    """Offer `on_enter_radius` to each source whose radius `mover` was outside
-    of at `origin` and that its step brought it into, unless an earlier one
-    has moved it out again. `moved` are the
-    creatures that took the same step, whom it came no nearer to. A mover at 0
-    hit points enters nothing."""
-    audience = mover.effects.follow_ups
+def entered(*steps: tuple[Creature, Cell]) -> None:
+    """Offer `on_enter_radius` for one step: `steps` are the creatures that took
+    it together, each with the square it came from.
+
+    Each is offered to every source whose radius it was outside of there and
+    that the step brought it into, unless an earlier one has moved it out again.
+    Creatures of one step come no nearer to each other, and one at 0 hit points
+    enters nothing."""
+    audience = steps[0][0].effects.follow_ups
     if audience is None or ON_ENTER_RADIUS not in audience.observed:
         return
-    # Settled before anybody answers: one that moves the mover leaves the others
-    # to be told of a step that brought it to them all.
+    moved = [mover for mover, _ in steps]
+    watchers = audience.observers(ON_ENTER_RADIUS)
+    # Settled before anybody answers: a watcher may move any of these creatures,
+    # which neither hides the step from the others nor is a part of it.
     told = [
-        (creature, inside)
-        for creature in audience.observers(ON_ENTER_RADIUS)
-        if creature is not mover
-        and creature not in moved
-        and (inside := _entered_by(creature, mover, origin))
+        (mover, origin, watcher, inside)
+        for mover, origin in steps
+        for watcher in watchers
+        if watcher not in moved and (inside := _entered_by(watcher, mover, origin))
     ]
-    for creature, inside in told:
-        if mover.is_down:
-            return
-        if creature.is_down:
+    for mover, origin, watcher, inside in told:
+        if mover.is_down or watcher.is_down:
             continue
         still = {
             source
             for source in inside
-            if _within(creature, mover, mover.position, source.radius_ft)
+            if _within(watcher, mover, mover.position, source.radius_ft)
         }
         if not still:
             continue
-        ctx = EnterRadiusContext(creature=creature, mover=mover, origin=origin)
+        ctx = EnterRadiusContext(creature=watcher, mover=mover, origin=origin)
         # One event: what an attack made here starts finds the Reaction spent.
-        with one_event(creature):
-            creature.dispatcher.dispatch(ON_ENTER_RADIUS, ctx, only=still)
-            _settle(ctx, ON_ENTER_RADIUS, creature, mover)
+        with one_event(watcher):
+            watcher.dispatcher.dispatch(ON_ENTER_RADIUS, ctx, only=still)
+            _settle(ctx, ON_ENTER_RADIUS, watcher, mover)
 
 
 def _entered_by(watcher: Creature, mover: Creature, origin: Cell) -> set[HookSource]:

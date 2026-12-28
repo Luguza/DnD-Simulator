@@ -318,9 +318,7 @@ def walk_provoking(
         # Asked at every step: a reaction to one can set somebody watching.
         if observed(mover, ON_ENTER_RADIUS):
             crawling = _crawls(mover)
-            entered(mover, origin, towing)
-            for creature, was in zip(towing, origins, strict=False):
-                entered(creature, was, (mover, *towing))
+            entered((mover, origin), *zip(towing, origins, strict=False))
             if (
                 mover.is_down
                 or mover.position != square

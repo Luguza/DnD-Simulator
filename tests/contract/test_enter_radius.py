@@ -444,3 +444,20 @@ def test_a_watcher_that_moves_the_mover_does_not_hide_it_from_the_next() -> None
     walk_provoking(mover, cells(2, 1), world)
     assert mover.position == Cell(2, 2)
     assert crossings == [("first", "mover", 3, 2), ("second", "mover", 3, 2)]
+
+
+def test_a_dragged_creature_a_watcher_moved_enters_the_next_radius_once() -> None:
+    """The review of #134: the holder's entry has the held creature teleported
+    into another radius, which is that teleport's entry and not the step's."""
+    world, holder, held = dragging(0, -1)
+    first, second = at("first", 5), at("second", -6)
+    world.seat(first, "c")
+    world.seat(second, "c")
+    crossings: Crossings = []
+    watch(first, 10, crossings, lambda ctx: teleport(world, held, Cell(-4, 0)))
+    watch(second, 10, crossings)
+    drag(world, holder, held, 1, 2, 3)
+    assert crossings.count(("second", "held", 2, -4)) == 1
+    assert [crossing for crossing in crossings if crossing[0] == "second"] == [
+        ("second", "held", 2, -4)
+    ]
