@@ -9190,7 +9190,20 @@ stops where another would bring it no nearer.
 
 ### What it cost
 
-@@COST@@
+By `tests/bench/pair.py` against the milestone branch, the calls go from
+3,000,491 to 3,011,972 under `--no-provoking` (+0.4%) and from 5,170,522 to
+5,196,629 in the default configuration (+0.5%), over the same fight. The rate is
+1.000 (quartiles 0.965 to 1.043) and 0.976 (0.941 to 1.037), and a repeat gave
+1.022 (0.977 to 1.045) and 0.994 (0.951 to 1.058). One of the four medians is
+under 0.98; with a call count this close and the repeat above it, it is the
+spread and not a cost.
+
+What is added is the attack's `begin()` and `end()`, a call each, and one store
+per dispatch that has handlers. What is saved is two calls of `apply_pending()`
+per hit, which `land_damage()` makes only when something is queued. The first cut
+cost +1.3% of the calls and a median of 0.964 under `--no-provoking`: it looked
+for the queue with a generator expression in `apply_pending()`, and `end()`
+called `settle()` to find nothing asked.
 
 Sources: `ROADMAP.md` `w3t`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Combat" and Rules Glossary,

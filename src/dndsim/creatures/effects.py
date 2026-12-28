@@ -575,14 +575,12 @@ def apply_pending(ctx: Context, *among: Holder | None) -> None:
     # The private list: `ctx.pending_effects` builds a tuple per call, and most
     # calls find the queue empty.
     pending = ctx._pending
-    follow_ups = next(
-        (
-            one.effects.follow_ups
-            for one in among
-            if one is not None and one.effects.follow_ups is not None
-        ),
-        None,
-    )
+    follow_ups: FollowUps | None = None
+    for one in among:
+        if one is not None:
+            follow_ups = one.effects.follow_ups
+            if follow_ups is not None:
+                break
     if pending:
         with nullcontext() if follow_ups is None else follow_ups:
             _apply_queued(ctx, among)

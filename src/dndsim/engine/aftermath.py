@@ -53,7 +53,8 @@ class Aftermath:
         """Close the event `begin()` opened, and resolve what was asked when it
         was the outermost."""
         self._depth -= 1
-        self.settle()
+        if self._asked and not self._depth:
+            self._drain()
 
     def settle(self) -> None:
         """Resolve everything asked, unless an event is still open."""
