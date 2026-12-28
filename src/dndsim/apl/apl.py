@@ -475,7 +475,14 @@ class Apl:
                 namespace.target.bind(mover)
         else:
             # What another creature does, observed: `target` is that creature.
-            other = getattr(ctx, "mover", None) or getattr(ctx, "creature", None)
+            other = next(
+                (
+                    each
+                    for name in ("mover", "creature", "defender")
+                    if (each := getattr(ctx, name, None)) is not None
+                ),
+                None,
+            )
             if other is not None and other is not owner:
                 namespace.target.bind(namespace.world.holder(other))
         for entry in entries:

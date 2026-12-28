@@ -80,8 +80,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 44 | w3t — a handler starts something 🔒 | done | |
 | 45 | w3u — what the policy chose, Commands that change 🔒 | done | |
 | 46 | w3v — how long an effect lasts, and movement 🔒 | done | |
-| 47 | w3w — the new hooks 🔒 | next | |
-| 48 | w3x — the levers of the hook rows 🔒 | queued | |
+| 47 | w3w — the new hooks 🔒 | done | |
+| 48 | w3x — the levers of the hook rows 🔒 | next | |
 | 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | queued | |
 | — | ⏸ plan review | queued | |
 | 50 | w3g — the feature-authoring skill 🔒 | queued | |

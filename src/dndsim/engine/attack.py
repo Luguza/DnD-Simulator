@@ -31,6 +31,7 @@ What a weapon spends or leaves behind is the Command's, not this function's
 """
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final, NamedTuple, Protocol
 
 from dndsim.core.dice import Dice
@@ -81,6 +82,7 @@ from dndsim.hooks.definitions import (
     ON_OBSERVED_HIT,
     ON_OBSERVED_MISS,
 )
+from dndsim.hooks.registry import HookSpec
 from dndsim.rules.constants import (
     CELL_SIZE_FT,
     CLOSE_COMBAT,
@@ -660,6 +662,8 @@ class PooledContexts:
         self._live = False
 
 
+_NOBODY: Final[Mapping[HookSpec, int]] = MappingProxyType({})
+
 FRESH: Final[AttackContexts] = FreshContexts()
 """The default: allocate. Stateless, so one instance serves every caller."""
 
@@ -930,11 +934,11 @@ def resolve_attack(
     # Not a `with` block, for the hot path; like `release()`, not reached when
     # an exception escapes.
     follow_ups = attacker.effects.follow_ups
-    # Whether anybody here observes anything: asked once for the hot path.
-    watched = False
+    # Who here observes what: one live mapping, empty in most fights.
+    watched: Mapping[HookSpec, int] = _NOBODY
     if follow_ups is not None:
         follow_ups.begin()
-        watched = bool(follow_ups.observed)
+        watched = follow_ups.observed
     # A `SUMMARY` log, the runner's, credits nobody and is spared the asking.
     full = log is not None and log.full
     began = log.mark() if log is not None and full else 0
@@ -1013,6 +1017,7 @@ def resolve_attack(
         modifier = 0
     # Off the slot, for the hot path; every change to the roll keeps it true.
     outcome = roll._outcome
+    riding = log.mark() if log is not None and full else 0
     if not outcome.is_hit:
         missed = _miss(declared, attacker, defender, weapon, contexts)
         outcome = roll._outcome
@@ -1039,6 +1044,7 @@ def resolve_attack(
                 offered_crit = False
                 if trigger is not None:
                     trigger.bind()
+                riding = log.mark() if log is not None and full else 0
                 missed = _miss(declared, attacker, defender, weapon, contexts)
                 outcome = roll._outcome
                 if outcome.is_hit:
@@ -1051,8 +1057,8 @@ def resolve_attack(
         _write_roll(log, declared, began)
 
     damage_dealt = 0
-    riding = log.mark() if log is not None and full else 0
     if hit is not None and bag is not None:
+        riding = log.mark() if log is not None and full else 0
         critical = outcome.is_critical
         if trigger is not None and critical is not offered_crit:
             trigger.bind(crit=critical)
@@ -1129,7 +1135,7 @@ def resolve_attack(
                     False,
                     tuple(amounts.items()),
                 ),
-                began,
+                riding,
             )
         if trigger is not None:
             trigger.bind(damage_estimate=sum(amounts.values()))

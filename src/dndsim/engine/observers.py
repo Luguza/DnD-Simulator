@@ -6,13 +6,13 @@ initiative order, after the creatures it is about have answered. Whom each hook
 leaves out is `docs/decisions.md` § w3w.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol
 
 from dndsim.core.errors import FeatureContractError
 from dndsim.core.geometry import Cell, in_reach
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import apply_pending
+from dndsim.creatures.effects import apply_pending, one_event
 from dndsim.hooks.contexts import ActionContext, Context, EnterRadiusContext
 from dndsim.hooks.definitions import (
     ON_ACTION,
@@ -75,9 +75,11 @@ def observe(
         creature.dispatch(spec, ctx)
 
 
-def entered(mover: Creature, origin: Cell) -> None:
+def entered(mover: Creature, origin: Cell, moved: Sequence[Creature] = ()) -> None:
     """Offer `on_enter_radius` to each source whose radius `mover` was outside
-    of at `origin` and is inside of where it now stands."""
+    of at `origin` and is inside of where it now stands. `moved` are the
+    creatures that took the same step, whom it came no nearer to. A mover at 0
+    hit points enters nothing."""
     audience = mover.effects.follow_ups
     if audience is None or ON_ENTER_RADIUS not in audience.observed:
         return
@@ -86,7 +88,7 @@ def entered(mover: Creature, origin: Cell) -> None:
         # One an earlier observer dropped or moved is not entering any more.
         if mover.is_down or mover.position != here:
             return
-        if creature is mover or creature.is_down:
+        if creature is mover or creature.is_down or creature in moved:
             continue
         inside = {
             bound.source
@@ -96,8 +98,10 @@ def entered(mover: Creature, origin: Cell) -> None:
         if not inside:
             continue
         ctx = EnterRadiusContext(creature=creature, mover=mover, origin=origin)
-        creature.dispatcher.dispatch(ON_ENTER_RADIUS, ctx, only=inside)
-        _settle(ctx, ON_ENTER_RADIUS, creature, mover)
+        # One event: what an attack made here starts finds the Reaction spent.
+        with one_event(creature):
+            creature.dispatcher.dispatch(ON_ENTER_RADIUS, ctx, only=inside)
+            _settle(ctx, ON_ENTER_RADIUS, creature, mover)
 
 
 def _crosses(watcher: Creature, mover: Creature, origin: Cell, radius_ft: int) -> bool:

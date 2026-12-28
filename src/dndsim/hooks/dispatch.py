@@ -413,9 +413,11 @@ class Dispatcher:
             and ON_ACTION in self._table
             and bound.spec is not ON_ACTION
         ):
-            referee = self.referee
-            if referee is not None and not referee.may_act(
-                bound.source.owner, bound.source_id, cost
+            referee, economy = self.referee, self._economy
+            if referee is not None and (
+                not referee.may_act(bound.source.owner, bound.source_id, cost)
+                # What answered may have spent it, or left nothing to spend.
+                or (economy is not None and not economy.can_spend(cost))
             ):
                 ctx._frame.choices = None
                 return False

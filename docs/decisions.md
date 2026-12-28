@@ -9500,3 +9500,158 @@ Sources: `ROADMAP.md` `w3v`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Attack", "Dash", "Speed", "Immunity",
 "Invisible", "Petrified", "Prone", "Rage"; § w0d, § w1a, § w1c, § w1h, § w2c,
 § w2c2, § w2j, § w2j2, § w2k, § w3e, § w3p, § w3u.
+
+## w3w — the new hooks
+
+Debts #17, #22, #45, #82 and #100, and the map's additive gaps. The registry
+goes from 41 hooks to 60. The row is the contract; this is why the answers have
+the shape they do.
+
+**The row's Produces cell omitted** `hooks/source.py`, `creatures/economy.py` and
+`apl/apl.py`; it is corrected in the same diff.
+
+### Who observes
+
+- **Everyone the moment does not already ask.** An `on_observed_*` hook reaches
+  every creature seated and above 0 hit points except those whose own hook covers
+  the same moment. So the defender is not told of a declaration twice, and is told
+  of the miss against it and of the attack ending, for which it has no hook of its
+  own: Riposte and Shadowy Dodge need exactly those two.
+- **The same contexts, after the two sides.** An observer is handed the object the
+  owner's own hook had, so its mutators are the owner's by construction. It comes
+  last because the most an observer does is answer what the two sides made of it.
+- **In initiative order**, as the walk offers its reactions (§ w0g3).
+- **A moment that has gone is offered to nobody else.** Once one observer turned the
+  hit into a miss, the next would spend a Reaction on an attack that misses already.
+  The two rolls and the declaration have no such end, so everyone is told of them.
+  A feature that asks whether an attack finally missed asks at
+  `on_observed_attack_resolved`; at `on_observed_miss` a later observer can still
+  turn it.
+- **An observer of a drop can prevent it**, so one told earlier may answer a drop
+  that does not happen. No feature in the map keeps another creature up; the
+  mutator is there because the row asks for the owner's.
+- **One pair of hooks for every D20 Test but the attack**, rather than one for each
+  kind. Cosmic Omen, Restore Balance and Portent answer any of them, and Portent
+  once a turn: a budget is held per handler, so five handlers would be five
+  budgets. A handler that wants one kind narrows with `isinstance()`, and the
+  Concentration check `w5a` dispatches needs no hook of its own.
+- **`Aftermath.observed` counts who listens**, kept by each dispatcher as handlers
+  come and go, so an attack nobody watches asks one question for all five of its
+  moments. `on_leave_reach` is left out of the count: every armed creature listens
+  to it, and the walk builds its own audience (§ w0g3).
+
+### An action is asked about, then announced
+
+- **Two moments, because the features want two.** Daze refuses an action and
+  Charger adds to a Dash, both before; Boon of the Night Spirit ends its
+  Invisible and Dimensional Travel teleports after. Observers get the second alone:
+  Sentinel is the one that asks.
+- **A refused action is spent**, as an attack vetoed at its declaration is (§ w1f).
+  Left in hand it would be legal still, and a policy would choose it until the turn
+  raised at its limit.
+- **The Attack action is over with its last attack**, not its first, or the Night
+  Spirit's Invisible would end between two attacks of one action. One left with
+  attacks to make is over when the turn is.
+- **An attack at any other cost has no `kind`.** The Light attack, an Opportunity
+  Attack and one a feature makes as a Bonus Action are attacks and not the Attack
+  action. A Dash as a Bonus Action is still the Dash action.
+- **A Dash folded into another Command is taken** (Wild Heart's Eagle), so it is
+  announced, with no cost.
+- **A Reaction a handler takes** is asked about by the dispatcher, which is what
+  pays for it. It asks once the policy has said yes and before the handler runs,
+  since one refused must not have happened; the handler may still decline, so a
+  feature that counts Reactions counts `on_action_taken`. What is spent in answering
+  `on_action` is not itself asked about, or it would ask itself without end. One
+  refused is not spent: the handler never ran. The slot is asked for again after
+  the question, which may itself have spent it.
+- **Outside an encounter a Reaction is not announced**: the dispatcher reaches the
+  engine through the referee, and there is none.
+
+### The radius is the source's
+
+- **`HookSource.radius_ft` is asked at every step**, because Polearm Master's reach
+  follows the weapon and an aura grows with level. Two sources on one creature have
+  a radius each, so a step runs only the handlers of the sources it entered.
+- **After the step**, with the mover on the new square, where leaving reach is
+  before it. A mover it drops, halts, moves or knocks down stops there.
+- **Any movement enters**: a push, a pull, a teleport, a drag, and a walk that
+  provokes nothing. The 2024 Polearm Master's attack is a Reaction of its own and not
+  an Opportunity Attack, so Disengaging does not avoid it.
+- **The owner's own movement brings nobody in.** A creature the watcher walks up to
+  has not entered. An emanation that moves over a creature is a spell's rule, and
+  `w5a`'s. Neither does a creature come nearer to what drags it.
+- **A mover at 0 hit points enters nothing**, as the walk offers it to nobody: a
+  body pushed past a Polearm Master is not a creature to strike at.
+
+### A save the event waits for
+
+`ctx.roll_save()` is rolled at once and returns whether it succeeded; `ForceSave`
+stays for what follows (§ w3t). `by` is written for the reason it is there. What is
+asked for during it waits for the event around it, one that is a single dispatch
+included, so nothing moves while its context is open.
+
+### Healing, and a spell's damage
+
+- **The healer answers first** and is asked for itself too: Supreme Healing says
+  nothing of whom. `HealContext` carries the spell and its slot, which Disciple of
+  Life adds; nothing passes them until `w5a`.
+- **Before the dice only.** Both healing features in the map are rules for the dice
+  (every one its maximum, a 1 rolled again), which the bag already holds.
+- **`on_spell_damage_roll` and `on_spell_damage_rolled` are for any spell's
+  damage**, a spell attack's included, so that Elemental Affinity is one handler.
+  `w5a` dispatches them, once for each roll.
+- **Charmed takes its charmer out of every spell** (`docs/questions.md` #53). The
+  other reading needs to know which spells deal damage, which is `w5a`'s `SPELLINFO`.
+
+### A record says who
+
+- **Read off the stamp, not passed.** A `FULL` log holds the frame of the context
+  now being dispatched, so whatever is written while a handler runs is that
+  handler's, with no writer saying so. What a handler asked for and is done later, a
+  queued effect or a follow-up, carries the source it was asked by.
+- **A record of an event also names every handler that applied in it.** The one
+  running is nobody for an attack on its owner's turn, and the question `trace` is
+  read for is which feature made the number.
+- **`Record` is unchanged and `by` beside it**: a `CreditedRecord` equals the plain
+  tuple, so nothing that reads a log by position had to learn a field.
+- **Not at `SUMMARY`**, the level every simulated fight writes and nobody reads line
+  by line.
+- **A Command credits nobody**: it is not a handler, and the line names who acted.
+
+### What it cost
+
+By `tests/bench/pair.py --launches 8` against the milestone branch, the calls go
+from 3,032,741 to 3,085,167 (+1.7%) under `--no-provoking` and from 5,286,825 to
+5,448,174 (+3.1%) in the default configuration, over the same fight; the rate is
+0.955 (quartiles 0.928 to 0.987) and 0.954 (0.871 to 0.986).
+
+**It is the `FULL` log**, which the spike writes and the runner does not. The added
+calls are the credit of each record and the note of each handler that applied. The
+same fight under `--no-provoking`, over twelve alternated runs an arm, is at 1.001
+(0.962 to 1.045) with a `SUMMARY` log and 0.941 (0.880 to 0.961) with a `FULL` one:
+the hooks cost an attack nobody watches nothing measurable. The first cut built each
+credited record as it was written and called `mark()` through Python, at +3.8% and
++4.5% of the calls; a log now keeps the credit beside the record and builds the
+`CreditedRecord` when it is read. The rest is left to `w3x`.
+
+The runner goes from 3,720,978 calls to 3,776,897 (+1.5%) over 300 iterations of
+`fighter_gwm_l5.yaml`.
+
+The tests were written by a separate agent from the row and the rules. It found
+eight faults, all fixed here. Among them: a drag that
+"entered" the creature it dragged, an observer who arrived in the middle of an
+attack or a walk and was told of the rest only if somebody else was listening
+already, and a Reaction whose announcement resolved the open event's follow-ups.
+One was older: a follow-up of an Opportunity Attack was resolved before its Reaction
+was spent, so a Riposte could draw a second Reaction from the same creature. An offer
+to a walk is now one event, and what it starts still comes before the next step
+(§ w3t).
+
+Every build in `builds/`, and the Fighter and the Rogue together, gave the same
+per-seed results as the milestone branch over 500 seeds, against two dummies that
+hit back and two that do not. The Rogue has no `apl:` and was given an attack.
+
+Sources: `ROADMAP.md` `w3w`, `w5a`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "Charmed", "D20 Tests", "Actions",
+"Riposte", "Polearm Master", "Sentinel", "Relentless Rage"; § w0g, § w0g3, § w1f,
+§ w1i, § w2k, § w3e, § w3p, § w3r, § w3s, § w3t, § w3u.

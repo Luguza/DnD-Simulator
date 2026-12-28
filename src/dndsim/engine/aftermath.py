@@ -10,6 +10,8 @@ observes. `docs/decisions.md` § w3t, § w3w.
 """
 
 from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from operator import attrgetter
 from types import TracebackType
 from typing import TYPE_CHECKING, Final
@@ -121,10 +123,7 @@ class Aftermath:
         saver = self._seated(source, creature)
         imposer = None if by is None else self._seated(source, by)
         rng, log = self.generator(), self._world.log
-        # Not `with self`: the event this is asked in may be a single dispatch,
-        # which no bracket holds open, and its follow-ups are not due.
-        self._depth += 1
-        try:
+        with self._inside():
             if imposer is None:
                 result = saving_throw(
                     saver, ability=ability, dc=dc, rng=rng, against=against, log=log
@@ -139,18 +138,31 @@ class Aftermath:
                     against=against,
                     log=log,
                 )
-        finally:
-            self._depth -= 1
         return result.outcome is SaveOutcome.SUCCESS
 
     def may_act(self, creature: Combatant, action: str, cost: ActionCost) -> bool:
         """Whether nothing on `creature` refuses it `action`, which one of its
         handlers would take."""
-        return not action_refused(self._seated(action, creature), action, None, cost)
+        owner = self._seated(action, creature)
+        with self._inside():
+            return not action_refused(owner, action, None, cost)
 
     def acted(self, creature: Combatant, action: str, cost: ActionCost) -> None:
         """Announce that one of `creature`'s handlers took `action`."""
-        action_taken(self._seated(action, creature), action, None, cost)
+        owner = self._seated(action, creature)
+        with self._inside():
+            action_taken(owner, action, None, cost)
+
+    @contextmanager
+    def _inside(self) -> Iterator[None]:
+        """Hold back follow-ups while something runs inside a handler's event,
+        and leave them for that event: one that is a single dispatch is in no
+        bracket of its own."""
+        self._depth += 1
+        try:
+            yield
+        finally:
+            self._depth -= 1
 
     def observers(self, spec: HookSpec) -> list[Creature]:
         """The seated creatures above 0 hit points that could answer `spec`

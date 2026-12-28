@@ -2861,8 +2861,9 @@ class EnterRadiusContext(Context):
     """`on_enter_radius` — OBSERVER: `mover` has come within the `radius_ft` of
     the source whose handler this is, by its own movement or any other.
 
-    It stands on the square that brought it there, and `origin` is the one it
-    came from. A creature the owner moves up to has not entered.
+    It is above 0 hit points and stands on the square that brought it there;
+    `origin` is the one it came from. A creature the owner moves up to has not
+    entered.
     """
 
     creature: Combatant

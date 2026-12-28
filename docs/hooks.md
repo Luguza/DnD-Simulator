@@ -793,7 +793,7 @@ Handed to `on_action`, `on_action_taken`, `on_observed_action`.
 
 `on_enter_radius` — OBSERVER: `mover` has come within the `radius_ft` of the source whose handler this is, by its own movement or any other.
 
-It stands on the square that brought it there, and `origin` is the one it came from. A creature the owner moves up to has not entered.
+It is above 0 hit points and stands on the square that brought it there; `origin` is the one it came from. A creature the owner moves up to has not entered.
 
 Handed to `on_enter_radius`.
 

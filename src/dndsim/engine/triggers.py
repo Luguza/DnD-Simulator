@@ -20,7 +20,7 @@ from dndsim.core.errors import EconomyError
 from dndsim.core.geometry import Cell, distance_ft, in_reach
 from dndsim.core.timeline import InitiativeKey
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import apply_pending
+from dndsim.creatures.effects import apply_pending, one_event
 from dndsim.engine.observers import entered, observed
 from dndsim.hooks.contexts import LeaveReachContext
 from dndsim.hooks.definitions import ON_ENTER_RADIUS, ON_LEAVE_REACH
@@ -144,9 +144,12 @@ class MovementWatch:
                 origin=origin,
                 destination=destination,
             )
-        creature.dispatch(ON_LEAVE_REACH, context)
-        apply_pending(context, creature, self._mover)
-        context.close()
+        # One event: what the attack made here starts finds the Reaction spent
+        # (`docs/decisions.md` § w3w).
+        with one_event(creature):
+            creature.dispatch(ON_LEAVE_REACH, context)
+            apply_pending(context, creature, self._mover)
+            context.close()
         # Asked once per offer rather than per step: the answer only changes
         # when a handler has just run, and this is the moment it just did.
         watcher.spent = not creature.dispatcher.responsive(ON_LEAVE_REACH)
@@ -275,9 +278,7 @@ def walk_provoking(
     watch = watch_movement(
         mover, bystanders, squares=len(route), provokes=provokes, halts=charge
     )
-    # Asked of what is towed too: it is in the same encounter.
-    entering = observed(mover, ON_ENTER_RADIUS)
-    if watch is None and not entering:
+    if watch is None and not observed(mover, ON_ENTER_RADIUS):
         # Nobody can react, so nothing can stop the walk: one assignment and one
         # charge for the whole route (`docs/decisions.md` § w2c2).
         if not route:
@@ -314,11 +315,12 @@ def walk_provoking(
         origin = mover.position
         mover.position = square
         walked.append(square)
-        if entering:
+        # Asked at every step: a reaction to one can set somebody watching.
+        if observed(mover, ON_ENTER_RADIUS):
             crawling = _crawls(mover)
-            entered(mover, origin)
+            entered(mover, origin, towing)
             for creature, was in zip(towing, origins, strict=False):
-                entered(creature, was)
+                entered(creature, was, (mover, *towing))
             if (
                 mover.is_down
                 or mover.position != square

@@ -60,7 +60,8 @@ class EventLog:
     records of such a log are read back as `CreditedRecord`s. Nothing on a log
     can be assigned after construction, so the two cannot disagree. `running`
     is one cell, holding whose stamp a `FULL` log credits what is written now
-    to; `applied(source)` notes that a handler changed the event under way.
+    to; `applied(source)` notes that a handler changed the event under way, and
+    `mark()` is now, for a later `credit()` of what starts here.
     """
 
     __slots__ = (
@@ -70,6 +71,7 @@ class EventLog:
         "_records",
         "applied",
         "full",
+        "mark",
         "running",
         "write",
     )
@@ -82,6 +84,7 @@ class EventLog:
     _records: list[Record]
     applied: Callable[[str], None]
     full: bool
+    mark: Callable[[], int]
     running: list[Stamped | None]
     write: Callable[[Record], None]
 
@@ -96,6 +99,7 @@ class EventLog:
         fix(self, "_records", records)
         fix(self, "applied", applications.append)
         fix(self, "full", full)
+        fix(self, "mark", applications.__len__)
         fix(self, "running", [None])
         fix(self, "write", self.credit if full else records.append)
 
@@ -108,7 +112,7 @@ class EventLog:
         self._records.append(record)
         if self.full:
             stamp = self.running[0]
-            now = len(self._applications)
+            now = self.mark()
             self._credits.append(
                 (
                     None if stamp is None else stamp.source,
@@ -116,10 +120,6 @@ class EventLog:
                     now,
                 )
             )
-
-    def mark(self) -> int:
-        """Now, for a later `credit()` of what starts here."""
-        return len(self._applications)
 
     @contextmanager
     def attributed(self, source: str) -> Iterator[None]:
