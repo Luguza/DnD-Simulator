@@ -4,8 +4,9 @@ Milestone branch: `milestone/m2-w3`
 
 The serial work queue. **Exactly one row is `next`.** A task's own pull request
 flips its row to `done` and the first row below it that is not `done` to
-`next`; a row already `done` because it ran ahead of its place, as `w2a` and
-`w2d` did, is skipped. Merging is what advances the queue, so the ledger cannot
+`next`, and a run that takes two small rows flips both
+(`docs/workflow.md` § Two small rows in one run). A row already `done` because
+it ran ahead of its place, as `w2a` and `w2d` did, is skipped. Merging is what advances the queue, so the ledger cannot
 desync from git: advancing it *is* a merged diff. Task PRs merge into the milestone branch named above, so the live
 queue is the copy on that branch; the one on `main` is the queue as of the last
 milestone (`docs/workflow.md` § The milestone branch).
@@ -78,7 +79,6 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 43 | w3s — the damage already in the bag 🔒 | done | |
 | 44 | w3t — a handler starts something 🔒 | done | |
 | 45 | w3u — what the policy chose, Commands that change 🔒 | next | |
-| — | ⏸ plan review | queued | |
 | 46 | w3v — how long an effect lasts, and movement 🔒 | queued | |
 | 47 | w3w — the new hooks 🔒 | queued | |
 | 48 | w3x — the levers of the hook rows 🔒 | queued | |
@@ -120,7 +120,8 @@ the skill, then `w3g`, `w3b`, `w3l` and the canary `w3j`, which measures M2
 `w3o` first after it: the build that attaches a feature, which `w3l` and
 `w3g` are written against (`docs/decisions.md` § The plan review after w3d).
 `w3f`'s spec correction split the gaps the paper pass found off it as
-`w3p`–`w3w`, ahead of it, with a gate after every third row
-(`docs/decisions.md` § The `w3f` spec correction). The plan review after `w3r`
+`w3p`–`w3w`, ahead of it
+(`docs/decisions.md` § The `w3f` spec correction); the gate after `w3u` was
+dropped (`docs/decisions.md` § Fewer runs for small rows). The plan review after `w3r`
 put `w3x` between them and the freeze: what they add to the hot path is taken
 back once, on the finished shape (`docs/decisions.md` § The plan review after w3r).

@@ -28,7 +28,8 @@ The task id is in the branch name, `claude/task-<id>`,
 
 - A task: `grep -n "^| <id> " ROADMAP.md` — scope, depends, produces,
   done-when — plus the debt-register rows naming `<id>`
-  (`ROADMAP.md` § The W0 debt register).
+  (`ROADMAP.md` § The W0 debt register). A PR may carry two rows: read both, and
+  check the pair against `docs/workflow.md` § Two small rows in one run.
 - A spec PR (`-spec`): the gap its body states is the spec, checked against the
   row as it stands on the base, and `docs/workflow.md` § When the spec is wrong.
 - A `⏸` gate: `.claude/commands/plan-review.md` is the spec.

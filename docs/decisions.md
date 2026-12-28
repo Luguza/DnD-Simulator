@@ -9104,6 +9104,27 @@ move the target out from under its own damage.
 Sources: `ROADMAP.md` `w3t`; `docs/feature-hook-map.md` § Gaps;
 `docs/workflow.md` § When the spec is wrong.
 
+## Fewer runs for small rows
+
+The owner's decision, 2026-12-28. The loop runs about one task a day by choice,
+so a row of 160 source lines costs the same day as one of 1,100.
+
+- **A run may take two small rows** (`docs/workflow.md` § Two small rows in one
+  run). `w3o` and `w3m` added 158 and 236 lines of source, and `w3i` none. The
+  limit is measured on the first task's finished diff, because a row's text has been a poor guide to its size (§ The `w3f` spec correction).
+- **🔒 rows never pair**, however small: what they get wrong, every later
+  feature inherits. Most are large anyway (`w3r` added 1,109 source lines),
+  though `w3n` added 174.
+- **Merging the ROADMAP rows was rejected.** Dependencies, debt owners and the
+  feature map all name task ids, and a run can pair rows without touching them.
+- **The gate after `w3u` is dropped.** The one after `w3f` still stands ahead of
+  the authoring skill. What this gives up: the last gate found that `w3s` could
+  not meet its done-when with the files it named, and nothing but `/next-task`
+  step 2 now looks for the same in `w3v`, `w3w`, `w3x` and `w3f`.
+
+Sources: `docs/progress.md`; PRs #102, #104, #110, #113, #121; § The plan review
+after w3r.
+
 ## w3t — a handler starts something
 
 Debt #44, and the map's `FOLLOW`, `ROLL` and `RESTORE`. The row is the contract;

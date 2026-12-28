@@ -1,7 +1,8 @@
 # The task loop
 
 One task, one session, one branch, one pull request, reviewed until clean — into
-the **milestone branch**, never into `main`. The only pull request into `main`
+the **milestone branch**, never into `main`. Two small rows may share all of them
+(§ Two small rows in one run). The only pull request into `main`
 is the milestone branch itself, and the loop merges that one too.
 `docs/progress.md` is the queue; this file is the procedure.
 
@@ -72,6 +73,30 @@ at the end, not a gate they pass on the way.
    Red on a task PR means a wrong base or a workflow edit: a wrong base is
    retargeted to the milestone branch; a workflow edit comes out of the PR and
    becomes a proposal in `docs/questions.md` instead (§ Merge authority).
+
+## Two small rows in one run
+
+A run whose task turned out small takes the next row too, on the same branch and
+in the same pull request (`docs/decisions.md` § Fewer runs for small rows). It
+decides once the first task is finished and validated, before opening the PR,
+and only if all of these hold:
+
+- **The first task changed fewer than 300 lines under `src/`**, added and
+  removed together.
+- **The second is the very next row**, and it is not a `⏸` or `held` row.
+- **Neither row is 🔒**, and at most one of them is priced on the spike.
+- **Every dependency of the second is `done`**, or is the first.
+- **The second's Produces and done-when cells promise a change as small.** In
+  doubt, it is not small.
+
+The branch keeps the first task's id. Each task gets its own commits and its own
+`docs/decisions.md` section, the PR title and body name both ids, and both
+done-whens are its acceptance test. Never a third row.
+
+If the second meets a spec gap or outgrows the limit, its commits come off the
+branch, its row stays `next`, and the PR goes out with the first task alone. A
+gap still gets its spec PR (§ When the spec is wrong): the same run opens it once
+the first task's PR has merged, before it hands off.
 
 ## The review loop
 
@@ -255,7 +280,7 @@ tasks — what in the environment (checks, `CODING_STANDARDS.md`, `CLAUDE.md`,
 the skills) made them cost what they did. The retro's edits ride the gate's PR;
 a `.github/workflows/` edit becomes a proposal in `docs/questions.md` (§ Merge
 authority). Gates sit every two or three tasks
-and at every milestone. Every gate's PR is merged into the milestone branch by
+and at every milestone, unless `docs/decisions.md` records why one was dropped. Every gate's PR is merged into the milestone branch by
 the loop. An ordinary gate then carries on; a **milestone review** goes on to
 close the milestone: its PR sets the `Milestone branch:` line to the next
 milestone's branch, and it marks the milestone PR ready *before* merging that
