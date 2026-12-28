@@ -120,6 +120,8 @@ def dropped_to_zero(
         creature.die()
     else:
         creature.effects.apply(Downed(creature))
+    for effect in tuple(creature.effects):
+        effect.holder_fell()
     _write_dropped(creature, attacker)
 
     if attacker is not None:

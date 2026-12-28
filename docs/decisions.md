@@ -6824,10 +6824,10 @@ walk away it releases first (`w2j`'s `release_grapple`), as the row says.
 
 ### A grappler that falls lets go at once (#78)
 
-`on_reduced_to_zero` is TARGET-scoped, so `Grappling` on the grappler hears it.
-Its handler runs `FINAL`, after anything that might `ctx.prevent()` the drop,
-and ends the grapple unless the drop was prevented: a creature at 0 hit points
-is dead or Unconscious, and either ends a grapple. Death by damage taken at 0
+`dropped_to_zero()` calls `Effect.holder_fell()` on what the creature holds once
+it is dead or Unconscious, either of which ends a grapple, and `Grappling` ends
+its own there. It is not a handler of `on_reduced_to_zero`: an observer of the
+drop may still `ctx.prevent()` it after the last of those has run (§ w3w). Death by damage taken at 0
 hit points is already covered, the creature being Unconscious since the drop.
 
 ### The price

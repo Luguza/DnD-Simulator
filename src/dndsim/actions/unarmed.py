@@ -26,9 +26,8 @@ from dndsim.engine.d20 import ability_check, check_bonus
 from dndsim.engine.forced_movement import push, square_beyond
 from dndsim.engine.saves import force_save, save_bonus, save_dc
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import Against, ConditionContext, ReducedToZeroContext
+from dndsim.hooks.contexts import Against, ConditionContext
 from dndsim.hooks.decorator import R, hook
-from dndsim.hooks.registry import Phase
 from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER
 from dndsim.rules.enums import Ability, ActionCost, ActionKind, Condition, SaveOutcome
 
@@ -97,16 +96,10 @@ class Grappling(Effect):
         end_grapple(self._creature, self.target)
         return R.APPLIED
 
-    # PHASE: a handler that keeps the grappler on its feet (`ctx.prevent()`)
-    # may run in any earlier band, and only its absence is a fall.
-    @hook("on_reduced_to_zero", phase=Phase.FINAL)
-    def fall(self, ctx: ReducedToZeroContext) -> R:
-        """Ends the grapple of a grappler reduced to 0 hit points, which dies
-        or falls Unconscious (`docs/decisions.md` § w2j2)."""
-        if ctx.prevented:
-            return R.SKIPPED
+    def holder_fell(self) -> None:
+        """Ends the grapple of a grappler dead or Unconscious
+        (`docs/decisions.md` § w2j2)."""
         end_grapple(self._creature, self.target)
-        return R.APPLIED
 
 
 class _Option(Action[SaveOutcome | None]):

@@ -329,6 +329,11 @@ class Effect(HookSource):
         Truesight does; 0 unless overridden."""
         return 0
 
+    def holder_fell(self) -> None:
+        """Called once a drop to 0 hit points has left its holder dead or
+        Unconscious, which nothing can prevent any more. Does nothing unless
+        overridden."""
+
     def refresh(self) -> None:
         """Recompute the deadline against the store's clock as it reads now.
         Raises `EngineAssemblyError` if the effect is not attached."""

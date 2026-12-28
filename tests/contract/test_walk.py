@@ -398,6 +398,29 @@ class Endure(HookSource):
         return R.APPLIED
 
 
+class Ward(HookSource):
+    """Keeps another creature at 1 hit point whenever it would drop."""
+
+    __slots__ = ()
+
+    @hook("on_observed_drop")
+    def ward(self, ctx: ReducedToZeroContext) -> R:
+        ctx.prevent("test")
+        return R.APPLIED
+
+
+def test_a_grappler_an_observer_keeps_up_keeps_its_grapple() -> None:
+    world, hero, foe, _ = grappling()
+    onlooker = creature("onlooker", cell=Cell(5, 5))
+    world.seat(onlooker, "heroes")
+    onlooker.attach(Ward(onlooker))
+
+    resolve_damage(hero, {DamageType.BLUDGEONING: 25}, rng=ScriptedRng([]))
+
+    assert hero.hp == 1
+    assert [grip.target for grip in grips(hero)] == [foe]
+
+
 def test_a_grappler_kept_on_its_feet_keeps_its_grapple() -> None:
     world, hero, foe, _ = grappling()
     hero.attach(Endure(hero))
