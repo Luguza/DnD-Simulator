@@ -37,6 +37,7 @@ __all__ = [
     "PACT_MAGIC_SLOTS",
     "PHYSICAL_DAMAGE_TYPES",
     "PROFICIENCY_BONUS",
+    "ROUNDS_PER_MINUTE",
     "SHIELD_AC_BONUS",
     "SIZE_ORDER",
     "SIZE_WIDTH_CELLS",
@@ -54,6 +55,9 @@ MAX_SPELL_LEVEL: Final = 9
 
 CELL_SIZE_FT: Final = 5
 """One grid square, in feet."""
+
+ROUNDS_PER_MINUTE: Final = 10
+"""A round is about 6 seconds (XPHB, "Combat" -> The Order of Combat)."""
 
 BASE_ARMOUR_CLASS: Final = 10
 """The 10 an unarmoured Armor Class starts from (XPHB, "Armor Class")."""

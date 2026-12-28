@@ -1,9 +1,9 @@
 """Petrified (XPHB, Rules Glossary). See `docs/decisions.md` § w1h."""
 
 from dndsim.conditions.incapacitated import Helpless
-from dndsim.conditions.poisoned import Poisoned
 from dndsim.hooks.contexts import (
     AttackDeclaredContext,
+    Effect,
     EffectContext,
     IncomingDamageContext,
 )
@@ -22,13 +22,11 @@ class Petrified(Helpless):
 
     CONDITION = enums.Condition.PETRIFIED
     SPEED_ZERO = True
-    APPROXIMATED = (
-        "a creature already Poisoned when it is Petrified stays Poisoned, where "
-        '"You have Immunity to the Poisoned condition" means the condition '
-        "should not affect it while Petrified lasts — the immunity refuses "
-        "only a Poisoned that arrives later "
-        "(ROADMAP.md § The W0 debt register #49)",
-    )
+
+    def suppresses(self, other: Effect) -> bool:
+        """The Poisoned condition: "You have Immunity to the Poisoned
+        condition"."""
+        return enums.Condition.POISONED in other.CONDITIONS
 
     @hook("on_incoming_attack_declared")
     def petrified_incoming_attacks(self, ctx: AttackDeclaredContext) -> R:
@@ -46,10 +44,8 @@ class Petrified(Helpless):
 
     @hook("on_effect_applied", phase=Phase.EARLY)
     def poison_immunity(self, ctx: EffectContext) -> R:
-        """Refuses a Poisoned condition that arrives while Petrified is held,
-        the half of "You have Immunity to the Poisoned condition" that
-        `APPROXIMATED` does not declare lost."""
-        if ctx.effect.name != Poisoned.ID:
+        """Refuses the condition when it arrives while Petrified is held."""
+        if not self.suppresses(ctx.effect):
             return R.SKIPPED
         ctx.veto(self.name)
         return R.APPLIED

@@ -231,12 +231,13 @@ def test_a_weapon_fires_only_its_own_ammunition() -> None:
     [
         ({}, True),
         ({"shield": True}, False),
-        ({"off_hand": DAGGER}, False),
+        ({"off_hand": DAGGER}, True),
     ],
 )
-def test_a_one_handed_weapon_loads_only_with_a_hand_free(
+def test_a_one_handed_weapon_loads_only_with_a_hand_it_can_free(
     kit: dict[str, Any], legal: bool
 ) -> None:
+    """The attack may unequip a weapon, and never a Shield."""
     shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, **kit)
     world, shooter, goblin = duel(shooter, FAR)
     assert Attack(shooter, goblin, world=world).is_legal() is legal

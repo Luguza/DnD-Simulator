@@ -66,7 +66,9 @@ class SourcedCondition(Condition):
     charmer, the grappler, the source of fear.
 
     `caster` is `Effect`'s field for that creature, and is required rather than
-    optional here.
+    optional here. Under `REFRESH` it stays the first to impose the condition:
+    a second imposer resets the deadline and is not recorded
+    (`docs/decisions.md` § w3e).
     """
 
     __slots__ = ()

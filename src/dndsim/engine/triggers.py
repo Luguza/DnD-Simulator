@@ -103,7 +103,7 @@ class MovementWatch:
                 displaced = mover.position != origin or (
                     not crawling and _crawls(mover)
                 )
-                if displaced or mover.is_down or (self._halts and mover.speed_ft == 0):
+                if displaced or mover.is_down or (self._halts and mover.pace_ft == 0):
                     # A mover this offer dropped, halted, moved or set
                     # crawling never takes this step; later watchers get no
                     # offer.
@@ -244,9 +244,9 @@ def walk_provoking(
         raise ValueError(f"{len(costs)} step costs for a route of {len(route)} squares")
     else:
         total = sum(costs)
-    if charge and route and mover.speed_ft == 0:
+    if charge and route and mover.pace_ft == 0:
         raise EconomyError(
-            f"{mover.name} has a Speed of 0 and cannot move; ask `speed_ft` "
+            f"{mover.name} has a Speed of 0 and cannot move; ask `pace_ft` "
             "before walking it"
         )
     if charge and not economy.can_move(total):
@@ -273,7 +273,7 @@ def walk_provoking(
         return tuple(route)
     walked = []
     for index, square in enumerate(route):
-        if watch.leaving(square) or mover.is_down or (charge and mover.speed_ft == 0):
+        if watch.leaving(square) or mover.is_down or (charge and mover.pace_ft == 0):
             break
         if towing:
             if holding is not None and not all(map(holding, towing)):
@@ -289,7 +289,7 @@ def walk_provoking(
 def _crawls(creature: Creature) -> bool:
     """Whether an effect `creature` holds makes each square cost it more."""
     # A loop, not `any()`: asked twice per offer (`docs/decisions.md` § w3m).
-    for effect in creature.effects:  # noqa: SIM110
+    for effect in creature.effects.active:  # noqa: SIM110
         if effect.CRAWLS:
             return True
     return False

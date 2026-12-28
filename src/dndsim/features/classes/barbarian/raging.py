@@ -3,7 +3,7 @@ the rules below"). `docs/decisions.md` § w3d."""
 
 from typing import ClassVar
 
-from dndsim.core.timeline import Duration
+from dndsim.core.timeline import Duration, Expiry
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.hooks.contexts import (
@@ -28,7 +28,7 @@ class Raging(Effect):
     ends on its deadline, or as the owner gains a condition that
     Incapacitates it."""
 
-    __slots__ = ("bonus", "creature")
+    __slots__ = ("bonus", "creature", "limit")
 
     ID = "barbarian.raging"
     SOURCE_REF: ClassVar[tuple[str, str]] = (
@@ -51,14 +51,22 @@ class Raging(Effect):
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "No Concentration or Spells is not enforced: nothing casts until W5 "
         "(ROADMAP.md § The W0 debt register #46)",
-        "the 10-minute limit is not enforced: an extended Rage lasts as long as "
-        "the fight",
     )
 
     def __init__(self, owner: Creature, *, duration: Duration, bonus: int) -> None:
         super().__init__(owner, duration=duration)
         self.creature = owner
         self.bonus = bonus
+        self.limit: Expiry | None = None
+
+    def refresh(self) -> None:
+        """Duration: until the end of the owner's next turn, and never past 10
+        minutes from when the Rage began."""
+        super().refresh()
+        if self.limit is None:
+            self.limit = Duration.minutes(10).resolve(self.creature.effects.now)
+        if self.expiry is not None and self.expiry.end > self.limit.end:
+            self.expiry = self.limit
 
     @hook("on_condition_gained")
     def incapacitated(self, ctx: ConditionContext) -> R:

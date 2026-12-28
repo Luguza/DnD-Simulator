@@ -57,6 +57,9 @@ class ActionEconomy:
     __slots__ = (
         "_attacks_per_action",
         "_barred",
+        "_movement",
+        "_speed",
+        "_started_at",
         "_taken",
         "actions",
         "bonus_actions",
@@ -65,18 +68,30 @@ class ActionEconomy:
         "light_attack",
         "light_attack_made",
         "light_stowed",
-        "movement_ft",
         "reactions",
+        "swaps",
     )
 
-    def __init__(self, *, denied: Callable[[], bool] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        denied: Callable[[], bool] | None = None,
+        speed: Callable[[], int] | None = None,
+    ) -> None:
         # Reaction in hand and nothing else until `turn_started()`.
         self.denied = denied
         self.actions = 0
         self.bonus_actions = 0
         self.reactions = 1
-        self.movement_ft = 0
+        # The feet left at the Speed the turn began with, and that Speed; with
+        # no `speed` to ask, or before a first turn, the feet left.
+        self._movement = 0
+        self._speed = speed
+        self._started_at: int | None = None
         self.interactions = 0
+        # Weapons this turn's attacks of the Attack action may still equip or
+        # unequip, one each (`docs/decisions.md` § w3v).
+        self.swaps = 0
         # The hand whose Light weapon this turn's Attack action attacked with,
         # -1 once every weapon in hand is another than one it attacked with, for
         # the Light property's extra attack (`docs/decisions.md` § w2k, § w3u).
@@ -237,6 +252,15 @@ class ActionEconomy:
         else:
             self.reactions += count
 
+    @property
+    def movement_ft(self) -> int:
+        """Feet of movement left: Speed as it is now, and what was granted,
+        less what is already spent (`docs/decisions.md` § w3v)."""
+        speed, started_at = self._speed, self._started_at
+        if speed is None or started_at is None:
+            return self._movement
+        return max(self._movement + speed() - started_at, 0)
+
     def can_move(self, distance_ft: int) -> bool:
         """Whether the creature still has that many feet of movement."""
         return distance_ft <= self.movement_ft
@@ -245,18 +269,19 @@ class ActionEconomy:
         """Spend feet of movement, or raise if the creature has not got them."""
         if distance_ft < 0:
             raise EconomyError(f"{distance_ft} ft is not a distance to move")
-        if distance_ft > self.movement_ft:
+        left = self.movement_ft
+        if distance_ft > left:
             raise EconomyError(
                 f"moving {distance_ft} ft costs more than the "
-                f"{self.movement_ft} ft this creature has left this turn"
+                f"{left} ft this creature has left this turn"
             )
-        self.movement_ft -= distance_ft
+        self._movement -= distance_ft
 
     def grant_movement(self, distance_ft: int) -> None:
         """Add feet of movement."""
         if distance_ft < 1:
             raise EconomyError(f"a grant of {distance_ft} ft grants nothing")
-        self.movement_ft += distance_ft
+        self._movement += distance_ft
 
     def can_interact(self) -> bool:
         """Whether the turn's object interaction is still in hand."""
@@ -274,16 +299,17 @@ class ActionEconomy:
     def turn_started(self, movement_ft: int) -> None:
         """The creature's own turn has begun: everything back.
 
-        `movement_ft` is the creature's speed now; the ledger keeps no copy of
-        it (`docs/decisions.md` § w1a).
+        `movement_ft` is the creature's speed now.
         """
         if movement_ft < 0:
             raise EconomyError(f"a speed of {movement_ft} ft is not a speed")
         self.actions = 1
         self.bonus_actions = 1
         self.reactions = 1
-        self.movement_ft = movement_ft
+        self._movement = movement_ft
+        self._started_at = None if self._speed is None else self._speed()
         self.interactions = 1
+        self.swaps = 0
         self.light_attack = None
         self.light_attack_made = False
         self.light_stowed = None

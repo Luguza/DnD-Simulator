@@ -9,7 +9,7 @@ are plain attributes with no damage arithmetic here (`docs/decisions.md`
 § w0g2, § w1a).
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Final
 
 from dndsim.core.geometry import Cell, distance_ft, in_reach
@@ -17,7 +17,13 @@ from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.economy import ActionEconomy
 from dndsim.creatures.effects import Effect, EffectStore
 from dndsim.creatures.resources import Resources
-from dndsim.creatures.stats import UNARMOURED, Armour, StatBlock, Weapon
+from dndsim.creatures.stats import (
+    UNARMED_STRIKE,
+    UNARMOURED,
+    Armour,
+    StatBlock,
+    Weapon,
+)
 from dndsim.hooks.contexts import Combatant, Context
 from dndsim.hooks.dispatch import Dispatcher
 from dndsim.hooks.registry import HookSpec
@@ -32,6 +38,7 @@ from dndsim.rules.enums import (
     Ability,
     Condition,
     CreatureType,
+    MovementRule,
     Size,
 )
 
@@ -43,6 +50,7 @@ HANDS: Final = 2
 _GRASP_FT: Final = 5
 
 _NO_CONDITIONS: Final[frozenset[Condition]] = frozenset()
+_NO_RULES: Final[frozenset[MovementRule]] = frozenset()
 
 UNSEATED: Final = InitiativeKey(
     initiative=0, dexterity=10, player_character=False, tiebreak=0.0
@@ -158,7 +166,9 @@ class Creature:
         # lapses under (`docs/decisions.md` § w2j).
         self._unconscious = 0
         self._armour_class = self._derive_armour_class()
-        self.economy = ActionEconomy(denied=self._is_incapacitated)
+        self.economy = ActionEconomy(
+            denied=self._is_incapacitated, speed=self._pace_now
+        )
         self.dispatcher = Dispatcher(economy=self.economy)
         # Trap: `UNSEATED` is a seat in the order, not a position ahead of it,
         # so until a sweep or a shared clock moves this store, a duration
@@ -198,19 +208,62 @@ class Creature:
     @property
     def speed_ft(self) -> int:
         """Speed now: 0 while an effect sets it so, otherwise the stat block's
-        less what effects take off it, never below 0 (`docs/decisions.md`
-        § w2c)."""
+        with what effects add to it and take off it, never below 0
+        (`docs/decisions.md` § w2c, § w3v)."""
+        return self._changed(self._stats.speed_ft)
+
+    @property
+    def fly_speed_ft(self) -> int:
+        """The Fly Speed an effect gives, changed as Speed is; 0 for none."""
+        base = max((effect.fly_speed_ft for effect in self.effects.active), default=0)
+        return self._changed(base) if base else 0
+
+    @property
+    def swim_speed_ft(self) -> int:
+        """The Swim Speed an effect gives, changed as Speed is; 0 for none.
+        No field has water, so nothing moves by it."""
+        base = max((effect.swim_speed_ft for effect in self.effects.active), default=0)
+        return self._changed(base) if base else 0
+
+    @property
+    def pace_ft(self) -> int:
+        """How far a turn's movement, or a Dash, takes it: its Speed, or its
+        Fly Speed when that is more and it is not crawling (`docs/decisions.md`
+        § w3v)."""
         speed = self._stats.speed_ft
-        for effect in self.effects:
+        fly = change = 0
+        crawls = False
+        for effect in self.effects.active:
             if effect.SPEED_ZERO:
                 return 0
-            speed -= effect.speed_reduction_ft
+            change += effect.speed_change_ft
+            fly = max(fly, effect.fly_speed_ft)
+            crawls = crawls or effect.CRAWLS
+        return max((speed if crawls else max(speed, fly)) + change, 0)
+
+    def _pace_now(self) -> int:
+        return self.pace_ft
+
+    def _changed(self, speed: int) -> int:
+        """`speed`, one of its speeds, as the effects held change it."""
+        for effect in self.effects.active:
+            if effect.SPEED_ZERO:
+                return 0
+            speed += effect.speed_change_ft
         return max(speed, 0)
+
+    @property
+    def movement_rules(self) -> frozenset[MovementRule]:
+        """The rules of movement an effect excepts it from now."""
+        effects = self.effects.active
+        if not effects:
+            return _NO_RULES
+        return _NO_RULES.union(*(effect.MOVEMENT_RULES for effect in effects))
 
     @property
     def incapacitated(self) -> bool:
         """Whether an effect denies every Action, Bonus Action and Reaction."""
-        return any(effect.INCAPACITATES for effect in self.effects)
+        return any(effect.INCAPACITATES for effect in self.effects.active)
 
     @property
     def size(self) -> Size:
@@ -226,11 +279,22 @@ class Creature:
 
     @property
     def conditions(self) -> frozenset[Condition]:
-        """Every condition this creature has, including those another
-        condition brings with it."""
-        if not self.effects:
+        """Every condition that affects this creature, including those another
+        condition brings with it and none that is suppressed."""
+        effects = self.effects.active
+        if not effects:
             return _NO_CONDITIONS
-        return _NO_CONDITIONS.union(*(effect.CONDITIONS for effect in self.effects))
+        return _NO_CONDITIONS.union(*(effect.CONDITIONS for effect in effects))
+
+    def has_condition(self, condition: Condition) -> bool:
+        """Whether `condition` is one of `conditions`."""
+        effects = self.effects
+        # Asked of the effects that carry it alone: a sight-bound effect's
+        # suppression asks `can_see()`, which asks this.
+        return any(
+            condition in effect.CONDITIONS and not effects.suppressed(effect)
+            for effect in effects
+        )
 
     def _is_incapacitated(self) -> bool:
         return self.incapacitated
@@ -284,9 +348,9 @@ class Creature:
         creature has. A creature can always see itself."""
         if other is self:
             return True
-        blinded = Condition.BLINDED in self.conditions
-        if blinded or Condition.INVISIBLE in other.conditions:
-            effects = self.effects
+        blinded = self.has_condition(Condition.BLINDED)
+        if blinded or other.has_condition(Condition.INVISIBLE):
+            effects = self.effects.active
             sight = max([self.blindsight_ft, *(e.blindsight_ft for e in effects)])
             if not blinded:
                 sight = max(
@@ -307,6 +371,13 @@ class Creature:
     def armour_class(self) -> int:
         """This creature's Armor Class, derived from armour, shield and
         Dexterity. No setter (`docs/decisions.md` § w1a)."""
+        if (
+            self._unconscious
+            and self._shield
+            and not self.has_condition(Condition.UNCONSCIOUS)
+        ):
+            # Held, and suppressed.
+            return self._armour_class + SHIELD_AC_BONUS
         return self._armour_class
 
     @property
@@ -342,16 +413,26 @@ class Creature:
     @property
     def reach_ft(self) -> int:
         """How far this creature threatens: the longest reach of a weapon it
-        holds, 5 feet unarmed.
+        holds or of its Unarmed Strike, as the effects it holds lengthen each.
 
         Size is not added: reach is measured between footprints
         (`docs/decisions.md` § w1d).
         """
-        reach = 5
+        lengthened = self.effects._lengthening
+        reach = self.reach_with(UNARMED_STRIKE) if lengthened else 5
         for weapon in (self.weapon, self.off_hand):
-            if weapon is not None and weapon.reach_ft > reach:
-                reach = weapon.reach_ft
+            if weapon is not None:
+                each = self.reach_with(weapon) if lengthened else weapon.reach_ft
+                if each > reach:
+                    reach = each
         return reach
+
+    def reach_with(self, weapon: Weapon) -> int:
+        """How far a melee attack with `weapon` reaches now."""
+        effects = self.effects
+        if effects._lengthening:
+            return weapon.reach_ft + effects.reach_bonus_ft(weapon)
+        return weapon.reach_ft
 
     @property
     def hands_held(self) -> int:
@@ -568,6 +649,11 @@ class Creature:
         if isinstance(source, Effect) and source.CONDITION is Condition.UNCONSCIOUS:
             self._unconscious -= 1
             self._armour_class = self._derive_armour_class()
+
+    def mute(self, muted: Callable[[HookSource], bool] | None) -> None:
+        """Stop calling the handlers of each source `muted` says yes to, asked
+        at every dispatch; `None` to call them all."""
+        self.dispatcher.muted = muted
 
     def dispatch(self, spec: HookSpec, ctx: Context) -> None:
         """Run this creature's handlers for `spec` over `ctx`; a hook nothing

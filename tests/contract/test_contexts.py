@@ -38,6 +38,7 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.registry import Phase, all_hooks
 from dndsim.rules.enums import (
     Ability,
+    Condition,
     DamageType,
     Mastery,
     Outcome,
@@ -82,6 +83,7 @@ class FakeEffect:
     caster: Combatant | None = None
 
     REQUIRES_SIGHT: ClassVar[bool] = False
+    CONDITIONS: ClassVar[frozenset[Condition]] = frozenset()
 
 
 ROGUE = FakeCreature(name="rogue", initiative=seat(0))

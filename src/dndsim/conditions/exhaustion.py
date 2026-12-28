@@ -66,10 +66,10 @@ class Exhaustion(Condition):
         return charges
 
     @property
-    def speed_reduction_ft(self) -> int:
+    def speed_change_ft(self) -> int:
         """ "Your Speed is reduced by a number of feet equal to 5 times your
         Exhaustion level." """
-        return PER_LEVEL_SPEED_PENALTY_FT * self.level
+        return -PER_LEVEL_SPEED_PENALTY_FT * self.level
 
     @hook("on_effect_applied", phase=Phase.EARLY)
     def accumulate(self, ctx: EffectContext) -> R:

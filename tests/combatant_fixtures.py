@@ -33,6 +33,9 @@ class FakeCreature:
     has_taken_turn: bool = False
     position: Cell = Cell(0, 0)
 
+    def has_condition(self, condition: Condition) -> bool:
+        return condition in self.conditions
+
     def distance_to(self, other: Combatant) -> int:
         return 0
 

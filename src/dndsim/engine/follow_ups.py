@@ -48,7 +48,6 @@ class FollowUpAttack(Attack):
 
     ID: ClassVar[str] = "follow_up_attack"
     COST: ClassVar[ActionCost | None] = None
-    EQUIPS: ClassVar[bool] = False
 
 
 def resolve_follow_up(world: World, source: str, request: FollowUp) -> None:

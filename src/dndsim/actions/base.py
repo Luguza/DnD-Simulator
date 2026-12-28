@@ -134,11 +134,13 @@ class Action(ABC, Generic[_Result]):
                 self._done = set(self._once())
             done = self._done
         once = command._once()
+        was = command.attack_action
+        command.attack_action = attack_action
         if not (done.isdisjoint(once) and _able(command.actor) and command._permits()):
+            command.attack_action = was
             return None
         done.update(once)
-        was = command.attack_action
-        command._done, command.attack_action = done, attack_action
+        command._done = done
         result = command._perform(rng)
         command._done, command.attack_action = None, was
         return result

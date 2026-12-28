@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from enum import Enum, unique
 from typing import Final
 
+from dndsim.rules.constants import ROUNDS_PER_MINUTE
+
 __all__ = [
     "Duration",
     "Expiry",
@@ -205,11 +207,18 @@ class Duration:
     an absolute `Expiry`. `of_initiative` anchors the deadline to that
     creature's *next* turn; `None` means the turn already in progress. The
     anchor is an `InitiativeKey`, not a creature (`docs/decisions.md` § w0d).
+    With `length`, a count of rounds, the other three are not read
+    (`docs/decisions.md` § w3v).
     """
 
     of_initiative: InitiativeKey | None
     phase: TurnPhase
     through_phase: bool
+    length: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.length is not None and self.length < 1:
+            raise ValueError(f"an effect lasts 1 round or more, got {self.length}")
 
     @classmethod
     def until_start_of_next_turn_of(cls, initiative: InitiativeKey) -> "Duration":
@@ -233,6 +242,19 @@ class Duration:
         was applied on, whoever's turn that is."""
         return cls(None, TurnPhase.END, through_phase=True)
 
+    @classmethod
+    def rounds(cls, count: int) -> "Duration":
+        """`count` rounds, ending at the same point of the same creature's
+        turn: applied during a turn, before that turn's `on_turn_start`
+        handlers run; applied at a turn's end, after its `on_turn_end` ones.
+        Raises `ValueError` below 1."""
+        return cls(None, TurnPhase.START, through_phase=False, length=count)
+
+    @classmethod
+    def minutes(cls, count: int) -> "Duration":
+        """`count` minutes, as rounds."""
+        return cls.rounds(count * ROUNDS_PER_MINUTE)
+
     def resolve(self, now: TimeKey) -> Expiry:
         """Pin this duration to the clock, giving the absolute deadline.
 
@@ -240,6 +262,9 @@ class Duration:
         (`anchor > now.initiative`); otherwise the deadline lands in the round
         after (`docs/decisions.md` § w0d).
         """
+        if self.length is not None:
+            end = TimeKey(now.round + self.length, now.initiative, now.phase)
+            return Expiry(end, through_phase=now.phase is TurnPhase.END)
         anchor = self.of_initiative
         if anchor is None:
             end = TimeKey(now.round, now.initiative, self.phase)

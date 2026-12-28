@@ -44,7 +44,7 @@ __all__ = [
 class OpportunityAttack(Attack):
     """`actor` attacks `target`, which is leaving its reach, with a melee
     weapon it holds that reaches `target`, or with an Unarmed Strike when it
-    holds none (`docs/decisions.md` § w2k).
+    holds none or only its fist reaches (`docs/decisions.md` § w2k, § w3v).
 
     Refused against a creature on `actor`'s own side of `world`. It is a melee
     attack, so a Thrown melee weapon is swung and a Ranged weapon's wielder
@@ -110,7 +110,20 @@ class OpportunityAttack(Attack):
 
 def _swung(actor: Creature, target: Creature) -> Weapon:
     """The first melee weapon `actor` holds that reaches `target`, the main
-    hand's first; else the first it holds; else an Unarmed Strike."""
+    hand's first; else an Unarmed Strike whose reach is lengthened to it; else
+    the first weapon it holds; else an Unarmed Strike."""
+    weapon = _held(actor, target)
+    if (
+        weapon is not UNARMED_STRIKE
+        and actor.reach_with(UNARMED_STRIKE) > UNARMED_STRIKE.reach_ft
+        and not within_reach(actor, target, weapon)
+        and within_reach(actor, target, UNARMED_STRIKE)
+    ):
+        return UNARMED_STRIKE
+    return weapon
+
+
+def _held(actor: Creature, target: Creature) -> Weapon:
     main, off = actor.weapon, actor.off_hand
     if off is None or off.ranged:
         return UNARMED_STRIKE if main is None or main.ranged else main
