@@ -79,9 +79,13 @@ double on a Critical Hit and the flat part does not."""
 
 @dataclass(frozen=True, slots=True)
 class Resistance:
-    """Resistance to damage of `types`, every type unless given."""
+    """Resistance to damage of `types`, every type unless given; never none."""
 
     types: frozenset[DamageType] = frozenset(DamageType)
+
+    def __post_init__(self) -> None:
+        if not self.types:
+            raise ValueError("a Resistance to no damage type changes nothing")
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +161,7 @@ class Perturbation:
     """The feet of Speed the creature is left with."""
 
     targets: str = "self"
-    """The creatures it is applied to, as a policy selector."""
+    """The creatures it is applied to, from a root of the policy language."""
 
     max_targets: int | Read[int] | None = None
     """At most how many of `targets`; `None` for all of them."""
@@ -190,6 +194,9 @@ class Perturbation:
             raise ValueError(
                 f"targets={self.targets!r} starts with none of {sorted(_ROOTS)}"
             )
+        for key in ("to_hit", "damage_per_hit", "target_ac", "target_save"):
+            if getattr(self, key) == 0:
+                raise ValueError(f"{key}=0 changes nothing")
         _within("extra_attacks", self.extra_attacks, 1)
         _within("crit_range", self.crit_range, 2, 19)
         _within("speed", self.speed, 0)

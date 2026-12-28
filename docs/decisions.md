@@ -9848,6 +9848,22 @@ leave the linter nothing to read without building a creature, and
 - **Rage's Advantage on Strength checks and saves** has no key.
 - **Uncanny Dodge has no `duration`**: it is over with the hit it halves.
 
+### What the vocabulary leaves out
+
+The twelve keys are the row's. Reading them against effects the XPHB has, the test
+author found what they cannot say, and each stays unsaid until a key is added
+deliberately:
+
+- a save that fails automatically, and a hit that is automatically critical, so a
+  paralysis is priced as a stun is and somewhat low;
+- Advantage or Disadvantage on a save, since `target_save` is a number;
+- a damage type for `damage_per_hit`, which is priced as the attack's own;
+- Vulnerability, and Speed halved or changed by an amount.
+
+**`targets` is checked for its root and not compiled.** DESIGN.md's
+`enemies.in(template)` is not yet an expression the policy language has: there is no
+template to name before `w5a`, and `in` is a word its parser reserves.
+
 ### The gaps
 
 Every `w3` row the map names is `done`, and `test_feature_hook_map.py` now holds
