@@ -578,6 +578,22 @@ def test_a_mover_slowed_partway_walks_what_its_speed_still_pays_for() -> None:
     assert swing.swings == []
 
 
+def test_a_mover_slowed_too_far_is_not_offered_to_the_watchers_after() -> None:
+    """25 feet walked, the sixth step leaves both watchers' reach, and the first
+    slows it by 10: 30 - 10 - 25 pays for no step, so the second keeps its
+    Reaction."""
+    mover = _creature("Runner", Cell(0, 0))
+    first, _, _, _ = _threatener("First", Cell(4, -1), initiative=20)
+    second, swing, economy, _ = _threatener("Second", Cell(4, 1), initiative=2)
+    _rearm(first, Queues(first, onto=lambda ctx: mover, make=Slowed))
+
+    walked = walk_provoking(mover, _east(Cell(0, 0), 6), [first, second])
+
+    assert walked == _east(Cell(0, 0), 5)
+    assert swing.swings == []
+    assert economy.can_spend(ActionCost.REACTION)
+
+
 def test_a_halted_mover_is_not_offered_to_the_watchers_after_the_halt() -> None:
     """The parallel of the dropped mover below: a creature held to its square
     leaves nobody's reach, so the lower-initiative watcher left on the same

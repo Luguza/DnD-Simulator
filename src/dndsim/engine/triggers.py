@@ -70,14 +70,15 @@ class MovementWatch:
         watcher that has spent its reaction is gone from it."""
         return tuple(watcher.creature for watcher in self._watchers)
 
-    def leaving(self, destination: Cell) -> bool:
+    def leaving(self, destination: Cell, *, cost: int = 0) -> bool:
         """Offer `on_leave_reach` to every watcher this step steps out of that
         can see the mover on the square it is leaving.
 
         Called **before** the mover's position is updated, so the mover is
         still on `ctx.origin` while the offer resolves (`docs/decisions.md`
         § w0g3). Returns whether an offer moved the mover or set it crawling,
-        which ends the route it was walking; later watchers then get no offer.
+        which ends the route it was walking; later watchers then get no offer,
+        and none once the mover cannot pay the step's `cost`.
         """
         mover = self._mover
         origin = mover.position
@@ -103,9 +104,20 @@ class MovementWatch:
                 displaced = mover.position != origin or (
                     not crawling and _crawls(mover)
                 )
-                if displaced or mover.is_down or (self._halts and mover.pace_ft == 0):
-                    # A mover this offer dropped, halted, moved or set
-                    # crawling never takes this step; later watchers get no
+                if (
+                    displaced
+                    or mover.is_down
+                    or (
+                        self._halts
+                        and (
+                            not mover.economy.can_move(cost)
+                            if cost
+                            else mover.pace_ft == 0
+                        )
+                    )
+                ):
+                    # A mover this offer dropped, halted, slowed too far, moved
+                    # or set crawling never takes this step; later watchers get no
                     # offer.
                     break
             else:
@@ -277,7 +289,7 @@ def walk_provoking(
         cost = CELL_SIZE_FT if costs is None else costs[index]
         if charge and left < cost:
             break
-        if watch.leaving(square) or mover.is_down:
+        if watch.leaving(square, cost=cost if charge else 0) or mover.is_down:
             break
         if charge:
             # Read again: an offer may have changed its Speed.

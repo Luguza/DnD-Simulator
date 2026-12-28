@@ -6965,10 +6965,10 @@ one per weapon, keeps the vocabulary closed (§ w2e).
 ### The Attack action's equip, and the object interaction
 
 XPHB "Attack" allows one equip or unequip with each attack. A carried weapon is
-drawn as that equip; if the hands are too full, one held weapon is stowed first
-with the turn's object interaction (`docs/questions.md` #33), the off hand's
-before the main's. A switch that would need two stows is refused, as is a
-second switch in a turn. A Shield is never stowed this way: doffing it takes an
+drawn as that equip; if the hands are too full, a held weapon is stowed first,
+the off hand's before the main's. What pays for the stow was the turn's object
+interaction alone (`docs/questions.md` #33), which refused a second switch in a
+turn; § w3v counts the attack's own unequip too. A Shield is never stowed this way: doffing it takes an
 action. The interaction is a count on `ActionEconomy`, handed back with the
 turn like the rest, and `PickUpWeapon` spends it.
 
@@ -7902,8 +7902,7 @@ guessed here.
   only a condition Incapacitates. The separate agent's goldens found that the
   first cut, which asked on the Rage's next handler instead, left a Rage
   standing after a Stun that lapsed before then.
-  The 10-minute cap is declared, not enforced: a fight that ran a hundred
-  rounds would be one nothing else in the simulator is built for.
+  The 10-minute cap was declared until § w3v enforced it.
 - **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
   type, so the crit doubling is the engine's.
 - **Uncanny Dodge** is the gated reaction: `gate=` its own id and
@@ -8581,8 +8580,8 @@ is Blinded, or when the other creature is Invisible, unless a sense reaches it.
   `REQUIRES_SIGHT`, and Invisible vetoes it at `on_effect_applied` when its
   caster cannot see the owner. A spell that only deals damage applies no effect
   and asks `can_see()` of its target when it is cast, which is `w5a`'s. An
-  effect already held when its holder turns Invisible is declared, and #49 is
-  widened to it: the switch is the same, but follows what the caster can see
+  effect already held when its holder turns Invisible was declared, and #49
+  widened to it, until § w3v: the switch is the same, but follows what the caster can see
   rather than how long an immunity lasts.
 - **The Opportunity Attack is gated at the offer** (#21), in
   `MovementWatch.leaving()`, on the square being left: a watcher that cannot see
@@ -9471,8 +9470,8 @@ short weapon stops where only the fist lands, and its policy has to use it.
 
 By `tests/bench/pair.py --launches 8` against the milestone branch, the calls go
 from 3,032,941 to 3,032,741 under `--no-provoking` and from 5,225,303 to
-5,282,025 (+1.1%) in the default configuration, over the same fight; the rate is
-0.994 (quartiles 0.977 to 1.029) and 0.968 (0.944 to 0.975). The default pays for
+5,286,825 (+1.2%) in the default configuration, over the same fight; the rate is
+1.008 (quartiles 0.961 to 1.013) and 0.963 (0.945 to 0.968). The default pays for
 movement left being asked of Speed at every step of a walk, and is left to
 `w3x`. The first cut read every effect held for each of Speed and reach and cost
 +2.8% and +9.1% of the calls; the store now keeps apart the effects that bear on
