@@ -72,6 +72,9 @@ class SaveResult(NamedTuple):
     success, in the order they were claimed. A claim is recorded whether or not
     the dice had already made the DC. `damage_share` is how much of the damage
     the creature takes, for a save that halves it, and otherwise `None`.
+    `targeted` is off for a creature a handler took out of what forced the save:
+    it rolled nothing and nothing happens to it, so its outcome reads as a
+    success with no damage.
     """
 
     outcome: SaveOutcome
@@ -79,6 +82,7 @@ class SaveResult(NamedTuple):
     dc: int
     forced_by: tuple[str, ...] = ()
     damage_share: DamageShare | None = None
+    targeted: bool = True
 
 
 def save_dc(creature: Creature, ability: Ability) -> int:
@@ -223,7 +227,7 @@ def force_save(
     with one_event(imposer):
         forced = ForcedSaveContext(
             creature=imposer,
-            targets=tuple(targets),
+            chosen=tuple(targets),
             ability=ability,
             dc=dc,
             against=against,
@@ -233,6 +237,15 @@ def force_save(
         settle(forced, _refusal("on_forced_save"), imposer, *targets)
         dc_bonus = modifier_total(forced.dc_bonus, rng)
         favours = forced.favours
+        still = forced.targets
+        spared = SaveResult(
+            SaveOutcome.SUCCESS,
+            0,
+            dc + dc_bonus,
+            forced.dropped_by,
+            DamageShare.NONE if halves_damage else None,
+            targeted=False,
+        )
         forced.close()
         return tuple(
             saving_throw(
@@ -246,6 +259,8 @@ def force_save(
                 favours=[favour for favour in favours if favour.target is target],
                 log=log,
             )
+            if any(target is each for each in still)
+            else spared
             for target in targets
         )
 

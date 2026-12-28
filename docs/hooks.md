@@ -547,23 +547,26 @@ Handed to `on_check_resolved`.
 
 ### `ForcedSaveContext`
 
-`on_forced_save` — SELF: the owner is making somebody else save. `dc_bonus` is added to the DC; `against` is what the save is against, and `halves_damage` whether a success halves the damage of what forces it.
+`on_forced_save` — SELF: the owner is making somebody else save. `chosen` are those it was to make save, and `targets` those no handler has taken out. `dc_bonus` is added to the DC; `against` is what the save is against, and `halves_damage` whether a success halves the damage of what forces it.
 
 Handed to `on_forced_save`.
 
 | Field | Type |
 |---|---|
 | `creature` | `Combatant` |
-| `targets` | `tuple[Combatant, ...]` |
+| `chosen` | `tuple[Combatant, ...]` |
 | `ability` | `Ability` |
 | `dc` | `int` |
 | `against` | `Against` |
 | `halves_damage` | `bool` |
 | `dc_bonus` | `ModifierBag` |
 
+- `drop_target(target: Combatant, reason: str) -> None` — Leave `target` out of what forces the save: it rolls nothing and nothing happens to it. Raises `ValueError` for a creature that was not to save.
+- `dropped_by: tuple[str, ...]` — Who took a target out, and why.
 - `favours: tuple[Favour, ...]` — What each target was given, for the engine to apply.
-- `grant_advantage(target: Combatant, reason: str) -> None` — Give `target`, one of `targets`, Advantage on its save.
-- `impose_disadvantage(target: Combatant, reason: str) -> None` — Give `target`, one of `targets`, Disadvantage on its save.
+- `grant_advantage(target: Combatant, reason: str) -> None` — Give `target`, one of `chosen`, Advantage on its save.
+- `impose_disadvantage(target: Combatant, reason: str) -> None` — Give `target`, one of `chosen`, Disadvantage on its save.
+- `targets: tuple[Combatant, ...]` — Who still has to save.
 
 ### `SavingThrowContext`
 
@@ -776,9 +779,9 @@ Handed to `on_resource_spent`.
 
 `on_action` — SELF: the owner is about to take an action, Bonus Action or Reaction, and a veto refuses it. `on_action_taken` — SELF, then `on_observed_action` — OBSERVER: it has taken it, and neither can be vetoed.
 
-`action` is the Command's id, or the id of the feature whose handler takes it. `kind` is which of the game's actions it is, `None` for one of its own. `cost` is what it is paid with, `None` for an action taken as part of another. The Attack action is about to be taken before its first attack and has been taken after its last. A refused action is spent (`docs/decisions.md` § w3w).
+`action` is the Command's id, or the id of the feature whose handler takes it. `kind` is which of the game's actions it is, `None` for one of its own. `cost` is what it is paid with, `None` for an action taken as part of another. The Attack action is about to be taken before its first attack and has been taken after its last. A Command refused is spent all the same (`docs/decisions.md` § w3w).
 
-For a Bonus Action or a Reaction a handler takes, `on_action` comes before that handler has said whether it will: only `on_action_taken` says it did.
+For a Bonus Action or a Reaction a handler takes, `on_action` comes before that handler has said whether it will: only `on_action_taken` says it did. One refused is not run, and its cost is kept.
 
 Handed to `on_action`, `on_action_taken`, `on_observed_action`.
 

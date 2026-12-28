@@ -2518,33 +2518,78 @@ class FavourLedger(_Bag):
         self._favours.clear()
 
 
+class TargetLedger(_Bag):
+    """The targets handlers took out of one spell or one forced save."""
+
+    __slots__ = ("_dropped",)
+
+    def __init__(self) -> None:
+        _Bag.__init__(self)
+        self._dropped: list[tuple[Combatant, str]] = []
+
+    def drop(self, target: Combatant, reason: str) -> None:
+        source = self._acting_source("ctx.drop_target()")
+        self._dropped.append((target, f"{source}: {reason}"))
+
+    def holds(self, target: Combatant) -> bool:
+        return any(target is dropped for dropped, _ in self._dropped)
+
+    @property
+    def reasons(self) -> tuple[str, ...]:
+        return tuple(reason for _, reason in self._dropped)
+
+    def clear(self) -> None:
+        self._dropped.clear()
+
+
 @_context
 class ForcedSaveContext(Context):
     """`on_forced_save` — SELF: the owner is making somebody else save.
+    `chosen` are those it was to make save, and `targets` those no handler has
+    taken out.
     `dc_bonus` is added to the DC; `against` is what the save is against, and
     `halves_damage` whether a success halves the damage of what forces it."""
 
     creature: Combatant
-    targets: tuple[Combatant, ...]
+    chosen: tuple[Combatant, ...]
     ability: Ability
     dc: int
     against: Against = UNNAMED
     halves_damage: bool = False
     dc_bonus: ModifierBag = field(default_factory=ModifierBag)
     _favours: FavourLedger = field(default_factory=FavourLedger, repr=False)
+    _dropped: TargetLedger = field(default_factory=TargetLedger, repr=False)
+
+    @property
+    def targets(self) -> tuple[Combatant, ...]:
+        """Who still has to save."""
+        return tuple(each for each in self.chosen if not self._dropped.holds(each))
+
+    def drop_target(self, target: Combatant, reason: str) -> None:
+        """Leave `target` out of what forces the save: it rolls nothing and
+        nothing happens to it. Raises `ValueError` for a creature that was not
+        to save."""
+        if not any(target is each for each in self.chosen):
+            raise ValueError(f"{target.name} is not a target of this save")
+        self._dropped.drop(target, reason)
+
+    @property
+    def dropped_by(self) -> tuple[str, ...]:
+        """Who took a target out, and why."""
+        return self._dropped.reasons
 
     def grant_advantage(self, target: Combatant, reason: str) -> None:
-        """Give `target`, one of `targets`, Advantage on its save."""
+        """Give `target`, one of `chosen`, Advantage on its save."""
         self._favour("ctx.grant_advantage()", target, reason, advantage=True)
 
     def impose_disadvantage(self, target: Combatant, reason: str) -> None:
-        """Give `target`, one of `targets`, Disadvantage on its save."""
+        """Give `target`, one of `chosen`, Disadvantage on its save."""
         self._favour("ctx.impose_disadvantage()", target, reason, advantage=False)
 
     def _favour(
         self, action: str, target: Combatant, reason: str, *, advantage: bool
     ) -> None:
-        if not any(target is each for each in self.targets):
+        if not any(target is each for each in self.chosen):
             raise ValueError(f"{action} on {target.name}, who is not making the save")
         self._favours.give(action, target, reason, advantage=advantage)
 
@@ -2706,30 +2751,6 @@ class SaveResolvedContext(D20ResolvedContext):
 # --- Casting ----------------------------------------------------------------
 
 
-class TargetLedger(_Bag):
-    """The targets handlers took out of one spell."""
-
-    __slots__ = ("_dropped",)
-
-    def __init__(self) -> None:
-        _Bag.__init__(self)
-        self._dropped: list[tuple[Combatant, str]] = []
-
-    def drop(self, target: Combatant, reason: str) -> None:
-        source = self._acting_source("ctx.drop_target()")
-        self._dropped.append((target, f"{source}: {reason}"))
-
-    def holds(self, target: Combatant) -> bool:
-        return any(target is dropped for dropped, _ in self._dropped)
-
-    @property
-    def reasons(self) -> tuple[str, ...]:
-        return tuple(reason for _, reason in self._dropped)
-
-    def clear(self) -> None:
-        self._dropped.clear()
-
-
 @_context
 class CastSpellContext(Context):
     """`on_cast_spell` — SELF: the owner casts a spell; then `on_observed_cast`
@@ -2881,11 +2902,12 @@ class ActionContext(Context):
     it. `kind` is which of the game's actions it is, `None` for one of its own.
     `cost` is what it is paid with, `None` for an action taken as part of
     another. The Attack action is about to be taken before its first attack and
-    has been taken after its last. A refused action is spent
+    has been taken after its last. A Command refused is spent all the same
     (`docs/decisions.md` § w3w).
 
     For a Bonus Action or a Reaction a handler takes, `on_action` comes before
     that handler has said whether it will: only `on_action_taken` says it did.
+    One refused is not run, and its cost is kept.
     """
 
     creature: Combatant

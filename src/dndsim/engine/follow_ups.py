@@ -155,6 +155,8 @@ def _force_save(world: World, source: str, request: ForceSave) -> None:
             log=world.log,
         )
     for target, result in zip(targets, results, strict=True):
+        if not result.targeted:
+            continue
         failed = result.outcome is SaveOutcome.FAILURE
         consequences = request.on_failure if failed else request.on_success
         for consequence in consequences(target):

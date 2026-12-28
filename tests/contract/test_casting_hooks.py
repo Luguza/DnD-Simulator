@@ -14,9 +14,13 @@ import pytest
 from dndsim.conditions.charmed import Charmed
 from dndsim.creatures.creature import Creature
 from dndsim.engine.observers import observe
+from dndsim.engine.saves import force_save
 from dndsim.hooks.contexts import (
+    Amount,
     CastSpellContext,
     DamageBag,
+    DealDamage,
+    ForceSave,
     SpellDamageRollContext,
     SpellDamageRolledContext,
 )
@@ -27,9 +31,10 @@ from dndsim.hooks.definitions import (
     ON_SPELL_DAMAGE_ROLLED,
 )
 from dndsim.hooks.registry import Phase
-from dndsim.rules.enums import DamageType
+from dndsim.rules.enums import Ability, DamageShare, DamageType, SaveOutcome
 from observer_fixtures import Act, Fight, listen
 
+DEX: Final = Ability.DEXTERITY
 FIRE: Final = DamageType.FIRE
 COLD: Final = DamageType.COLD
 
@@ -175,3 +180,48 @@ def test_what_a_caster_makes_of_its_damage(
     listen(fight.foe, event, lambda ctx: pytest.fail("not the caster's"))
     assert damage(fight) == amounts
     assert fight.rng.exhausted
+
+
+def test_a_charmed_creatures_breath_spares_its_charmer() -> None:
+    """The review of #134: an ability that is no spell. The charmer rolls
+    nothing, and the 9 of the ally beside it fails DC 15."""
+    fight = Fight(9)
+    fight.hero.effects.apply(Charmed(fight.hero, caster=fight.foe))
+    targets = (fight.foe, fight.near)
+    spared, burned = force_save(
+        fight.hero, targets, ability=DEX, dc=15, rng=fight.rng, halves_damage=True
+    )
+    assert (spared.targeted, spared.damage_share) == (False, DamageShare.NONE)
+    assert (burned.targeted, burned.damage_share) == (True, DamageShare.ALL)
+
+
+def test_a_charmed_creature_may_still_shove_its_charmer() -> None:
+    fight = Fight(9)
+    fight.hero.effects.apply(Charmed(fight.hero, caster=fight.foe))
+    (result,) = force_save(fight.hero, (fight.foe,), ability=DEX, dc=15, rng=fight.rng)
+    assert result.targeted
+    assert result.outcome is SaveOutcome.FAILURE
+
+
+def test_a_target_taken_out_of_a_follow_ups_save_has_no_consequence() -> None:
+    """Neither the failure's nor the success's: it was never targeted."""
+    fight = Fight()
+    listen(
+        fight.hero,
+        "on_forced_save",
+        lambda ctx: ctx.drop_target(fight.foe, "spared"),
+    )
+    hurt = (DealDamage(fight.foe, Amount(flat=5), FIRE, by=fight.hero),)
+    with fight.world.aftermath:
+        fight.world.aftermath.ask(
+            "test.rider",
+            ForceSave(
+                (fight.foe,),
+                DEX,
+                15,
+                by=fight.hero,
+                on_failure=lambda _: hurt,
+                on_success=lambda _: hurt,
+            ),
+        )
+    assert fight.foe.hp == fight.foe.max_hp
