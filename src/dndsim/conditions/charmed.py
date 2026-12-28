@@ -19,11 +19,6 @@ class Charmed(SourcedCondition):
     __slots__ = ()
 
     CONDITION = enums.Condition.CHARMED
-    APPROXIMATED = (
-        "an ability that is no attack and no spell is known to be damaging by a "
-        "success halving its damage; one whose success takes none still reaches "
-        "the charmer",
-    )
 
     @hook("on_declare_attack", phase=Phase.EARLY)
     def cant_harm_the_charmer(self, ctx: AttackDeclaredContext) -> R:
@@ -47,11 +42,11 @@ class Charmed(SourcedCondition):
     @hook("on_forced_save", phase=Phase.EARLY)
     def cant_harm_the_charmer_with_an_ability(self, ctx: ForcedSaveContext) -> R:
         """Its "damaging abilities", for one that is no spell: takes the charmer
-        out of a saving throw that halves damage."""
+        out of a saving throw that deals damage."""
         charmer = self.caster
         if (
             charmer is None
-            or not ctx.halves_damage
+            or not ctx.damaging
             or not any(charmer is each for each in ctx.targets)
         ):
             return R.SKIPPED

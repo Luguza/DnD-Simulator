@@ -417,3 +417,30 @@ def test_a_cleared_log_credits_afresh() -> None:
     fight.log.clear()
     fight.swing()
     assert credits(fight, ATTACK) == [(ATTACK, ())]
+
+
+def test_a_save_names_who_changed_it_as_it_was_forced() -> None:
+    """The review of #134: a DC raised for every target, and Disadvantage
+    given to one of them alone."""
+    fight = Fight(10, 10, 10)
+    listen(
+        fight.hero, "on_forced_save", lambda c: c.dc_bonus.add(flat=5), name="test.dc"
+    )
+    listen(
+        fight.hero,
+        "on_forced_save",
+        lambda c: c.impose_disadvantage(fight.foe, "heightened"),
+        name="test.heightened",
+    )
+    force_save(
+        fight.hero,
+        (fight.foe, fight.near),
+        ability=WIS,
+        dc=8,
+        rng=fight.rng,
+        log=fight.log,
+    )
+    assert credits(fight, SAVE) == [
+        (SAVE, ("test.dc", "test.heightened")),
+        (SAVE, ("test.dc",)),
+    ]

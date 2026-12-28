@@ -77,9 +77,9 @@ class EventLog:
     )
 
     _applications: list[str]
-    # Of each record of a `FULL` log: who was running, and where in
-    # `_applications` the handlers that changed it begin and end.
-    _credits: list[tuple[str | None, int, int]]
+    # Of each record of a `FULL` log: who was running, where in `_applications`
+    # the handlers that changed it begin and end, and who else did.
+    _credits: list[tuple[str | None, int, int, tuple[str, ...]]]
     _level: LogLevel
     _records: list[Record]
     applied: Callable[[str], None]
@@ -107,11 +107,17 @@ class EventLog:
         raise AttributeError(f"EventLog.{name} is fixed at construction")
 
     def credit(
-        self, record: Record, since: int | None = None, until: int | None = None
+        self,
+        record: Record,
+        since: int | None = None,
+        until: int | None = None,
+        *,
+        named: tuple[str, ...] = (),
     ) -> None:
         """Append `record`, credited to the handler running now and, with
         `since`, to every one that applied after `mark()` returned it, as far as
-        `until`, another mark, or now."""
+        `until`, another mark, or now; and to `named`, which changed it before
+        that."""
         self._records.append(record)
         if self.full:
             stamp = self.running[0]
@@ -121,6 +127,7 @@ class EventLog:
                     None if stamp is None else stamp.source,
                     now if since is None else since,
                     now,
+                    named,
                 )
             )
 
@@ -148,14 +155,14 @@ class EventLog:
         return map(self._credited, self._records, self._credits)
 
     def _credited(
-        self, record: Record, credit: tuple[str | None, int, int]
+        self, record: Record, credit: tuple[str | None, int, int, tuple[str, ...]]
     ) -> CreditedRecord:
-        running, since, until = credit
+        running, since, until, named = credit
         credited = CreditedRecord(record)
         credited.by = tuple(
             dict.fromkeys(
                 source
-                for source in (running, *self._applications[since:until])
+                for source in (running, *named, *self._applications[since:until])
                 if source is not None
             )
         )

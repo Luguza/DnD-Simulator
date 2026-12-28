@@ -12,6 +12,7 @@ from typing import Any, Final
 import pytest
 
 from dndsim.conditions.charmed import Charmed
+from dndsim.core.errors import FeatureContractError
 from dndsim.creatures.creature import Creature
 from dndsim.engine.observers import observe
 from dndsim.engine.saves import force_save
@@ -222,6 +223,41 @@ def test_a_target_taken_out_of_a_follow_ups_save_has_no_consequence() -> None:
                 by=fight.hero,
                 on_failure=lambda _: hurt,
                 on_success=lambda _: hurt,
+                damaging=True,
             ),
         )
     assert fight.foe.hp == fight.foe.max_hp
+
+
+def _rider(fight: Fight, *, damaging: bool) -> None:
+    """The hero's save against the foe: 10 fire on a failure, 5 on a success."""
+
+    def burn(amount: int) -> tuple[DealDamage]:
+        return (DealDamage(fight.foe, Amount(flat=amount), FIRE, by=fight.hero),)
+
+    with fight.world.aftermath:
+        fight.world.aftermath.ask(
+            "test.rider",
+            ForceSave(
+                (fight.foe,),
+                DEX,
+                15,
+                by=fight.hero,
+                on_failure=lambda _: burn(10),
+                on_success=lambda _: burn(5),
+                damaging=damaging,
+            ),
+        )
+
+
+def test_a_charmed_creatures_damaging_follow_up_spares_its_charmer() -> None:
+    """The review of #134: nothing rolled, and no damage."""
+    fight = Fight()
+    fight.hero.effects.apply(Charmed(fight.hero, caster=fight.foe))
+    _rider(fight, damaging=True)
+    assert fight.foe.hp == fight.foe.max_hp
+
+
+def test_a_follow_ups_save_that_deals_damage_has_to_say_so() -> None:
+    with pytest.raises(FeatureContractError, match="damaging=True"):
+        _rider(Fight(9), damaging=False)

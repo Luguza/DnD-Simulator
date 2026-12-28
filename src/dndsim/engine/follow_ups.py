@@ -152,6 +152,7 @@ def _force_save(world: World, source: str, request: ForceSave) -> None:
             dc=request.dc,
             rng=rng,
             against=request.against,
+            damaging=request.damaging,
             log=world.log,
         )
     for target, result in zip(targets, results, strict=True):
@@ -160,6 +161,12 @@ def _force_save(world: World, source: str, request: ForceSave) -> None:
         failed = result.outcome is SaveOutcome.FAILURE
         consequences = request.on_failure if failed else request.on_success
         for consequence in consequences(target):
+            if isinstance(consequence, DealDamage) and not request.damaging:
+                raise FeatureContractError(
+                    f"{source} forced a save that deals damage and did not say "
+                    "ForceSave(damaging=True), which is what a creature Charmed "
+                    "by one of its targets is asked about"
+                )
             world.aftermath.ask(source, consequence)
 
 

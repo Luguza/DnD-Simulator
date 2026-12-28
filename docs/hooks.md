@@ -547,7 +547,7 @@ Handed to `on_check_resolved`.
 
 ### `ForcedSaveContext`
 
-`on_forced_save` — SELF: the owner is making somebody else save. `chosen` are those it was to make save, and `targets` those no handler has taken out. `dc_bonus` is added to the DC; `against` is what the save is against, and `halves_damage` whether a success halves the damage of what forces it.
+`on_forced_save` — SELF: the owner is making somebody else save. `chosen` are those it was to make save, and `targets` those no handler has taken out. `dc_bonus` is added to the DC; `against` is what the save is against, and `halves_damage` whether a success halves the damage of what forces it; `damaging` is whether that deals damage at all.
 
 Handed to `on_forced_save`.
 
@@ -559,6 +559,7 @@ Handed to `on_forced_save`.
 | `dc` | `int` |
 | `against` | `Against` |
 | `halves_damage` | `bool` |
+| `damaging` | `bool` |
 | `dc_bonus` | `ModifierBag` |
 
 - `drop_target(target: Combatant, reason: str) -> None` — Leave `target` out of what forces the save: it rolls nothing and nothing happens to it. Raises `ValueError` for a creature that was not to save.

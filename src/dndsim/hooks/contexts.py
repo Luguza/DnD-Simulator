@@ -500,7 +500,8 @@ def _nothing(target: Combatant) -> "tuple[FollowUp, ...]":
 class ForceSave:
     """Each of `targets` makes a saving throw, and what its own result does
     follows: `on_failure` and `on_success` are asked with the creature that
-    saved."""
+    saved. `damaging` is whether either deals damage, and raises
+    `FeatureContractError` when one does that did not say so."""
 
     targets: tuple[Combatant, ...]
     ability: Ability
@@ -509,6 +510,7 @@ class ForceSave:
     against: Against = UNNAMED
     on_failure: "Callable[[Combatant], Sequence[FollowUp]]" = _nothing
     on_success: "Callable[[Combatant], Sequence[FollowUp]]" = _nothing
+    damaging: bool = False
 
 
 FollowUp: TypeAlias = (
@@ -2548,7 +2550,8 @@ class ForcedSaveContext(Context):
     `chosen` are those it was to make save, and `targets` those no handler has
     taken out.
     `dc_bonus` is added to the DC; `against` is what the save is against, and
-    `halves_damage` whether a success halves the damage of what forces it."""
+    `halves_damage` whether a success halves the damage of what forces it;
+    `damaging` is whether that deals damage at all."""
 
     creature: Combatant
     chosen: tuple[Combatant, ...]
@@ -2556,6 +2559,7 @@ class ForcedSaveContext(Context):
     dc: int
     against: Against = UNNAMED
     halves_damage: bool = False
+    damaging: bool = False
     dc_bonus: ModifierBag = field(default_factory=ModifierBag)
     _favours: FavourLedger = field(default_factory=FavourLedger, repr=False)
     _dropped: TargetLedger = field(default_factory=TargetLedger, repr=False)

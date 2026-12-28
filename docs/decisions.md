@@ -9607,6 +9607,9 @@ included, so nothing moves while its context is open.
   other reading needs to know which spells deal damage, which is `w5a`'s `SPELLINFO`.
   An ability that is no spell, a Breath Weapon, is met at `on_forced_save`, where
   the same mutator leaves the charmer out; a Shove deals no damage and is allowed.
+  Whether a save deals damage is said by whoever forces it (`damaging`), since a
+  follow-up's consequences are not known until it is rolled; one that deals damage
+  and did not say so raises.
   `force_save()` still returns a result per target, since its callers pair them.
 
 ### A record says who

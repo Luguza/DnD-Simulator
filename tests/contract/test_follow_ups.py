@@ -660,6 +660,7 @@ def test_each_target_gets_what_its_own_save_does() -> None:
                 caster,
                 on_failure=lambda target: (burn(target, 6, caster),),
                 on_success=lambda target: (burn(target, 3, caster),),
+                damaging=True,
             )
         ),
     )
@@ -694,6 +695,7 @@ def test_a_result_holds_several_follow_ups_in_order() -> None:
                     Push(target, attacker, 10),
                     MakeAttack(attacker, target),
                 ),
+                damaging=True,
             )
         ),
     )
@@ -724,7 +726,11 @@ def test_a_save_nobody_forces() -> None:
     on(
         attacker,
         "on_hit",
-        ask(ForceSave((foe,), CON, 10, None, on_failure=lambda t: (burn(t, 4),))),
+        ask(
+            ForceSave(
+                (foe,), CON, 10, None, on_failure=lambda t: (burn(t, 4),), damaging=True
+            )
+        ),
     )
     swing(world, attacker, foe, rng)
     assert forced == []
@@ -742,7 +748,12 @@ def test_a_dead_target_makes_no_save_and_the_others_do() -> None:
         ask(
             Kill(corpse),
             ForceSave(
-                (corpse, foe), CON, 10, caster, on_failure=lambda t: (burn(t, 4),)
+                (corpse, foe),
+                CON,
+                10,
+                caster,
+                on_failure=lambda t: (burn(t, 4),),
+                damaging=True,
             ),
         ),
     )
