@@ -296,6 +296,7 @@ there is local to a module.
 | `tests/interaction/`, the interaction matrix, `tests/conftest.py` | § w3a, § w3h |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
 | `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
+| `features/perturbation.py`, a `BUFF_PROFILE` or `DEBUFF_PROFILE`, `tests/contract/test_freeze.py` | § w3f |
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n, § w3x |
 | `docs/feature-hook-map.md`, which hook a feature needs, a gap code | § w3e |

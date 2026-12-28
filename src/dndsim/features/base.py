@@ -17,6 +17,7 @@ from dndsim.core.dice import Dice
 from dndsim.core.errors import FeatureDeclarationError
 from dndsim.creatures.creature import Creature
 from dndsim.features.params import Param
+from dndsim.features.perturbation import Perturbation
 
 if TYPE_CHECKING:
     from dndsim.actions.base import Action
@@ -80,6 +81,13 @@ class Feature(Rider):
 
     APPROXIMATED: ClassVar[tuple[str, ...]] = ()
     """Clauses expressed lossily, as `<what is lost>`."""
+
+    BUFF_PROFILE: ClassVar[Perturbation | None] = None
+    """What the feature does to its owner and their allies; `None` for one that
+    is no buff, or does not fit the vocabulary."""
+
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = None
+    """What the feature does to enemies; `None` as for `BUFF_PROFILE`."""
 
     COMMANDS: ClassVar[tuple[str, ...]] = ()
     """The action ids of the Commands `commands()` offers."""

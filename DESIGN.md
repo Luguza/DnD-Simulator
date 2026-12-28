@@ -1157,7 +1157,8 @@ exactly like the hook registry and for the same reason:
 
 ```python
 BUFF_PROFILE = Perturbation(
-    to_hit=+Dice("1d4"),               # Bless
+    to_hit=Amount("1d4"),              # Bless
+    target_save=Amount("1d4"),
     targets="allies.within(30)",
     max_targets=3,
     duration=Duration.rounds(10),
@@ -1188,7 +1189,8 @@ A profile has two halves, and only the first is the closed vocabulary.
 `target_save`, `advantage_against`, `their_disadvantage`, `damage_taken`,
 `action_denied`, `speed`). **This is the closed list**, appended to deliberately
 and never improvised, and it is the one `w3b`'s linter checks a profile's keys
-against.
+against. What each key means, and what it may be set to, is
+`features/perturbation.py`'s to say.
 
 **The structural fields — *who*, *how long*, *at what cost*, *how it ends*.** A
 fixed set every profile may set, and not perturbations at all: `targets=` and

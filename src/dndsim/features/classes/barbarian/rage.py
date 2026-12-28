@@ -12,7 +12,8 @@ from dndsim.creatures.resources import ALL, Recovery, ResourceSpec
 from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.features.classes.barbarian.raging import Raging
-from dndsim.rules.enums import ActionCost, RecoveryTrigger
+from dndsim.features.perturbation import Perturbation, Resistance
+from dndsim.rules.enums import ActionCost, DamageType, RecoveryTrigger
 
 __all__ = ["EnterRage", "Rage"]
 
@@ -41,6 +42,15 @@ class Rage(Feature):
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "Heavy armor is read off the armour's shape, which natural armour "
         "shares, so a creature in natural armour cannot enter it either",
+    )
+    BUFF_PROFILE = Perturbation(
+        damage_per_hit=lambda rage: rage.bonus,
+        damage_taken=Resistance(
+            frozenset(
+                {DamageType.BLUDGEONING, DamageType.PIERCING, DamageType.SLASHING}
+            )
+        ),
+        duration=Duration.minutes(10),
     )
 
     def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:

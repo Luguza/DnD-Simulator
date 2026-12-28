@@ -1,6 +1,6 @@
 """`docs/feature-hook-map.md` against the hook registry and its own gap table.
 
-`docs/decisions.md` § w3e, § The `w3f` spec correction.
+`docs/decisions.md` § w3e, § w3f.
 """
 
 import re
@@ -85,6 +85,20 @@ def test_a_gaps_task_names_it_in_its_roadmap_row() -> None:
         if not re.search(name, line):
             unnamed.append(f"{code}: not in {task}'s row")
     assert unnamed == []
+
+
+def test_a_gap_a_w3_task_closes_is_closed() -> None:
+    progress = (ROOT / "docs" / "progress.md").read_text("utf-8")
+    done = set(re.findall(r"^\| \d+ \| (\w+) — .* \| done \|", progress, re.M))
+    waiting = {row[3].split()[0].strip(",") for row in GAPS.values()} - done
+    assert waiting == {"w5a", "declare"}
+
+
+def test_every_declared_gap_says_why() -> None:
+    declared = {code for code, row in GAPS.items() if row[3] == "declare"}
+    reasons = {row[0]: row[1] for row in _table("Declared gaps")}
+    assert reasons.keys() == declared
+    assert all(reasons.values())
 
 
 def test_the_opening_counts_the_rows_below_it() -> None:

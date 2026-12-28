@@ -1,6 +1,7 @@
 """Uncanny Dodge (XPHB 129). `docs/decisions.md` § w3d."""
 
 from dndsim.features.base import Feature
+from dndsim.features.perturbation import Halved, Perturbation
 from dndsim.hooks.contexts import IncomingDamageContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import ActionCost
@@ -21,6 +22,7 @@ class UncannyDodge(Feature):
         "When an attacker that you can see hits you with an attack roll, you can "
         "take a Reaction to halve the attack's damage against you (round down).",
     )
+    BUFF_PROFILE = Perturbation(damage_taken=Halved())
 
     @hook("on_incoming_damage", costs=ActionCost.REACTION, gate=ID)
     def dodge(self, ctx: IncomingDamageContext) -> R:
