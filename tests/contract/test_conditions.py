@@ -50,6 +50,7 @@ from dndsim.engine.attack import PREVENTED, resolve_attack
 from dndsim.engine.damage import resolve_damage
 from dndsim.engine.healing import heal
 from dndsim.engine.saves import saving_throw
+from dndsim.engine.world import World
 from dndsim.hooks import contexts
 from dndsim.hooks.contexts import (
     AbilityCheckContext,
@@ -568,6 +569,27 @@ def test_a_long_rest_removes_one_exhaustion_level() -> None:
     assert attached(weary) == ["exhaustion"]
     result = saving_throw(weary, ability=DEX, dc=13, rng=ScriptedRng([13]))
     assert result.total == 13
+
+
+@pytest.mark.parametrize("player_character", [True, False])
+def test_a_creature_dies_at_its_sixth_exhaustion_level(player_character: bool) -> None:
+    """ "You die if your Exhaustion level is 6." """
+    weary = Creature(
+        name="weary",
+        stats=StatBlock(abilities=SCORES, max_hp=HP, level=5),
+        position=ORIGIN,
+        player_character=player_character,
+    )
+    world = World(rng=no_dice())
+    world.seat(weary, "heroes")
+    for _ in range(5):
+        weary.effects.apply(Exhaustion(weary))
+    assert not weary.dead
+    assert weary.hp == HP
+
+    weary.effects.apply(Exhaustion(weary))
+
+    assert weary.dead
 
 
 def test_the_condition_ends_when_its_last_level_is_removed() -> None:

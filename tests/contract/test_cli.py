@@ -182,6 +182,8 @@ def test_render_trace_lines() -> None:
         ("attack", "A", "B", "Greatsword", Outcome.CRITICAL_HIT, 14),
         ("save", "B", Ability.DEXTERITY, 15, 9, SaveOutcome.FAILURE),
         ("dropped", "A", "B", False),
+        ("handler_roll", "test.feature", "1d6", 4),
+        ("resource_restored", "A", "slot:3", 1),
         ("mystery", 3, Outcome.MISS),
     ]
     result = SeedResult(
@@ -202,6 +204,8 @@ def test_render_trace_lines() -> None:
         "    A attacks B with Greatsword: critical hit, 14 damage",
         "    B makes a dexterity save against DC 15: 9, failure",
         "    B drops to 0 hit points (A)",
+        "    test.feature rolls 1d6: 4",
+        "    A regains 1 slot:3",
         "mystery: 3, miss",
         "1 rounds, 14 damage, no side won",
     ]

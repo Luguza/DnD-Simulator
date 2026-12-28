@@ -4011,8 +4011,8 @@ encounters, each drop costs two dispatches and two context allocations, which
 - **No log records** for drops, death saves or heals — debt #50, `w2c`.
 - **The Medicine check adds the bare Wisdom modifier** — debt #36, widened to
   skills, `w2f`.
-- **Exhaustion's sixth level still cannot kill** — debt #44, narrowed to the
-  missing mutator and moved to `w3f` via `w3e`.
+- **Exhaustion's sixth level could not kill** — debt #44, narrowed to the
+  missing mutator, which is `ctx.follow_up()` (§ w3t).
 
 Sources: XPHB (2024) "Dropping to 0 Hit Points" (Instant Death, Falling
 Unconscious, Death Saving Throws, Rolling 1 or 20, Damage at 0 Hit Points,
@@ -9103,3 +9103,113 @@ move the target out from under its own damage.
 
 Sources: `ROADMAP.md` `w3t`; `docs/feature-hook-map.md` § Gaps;
 `docs/workflow.md` § When the spec is wrong.
+
+## w3t — a handler starts something
+
+Debt #44, and the map's `FOLLOW`, `ROLL` and `RESTORE`. The row is the contract;
+this is why the answers have the shape they do.
+
+### One mutator, and a closed set of requests
+
+- **`ctx.follow_up(request)` is on the base `Context`**, beside `apply_effect()`,
+  because the map asks from some fifteen hooks and not from a few.
+- **The kinds are values and not ten mutators**, because a saving throw's result
+  is itself a list of them: "2d8 Poison damage and the Poisoned condition" is
+  what `on_failure` returns. It is a function of the creature that saved, since
+  an effect is built for its owner.
+- **`by` is always written**, `None` for nobody. The dispatcher knows only the
+  handler's id, and an effect on the victim is its caster's work, so a default of
+  the handler's owner would credit a burning creature with its own death.
+- **`GiveEffect` exists beside `apply_effect()`** for what a save decides, which
+  has no context left to call a mutator on.
+- **`ForceSave` has no half damage.** No feature in the map asks a handler for a
+  save that halves; the spells that do are Commands, which call `force_save()`
+  and `save_for_half()` themselves.
+- **Casting a spell is not a kind.** Three features in the map want it, and there
+  is no spell to cast before `w5a`.
+
+### After which event
+
+- **After the outermost.** A push asked at `on_hit` waits for the damage, the
+  `on_damage_taken` inside it and `on_attack_resolved`: an attack's distance is
+  computed on demand because nothing moves while it is open (§ w3q). So the
+  engine brackets each sequence, `one_event()` or `begin()` and `end()`, and the
+  queue is drained when no bracket is open. An event that is one dispatch needs
+  none: `apply_pending()` asks.
+- **A walk is not an event.** Each Opportunity Attack on it is, so what one
+  starts has happened before the mover takes the next step.
+- **A roll and what the Command does about it are one**: a Shove's save and its
+  push, an escape's check and the grapple it ends, the target dummy's save and
+  its damage, and an attack and what it costs. A follow-up attack drained between
+  the last arrow's hit and its being spent would shoot it again. A whole Command
+  is not one, or a routine's second attack would be resolved before the first
+  one's push; so the routine asks again whether each target is in reach.
+- **A sweep of the clock is one**, and the turn's start with it, through the
+  once-per budgets it hands back: two effects that end together have both ended.
+  A creature that what follows kills takes no turn, and one killed during its
+  turn rolls no more repeat saves and has no `on_turn_end`.
+- **`sim/scenario.py` is in the row for `FOLLOW`'s attack**: one asked for at
+  `on_encounter_start` is logged before any round, and the tally of attacks per
+  round would credit it to the last, or raise when no round is played.
+- **Initiative is one event for the whole order.** An attack asked for on the
+  first creature's roll would otherwise find the others with no place in it.
+- **First in, first out, chains included.** What a follow-up starts goes behind
+  what was already asked. "In the order asked" has no other reading that does not
+  depend on the kind.
+- **A cycle is a count**, 100 follow-ups to one event, and not a depth: two that
+  each start two would pass any useful depth only after minutes.
+
+### What no longer applies does nothing
+
+By the time a follow-up is resolved its target may be dead, out of reach or
+standing elsewhere, and that is the fight and not an author's error. A creature
+that is not in the encounter is one, and raises.
+
+A follow-up attack tells the attacker's `trigger.*` root what it offers, as any
+attack does, or a gate would read the first attack's Critical Hit on the second.
+It finds the root on the attacker's opportunity attack, which every armed creature
+has and which answers to the same policy.
+
+### Moving someone
+
+Shove's push is now `engine/forced_movement.py`'s, and goes any distance: the
+direction is taken once, so a long push is straight, and it stops short of the
+first creature in the way. A pull takes its direction again at every step and
+stops where another would bring it no nearer.
+
+### Dice, uses and death
+
+- **`ctx.roll_dice()` is answered at once**, since a handler reads what it
+  rolled. The dispatcher stamps the encounter on the frame, one store for a
+  dispatch that has handlers, so no context takes a generator.
+- **`restore()` is on `Resources` and `SpellSlots`**, not on a context: over half
+  of the map's rows give a use back from a Command.
+- **`Kill` leaves 0 hit points.** Exhaustion's text gives no number, and every
+  reader of `is_down` counts the dead among those at 0. Nothing is dispatched: no
+  damage reduced the creature to 0, so `on_reduced_to_zero`, and with it Relentless
+  Endurance, has nothing to answer.
+- **A creature in no encounter cannot be asked for anything**, so a sixth
+  Exhaustion level outside one raises rather than killing. Nothing gives one
+  there today; the adventuring day (`w6a`) is the first that could.
+
+### What it cost
+
+By `tests/bench/pair.py` against the milestone branch, the calls go from
+3,000,491 to 3,011,972 under `--no-provoking` (+0.4%) and from 5,170,522 to
+5,196,629 in the default configuration (+0.5%), over the same fight. The rate is
+1.000 (quartiles 0.965 to 1.043) and 0.976 (0.941 to 1.037), and a repeat gave
+1.022 (0.977 to 1.045) and 0.994 (0.951 to 1.058). One of the four medians is
+under 0.98; with a call count this close and the repeat above it, it is the
+spread and not a cost.
+
+What is added is the attack's `begin()` and `end()`, a call each, and one store
+per dispatch that has handlers. What is saved is two calls of `apply_pending()`
+per hit, which `land_damage()` makes only when something is queued. The first cut
+cost +1.3% of the calls and a median of 0.964 under `--no-provoking`: it looked
+for the queue with a generator expression in `apply_pending()`, and `end()`
+called `settle()` to find nothing asked.
+
+Sources: `ROADMAP.md` `w3t`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "Combat" and Rules Glossary,
+"Exhaustion"; § w0g, § w1b, § w1c, § w1h, § w2j, § w3q; § The `w3t` spec
+correction.

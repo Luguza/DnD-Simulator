@@ -13,6 +13,7 @@ from dndsim.hooks.contexts import (
     DeathSaveContext,
     EffectContext,
     InitiativeContext,
+    Kill,
     RestContext,
     SavingThrowContext,
 )
@@ -30,6 +31,9 @@ Negative because it is contributed to the roll like any other modifier."""
 PER_LEVEL_SPEED_PENALTY_FT: Final = 5
 """The feet of Speed each Exhaustion level takes off."""
 
+DEADLY_LEVEL: Final = 6
+"""The level at which its owner dies."""
+
 
 class Exhaustion(Condition):
     """Worn down, in levels: every D20 Test is reduced, and a Long Rest removes
@@ -43,11 +47,6 @@ class Exhaustion(Condition):
     __slots__ = ()
 
     CONDITION = enums.Condition.EXHAUSTION
-    NEEDS_HOOK = (
-        "a handler cannot ask the engine to kill its owner: "
-        '"You die if your Exhaustion level is 6." '
-        "(ROADMAP.md § The W0 debt register #44)",
-    )
 
     def __init__(self, owner: Combatant, *, caster: Combatant | None = None) -> None:
         """One level per application, and no deadline: levels are removed by
@@ -76,10 +75,13 @@ class Exhaustion(Condition):
     def accumulate(self, ctx: EffectContext) -> R:
         """Takes a second application as a level rather than letting it attach:
         "This condition is cumulative. Each time you receive it, you gain 1
-        Exhaustion level" (`docs/decisions.md` § w1h)."""
+        Exhaustion level" (`docs/decisions.md` § w1h). "You die if your
+        Exhaustion level is 6." """
         if ctx.effect.name != self.name:
             return R.SKIPPED
         self.charges = self.level + 1
+        if self.level >= DEADLY_LEVEL:
+            ctx.follow_up(Kill(self.owner))
         ctx.veto(self.name)
         return R.APPLIED
 

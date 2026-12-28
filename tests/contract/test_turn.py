@@ -378,12 +378,12 @@ def test_an_incapacitated_creature_is_not_offered_its_dropped_weapon(
 
 @pytest.mark.parametrize(
     ("levels", "movement"),
-    [(0, 30), (1, 25), (2, 20), (6, 0)],
+    [(0, 30), (1, 25), (2, 20), (5, 5)],
 )
 def test_the_turn_hands_back_the_speed_the_creature_has_now(
     levels: int, movement: int
 ) -> None:
-    """Speed 30, less 5 ft per Exhaustion level, never below 0."""
+    """Speed 30, less 5 ft per Exhaustion level."""
     seated, fighter, _ = duel()
     for _ in range(levels):
         fighter.effects.apply(Exhaustion(fighter))

@@ -17,6 +17,7 @@ from typing import (
     NamedTuple,
     NoReturn,
     Protocol,
+    TypeAlias,
     TypeVar,
     dataclass_transform,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "AbilityCheckContext",
     "AdvantageLedger",
     "Against",
+    "Amount",
     "AttackDeclaredContext",
     "AttackResolvedContext",
     "AttackRoll",
@@ -71,19 +73,27 @@ __all__ = [
     "DamageRolledContext",
     "DamageTakenContext",
     "DamageThrow",
+    "DealDamage",
     "DeathSaveContext",
     "Effect",
     "EffectContext",
     "EncounterContext",
     "Favour",
+    "FollowUp",
+    "ForceSave",
     "ForcedSaveContext",
+    "GiveEffect",
+    "GiveTempHp",
+    "Heal",
     "HealContext",
     "HealingBag",
     "HitContext",
     "IncomingDamageContext",
     "InitiativeContext",
+    "Kill",
     "KillContext",
     "LeaveReachContext",
+    "MakeAttack",
     "MasteryLedger",
     "MissContext",
     "MitigationLedger",
@@ -91,8 +101,11 @@ __all__ = [
     "ModifierBag",
     "MoveContext",
     "OverrideLedger",
+    "Pull",
+    "Push",
     "ReducedToZeroContext",
     "Reduction",
+    "Referee",
     "ResourceSpentContext",
     "RestContext",
     "RoundContext",
@@ -100,6 +113,7 @@ __all__ = [
     "SavingThrowContext",
     "Spell",
     "StabilizeContext",
+    "Teleport",
     "TempHpContext",
     "TurnContext",
     "Ward",
@@ -356,6 +370,154 @@ def _amount(dice: Dice | None, flat: int) -> str:
     if dice is None:
         return f"{flat:+d}"
     return str(dice) if flat == 0 else f"{dice}{flat:+d}"
+
+
+# --- What a handler can start -----------------------------------------------
+# Each names what is to happen once the event is over (`docs/decisions.md`
+# § w3t). `by` is who does it, or `None` for nobody.
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class Amount:
+    """Dice and a flat number, rolled when the follow-up happens."""
+
+    dice: Dice | None
+    flat: int
+
+    def __init__(self, dice: str | Dice | None = None, flat: int = 0) -> None:
+        if dice is None and flat == 0:
+            raise ValueError("an amount needs dice, flat, or both")
+        object.__setattr__(self, "dice", _as_dice(dice))
+        object.__setattr__(self, "flat", flat)
+
+    def roll(self, rng: Rng) -> int:
+        """What it comes to, its dice thrown now."""
+        return self.flat if self.dice is None else self.dice.roll(rng) + self.flat
+
+
+@dataclass(frozen=True, slots=True)
+class DealDamage:
+    """`target` takes damage of its own, apart from the event's. A Critical
+    Hit does not double it."""
+
+    target: Combatant
+    amount: Amount
+    damage_type: DamageType
+    by: Combatant | None
+    bypass: Bypass = NO_BYPASS
+
+
+@dataclass(frozen=True, slots=True)
+class Heal:
+    """`target` regains hit points."""
+
+    target: Combatant
+    amount: Amount
+    by: Combatant | None
+
+
+@dataclass(frozen=True, slots=True)
+class GiveTempHp:
+    """`target` gains temporary hit points, if that is more than it has."""
+
+    target: Combatant
+    amount: Amount
+
+
+@dataclass(frozen=True, slots=True)
+class GiveEffect:
+    """`target` gains `effect`, as `ctx.apply_effect()` gives one: for what a
+    saving throw decides."""
+
+    target: Combatant
+    effect: Effect
+
+
+@dataclass(frozen=True, slots=True)
+class Push:
+    """`target` is moved up to `distance_ft` directly away from `away_from`,
+    as far as nobody stands in the way."""
+
+    target: Combatant
+    away_from: Combatant
+    distance_ft: int
+
+
+@dataclass(frozen=True, slots=True)
+class Pull:
+    """`target` is moved up to `distance_ft` directly toward `toward`, as far
+    as nobody stands in the way."""
+
+    target: Combatant
+    toward: Combatant
+    distance_ft: int
+
+
+@dataclass(frozen=True, slots=True)
+class Teleport:
+    """`target` disappears and appears on `square`, if nobody stands there."""
+
+    target: Combatant
+    square: Cell
+
+
+@dataclass(frozen=True, slots=True)
+class MakeAttack:
+    """`attacker` makes one attack against `target` with `weapon`, or with what
+    is in its main hand, if it still can."""
+
+    attacker: Combatant
+    target: Combatant
+    weapon: Weapon | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Kill:
+    """`target` dies, whatever its hit points."""
+
+    target: Combatant
+
+
+def _nothing(target: Combatant) -> "tuple[FollowUp, ...]":
+    return ()
+
+
+@dataclass(frozen=True, slots=True)
+class ForceSave:
+    """Each of `targets` makes a saving throw, and what its own result does
+    follows: `on_failure` and `on_success` are asked with the creature that
+    saved."""
+
+    targets: tuple[Combatant, ...]
+    ability: Ability
+    dc: int
+    by: Combatant | None
+    against: Against = UNNAMED
+    on_failure: "Callable[[Combatant], Sequence[FollowUp]]" = _nothing
+    on_success: "Callable[[Combatant], Sequence[FollowUp]]" = _nothing
+
+
+FollowUp: TypeAlias = (
+    DealDamage
+    | Heal
+    | GiveTempHp
+    | GiveEffect
+    | Push
+    | Pull
+    | Teleport
+    | MakeAttack
+    | Kill
+    | ForceSave
+)
+"""Everything a handler can ask the engine to do once the event is over."""
+
+
+class Referee(Protocol):
+    """The encounter, as a handler asks it for something."""
+
+    def ask(self, source: str, request: FollowUp) -> None: ...
+
+    def roll(self, source: str, dice: Dice) -> int: ...
 
 
 # --- The mutable collections a feature appends to ---------------------------
@@ -1173,15 +1335,16 @@ def _as_dice(dice: str | Dice | None) -> Dice | None:
 
 class _Frame:
     """The one mutable cell in an otherwise frozen context: the provenance
-    stamp, the current handler's band, whether the moment is open, and the
-    veto if one was cast."""
+    stamp, the current handler's band, whether the moment is open, the veto if
+    one was cast, and the encounter of the creature last dispatched to."""
 
-    __slots__ = ("open", "owner", "phase", "source", "veto_reason")
+    __slots__ = ("open", "owner", "phase", "referee", "source", "veto_reason")
 
     def __init__(self) -> None:
         self.owner = "context"
         self.source: str | None = None
         self.phase: Phase | None = None
+        self.referee: Referee | None = None
         self.open = True
         self.veto_reason: str | None = None
 
@@ -1450,6 +1613,32 @@ class Context:
         """Queue an effect to be applied to `target` once this event is over."""
         _acting_source(self._frame, "ctx.apply_effect()")
         self._pending.append((target, effect))
+
+    def follow_up(self, request: FollowUp) -> None:
+        """Ask the engine to do `request` once this event is over.
+
+        Follow-ups happen once each, in the order asked. One that is no longer
+        possible by then does nothing; one that names a creature outside the
+        encounter raises `EngineAssemblyError`.
+        """
+        source = _acting_source(self._frame, "ctx.follow_up()")
+        self._referee("ctx.follow_up()").ask(source, request)
+
+    def roll_dice(self, dice: str | Dice) -> int:
+        """Throw `dice` now, on the encounter's generator, and return the
+        total. The throw is logged."""
+        source = _acting_source(self._frame, "ctx.roll_dice()")
+        thrown = dice if isinstance(dice, Dice) else Dice.parse(dice)
+        return self._referee("ctx.roll_dice()").roll(source, thrown)
+
+    def _referee(self, action: str) -> Referee:
+        referee = self._frame.referee
+        if referee is None:
+            raise EngineAssemblyError(
+                f"{self._frame.source} called {action} on a creature in no "
+                "encounter; the World it is seated in is what answers."
+            )
+        return referee
 
     # -- what anyone may read ------------------------------------------------
 

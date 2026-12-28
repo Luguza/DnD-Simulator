@@ -11,6 +11,7 @@ from typing import Final, NamedTuple
 
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
+from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import ability_check, settle, throw
 from dndsim.engine.healing import Downed, heal
 from dndsim.hooks.contexts import (
@@ -43,13 +44,14 @@ __all__ = [
     "death_save",
     "dropped_to_zero",
     "dying",
+    "slay",
     "stabilize",
 ]
 
 DROPPED: Final = "dropped"
-"""`(DROPPED, attacker, creature, dead)`, at every level: damage reduced
-`creature` to 0 hit points and nothing prevented it, `dead` whether it died
-outright; written to the log the creature's effect store holds."""
+"""`(DROPPED, attacker, creature, dead)`, at every level: `creature` is at 0
+hit points and nothing prevented it, `dead` whether it died outright; written
+to the log the creature's effect store holds."""
 
 MEDICINE: Final = "medicine"
 """The skill a stabilising check is made with, as `AbilityCheckContext.skill`
@@ -95,7 +97,7 @@ def dropped_to_zero(
     """Settle a creature that damage has just reduced to 0 hit points.
 
     `overflow` is the damage left after its hit points ran out. Called by
-    `resolve_damage()` with the creature's hit points already at 0, which is
+    `land_damage()` with the creature's hit points already at 0, which is
     what `on_reduced_to_zero` handlers read; `ctx.prevent()` leaves it with
     hit points instead, and then nothing below happens.
     """
@@ -112,6 +114,26 @@ def dropped_to_zero(
         creature.die()
     else:
         creature.effects.apply(Downed(creature))
+    _write_dropped(creature, attacker)
+
+    if attacker is not None:
+        kill = KillContext(killer=attacker, victim=creature)
+        attacker.dispatch(ON_KILL, kill)
+        settle(kill, _KILL_REFUSAL, attacker, creature)
+        kill.close()
+
+
+def slay(creature: Creature) -> None:
+    """Kill `creature` outright, whatever its hit points: it has none left,
+    and nothing keeps it up."""
+    if creature.dead:
+        return
+    creature.hp = 0
+    creature.die()
+    _write_dropped(creature, None)
+
+
+def _write_dropped(creature: Creature, attacker: Creature | None) -> None:
     log = creature.effects.log
     if log is not None:
         log.write(
@@ -122,12 +144,6 @@ def dropped_to_zero(
                 creature.dead,
             )
         )
-
-    if attacker is not None:
-        kill = KillContext(killer=attacker, victim=creature)
-        attacker.dispatch(ON_KILL, kill)
-        settle(kill, _KILL_REFUSAL, attacker, creature)
-        kill.close()
 
 
 def damaged_at_zero(creature: Creature, amount: int, *, critical: bool) -> None:
@@ -152,6 +168,11 @@ def death_save(creature: Creature, *, rng: Rng) -> DeathSaveResult:
     """
     if not dying(creature):
         raise ValueError(f"{creature!r} is not dying and makes no death saving throw")
+    with one_event(creature):
+        return _death_save(creature, rng)
+
+
+def _death_save(creature: Creature, rng: Rng) -> DeathSaveResult:
     rolling = DeathSaveContext(creature=creature)
     creature.dispatch(ON_DEATH_SAVE, rolling)
     settle(
@@ -203,19 +224,20 @@ def stabilize(helper: Creature, creature: Creature, *, rng: Rng) -> bool:
     """
     if not dying(creature):
         raise ValueError(f"{creature!r} is not dying and cannot be stabilised")
-    check = ability_check(
-        helper,
-        Ability.WISDOM,
-        skill=MEDICINE,
-        dc=STABILIZE_DC,
-        rng=rng,
-        among=(creature,),
-    )
-    if not check.succeeded:
-        return False
-    creature.stabilize()
-    _announce_stable(creature)
-    return True
+    with one_event(helper):
+        check = ability_check(
+            helper,
+            Ability.WISDOM,
+            skill=MEDICINE,
+            dc=STABILIZE_DC,
+            rng=rng,
+            among=(creature,),
+        )
+        if not check.succeeded:
+            return False
+        creature.stabilize()
+        _announce_stable(creature)
+        return True
 
 
 def dying(creature: Creature) -> bool:

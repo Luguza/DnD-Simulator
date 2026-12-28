@@ -23,6 +23,7 @@ from typing import Final, NamedTuple
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
+from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import modifier_total, settle, throw
 from dndsim.engine.damage import FRESH_DAMAGE, DamageContexts, resolve_damage
 from dndsim.hooks.contexts import (
@@ -117,6 +118,32 @@ def saving_throw(
     `favours` is the Advantage and Disadvantage the imposer's handlers gave
     this save. `log`, when given, is written a `SAVE` record.
     """
+    with one_event(creature):
+        return _saving_throw(
+            creature,
+            ability=ability,
+            dc=dc,
+            rng=rng,
+            imposed_by=imposed_by,
+            against=against,
+            halves_damage=halves_damage,
+            favours=favours,
+            log=log,
+        )
+
+
+def _saving_throw(
+    creature: Creature,
+    *,
+    ability: Ability,
+    dc: int,
+    rng: Rng,
+    imposed_by: Creature | None,
+    against: Against,
+    halves_damage: bool,
+    favours: Sequence[Favour],
+    log: EventLog | None,
+) -> SaveResult:
     rolling = SavingThrowContext(
         creature=creature,
         ability=ability,
@@ -187,33 +214,34 @@ def force_save(
         # Nobody is forced to save, so the imposer's hook does not fire: a
         # handler on it can carry a `once_per` budget or an action cost.
         return ()
-    forced = ForcedSaveContext(
-        creature=imposer,
-        targets=tuple(targets),
-        ability=ability,
-        dc=dc,
-        against=against,
-        halves_damage=halves_damage,
-    )
-    imposer.dispatch(ON_FORCED_SAVE, forced)
-    settle(forced, _refusal("on_forced_save"), imposer, *targets)
-    dc_bonus = modifier_total(forced.dc_bonus, rng)
-    favours = forced.favours
-    forced.close()
-    return tuple(
-        saving_throw(
-            target,
+    with one_event(imposer):
+        forced = ForcedSaveContext(
+            creature=imposer,
+            targets=tuple(targets),
             ability=ability,
-            dc=dc + dc_bonus,
-            rng=rng,
-            imposed_by=imposer,
+            dc=dc,
             against=against,
             halves_damage=halves_damage,
-            favours=[favour for favour in favours if favour.target is target],
-            log=log,
         )
-        for target in targets
-    )
+        imposer.dispatch(ON_FORCED_SAVE, forced)
+        settle(forced, _refusal("on_forced_save"), imposer, *targets)
+        dc_bonus = modifier_total(forced.dc_bonus, rng)
+        favours = forced.favours
+        forced.close()
+        return tuple(
+            saving_throw(
+                target,
+                ability=ability,
+                dc=dc + dc_bonus,
+                rng=rng,
+                imposed_by=imposer,
+                against=against,
+                halves_damage=halves_damage,
+                favours=[favour for favour in favours if favour.target is target],
+                log=log,
+            )
+            for target in targets
+        )
 
 
 def save_for_half(

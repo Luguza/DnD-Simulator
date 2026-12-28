@@ -133,8 +133,7 @@ class MovementWatch:
                 destination=destination,
             )
         creature.dispatch(ON_LEAVE_REACH, context)
-        if context._pending:
-            apply_pending(context, creature, self._mover)
+        apply_pending(context, creature, self._mover)
         context.close()
         # Asked once per offer rather than per step: the answer only changes
         # when a handler has just run, and this is the moment it just did.

@@ -11,7 +11,8 @@ from typing import Final
 
 from dndsim.core.log import Record
 from dndsim.creatures.effects import EFFECT_APPLIED, EFFECT_ENDED
-from dndsim.creatures.resources import RESOURCE_SPENT
+from dndsim.creatures.resources import RESOURCE_RESTORED, RESOURCE_SPENT
+from dndsim.engine.aftermath import HANDLER_ROLL
 from dndsim.engine.attack import ATTACK, ATTACK_ROLL, DAMAGE_ROLL
 from dndsim.engine.damage import DAMAGE
 from dndsim.engine.dying import DROPPED
@@ -139,4 +140,8 @@ _RENDER: Final[dict[str, Callable[..., str]]] = {
     RESOURCE_SPENT: lambda creature, resource, amount: (
         f"    {creature} spends {amount} {resource}"
     ),
+    RESOURCE_RESTORED: lambda creature, resource, amount: (
+        f"    {creature} regains {amount} {resource}"
+    ),
+    HANDLER_ROLL: lambda source, dice, total: f"    {source} rolls {dice}: {total}",
 }

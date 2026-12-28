@@ -99,6 +99,7 @@ class Encounter:
             dict(policy) if isinstance(policy, Mapping) else policy
         )
         self.rng = rng
+        world.aftermath.rng = rng
         self.max_rounds = max_rounds
         self.surprised = frozenset(surprised)
         self.turns: list[TurnTaken] = []
@@ -151,9 +152,10 @@ class Encounter:
             creature.initiative = initiative
             self._placed.add(creature)
         elif self._started:
-            creature.initiative = roll_initiative(
-                creature, rng=self.rng, surprised=creature in self.surprised
-            )
+            with self.world.aftermath:
+                creature.initiative = roll_initiative(
+                    creature, rng=self.rng, surprised=creature in self.surprised
+                )
 
     def leave(self, creature: Creature) -> None:
         """Drop `creature` from the roster; its key is left alone."""
@@ -169,11 +171,13 @@ class Encounter:
         rng = self.rng
         log = world.log
         self._everyone(ON_ENCOUNTER_START, EncounterContext(combatants=tuple(world)))
-        for creature in tuple(world):
-            if creature not in self._placed:
-                creature.initiative = roll_initiative(
-                    creature, rng=rng, surprised=creature in self.surprised
-                )
+        # One event: what a handler asks for on its roll waits for the order.
+        with world.aftermath:
+            for creature in tuple(world):
+                if creature not in self._placed:
+                    creature.initiative = roll_initiative(
+                        creature, rng=rng, surprised=creature in self.surprised
+                    )
 
         number = 0
         while number < self.max_rounds and len(standing_sides(world)) > 1:

@@ -12,6 +12,7 @@ DESIGN.md § Durations.
 """
 
 from collections.abc import Iterator
+from contextlib import AbstractContextManager, nullcontext
 from enum import Enum, unique
 from typing import Any, ClassVar, Final, NamedTuple, Protocol
 
@@ -41,11 +42,13 @@ __all__ = [
     "Clock",
     "Effect",
     "EffectStore",
+    "FollowUps",
     "Holder",
     "RepeatSave",
     "Roster",
     "Stacking",
     "apply_pending",
+    "one_event",
 ]
 
 EFFECT_APPLIED: Final = "effect_applied"
@@ -117,6 +120,19 @@ class Roster(Protocol):
     def in_line_of_sight(self, one: Combatant, other: Combatant) -> bool: ...
 
     def has_taken_turn(self, combatant: Combatant) -> bool: ...
+
+
+class FollowUps(AbstractContextManager[None], Protocol):
+    """An encounter's queue of what its handlers asked for, which waits while
+    an event is open: between `begin()` and `end()`, or in a `with` block."""
+
+    def begin(self) -> None: ...
+
+    def end(self) -> None: ...
+
+    def settle(self) -> None:
+        """Resolve what was asked, unless an event is still open."""
+        ...
 
 
 class RepeatSave(NamedTuple):
@@ -334,11 +350,12 @@ class EffectStore:
 
     One per creature. Attaching and detaching go through the holder, so its
     ownership check applies to an effect too (`docs/decisions.md` § w1c).
-    `log` and `roster` are `None` unless set: what it writes to, and where it
-    finds a creature an event does not carry.
+    `log`, `roster` and `follow_ups` are `None` unless set: what it writes to,
+    where it finds a creature an event does not carry, and the queue its own
+    events hold open.
     """
 
-    __slots__ = ("_clock", "_held", "_holder", "log", "roster")
+    __slots__ = ("_clock", "_held", "_holder", "follow_ups", "log", "roster")
 
     def __init__(self, holder: Holder, *, now: TimeKey) -> None:
         self._holder = holder
@@ -346,6 +363,7 @@ class EffectStore:
         self._clock = Clock(now)
         self.log: EventLog | None = None
         self.roster: Roster | None = None
+        self.follow_ups: FollowUps | None = None
 
     @property
     def now(self) -> TimeKey:
@@ -382,6 +400,10 @@ class EffectStore:
         The incumbent is looked up again after the dispatch, which may have
         removed or applied one (`docs/decisions.md` § w1c).
         """
+        with one_event(self._holder):
+            return self._apply(effect)
+
+    def _apply(self, effect: Effect) -> Effect | None:
         if self._incumbent(effect) is not None and effect.STACKING is Stacking.REJECT:
             return None
         if not self._announce(ON_EFFECT_APPLIED, effect, vetoable=True):
@@ -424,6 +446,10 @@ class EffectStore:
                 "cannot be removed from it — it has expired already, or it "
                 "belongs to somebody else"
             )
+        with one_event(self._holder):
+            self._remove(effect)
+
+    def _remove(self, effect: Effect) -> None:
         held = self._held
         held.remove(effect)
         if not held:
@@ -529,8 +555,16 @@ def _is_over(expiry: Expiry, now: TimeKey, through: bool) -> bool:
     return expiry.expires_after(now) if through else expiry.expires_before(now)
 
 
+def one_event(creature: Holder) -> AbstractContextManager[None]:
+    """A `with` block that is one event: what handlers ask for inside it
+    happens after it. Nothing in particular for a creature in no encounter."""
+    follow_ups = creature.effects.follow_ups
+    return nullcontext() if follow_ups is None else follow_ups
+
+
 def apply_pending(ctx: Context, *among: Holder | None) -> None:
-    """Apply everything `ctx`'s handlers queued, to the creature each named.
+    """Apply everything `ctx`'s handlers queued, to the creature each named,
+    then resolve the follow-ups they asked for unless an event is still open.
 
     `among` is the participants of the event the caller owns; each queued
     target is matched by identity against them, then looked up on the first
@@ -541,8 +575,22 @@ def apply_pending(ctx: Context, *among: Holder | None) -> None:
     # The private list: `ctx.pending_effects` builds a tuple per call, and most
     # calls find the queue empty.
     pending = ctx._pending
-    if not pending:
-        return
+    follow_ups: FollowUps | None = None
+    for one in among:
+        if one is not None:
+            follow_ups = one.effects.follow_ups
+            if follow_ups is not None:
+                break
+    if pending:
+        with nullcontext() if follow_ups is None else follow_ups:
+            _apply_queued(ctx, among)
+    if follow_ups is not None:
+        follow_ups.settle()
+
+
+def _apply_queued(ctx: Context, among: tuple[Holder | None, ...]) -> None:
+    """Apply `ctx`'s queued effects, as one event."""
+    pending = ctx._pending
     for target, queued in pending:
         holder = next((one for one in among if one is target), None)
         if holder is None:

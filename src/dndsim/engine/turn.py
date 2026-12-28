@@ -31,6 +31,7 @@ from dndsim.core.rng import Rng
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.dummy import TargetDummy
+from dndsim.creatures.effects import one_event
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.d20 import check_resolved, settle, throw
 from dndsim.engine.dying import death_save, dying
@@ -219,48 +220,55 @@ def take_turn(
     log = world.log
 
     world.turn_begun(creature)
-    clock.expire_before(start)
-    if log is not None:
-        log.write((TURN_START, round_number, creature.name))
-    for other in world:
-        other.dispatcher.resets.turn_started(own=other is creature)
-    # Before the economy, which reads Speed: a grapple whose grappler died
-    # since leaves the turn its movement.
-    loosen_grapples(world, creature)
+    # One event: a follow-up finds the creature its turn has begun for.
+    with world.aftermath:
+        clock.expire_before(start)
+        if log is not None:
+            log.write((TURN_START, round_number, creature.name))
+        for other in world:
+            other.dispatcher.resets.turn_started(own=other is creature)
+        # Before the economy, which reads Speed: a grapple whose grappler died
+        # since leaves the turn its movement.
+        loosen_grapples(world, creature)
     # Both saves before the economy, which reads Speed: a Speed-0 condition
     # saved off, or a death save that wakes the creature, leaves the turn its
     # full movement.
     _repeat_saves(world, creature, SaveRepeat.TURN_START, rng)
     if dying(creature):
-        result = death_save(creature, rng=rng)
-        if log is not None:
-            log.write(
-                (
-                    DEATH_SAVE,
-                    creature.name,
-                    result.natural,
-                    result.successes,
-                    result.failures,
-                )
-            )
-        if creature.dead:
-            # A dead creature takes no turn, but the clock still passes it.
-            clock.expire_after(start)
-            clock.expire_before(end)
+        with world.aftermath:
+            result = death_save(creature, rng=rng)
             if log is not None:
-                log.write((TURN_END, round_number, creature.name))
+                log.write(
+                    (
+                        DEATH_SAVE,
+                        creature.name,
+                        result.natural,
+                        result.successes,
+                        result.failures,
+                    )
+                )
+    if creature.dead:
+        # A dead creature takes no turn, but the clock still passes it.
+        with world.aftermath:
+            clock.expire_after(start)
+        with world.aftermath:
+            clock.expire_before(end)
+        if log is not None:
+            log.write((TURN_END, round_number, creature.name))
+        with world.aftermath:
             clock.expire_after(end)
-            return 0
+        return 0
     creature.economy.turn_started(creature.speed_ft)
     _announce(ON_TURN_START, creature, start)
-    clock.expire_after(start)
+    with world.aftermath:
+        clock.expire_after(start)
 
     taken = 0
     while True:
         offered = offers(world, creature)
         # Nothing on offer still leaves the policy its own `Walk` while
         # movement is left (`docs/decisions.md` § w2e).
-        if not offered and creature.economy.movement_ft <= 0:
+        if creature.dead or (not offered and creature.economy.movement_ft <= 0):
             break
         choice = policy.choose(creature, offered)
         if choice is None:
@@ -281,12 +289,15 @@ def take_turn(
         choice.execute(rng=rng)
         taken += 1
 
-    clock.expire_before(end)
+    with world.aftermath:
+        clock.expire_before(end)
     _repeat_saves(world, creature, SaveRepeat.TURN_END, rng)
-    _announce(ON_TURN_END, creature, end)
+    if not creature.dead:
+        _announce(ON_TURN_END, creature, end)
     if log is not None:
         log.write((TURN_END, round_number, creature.name))
-    clock.expire_after(end)
+    with world.aftermath:
+        clock.expire_after(end)
     return taken
 
 
@@ -307,6 +318,9 @@ def _repeat_saves(world: World, creature: Creature, when: SaveRepeat, rng: Rng) 
     `when`, ending each that is saved against."""
     effects = creature.effects
     for effect in tuple(effects):
+        # What followed from the turn, or from an earlier save, can kill it.
+        if creature.dead:
+            return
         repeat = effect.repeat_save
         if repeat is None or repeat.when is not when:
             continue
@@ -315,16 +329,17 @@ def _repeat_saves(world: World, creature: Creature, when: SaveRepeat, rng: Rng) 
             continue
         caster = effect.caster
         imposer = None if caster is None else world.holder(caster)
-        result = saving_throw(
-            creature,
-            ability=repeat.ability,
-            dc=repeat.dc,
-            rng=rng,
-            imposed_by=imposer,
-            against=Against(effect.name, effect.CONDITIONS, repeat.spell),
-            log=world.log,
-        )
-        if result.outcome is SaveOutcome.SUCCESS and any(
-            held is effect for held in effects
-        ):
-            effects.remove(effect)
+        with one_event(creature):
+            result = saving_throw(
+                creature,
+                ability=repeat.ability,
+                dc=repeat.dc,
+                rng=rng,
+                imposed_by=imposer,
+                against=Against(effect.name, effect.CONDITIONS, repeat.spell),
+                log=world.log,
+            )
+            if result.outcome is SaveOutcome.SUCCESS and any(
+                held is effect for held in effects
+            ):
+                effects.remove(effect)

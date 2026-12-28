@@ -14,6 +14,7 @@ from dndsim.creatures.dummy import (
     TargetDummy,
     ThreatProfile,
 )
+from dndsim.creatures.effects import one_event
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.attack import resolve_attack, within_reach
 from dndsim.engine.query import enemies_of
@@ -95,6 +96,9 @@ class Routine(Action[int]):
                 for target in targets:
                     if _stopped(dummy):
                         break
+                    # What followed from the last attack can move either one.
+                    if target.dead or not within_reach(dummy, target, weapon):
+                        continue
                     dealt += resolve_attack(
                         dummy,
                         target,
@@ -108,29 +112,30 @@ class Routine(Action[int]):
             ability, dc = entry.save, dummy.spec.save_dc
             if ability is None or dc is None:
                 raise AssertionError(f"{entry} is neither an attack nor a save")
-            results = force_save(
-                dummy,
-                targets,
-                ability=ability,
-                dc=dc,
-                rng=rng,
-                against=Against(self.ID),
-                halves_damage=True,
-                log=log,
-            )
-            for target, result in zip(targets, results, strict=True):
-                share = result.damage_share
-                if share is None:
-                    raise AssertionError(f"{entry}'s save did not halve its damage")
-                amount = entry.dice.roll(rng) + entry.flat
-                dealt += save_for_half(
-                    target,
-                    {entry.damage_type: amount},
+            with one_event(dummy):
+                results = force_save(
+                    dummy,
+                    targets,
+                    ability=ability,
+                    dc=dc,
                     rng=rng,
-                    share=share,
-                    attacker=dummy,
+                    against=Against(self.ID),
+                    halves_damage=True,
                     log=log,
                 )
+                for target, result in zip(targets, results, strict=True):
+                    share = result.damage_share
+                    if share is None:
+                        raise AssertionError(f"{entry}'s save did not halve its damage")
+                    amount = entry.dice.roll(rng) + entry.flat
+                    dealt += save_for_half(
+                        target,
+                        {entry.damage_type: amount},
+                        rng=rng,
+                        share=share,
+                        attacker=dummy,
+                        log=log,
+                    )
         return dealt
 
 

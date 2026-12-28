@@ -26,6 +26,7 @@ from dndsim.core.geometry import (
 )
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
+from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import settle
 from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.world import World
@@ -181,20 +182,21 @@ class Walk(Action[tuple[Cell, ...]]):
             holding=lambda creature: _holds(actor, creature),
         )
         if walked:
-            loosen_grapples(self.world, actor)
-            for creature in towed:
-                loosen_grapples(self.world, creature)
-            moved = MoveContext(
-                creature=actor, route=walked, distance_ft=len(walked) * CELL_SIZE_FT
-            )
-            actor.dispatch(ON_MOVE, moved)
-            settle(
-                moved,
-                "vetoed at on_move, which cannot be called off: the creature "
-                "has already moved.",
-                actor,
-            )
-            moved.close()
+            with one_event(actor):
+                loosen_grapples(self.world, actor)
+                for creature in towed:
+                    loosen_grapples(self.world, creature)
+                moved = MoveContext(
+                    creature=actor, route=walked, distance_ft=len(walked) * CELL_SIZE_FT
+                )
+                actor.dispatch(ON_MOVE, moved)
+                settle(
+                    moved,
+                    "vetoed at on_move, which cannot be called off: the creature "
+                    "has already moved.",
+                    actor,
+                )
+                moved.close()
         return walked
 
     def _walkable(self) -> tuple[tuple[Cell, ...], tuple[int, ...]]:

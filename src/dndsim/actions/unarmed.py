@@ -8,7 +8,6 @@ grappler's side of a grapple, the hand it holds; `EscapeGrapple` and
 (`docs/decisions.md` § w2j).
 """
 
-import math
 from abc import abstractmethod
 from collections.abc import Sequence
 from typing import ClassVar
@@ -17,20 +16,20 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.base import Action
 from dndsim.conditions.grappled import Grappled
 from dndsim.conditions.prone import Prone
-from dndsim.core.geometry import Cell, footprint, in_reach
+from dndsim.core.geometry import in_reach
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import HANDS, Creature
-from dndsim.creatures.effects import Effect, Stacking
+from dndsim.creatures.effects import Effect, Stacking, one_event
 from dndsim.creatures.stats import UNARMED_STRIKE
 from dndsim.engine.d20 import ability_check, check_bonus
+from dndsim.engine.forced_movement import push, square_beyond
 from dndsim.engine.saves import force_save, save_bonus, save_dc
-from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import Against, ConditionContext, ReducedToZeroContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
-from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER, SIZE_WIDTH_CELLS
+from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER
 from dndsim.rules.enums import Ability, ActionCost, Condition, SaveOutcome
 
 __all__ = [
@@ -46,9 +45,6 @@ __all__ = [
     "grips",
     "loosen_grapples",
 ]
-
-_TAN_22_5 = math.sqrt(2) - 1
-"""Where the nearest compass direction turns from straight to diagonal."""
 
 _ESCAPE_SKILLS = ((Ability.STRENGTH, "athletics"), (Ability.DEXTERITY, "acrobatics"))
 
@@ -147,19 +143,20 @@ class _Option(Action[SaveOutcome | None]):
             (Ability.STRENGTH, Ability.DEXTERITY),
             key=lambda each: save_bonus(target, each),
         )
-        (result,) = force_save(
-            actor,
-            (target,),
-            ability=ability,
-            dc=dc,
-            rng=rng,
-            against=self.AGAINST,
-            log=self.log,
-        )
-        if result.outcome is SaveOutcome.FAILURE:
-            # The save's DC, which a handler may have raised, is the escape
-            # DC too (XPHB "Unarmed Strike", Grapple).
-            self._land(result.dc)
+        with one_event(actor):
+            (result,) = force_save(
+                actor,
+                (target,),
+                ability=ability,
+                dc=dc,
+                rng=rng,
+                against=self.AGAINST,
+                log=self.log,
+            )
+            if result.outcome is SaveOutcome.FAILURE:
+                # The save's DC, which a handler may have raised, is the escape
+                # DC too (XPHB "Unarmed Strike", Grapple).
+                self._land(result.dc)
         return result.outcome
 
     @abstractmethod
@@ -213,41 +210,11 @@ class ShovePush(_Option):
     AGAINST: ClassVar[Against] = Against(ID)
 
     def _own(self) -> bool:
-        return self._square() is not None
+        return square_beyond(self.world, self.actor, self.target) is not None
 
     def _land(self, dc: int) -> None:
-        square = self._square()
-        if square is None:
-            return
-        target = self.target
-        walk_provoking(target, (square,), self.world, provokes=False, charge=False)
-        loosen_grapples(self.world, target)
-
-    def _square(self) -> Cell | None:
-        """The anchor 5 feet directly away from the actor — one square along
-        the compass direction nearest the line between the two centres — when
-        it is clear."""
-        actor, target = self.actor, self.target
-        width = SIZE_WIDTH_CELLS[actor.size]
-        target_width = SIZE_WIDTH_CELLS[target.size]
-        # Twice each centre, so a footprint of even width stays on integers.
-        dx = (2 * target.position.x + target_width) - (2 * actor.position.x + width)
-        dy = (2 * target.position.y + target_width) - (2 * actor.position.y + width)
-        square = Cell(
-            target.position.x + _step(dx, dy), target.position.y + _step(dy, dx)
-        )
-        cells = footprint(square, target.size)
-        for creature in self.world:
-            if creature is target or creature.dead:
-                continue
-            if SIZE_WIDTH_CELLS[creature.size] == 1:
-                if creature.position in cells:
-                    return None
-            elif any(
-                cell in cells for cell in footprint(creature.position, creature.size)
-            ):
-                return None
-        return square
+        push(self.world, self.target, self.actor, CELL_SIZE_FT)
+        loosen_grapples(self.world, self.target)
 
 
 class EscapeGrapple(Action[bool]):
@@ -287,17 +254,18 @@ class EscapeGrapple(Action[bool]):
         )
         dc = save_dc(grappler, Ability.STRENGTH) if hold is None else hold.escape_dc
         ability, skill = max(_ESCAPE_SKILLS, key=lambda pair: check_bonus(actor, *pair))
-        check = ability_check(
-            actor,
-            ability,
-            skill=skill,
-            dc=dc,
-            rng=rng,
-            among=(grappler,),
-            against=_HOLD,
-        )
-        if check.succeeded:
-            end_grapple(grappler, actor)
+        with one_event(actor):
+            check = ability_check(
+                actor,
+                ability,
+                skill=skill,
+                dc=dc,
+                rng=rng,
+                among=(grappler,),
+                against=_HOLD,
+            )
+            if check.succeeded:
+                end_grapple(grappler, actor)
         return check.succeeded
 
     def __repr__(self) -> str:
@@ -392,9 +360,10 @@ def end_grapple(grappler: Creature, target: Creature) -> None:
     for effect in tuple(target.effects):
         if isinstance(effect, Grappled) and effect.caster is grappler:
             target.effects.remove(effect)
-    for effect in tuple(grappler.effects):
-        if isinstance(effect, Grappling) and effect.target is target:
-            grappler.effects.remove(effect)
+    with one_event(grappler):
+        for effect in tuple(grappler.effects):
+            if isinstance(effect, Grappling) and effect.target is target:
+                grappler.effects.remove(effect)
 
 
 def loosen_grapples(world: World, creature: Creature) -> None:
@@ -419,14 +388,6 @@ def _slipped(world: World, grappler: Creature, target: Creature) -> bool:
         or target not in world
         or not _adjacent(grappler, target)
     )
-
-
-def _step(along: int, across: int) -> int:
-    """The step on one axis of the compass direction, of the eight, nearest
-    the line between two centres `along` and `across` apart on the two axes."""
-    if abs(along) < _TAN_22_5 * abs(across):
-        return 0
-    return (along > 0) - (along < 0)
 
 
 def _within_grasp(actor: Creature, target: Creature) -> bool:

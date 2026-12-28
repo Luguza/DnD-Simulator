@@ -18,7 +18,7 @@ from typing import Final, Protocol
 
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.timeline import ResetManager
-from dndsim.hooks.contexts import Context
+from dndsim.hooks.contexts import Context, Referee
 from dndsim.hooks.decorator import Handler, HookResult
 from dndsim.hooks.registry import HookSpec, Phase
 from dndsim.hooks.source import HookSource
@@ -108,10 +108,19 @@ class Dispatcher:
     """One creature's handlers, and the only thing that calls them.
 
     Takes a reset ledger, an action economy and an action list; attachment
-    sequence is the last tiebreak in the dispatch order.
+    sequence is the last tiebreak in the dispatch order. `referee` is the
+    encounter its handlers ask, `None` outside one.
     """
 
-    __slots__ = ("_bound", "_economy", "_gate", "_resets", "_sequence", "_table")
+    __slots__ = (
+        "_bound",
+        "_economy",
+        "_gate",
+        "_resets",
+        "_sequence",
+        "_table",
+        "referee",
+    )
 
     def __init__(
         self,
@@ -126,6 +135,7 @@ class Dispatcher:
         self._bound: dict[HookSource, tuple[BoundHandler, ...]] = {}
         self._table: dict[HookSpec, tuple[BoundHandler, ...]] = {}
         self._sequence = 0
+        self.referee: Referee | None = None
 
     @property
     def resets(self) -> ResetManager:
@@ -241,6 +251,7 @@ class Dispatcher:
             return
         was_source = frame.source
         was_phase = frame.phase
+        frame.referee = self.referee
         try:
             for bound in handlers:
                 if bound.guarded and not self._permits(bound, ctx):

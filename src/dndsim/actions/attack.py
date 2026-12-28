@@ -7,6 +7,7 @@ from dndsim.actions.base import Action
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import HANDS, Creature, hands_for
+from dndsim.creatures.effects import one_event
 from dndsim.creatures.stats import UNARMED_STRIKE, Weapon
 from dndsim.engine.attack import (
     FRESH,
@@ -151,6 +152,14 @@ class Attack(Action[AttackResult]):
             raise ValueError(f"{actor.name} cannot bring {weapon.name} to hand")
         if plan is _UNARMED:
             return self._resolve(rng, weapon)
+        # What the attack costs, the piece shot and the weapon thrown, is gone
+        # before anything that follows from it starts.
+        with one_event(actor):
+            return self._attack_with(rng, weapon, plan)
+
+    def _attack_with(self, rng: Rng, weapon: Weapon, plan: _Plan) -> AttackResult:
+        """Bring `weapon` to hand as `plan` says, attack, and pay for it."""
+        actor = self.actor
         # In hand before the attack is declared; nothing is spent until it is
         # not vetoed, and a vetoed attack puts the hands back as they were.
         hand = plan.hand
