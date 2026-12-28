@@ -265,12 +265,11 @@ asserting the first.
   bands need a `# PHASE:` comment lives on `Phase.requires_justification`, next
   to the bands, not as a literal in the `w3b` linter.
 - **`on_heal` is `TARGET`** — the owner is the creature whose hit points go up,
-  matching `on_temp_hp_gained`. The healer's side (Disciple of Life) has nowhere
-  to attach: a known gap for the `w3e` paper pass to confirm and `w3f` to add,
-  not something to invent on speculation. Four hook *pairs* describe one moment
+  matching `on_temp_hp_gained`. The healer's side (Disciple of Life) is
+  `on_healing_given`, added by `w3w` (§ w3w). Four hook *pairs* describe one moment
   from both ends (declare/incoming attack, hit/hit_taken,
-  forced_save/saving_throw, damage_roll/incoming_damage); `on_leave_reach` is
-  the project's one `OBSERVER`.
+  forced_save/saving_throw, damage_roll/incoming_damage). `on_leave_reach` was the
+  first `OBSERVER`; who the ones `w3w` added reach is § w3w.
 - The registry is **not sealed here**: content authors may not add to it, but
   the CI freeze guard is `w3f`'s, after the paper pass has added what it proves
   missing.
