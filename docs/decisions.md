@@ -9110,11 +9110,11 @@ The owner's decision, 2026-12-28. The loop runs about one task a day by choice,
 so a row of 160 source lines costs the same day as one of 1,100.
 
 - **A run may take two small rows** (`docs/workflow.md` § Two small rows in one
-  run). `w3o`, `w3n` and `w3m` added 158, 174 and 236 lines of source, and `w3i`
-  none. The limit is measured on the first task's finished diff, because a
+  run). `w3o` and `w3m` added 158 and 236 lines of source, and `w3i` none. The limit is measured on the first task's finished diff, because a
   row's text has been a poor guide to its size (§ The `w3f` spec correction).
-- **🔒 rows never pair.** Their diffs are already the largest (`w3r` added 1,109
-  source lines), and what they get wrong, every later feature inherits.
+- **🔒 rows never pair**, however small: what they get wrong, every later
+  feature inherits. Most are large anyway (`w3r` added 1,109 source lines),
+  though `w3n` added 174.
 - **Merging the ROADMAP rows was rejected.** Dependencies, debt owners and the
   feature map all name task ids, and a run can pair rows without touching them.
 - **The gate after `w3u` is dropped.** The one after `w3f` still stands ahead of

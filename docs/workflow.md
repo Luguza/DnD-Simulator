@@ -94,7 +94,9 @@ The branch keeps the first task's id. Each task gets its own commits and its own
 done-whens are its acceptance test. Never a third row.
 
 If the second meets a spec gap or outgrows the limit, its commits come off the
-branch, its row stays `next`, and the PR goes out with the first task alone.
+branch, its row stays `next`, and the PR goes out with the first task alone. A
+gap still gets its spec PR (§ When the spec is wrong): the same run opens it once
+the first task's PR has merged, before it hands off.
 
 ## The review loop
 
