@@ -4961,6 +4961,29 @@ is safe against a double start for the same reason the checks were: two hours
 without activity is longer than any live session goes between pushes, and the
 round cap counts the PR's verdicts, so an adopter cannot reset it.
 
+## A task is claimed before it is worked on
+
+The owner's decision, 2026-12-28, with the watchdog moved from one firing a day
+to one every three hours. The open-PR check alone was the double-start guard
+until then (§ The W2 mid-wave review), and it could not see a session that had
+not opened its PR yet. In the seven firings of 21 to 27 December that opened
+one, that took 4 to 18 minutes; #108 and #109 were one gate, started twice.
+
+- **The claim is the first push of the branch**, not the PR: two sessions can
+  both find no open PR, but GitHub accepts one first push. The draft PR follows
+  it, because the open PR is what the watchdog looks for.
+- **The claim commit is empty** because GitHub refuses a PR with no commits.
+  That costs one empty commit per task in the history.
+- **A live session pushes at least hourly.** The PR now opens before the work,
+  so the two-hour rule (§ The `w2c` merge conflict) needs pushes during it.
+- **A dead session leaves a claim.** Whoever adopts the draft owns it
+  (`docs/workflow.md` § When the loop is stuck), and a branch pushed without a
+  PR falls to the next session whose claim it rejects, once it is two hours old.
+- **A lock file on the milestone branch was rejected**: it needs a push to M to
+  take and another to release, and a dead session would leave it locked.
+
+Sources: PRs #108, #109, #131.
+
 ## w2d — the target dummy
 
 `creatures/dummy.py`: a frozen `DummySpec` holding every knob DESIGN.md § The

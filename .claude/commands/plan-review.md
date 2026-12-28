@@ -11,6 +11,8 @@ completed since the last gate.
 
 ## Claim
 
+Skip this when you are continuing a gate's draft you took over.
+
 Claim the gate before you read, as `/next-task` step 1 claims a task, on branch
 `claude/task-review-<next id>`: push it, then open the draft PR. A rejected push
 means the same as there. Push your edits as you go, at least once an hour.
