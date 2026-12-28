@@ -1026,6 +1026,7 @@ def resolve_attack(
         if trigger is not None:
             trigger.bind(crit=offered_crit)
         bag = contexts.bag()
+        riding = log.mark() if log is not None and full else 0
         hit = _land(declared, attacker, defender, weapon, modifier, bag, contexts)
         parry(ON_HIT_TAKEN, hit)
         if watched:
@@ -1049,6 +1050,7 @@ def resolve_attack(
                 outcome = roll._outcome
                 if outcome.is_hit:
                     bag = contexts.bag()
+                    riding = log.mark() if log is not None and full else 0
                     hit = _land(
                         declared, attacker, defender, weapon, modifier, bag, contexts
                     )
@@ -1058,7 +1060,6 @@ def resolve_attack(
 
     damage_dealt = 0
     if hit is not None and bag is not None:
-        riding = log.mark() if log is not None and full else 0
         critical = outcome.is_critical
         if trigger is not None and critical is not offered_crit:
             trigger.bind(crit=critical)

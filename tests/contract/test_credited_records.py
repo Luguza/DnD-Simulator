@@ -204,6 +204,20 @@ def test_the_damage_of_a_miss_names_who_dealt_it() -> None:
     ]
 
 
+@pytest.mark.parametrize("spec", ["on_hit_taken", "on_observed_hit"])
+def test_damage_added_as_the_hit_lands_names_who_added_it(spec: str) -> None:
+    """The review of #134: the two hooks before the attacker's own `on_hit`."""
+    fight = Fight(*HIT)
+    listen(
+        fight.foe if spec == "on_hit_taken" else fight.near,
+        spec,
+        lambda ctx: ctx.damage.add(flat=5),
+        name="test.adds",
+    )
+    assert fight.swing().damage_dealt == 15
+    assert credits(fight, DAMAGE_ROLL) == [(DAMAGE_ROLL, ("test.adds",))]
+
+
 def test_damage_outside_an_attack_names_who_reduced_it() -> None:
     fight = Fight()
     fight.foe.attach(Resists(fight.foe, FIRE))

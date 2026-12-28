@@ -9574,6 +9574,9 @@ the shape they do.
   a radius each, so a step runs only the handlers of the sources it entered.
 - **After the step**, with the mover on the new square, where leaving reach is
   before it. A mover it drops, halts, moves or knocks down stops there.
+- **Whom a step reached is settled before anybody answers**, or a watcher that moves
+  the mover would hide the step from the next one, whose radius the mover may still
+  stand in. One it has been moved out of again is not told.
 - **Any movement enters**: a push, a pull, a teleport, a drag, and a walk that
   provokes nothing. The 2024 Polearm Master's attack is a Reaction of its own and not
   an Opportunity Attack, so Disengaging does not avoid it.

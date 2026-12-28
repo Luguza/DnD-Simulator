@@ -430,3 +430,17 @@ def test_a_source_that_skips_is_asked_again_next_time() -> None:
     assert asked == [mover, mover]
     assert watcher.economy.reactions == 1
     assert len(crossings) == 2
+
+
+def test_a_watcher_that_moves_the_mover_does_not_hide_it_from_the_next() -> None:
+    """The review of #134: one step into both radii, and the first watcher
+    moves the mover to a square still within the second's 20 feet."""
+    first, second, mover = at("first", 0), at("second", -2), at("mover", 3)
+    world = line(ScriptedRng([]), first, second, mover)
+    crossings: Crossings = []
+    watch(first, 10, crossings, lambda ctx: teleport(world, mover, Cell(2, 2)))
+    watch(second, 20, crossings)
+    ready(mover)
+    walk_provoking(mover, cells(2, 1), world)
+    assert mover.position == Cell(2, 2)
+    assert crossings == [("first", "mover", 3, 2), ("second", "mover", 3, 2)]

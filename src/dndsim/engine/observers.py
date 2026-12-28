@@ -21,6 +21,7 @@ from dndsim.hooks.definitions import (
     ON_OBSERVED_ACTION,
 )
 from dndsim.hooks.registry import HookSpec
+from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = [
@@ -77,45 +78,62 @@ def observe(
 
 def entered(mover: Creature, origin: Cell, moved: Sequence[Creature] = ()) -> None:
     """Offer `on_enter_radius` to each source whose radius `mover` was outside
-    of at `origin` and is inside of where it now stands. `moved` are the
+    of at `origin` and that its step brought it into, unless an earlier one
+    has moved it out again. `moved` are the
     creatures that took the same step, whom it came no nearer to. A mover at 0
     hit points enters nothing."""
     audience = mover.effects.follow_ups
     if audience is None or ON_ENTER_RADIUS not in audience.observed:
         return
-    here = mover.position
-    for creature in audience.observers(ON_ENTER_RADIUS):
-        # One an earlier observer dropped or moved is not entering any more.
-        if mover.is_down or mover.position != here:
+    # Settled before anybody answers: one that moves the mover leaves the others
+    # to be told of a step that brought it to them all.
+    told = [
+        (creature, inside)
+        for creature in audience.observers(ON_ENTER_RADIUS)
+        if creature is not mover
+        and creature not in moved
+        and (inside := _entered_by(creature, mover, origin))
+    ]
+    for creature, inside in told:
+        if mover.is_down:
             return
-        if creature is mover or creature.is_down or creature in moved:
+        if creature.is_down:
             continue
-        inside = {
-            bound.source
-            for bound in creature.dispatcher.handlers(ON_ENTER_RADIUS)
-            if _crosses(creature, mover, origin, bound.source.radius_ft)
+        still = {
+            source
+            for source in inside
+            if _within(creature, mover, mover.position, source.radius_ft)
         }
-        if not inside:
+        if not still:
             continue
         ctx = EnterRadiusContext(creature=creature, mover=mover, origin=origin)
         # One event: what an attack made here starts finds the Reaction spent.
         with one_event(creature):
-            creature.dispatcher.dispatch(ON_ENTER_RADIUS, ctx, only=inside)
+            creature.dispatcher.dispatch(ON_ENTER_RADIUS, ctx, only=still)
             _settle(ctx, ON_ENTER_RADIUS, creature, mover)
 
 
-def _crosses(watcher: Creature, mover: Creature, origin: Cell, radius_ft: int) -> bool:
-    before, after = (
-        in_reach(
-            watcher.position,
-            square,
-            radius_ft,
-            origin_size=watcher.size,
-            destination_size=mover.size,
-        )
-        for square in (origin, mover.position)
+def _entered_by(watcher: Creature, mover: Creature, origin: Cell) -> set[HookSource]:
+    """The sources on `watcher` whose radius `mover`'s step from `origin`
+    brought it into."""
+    sources = {bound.source for bound in watcher.dispatcher.handlers(ON_ENTER_RADIUS)}
+    return {
+        source
+        for source in sources
+        if _within(watcher, mover, mover.position, source.radius_ft)
+        and not _within(watcher, mover, origin, source.radius_ft)
+    }
+
+
+def _within(watcher: Creature, mover: Creature, square: Cell, radius_ft: int) -> bool:
+    """Whether `mover`, were it on `square`, is within `radius_ft`."""
+    return in_reach(
+        watcher.position,
+        square,
+        radius_ft,
+        origin_size=watcher.size,
+        destination_size=mover.size,
     )
-    return after and not before
 
 
 def action_refused(
