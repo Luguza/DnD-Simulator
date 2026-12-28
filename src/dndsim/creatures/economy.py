@@ -18,6 +18,7 @@ from types import MappingProxyType
 from typing import Final
 
 from dndsim.core.errors import EconomyError
+from dndsim.creatures.stats import Weapon
 from dndsim.rules.enums import ActionCost, ActionKind
 
 __all__ = ["ActionEconomy"]
@@ -62,6 +63,8 @@ class ActionEconomy:
         "denied",
         "interactions",
         "light_attack",
+        "light_attack_made",
+        "light_stowed",
         "movement_ft",
         "reactions",
     )
@@ -75,9 +78,13 @@ class ActionEconomy:
         self.movement_ft = 0
         self.interactions = 0
         # The hand whose Light weapon this turn's Attack action attacked with,
-        # -1 once it left the hand, for the Light property's Bonus Action
-        # attack (`docs/decisions.md` § w2k).
+        # -1 once every weapon in hand is another than one it attacked with, for
+        # the Light property's extra attack (`docs/decisions.md` § w2k, § w3u).
         self.light_attack: int | None = None
+        # That weapon, once it is stowed.
+        self.light_stowed: Weapon | None = None
+        # Whether this turn's extra attack is made.
+        self.light_attack_made = False
         # How many attacks the Attack action is; the largest a feature gives,
         # since two Extra Attacks do not add up.
         self._attacks_per_action = 1
@@ -278,6 +285,8 @@ class ActionEconomy:
         self.movement_ft = movement_ft
         self.interactions = 1
         self.light_attack = None
+        self.light_attack_made = False
+        self.light_stowed = None
         if self._taken:
             self._taken.clear()
         if self._barred:

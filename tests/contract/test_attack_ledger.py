@@ -13,7 +13,7 @@ Sources: ROADMAP `w3u`; XPHB "Extra Attack", "Action Surge", "Loading",
 import importlib
 import itertools
 import pkgutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from typing import Any, ClassVar, Final
 
 import pytest
@@ -57,8 +57,12 @@ from interaction_fixtures import creature
 from weapon_fixtures import (
     BLOWGUN,
     DAGGER,
+    DART,
     GREATSWORD,
     HAND_CROSSBOW,
+    HANDAXE,
+    LONGBOW,
+    LONGSWORD,
     SHORTSWORD,
 )
 
@@ -1318,7 +1322,7 @@ def test_an_attack_folded_outside_carries_that_to_what_it_folds(
 
 def test_a_light_attack_folded_into_the_attack_action_earns_no_other() -> None:
     """The Shortsword, then the Dagger's Light attack inside the second attack:
-    the Shortsword may not follow as the Dagger's own Light attack."""
+    neither weapon follows with a second as the Bonus Action."""
     world, hero, foe, listens = light_duel()
     do(shot(world, hero, foe, SHORTSWORD))
     earned = hero.economy.light_attack
@@ -1327,7 +1331,7 @@ def test_a_light_attack_folded_into_the_attack_action_earns_no_other() -> None:
     assert listens.heard == [True] * 4
     assert hero.economy.light_attack == earned
     assert hero.economy.bonus_actions == 1
-    assert "Shortsword" not in light_offered(world, hero)
+    assert light_offered(world, hero) == []
 
 
 def test_a_command_may_say_it_is_part_of_the_attack_action() -> None:
@@ -1336,7 +1340,323 @@ def test_a_command_may_say_it_is_part_of_the_attack_action() -> None:
     do(Nick(hero, foe, weapon=DAGGER, world=world))
     assert listens.heard == [True] * 4
     assert (hero.economy.attacks, hero.economy.bonus_actions) == (1, 1)
-    assert "Shortsword" not in light_offered(world, hero)
+    assert light_offered(world, hero) == []
+
+
+# --- Light, with several attacks to an action ------------------------------------
+
+
+def armed(
+    *,
+    weapon: Weapon | None = SHORTSWORD,
+    off_hand: Weapon | None = DAGGER,
+    shield: bool = False,
+    carried: Collection[Weapon] = (),
+    attacks: int = 2,
+) -> tuple[World, Creature, Creature, Creature]:
+    """The hero, its turn started, with one of each of `carried`; a foe beside
+    it and one 20 feet away."""
+    scores = {**dict.fromkeys(Ability, 10), Ability.STRENGTH: 16}
+    hero = Creature(
+        name="hero",
+        stats=StatBlock(abilities=scores, max_hp=60, level=5),
+        position=Cell(0, 0),
+        weapon=weapon,
+        off_hand=off_hand,
+        shield=shield,
+        carried=dict.fromkeys(carried, 1),
+    )
+    near, far = creature("near", cell=1), creature("far", cell=FAR)
+    world = World(rng=ScriptedRng([]))
+    world.seat(hero, "heroes")
+    world.seat(near, "monsters")
+    world.seat(far, "monsters")
+    hero.economy.allow_attacks(attacks)
+    hero.economy.turn_started(hero.speed_ft)
+    return world, hero, near, far
+
+
+def extra(world: World, hero: Creature) -> set[str]:
+    """The weapons a Light attack is offered with against anyone, each one's
+    `is_legal()` agreeing."""
+    offered = set(light_offered(world, hero))
+    arms = dict.fromkeys((*hero.held, *hero.stowed))
+    foes = [one for one in world if one is not hero and one.name != "ally"]
+    assert offered == {
+        arm.name
+        for arm in arms
+        for foe in foes
+        if LightAttack(hero, foe, weapon=arm, world=world).is_legal()
+    }
+    return offered
+
+
+@pytest.mark.parametrize(
+    ("swings", "offered"),
+    [
+        ((SHORTSWORD,), {"Dagger"}),
+        ((DAGGER,), {"Shortsword"}),
+        ((SHORTSWORD, SHORTSWORD), {"Dagger"}),
+        ((DAGGER, DAGGER), {"Shortsword"}),
+        ((SHORTSWORD, DAGGER), {"Shortsword", "Dagger"}),
+        ((DAGGER, SHORTSWORD), {"Shortsword", "Dagger"}),
+        ((SHORTSWORD, DAGGER, SHORTSWORD), {"Shortsword", "Dagger"}),
+        ((SHORTSWORD, SHORTSWORD, DAGGER), {"Shortsword", "Dagger"}),
+    ],
+)
+def test_the_extra_attack_is_with_another_weapon_than_one_that_attacked(
+    swings: tuple[Weapon, ...], offered: set[str]
+) -> None:
+    world, hero, near, _ = armed(attacks=3)
+    assert extra(world, hero) == set()
+    do(*(shot(world, hero, near, weapon) for weapon in swings))
+    assert extra(world, hero) == offered
+
+
+@pytest.mark.parametrize("weapon", [SHORTSWORD, DAGGER])
+def test_after_both_hands_either_weapon_makes_the_extra_attack(
+    weapon: Weapon,
+) -> None:
+    world, hero, near, _ = armed()
+    do(shot(world, hero, near, SHORTSWORD), shot(world, hero, near, DAGGER))
+    do(LightAttack(hero, near, weapon=weapon, world=world))
+    assert hero.economy.bonus_actions == 0
+
+
+def test_a_weapon_that_is_not_light_earns_nothing_and_takes_nothing_away() -> None:
+    """A Longsword beside the Dagger: only the Dagger is Light, and it is the
+    one that attacked."""
+    world, hero, near, _ = armed(weapon=LONGSWORD)
+    do(shot(world, hero, near, LONGSWORD))
+    assert extra(world, hero) == set()
+    do(shot(world, hero, near, DAGGER))
+    assert extra(world, hero) == set()
+
+
+def test_an_unarmed_strike_between_changes_nothing() -> None:
+    world, hero, near, _ = armed()
+    do(shot(world, hero, near, SHORTSWORD), UnarmedStrike(hero, near, world=world))
+    assert extra(world, hero) == {"Dagger"}
+
+
+def test_a_thrown_weapon_is_another_than_the_one_in_hand() -> None:
+    """The Dagger thrown and gone, then the Shortsword swung: the Shortsword
+    may, for the Dagger."""
+    world, hero, near, far = armed()
+    do(shot(world, hero, far, DAGGER), shot(world, hero, near, SHORTSWORD))
+    assert hero.held == (SHORTSWORD,)
+    assert extra(world, hero) == {"Shortsword"}
+
+
+def test_a_thrown_copy_is_another_weapon_than_the_next() -> None:
+    """Both Daggers thrown, and nothing left to throw; with a third, it is."""
+    world, hero, _, far = armed(weapon=DAGGER, off_hand=None, carried=(DAGGER,))
+    do(shot(world, hero, far, DAGGER))
+    assert extra(world, hero) == {"Dagger"}
+    do(shot(world, hero, far, DAGGER))
+    assert (hero.held, dict(hero.stowed)) == ((), {})
+    assert extra(world, hero) == set()
+
+
+def test_a_weapon_stowed_for_another_light_one_is_another_than_it() -> None:
+    """A Shield leaves one hand: the Dagger is stowed, with the turn's object
+    interaction, and the Handaxe drawn."""
+    world, hero, near, _ = armed(
+        weapon=DAGGER, off_hand=None, shield=True, carried=(HANDAXE,)
+    )
+    do(shot(world, hero, near, DAGGER))
+    # At the far foe: stowing the Dagger to throw it.
+    assert extra(world, hero) == {"Handaxe"}
+    do(shot(world, hero, near, HANDAXE))
+    assert (hero.held, dict(hero.stowed)) == ((HANDAXE,), {DAGGER: 1})
+    assert not hero.economy.can_interact()
+    assert extra(world, hero) == {"Handaxe"}
+
+
+def test_the_weapon_that_attacked_is_not_another_for_having_been_stowed() -> None:
+    """A Shield leaves one hand: the Dagger attacks, and is stowed for a Dart,
+    which is not Light and is thrown. The Dagger is still the only Light weapon
+    that attacked, wherever it is."""
+    world, hero, near, far = armed(
+        weapon=DAGGER, off_hand=None, shield=True, carried=(DART,)
+    )
+    do(shot(world, hero, near, DAGGER), shot(world, hero, far, DART))
+    assert (hero.held, dict(hero.stowed)) == ((), {DAGGER: 1})
+    assert extra(world, hero) == set()
+
+
+def _loadouts() -> Iterator[dict[str, Any]]:
+    """One of each weapon, in hand or carried two at a time."""
+    kinds = (SHORTSWORD, DAGGER, HANDAXE, DART, LONGSWORD, GREATSWORD)
+    for main, off, shield in itertools.product(
+        (SHORTSWORD, DAGGER, LONGSWORD, GREATSWORD, None),
+        (None, HANDAXE, DAGGER),
+        (False, True),
+    ):
+        hands = 2 if main is GREATSWORD else int(main is not None)
+        if hands + (off is not None) + shield > 2 or main == off:
+            continue
+        rest = [kind for kind in kinds if kind not in (main, off)]
+        for carried in itertools.combinations(rest, 2):
+            yield {
+                "weapon": main,
+                "off_hand": off,
+                "shield": shield,
+                "carried": carried,
+            }
+
+
+def test_the_extra_attack_always_has_another_light_weapon_behind_it() -> None:
+    """Every two attacks every loadout can make, near or far, with one of each
+    weapon, so that a name is a weapon. What may make the extra attack is a
+    Light weapon other than some Light weapon that attacked: every such one in
+    hand and in reach or range, and no other weapon, in hand or not."""
+    light = {"Shortsword", "Dagger", "Handaxe"}
+    checked = 0
+    for loadout in _loadouts():
+        kinds = [k for k in (loadout["weapon"], loadout["off_hand"]) if k is not None]
+        kinds += loadout["carried"]
+        steps = list(itertools.product(kinds, ("near", "far")))
+        for sequence in itertools.product(steps, repeat=2):
+            world, hero, near, far = armed(**loadout)
+            foes = {"near": near, "far": far}
+            swings = [(w, foes[whom]) for w, whom in sequence]
+            try:
+                do(*(shot(world, hero, foe, weapon) for weapon, foe in swings))
+            except ValueError:
+                continue
+            checked += 1
+            attacked = {weapon.name for weapon, _ in swings} & light
+            other = {name for name in light if attacked - {name}}
+            got = extra(world, hero)
+            told = (loadout, [(w.name, whom) for w, whom in sequence])
+            assert got <= other, told
+            # Someone is within 5 feet, so whatever is in hand reaches.
+            assert {w.name for w in hero.held} & other <= got, told
+    assert checked > 500
+
+
+def test_one_extra_attack_a_turn_when_it_is_folded_in_first() -> None:
+    """Folded into the second attack of three; the third, with the Dagger, and
+    a second Attack action would each earn one."""
+    world, hero, near, _ = armed(attacks=3)
+    hero.economy.grant(ACTION)
+    light = LightAttack(hero, near, weapon=DAGGER, world=world)
+    do(shot(world, hero, near, SHORTSWORD))
+    assert fired(Hosts(hero, light).execute(rng=ones())) == [True]
+    assert extra(world, hero) == set()
+    for weapon in (DAGGER, SHORTSWORD, DAGGER):
+        do(shot(world, hero, near, weapon))
+        assert extra(world, hero) == set()
+    assert (hero.economy.actions, hero.economy.bonus_actions) == (0, 1)
+
+
+def test_one_extra_attack_is_folded_in_a_turn() -> None:
+    world, hero, near, _ = armed(attacks=3)
+    do(shot(world, hero, near, SHORTSWORD))
+    host = Hosts(
+        hero, *(LightAttack(hero, near, weapon=DAGGER, world=world) for _ in range(2))
+    )
+    assert fired(host.execute(rng=ones())) == [True, False]
+
+
+def test_a_granted_bonus_action_buys_no_second_extra_attack() -> None:
+    world, hero, near, _ = armed()
+    do(shot(world, hero, near, SHORTSWORD), shot(world, hero, near, DAGGER))
+    do(LightAttack(hero, near, weapon=DAGGER, world=world))
+    hero.economy.grant(BONUS)
+    assert extra(world, hero) == set()
+    with pytest.raises(ValueError, match="cannot take"):
+        LightAttack(hero, near, weapon=SHORTSWORD, world=world).execute(rng=ones())
+    nick = LightAttack(hero, near, weapon=SHORTSWORD, world=world)
+    assert FreeHosts(hero, nick).execute(rng=ones()) == [None]
+
+
+def test_the_extra_attack_is_back_on_the_next_turn_and_earned_again() -> None:
+    world, hero, near, _ = armed()
+    do(shot(world, hero, near, SHORTSWORD))
+    do(LightAttack(hero, near, weapon=DAGGER, world=world))
+    hero.economy.turn_started(30)
+    assert extra(world, hero) == set()
+    do(shot(world, hero, near, DAGGER))
+    assert extra(world, hero) == {"Shortsword"}
+
+
+def test_a_vetoed_extra_attack_is_not_the_turn_s_one() -> None:
+    """Charmed by the near foe: its Bonus Action is spent, and another buys the
+    attack on the far one."""
+    world, hero, near, far = armed()
+    do(shot(world, hero, near, SHORTSWORD))
+    hero.effects.apply(Charmed(hero, caster=near))
+    refused = LightAttack(hero, near, weapon=DAGGER, world=world)
+    assert refused.execute(rng=ScriptedRng([])) is PREVENTED
+    assert hero.held == (SHORTSWORD, DAGGER)
+    hero.economy.grant(BONUS)
+    assert extra(world, hero) == {"Dagger"}
+    do(LightAttack(hero, far, weapon=DAGGER, world=world))
+    hero.economy.grant(BONUS)
+    assert extra(world, hero) == set()
+
+
+def test_a_vetoed_attack_puts_the_weapon_back_in_the_hand_it_left() -> None:
+    """The Dagger, in the off hand beside a Shield, attacked; the Handaxe drawn
+    in its place is refused, and the Dagger is still the one that attacked."""
+    world, hero, near, far = armed(
+        weapon=None, off_hand=DAGGER, shield=True, carried=(HANDAXE,)
+    )
+    do(shot(world, hero, near, DAGGER))
+    hero.effects.apply(Charmed(hero, caster=far))
+    refused = shot(world, hero, far, HANDAXE)
+    assert refused.execute(rng=ScriptedRng([])) is PREVENTED
+    assert (hero.held, dict(hero.stowed)) == ((DAGGER,), {HANDAXE: 1})
+    assert hero.economy.can_interact()
+    assert "Dagger" not in extra(world, hero)
+
+
+# --- Thrown, Ammunition and the object interaction, twice an action ----------------
+
+
+def test_each_attack_throws_and_draws_its_own() -> None:
+    """Three Handaxes and three attacks, with no object interaction spent."""
+    world, hero, foe = duel(attacks=3, weapon=HANDAXE, carried={HANDAXE: 2}, foe_cell=4)
+    for left in (2, 1, 0):
+        do(shot(world, hero, foe, HANDAXE))
+        assert len(hero.held) + sum(hero.stowed.values()) == left
+    assert hero.economy.can_interact()
+    assert not hero.economy.can_attack()
+
+
+def test_each_attack_of_the_action_spends_its_own_piece() -> None:
+    world, hero, foe = duel(
+        attacks=3, weapon=LONGBOW, ammunition={"Arrow": 2}, foe_cell=FAR
+    )
+    for left in (1, 0):
+        do(shot(world, hero, foe, LONGBOW))
+        assert hero.ammunition("Arrow") == left
+    assert hero.economy.attacks == 1
+    assert not shot(world, hero, foe, LONGBOW).is_legal()
+
+
+def test_two_attacks_draw_two_weapons_into_two_free_hands() -> None:
+    """XPHB "Attack": one weapon equipped with each attack."""
+    world, hero, near, _ = armed(
+        weapon=None, off_hand=None, carried=(SHORTSWORD, HANDAXE)
+    )
+    do(shot(world, hero, near, SHORTSWORD), shot(world, hero, near, HANDAXE))
+    assert hero.held == (SHORTSWORD, HANDAXE)
+    assert hero.economy.can_interact()
+    assert extra(world, hero) == {"Shortsword", "Handaxe"}
+
+
+def test_two_exchanges_in_one_action_need_two_interactions() -> None:
+    """Hands full both times; `docs/decisions.md` § w2k."""
+    world, hero, near, _ = armed(
+        weapon=LONGSWORD, off_hand=None, shield=True, carried=(SHORTSWORD, HANDAXE)
+    )
+    do(shot(world, hero, near, SHORTSWORD))
+    assert not hero.economy.can_interact()
+    assert not shot(world, hero, near, HANDAXE).is_legal()
+    assert shot(world, hero, near, SHORTSWORD).is_legal()
 
 
 # --- Asked once, or asked each ------------------------------------------------

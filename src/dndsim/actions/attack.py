@@ -180,6 +180,7 @@ class Attack(Action[AttackResult]):
         # not vetoed, and a vetoed attack puts the hands back as they were.
         hand = plan.hand
         stowed = None
+        another = self._another(weapon, plan)
         if plan.stow is not None:
             stowed = actor.weapon if plan.stow == 0 else actor.off_hand
             actor.stow(plan.stow)
@@ -194,14 +195,22 @@ class Attack(Action[AttackResult]):
             if drawn:
                 actor.stow(hand)
             if stowed is not None:
-                actor.draw(stowed)
+                actor.draw(stowed, plan.stow)
             return result
         if stowed is not None:
             actor.economy.interact()
         if weapon.ammunition is not None:
             actor.spend_ammunition(weapon.ammunition)
-        if self.attack_action and not self.LIGHT and weapon.has(_LIGHT):
-            actor.economy.light_attack = _LEFT_THE_HAND if plan.thrown else hand
+        economy = actor.economy
+        if self.LIGHT:
+            economy.light_attack_made = True
+        elif self.attack_action and weapon.has(_LIGHT):
+            first = economy.light_attack is None
+            one = (first or not another) and not plan.thrown
+            economy.light_attack = hand if one else _LEFT_THE_HAND
+            economy.light_stowed = None
+        elif stowed is not None and plan.stow == economy.light_attack:
+            economy.light_stowed = stowed
         if plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
             actor.let_go(hand)
             # By name: a Versatile weapon held in two hands is not equal to
@@ -217,6 +226,19 @@ class Attack(Action[AttackResult]):
             if spare is not None:
                 actor.draw(spare)
         return result
+
+    def _another(self, weapon: Weapon, plan: _Plan) -> bool:
+        """Whether `weapon`, brought to hand by `plan`, is another than the one
+        Light weapon this turn's Attack action attacked with."""
+        economy = self.actor.economy
+        if plan.hand is not None:
+            return plan.hand != economy.light_attack
+        away = economy.light_stowed
+        if away is None or away.name != weapon.name:
+            return True
+        # By name, as a thrown weapon's spare is found.
+        carried = self.actor.stowed.items()
+        return sum(count for each, count in carried if each.name == away.name) > 1
 
     def _resolve(self, rng: Rng, weapon: Weapon) -> AttackResult:
         return resolve_attack(
@@ -274,9 +296,15 @@ class LightAttack(Attack):
             weapon is not None
             and weapon.has(_LIGHT)
             and self.actor.economy.light_attack is not None
+            and not self.actor.economy.light_attack_made
             and super()._permits()
+            and self._draws_another(weapon)
         )
 
     def _hands(self) -> tuple[int, ...]:
         used = self.actor.economy.light_attack
         return tuple(hand for hand in (0, 1) if hand != used)
+
+    def _draws_another(self, weapon: Weapon) -> bool:
+        plan = self._plan(weapon)
+        return plan is not None and self._another(weapon, plan)

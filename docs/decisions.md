@@ -9264,7 +9264,7 @@ correction.
 
 ## w3u — what the policy chose, Commands that change
 
-Debt #92, and the map's `RIDER` and `ACTION`. The row is the contract; this is
+Debt #92, and the map's `RIDER` and `ACTION`; #101 opened. The row is the contract; this is
 why the answers have the shape they do.
 
 ### The gate answers with the entry's parameters
@@ -9324,6 +9324,14 @@ why the answers have the shape they do.
   An attack vetoed at its declaration fires nothing and leaves the shot (§ w2k).
   § w2k left Loading to the row that made a second attack possible, and this is
   it.
+- **The Light attack counts too.** The extra attack needs another Light weapon
+  than one that earned it, so after both hands have attacked either may make it.
+  It is made once a turn, by the Bonus Action or folded in: Nick's words, and
+  what one Bonus Action a turn already came to.
+  "Another weapon" is the piece and not the hand: one stowed after it attacked is
+  still the one that did.
+- **Swapping weapons between two attacks still costs the object interaction**,
+  which the rules do not ask for (debt #101).
 - **A cheaper Command is a subclass** with its own id, as the Light attack is one
   of `Attack`. The policy then names which it takes, and what rides the parent
   rides it too, as do the `with:` parameters written for it (`LINEAGE`). At any

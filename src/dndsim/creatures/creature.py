@@ -383,16 +383,17 @@ class Creature:
             raise ValueError(f"{self.name} has no {kind} left")
         self._ammunition[kind] = left - 1
 
-    def draw(self, weapon: Weapon) -> int:
-        """Take one `weapon` out of what is carried into a free hand, the main
-        hand first, and return which hand: 0 the main, 1 the other.
+    def draw(self, weapon: Weapon, hand: int | None = None) -> int:
+        """Take one `weapon` out of what is carried into `hand`, or a free one,
+        the main hand first, and return which hand: 0 the main, 1 the other.
 
         Raises `ValueError` when none is carried or the hands are full.
         """
         left = self._stowed.get(weapon, 0)
         if left < 1:
             raise ValueError(f"{self.name} carries no {weapon.name} to draw")
-        hand = self._free_hand(weapon)
+        free = self._free_hand(weapon)
+        hand = free if hand is None else hand
         if left == 1:
             del self._stowed[weapon]
         else:
