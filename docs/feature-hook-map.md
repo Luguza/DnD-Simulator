@@ -3,7 +3,8 @@
 Which hook each XPHB feature plugs into, and what the closed registry
 ([`hooks.md`](hooks.md)) cannot yet give it: the paper pass (`ROADMAP.md`
 `w3e`; why it is shaped so, and what it decided, `docs/decisions.md` § w3e).
-`w3p`–`w3w` spend the gaps; a W4 task packet cites the rows of its batch.
+`w3p`–`w3w` closed the gaps a W3 row owned; a W4 task packet cites the rows of
+its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
@@ -37,16 +38,16 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius |
 | OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending |
 | OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting |
-| FOLLOW | structural | 93 | w3t | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
+| FOLLOW | structural | 93 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
 | #90 | structural | 57 | w3p | who stands near whom, and on which side |
 | #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler |
 | DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes |
 | D20 | structural | 35 | w3r | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
 | #39 | structural | 34 | w3p | who can see whom |
-| ACTION | structural | 31 | w3u | an action or spell replaced, folded into another, or its cost changed |
+| ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed |
 | RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
-| SPEED | structural | 26 | w3v | Speed raised, or a movement rule changed, mid-fight |
+| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight |
 | WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
 | COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions |
 | SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect |
@@ -84,11 +85,28 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight |
 
-`goes to` is the `ROADMAP.md` row that closes the gap, and `w3f` checks that each has; a code
-whose row is `done` in [`progress.md`](progress.md) is closed, and `docs/decisions.md`
-§ that row says what a handler asks instead. `declare`
-means the feature ships with a `NEEDS_HOOK` or `APPROXIMATED` entry until a
-task of its own builds the missing part.
+`goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
+`done`, so its codes are closed: `docs/decisions.md` § that row says what a
+handler asks instead. A `w5a` code waits for the spell engine. `declare` means the
+feature ships with a `NEEDS_HOOK` or `APPROXIMATED` entry until a task of its own
+builds the missing part; the next section says why.
+
+## Declared gaps
+
+| gap | why nothing in W3 builds it |
+|---|---|
+| LIGHT | the field is lit evenly: a light level for each square, and a policy that seeks the dark, would serve these features alone |
+| COMPANION | a second creature needs a stat block, which `w7b` imports, and a policy of its own |
+| FORM | the Beast stat blocks are `w7b`'s (debt #70), which gives Wild Shape its forms |
+| PLACED | seven features; they need a store of lasting areas on the grid, which no W3 row was given |
+| GRANT | two features; a Command belongs to the creature whose feature offers it |
+| BEHAVIOUR | one feature, Turn Undead's flight; the policy chooses every turn, and an effect that overrides it is a second policy |
+| BY-TYPE | one feature, Thought Shield's reflected damage |
+| CHECK-ABILITY | one feature, on checks a fight seldom asks for |
+| EXTRA-TURN | one feature, in the first round alone; the turn loop seats a creature once |
+| NO-DISARM | one feature; nothing in the simulator disarms |
+| OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
+| SEAT-SWAP | one feature, one trade of Initiative before the first turn |
 
 ## What a hook hands out
 

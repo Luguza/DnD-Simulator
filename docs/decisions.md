@@ -9794,3 +9794,88 @@ listening.
 
 Sources: `ROADMAP.md` `w3x`, § Sequencing principles, 10; § w0c, § w0i, § w1k,
 § w2i2, § w3i, § w3w, § The plan review after w3r.
+
+## w3f — the freeze
+
+Debt #95. The row is the contract; this is why the vocabulary and the guard have
+the shape they do.
+
+### The guard is a second copy
+
+`tests/contract/test_freeze.py` writes out the 60 hooks, each with its scope, group
+and context, and the names in the vocabulary. A count, which is what
+`test_hook_registry.py` holds, passes a hook renamed or moved to another scope.
+What a context offers is not in the copy: the generated `docs/hooks.md` already
+shows any change to that as a diff.
+
+### What a key says
+
+DESIGN.md names the keys; `features/perturbation.py` gives each its meaning, always
+from the creature the effect is applied to, since that is the creature `p_land` and
+the horizon index.
+
+- **`their_disadvantage` covers both of DESIGN.md's cases.** Frightened is on the
+  enemy and spoils the rolls it makes; Dodge is on the defender and spoils the
+  rolls made against it. "Their" is the enemies in both, so the side the creature is
+  on decides which rolls are meant, and no second key is needed.
+- **`damage_taken` is not a factor.** Resistance, a halving and a flat reduction
+  are three steps of the damage order. A second Resistance has to be worth nothing
+  and a halving on top of one has to be worth something, and 0.5 says neither.
+- **`speed` is what is left and not a change.** DESIGN.md's 0 is a Speed of 0. An
+  effect that takes 10 feet off declares no key for it.
+- **Bane needs `Minus`**, because dice have no sign (§ w0c). Dice and a flat number
+  are the `Amount` a follow-up already uses (§ w3t).
+- **`repeat=` is the profile's and not `Save`'s**, as DESIGN.md lists it, and takes
+  `SaveRepeat`.
+- **A save that is not against a spell carries its DC**, or `p_land` could not be
+  computed for a Stunning Strike.
+
+### A profile is data on the class, and a number that scales is read
+
+DESIGN.md writes a profile as a constant and the standing rules forbid a hardcoded
+scaling number. Rage's bonus is both. So a value may be a function of the feature,
+`lambda rage: rage.bonus`, and `Perturbation.of(feature)` returns the profile with
+its numbers in. A method returning the whole profile was the alternative. It would
+leave the linter nothing to read without building a creature, and
+`BUFF_PROFILE` and `DEBUFF_PROFILE` are the names `w3b`'s row checks.
+
+### What the exemplars leave out
+
+- **Rage's bonus is for an attack made with Strength**, and no field says which
+  attacks a key covers. The profile reads as every hit, which is true of the
+  creatures that rage and too much for one that rages and shoots. A field for it
+  would be an eighth structural one, and the row fixes them at seven.
+- **Rage's Advantage on Strength checks and saves** has no key.
+- **Uncanny Dodge has no `duration`**: it is over with the hit it halves.
+
+### What the vocabulary leaves out
+
+The twelve keys are the row's. Reading them against effects the XPHB has, the test
+author found what they cannot say, and each stays unsaid until a key is added
+deliberately:
+
+- a save that fails automatically, and a hit that is automatically critical, so a
+  paralysis is priced as a stun is and somewhat low;
+- Advantage or Disadvantage on a save, since `target_save` is a number;
+- a damage type for `damage_per_hit`, which is priced as the attack's own;
+- Vulnerability, and Speed halved or changed by an amount.
+
+**`targets` is checked for its root and not compiled.** DESIGN.md's
+`enemies.in(template)` is not yet an expression the policy language has: there is no
+template to name before `w5a`, and `in` is a word its parser reserves.
+
+### The gaps
+
+Every `w3` row the map names is `done`, and `test_feature_hook_map.py` now holds
+that. Read against the records of those rows, three codes were not closed whole, and
+the map says so: a cast that replaces an attack (`ACTION`) or answers an event
+(`FOLLOW`) is `w5a`'s (§ w3u, § w3t), and jumps and height stay unmodelled (`SPEED`,
+§ w3v). A code that goes to `declare` had no reason written anywhere; § Declared
+gaps gives each one.
+
+The tests of the vocabulary were written by a separate agent from DESIGN.md and the
+row.
+
+Sources: `ROADMAP.md` `w3f`, `w3b`, `w8a2`, § Standing rules, § The W0 debt register
+#95; DESIGN.md § Buffs and debuffs; `docs/feature-hook-map.md` § Gaps; § w0c, § w1g,
+§ w3d, § w3e, § w3t, § w3u, § w3v; § The `w3f` spec correction.

@@ -82,8 +82,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 46 | w3v — how long an effect lasts, and movement 🔒 | done | |
 | 47 | w3w — the new hooks 🔒 | done | |
 | 48 | w3x — the levers of the hook rows 🔒 | done | #135 |
-| 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | next | |
-| — | ⏸ plan review | queued | |
+| 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | done | #136 |
+| — | ⏸ plan review | next | |
 | 50 | w3g — the feature-authoring skill 🔒 | queued | |
 | 51 | w3b — feature linter, no-op detector, `check` | queued | |
 | 52 | w3l — statistical harness | queued | |
