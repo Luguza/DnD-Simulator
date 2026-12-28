@@ -70,14 +70,15 @@ class MovementWatch:
         watcher that has spent its reaction is gone from it."""
         return tuple(watcher.creature for watcher in self._watchers)
 
-    def leaving(self, destination: Cell) -> bool:
+    def leaving(self, destination: Cell, *, cost: int = 0) -> bool:
         """Offer `on_leave_reach` to every watcher this step steps out of that
         can see the mover on the square it is leaving.
 
         Called **before** the mover's position is updated, so the mover is
         still on `ctx.origin` while the offer resolves (`docs/decisions.md`
         § w0g3). Returns whether an offer moved the mover or set it crawling,
-        which ends the route it was walking; later watchers then get no offer.
+        which ends the route it was walking; later watchers then get no offer,
+        and none once the mover cannot pay the step's `cost`.
         """
         mover = self._mover
         origin = mover.position
@@ -103,9 +104,20 @@ class MovementWatch:
                 displaced = mover.position != origin or (
                     not crawling and _crawls(mover)
                 )
-                if displaced or mover.is_down or (self._halts and mover.speed_ft == 0):
-                    # A mover this offer dropped, halted, moved or set
-                    # crawling never takes this step; later watchers get no
+                if (
+                    displaced
+                    or mover.is_down
+                    or (
+                        self._halts
+                        and (
+                            not mover.economy.can_move(cost)
+                            if cost
+                            else mover.pace_ft == 0
+                        )
+                    )
+                ):
+                    # A mover this offer dropped, halted, slowed too far, moved
+                    # or set crawling never takes this step; later watchers get no
                     # offer.
                     break
             else:
@@ -222,8 +234,8 @@ def walk_provoking(
 
     Returns the part of the route actually walked: the whole of it unless a
     reaction dropped the mover, moved it, set it crawling, let go of one of
-    `towing`, or, on a walk it pays for, brought its Speed to 0 partway. It
-    does not choose the route or dispatch `on_move`.
+    `towing`, or, on a walk it pays for, left it too little movement for the
+    next step. It does not choose the route or dispatch `on_move`.
 
     Each offer is made while the mover is still on the square it is leaving,
     and the position moves afterwards (`docs/decisions.md` § w0g3). With
@@ -244,9 +256,9 @@ def walk_provoking(
         raise ValueError(f"{len(costs)} step costs for a route of {len(route)} squares")
     else:
         total = sum(costs)
-    if charge and route and mover.speed_ft == 0:
+    if charge and route and mover.pace_ft == 0:
         raise EconomyError(
-            f"{mover.name} has a Speed of 0 and cannot move; ask `speed_ft` "
+            f"{mover.name} has a Speed of 0 and cannot move; ask `pace_ft` "
             "before walking it"
         )
     if charge and not economy.can_move(total):
@@ -272,15 +284,24 @@ def walk_provoking(
         mover.position = route[-1]
         return tuple(route)
     walked = []
+    left = economy.movement_ft
     for index, square in enumerate(route):
-        if watch.leaving(square) or mover.is_down or (charge and mover.speed_ft == 0):
+        cost = CELL_SIZE_FT if costs is None else costs[index]
+        if charge and left < cost:
             break
+        if watch.leaving(square, cost=cost if charge else 0) or mover.is_down:
+            break
+        if charge:
+            # Read again: an offer may have changed its Speed.
+            left = economy.movement_ft - cost
+            if left < 0:
+                break
         if towing:
             if holding is not None and not all(map(holding, towing)):
                 break
             _tow(mover, square, towing)
         if charge:
-            economy.move(CELL_SIZE_FT if costs is None else costs[index])
+            economy.move(cost)
         mover.position = square
         walked.append(square)
     return tuple(walked)
@@ -289,7 +310,7 @@ def walk_provoking(
 def _crawls(creature: Creature) -> bool:
     """Whether an effect `creature` holds makes each square cost it more."""
     # A loop, not `any()`: asked twice per offer (`docs/decisions.md` § w3m).
-    for effect in creature.effects:  # noqa: SIM110
+    for effect in creature.effects.active:  # noqa: SIM110
         if effect.CRAWLS:
             return True
     return False

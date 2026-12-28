@@ -34,7 +34,7 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
 from dndsim.hooks.source import HookSource
-from dndsim.rules.enums import Ability, DamageType
+from dndsim.rules.enums import Ability, Condition, DamageType
 
 SCORES: Final = MappingProxyType(dict.fromkeys(Ability, 10))
 
@@ -121,6 +121,7 @@ class Bandage:
     caster: Combatant | None = None
 
     REQUIRES_SIGHT: ClassVar[bool] = False
+    CONDITIONS: ClassVar[frozenset[Condition]] = frozenset()
 
 
 # --- Rolling what the attacker contributed ----------------------------------

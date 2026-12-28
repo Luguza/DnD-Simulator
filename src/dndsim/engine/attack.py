@@ -675,13 +675,13 @@ def within_reach(attacker: Creature, defender: Creature, weapon: Weapon) -> bool
     """Whether `defender` can be hit by `attacker` swinging `weapon`.
 
     The reach is the weapon being swung's, which is not always the one the
-    attacker has equipped, measured between the two footprints through
-    `in_reach()` (`docs/decisions.md` § w0g3, § w1d).
+    attacker has equipped, as the attacker's effects lengthen it, measured
+    between the two footprints through `in_reach()` (`docs/decisions.md` § w0g3, § w1d).
     """
     return in_reach(
         attacker.position,
         defender.position,
-        weapon.reach_ft,
+        attacker.reach_with(weapon),
         origin_size=attacker.size,
         destination_size=defender.size,
     )
@@ -741,7 +741,7 @@ def _ranged_disadvantage(
     for enemy in enemies_of(world, attacker):
         # The flag, not the condition: `engine/` names none (§ w2c).
         if (
-            not any(effect.INCAPACITATES for effect in enemy.effects)
+            not any(effect.INCAPACITATES for effect in enemy.effects.active)
             and in_reach(
                 attacker.position,
                 enemy.position,
@@ -906,7 +906,8 @@ def resolve_attack(
     else:
         raise ValueError(
             f"{attacker.name} at {attacker.position} cannot reach {defender.name} "
-            f"at {defender.position} with {weapon.reach_ft} ft of {weapon.name}"
+            f"at {defender.position} with {attacker.reach_with(weapon)} ft of "
+            f"{weapon.name}"
         )
     if ability is None:
         ability = attack_ability(attacker, weapon)

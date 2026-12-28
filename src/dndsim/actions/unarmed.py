@@ -16,12 +16,12 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.base import Action
 from dndsim.conditions.grappled import Grappled
 from dndsim.conditions.prone import Prone
-from dndsim.core.geometry import in_reach
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import HANDS, Creature
 from dndsim.creatures.effects import Effect, Stacking, one_event
 from dndsim.creatures.stats import UNARMED_STRIKE
+from dndsim.engine.attack import within_reach
 from dndsim.engine.d20 import ability_check, check_bonus
 from dndsim.engine.forced_movement import push, square_beyond
 from dndsim.engine.saves import force_save, save_bonus, save_dc
@@ -110,8 +110,8 @@ class Grappling(Effect):
 
 
 class _Option(Action[SaveOutcome | None]):
-    """A Grapple or a Shove: `target`, within 5 feet and no more than one size
-    larger, saves with Strength or Dexterity against 8 plus the actor's
+    """A Grapple or a Shove: `target`, within the actor's reach and no more than one
+    size larger, saves with Strength or Dexterity against 8 plus the actor's
     Strength modifier and Proficiency Bonus. `execute()` returns how the save
     went."""
 
@@ -145,6 +145,8 @@ class _Option(Action[SaveOutcome | None]):
             (Ability.STRENGTH, Ability.DEXTERITY),
             key=lambda each: save_bonus(target, each),
         )
+        if self.attack_action:
+            actor.economy.swaps += 1
         with one_event(actor):
             (result,) = force_save(
                 actor,
@@ -314,7 +316,7 @@ def unarmed_options(
     reach = SIZE_ORDER[actor.size] + 1
     options: list[UnarmedStrike | Grapple | ShoveDown | ShovePush] = []
     for enemy in enemies:
-        if enemy is actor or enemy.dead or not _adjacent(actor, enemy):
+        if enemy is actor or enemy.dead or not _grasps(actor, enemy):
             continue
         # Trap: added without asking `is_legal()`;
         # `test_unarmed_options_are_exactly_the_legal_ones` holds the two equal.
@@ -370,7 +372,7 @@ def end_grapple(grappler: Creature, target: Creature) -> None:
 
 def loosen_grapples(world: World, creature: Creature) -> None:
     """End every grapple `creature` holds or is held in whose other party is
-    dead, gone from `world`, or more than 5 feet away."""
+    dead, gone from `world`, or out of the grappler's reach."""
     for effect in tuple(creature.effects):
         if isinstance(effect, Grappling):
             if _slipped(world, creature, effect.target):
@@ -388,27 +390,21 @@ def _slipped(world: World, grappler: Creature, target: Creature) -> bool:
         grappler.dead
         or target.dead
         or target not in world
-        or not _adjacent(grappler, target)
+        or not _grasps(grappler, target)
     )
 
 
 def _within_grasp(actor: Creature, target: Creature) -> bool:
     """What a Grapple and both Shoves ask of `target`: another creature,
-    alive, within 5 feet and no more than one size larger than `actor`."""
+    alive, within its reach and no more than one size larger than `actor`."""
     return (
         target is not actor
         and not target.dead
         and SIZE_ORDER[target.size] <= SIZE_ORDER[actor.size] + 1
-        and _adjacent(actor, target)
+        and _grasps(actor, target)
     )
 
 
-def _adjacent(one: Creature, other: Creature) -> bool:
-    """Whether `other` is within the Unarmed Strike's 5 feet of `one`."""
-    return in_reach(
-        one.position,
-        other.position,
-        CELL_SIZE_FT,
-        origin_size=one.size,
-        destination_size=other.size,
-    )
+def _grasps(actor: Creature, target: Creature) -> bool:
+    """Whether `target` is within the reach of `actor`'s Unarmed Strike."""
+    return within_reach(actor, target, UNARMED_STRIKE)

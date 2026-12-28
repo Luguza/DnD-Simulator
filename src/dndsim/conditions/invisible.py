@@ -3,6 +3,7 @@
 from dndsim.conditions.base import Condition
 from dndsim.hooks.contexts import (
     AttackDeclaredContext,
+    Effect,
     EffectContext,
     InitiativeContext,
 )
@@ -21,13 +22,17 @@ class Invisible(Condition):
     __slots__ = ()
 
     CONDITION = enums.Condition.INVISIBLE
-    APPROXIMATED = (
-        "an effect that requires its target to be seen keeps affecting a "
-        "creature that turns Invisible while holding it, where \"You aren't "
-        "affected by any effect that requires its target to be seen unless the "
-        "effect's creator can somehow see you\" would suppress it "
-        "(ROADMAP.md § The W0 debt register #49)",
-    )
+
+    def suppresses(self, other: Effect) -> bool:
+        """An effect whose creator cannot see the owner: "You aren't affected
+        by any effect that requires its target to be seen unless the effect's
+        creator can somehow see you"."""
+        caster = other.caster
+        return (
+            other.REQUIRES_SIGHT
+            and caster is not None
+            and not caster.can_see(self.owner)
+        )
 
     @hook("on_initiative_roll")
     def surprise(self, ctx: InitiativeContext) -> R:
@@ -56,11 +61,8 @@ class Invisible(Condition):
 
     @hook("on_effect_applied", phase=Phase.EARLY)
     def concealed(self, ctx: EffectContext) -> R:
-        """Refuses an effect that requires its target to be seen and arrives
-        from a creature that cannot see the owner."""
-        effect = ctx.effect
-        caster = effect.caster
-        if not effect.REQUIRES_SIGHT or caster is None or caster.can_see(self.owner):
+        """Refuses such an effect when it arrives while Invisible is held."""
+        if not self.suppresses(ctx.effect):
             return R.SKIPPED
         ctx.veto(self.name)
         return R.APPLIED

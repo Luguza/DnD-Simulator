@@ -270,6 +270,27 @@ class ActionKind(Enum):
 
 
 @unique
+class MovementRule(Enum):
+    """A rule of movement its holder is excepted from (`docs/decisions.md`
+    § w3v)."""
+
+    PASSES_CREATURES = "passes_creatures"
+    """It may move through anyone's space, which is Difficult Terrain."""
+
+    PASSES_LARGER = "passes_larger"
+    """It may move through the space of a creature larger than it."""
+
+    IGNORES_DIFFICULT_TERRAIN = "ignores_difficult_terrain"
+    """Difficult Terrain costs it nothing extra."""
+
+    DRAGS_FREELY = "drags_freely"
+    """Dragging a creature of its size or smaller costs it nothing extra."""
+
+    STANDS_FOR_FIVE = "stands_for_five"
+    """Standing up from Prone costs it 5 feet, not half its Speed."""
+
+
+@unique
 class RecoveryTrigger(Enum):
     """What hands a spent resource back.
 

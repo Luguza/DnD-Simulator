@@ -1394,6 +1394,7 @@ Three decisions worth keeping:
 - **`turn_started()` is given the speed rather than storing one.** A Rage, a
   Longstrider or a set of heavy armour changes a creature's speed between turns,
   and a ledger holding its own copy would be a second place a speed is written.
+  Since § w3v it also asks the creature for its Speed as the movement is spent.
 
 **A creature owns its economy and hands it to its own dispatcher** at
 construction. That makes "a creature spending out of somebody else's economy"
@@ -4839,7 +4840,7 @@ an `isinstance` against `conditions/`, for the reason `Effect.CONDITION` is
 ### Speed has an answer (#47)
 
 `Creature.speed_ft` is 0 while any held effect is `SPEED_ZERO`, and otherwise
-the stat block's Speed less each effect's `speed_reduction_ft`, floored at 0.
+the stat block's Speed with each effect's `speed_change_ft` added, floored at 0.
 The zero is checked before any reduction or, later, any increase, which is
 "Your Speed is 0 and can't increase" made structural rather than a matter of
 attachment order. Grappled, Paralyzed, Petrified, Restrained and Unconscious
@@ -6965,10 +6966,10 @@ one per weapon, keeps the vocabulary closed (§ w2e).
 ### The Attack action's equip, and the object interaction
 
 XPHB "Attack" allows one equip or unequip with each attack. A carried weapon is
-drawn as that equip; if the hands are too full, one held weapon is stowed first
-with the turn's object interaction (`docs/questions.md` #33), the off hand's
-before the main's. A switch that would need two stows is refused, as is a
-second switch in a turn. A Shield is never stowed this way: doffing it takes an
+drawn as that equip; if the hands are too full, a held weapon is stowed first,
+the off hand's before the main's. What pays for the stow was the turn's object
+interaction alone (`docs/questions.md` #33), which refused a second switch in a
+turn; § w3v counts the attack's own unequip too. A Shield is never stowed this way: doffing it takes an
 action. The interaction is a count on `ActionEconomy`, handed back with the
 turn like the rest, and `PickUpWeapon` spends it.
 
@@ -7902,8 +7903,7 @@ guessed here.
   only a condition Incapacitates. The separate agent's goldens found that the
   first cut, which asked on the Rage's next handler instead, left a Rage
   standing after a Stun that lapsed before then.
-  The 10-minute cap is declared, not enforced: a fight that ran a hundred
-  rounds would be one nothing else in the simulator is built for.
+  The 10-minute cap was declared until § w3v enforced it.
 - **Sneak Attack** is the `once_per=Reset.TURN` rider: dice in the weapon's
   type, so the crit doubling is the engine's.
 - **Uncanny Dodge** is the gated reaction: `gate=` its own id and
@@ -8564,7 +8564,7 @@ is Blinded, or when the other creature is Invisible, unless a sense reaches it.
 - **Two senses, by what they get past.** `blindsight_ft` gets past Blinded
   and Invisible, `sees_invisible_ft` (Truesight, See Invisibility) past Invisible
   alone. A permanent one is set on the creature, as `crit_threshold` is; one
-  that ends is a property of its `Effect`, as `speed_reduction_ft` is. A single
+  that ends is a property of its `Effect`, as `speed_change_ft` is. A single
   place was rejected: an effect writing the creature's number would have to put
   back whatever it found, and two of them ending out of order would not.
 - **Darkvision is not a sense here**: light is not modelled (the map's `LIGHT`).
@@ -8581,8 +8581,8 @@ is Blinded, or when the other creature is Invisible, unless a sense reaches it.
   `REQUIRES_SIGHT`, and Invisible vetoes it at `on_effect_applied` when its
   caster cannot see the owner. A spell that only deals damage applies no effect
   and asks `can_see()` of its target when it is cast, which is `w5a`'s. An
-  effect already held when its holder turns Invisible is declared, and #49 is
-  widened to it: the switch is the same, but follows what the caster can see
+  effect already held when its holder turns Invisible was declared, and #49
+  widened to it, until § w3v: the switch is the same, but follows what the caster can see
   rather than how long an immunity lasts.
 - **The Opportunity Attack is gated at the offer** (#21), in
   `MovementWatch.leaving()`, on the square being left: a watcher that cannot see
@@ -9330,8 +9330,8 @@ why the answers have the shape they do.
   what one Bonus Action a turn already came to.
   "Another weapon" is the piece and not the hand: one stowed after it attacked is
   still the one that did.
-- **Swapping weapons between two attacks still costs the object interaction**,
-  which the rules do not ask for (debt #101).
+- **Swapping weapons between two attacks still cost the object interaction**,
+  which the rules do not ask for, until § w3v.
 - **A cheaper Command is a subclass** with its own id, as the Light attack is one
   of `Attack`. The policy then names which it takes, and what rides the parent
   rides it too, as do the `with:` parameters written for it (`LINEAGE`). At any
@@ -9370,3 +9370,133 @@ hit back and two that do not. The Rogue has no `apl:` and was given an attack.
 Sources: `ROADMAP.md` `w3u`, `w5a`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Actions", "Extra Attack", "Action
 Surge", "Loading", "Rage"; § w0g, § w2b, § w2k, § w3d, § w3e, § w3m, § w3o.
+
+## w3v — how long an effect lasts, and movement
+
+Debts #16, #31, #43, #49 and #101, and the map's `DUR`, `SPEED` and `REACH`. The
+row is the contract; this is why the answers have the shape they do.
+
+**The row's Produces cell omitted** `hooks/dispatch.py` and `hooks/contexts.py`,
+which switching handlers off has to go through, `engine/follow_ups.py` and
+`rules/`; it is corrected in the same diff.
+
+### A count of rounds is anchored to the turn it began on
+
+- **`Duration.rounds()` and `minutes()` take no creature.** The deadline is the
+  same boundary of the turn in progress, that many rounds on. A caster's
+  one-minute buff therefore covers ten of its turns, the one it was cast on
+  included, and the holder's save at the end of each of its turns is rolled ten
+  times.
+- **The clock has two points to a turn**, so an effect applied during a turn
+  ends as that turn begins, and one applied as a turn ends, once it has ended.
+  Ending a mid-turn effect later would give its caster an eleventh turn of it.
+- **Rage's ten minutes is `Raging`'s own**, a `refresh()` that caps the deadline.
+  No other feature extends an effect up to a limit; a second one would move the
+  cap to `Effect`.
+
+### An effect is suppressed, not removed
+
+- **`suppresses()` is asked each time and never stored.** An immunity lasts as
+  long as its effect, but an aura's follows who stands where and Invisible's what
+  the caster can see. A stored flag would need telling of every step and every
+  sense gained.
+- **One method answers for both halves**: Petrified and Invisible veto at
+  `on_effect_applied` what they would suppress if it were already held.
+- **`EffectStore.active` is what does something**, and iterating the store is what
+  is held. Speed, conditions, senses and the class flags read the first;
+  expiry, repeat saves and whoever removes an effect read the second. So a
+  suppressed effect's deadline runs and its save is still rolled, and its gain
+  or loss is not announced as it is switched.
+- **The dispatcher asks `muted` once per dispatch**, over the tuple it is about to
+  walk, and is given it only while something held can suppress.
+- **A question that turns on itself is answered "active".** Two Invisible creatures,
+  each Blinded by the other through an effect that needs sight, have no single
+  answer; the effect being asked about counts while it is asked about, so the
+  answer is the same every time.
+- **An aura is an effect the ally carries**, whose `suppresses()` asks for the
+  distance to its source.
+
+### Speed is read, not granted
+
+- **Movement left is Speed now, plus what was granted, less what was spent.** The
+  rules say it of a second Speed (XPHB "Speed"), and it is the only reading under
+  which a Speed gained mid-turn is worth its feet at once. It replaces the count
+  handed out when the turn began (§ w1a). A creature held at Speed 0 has
+  no movement left and has its unspent feet back when it is free, so escaping a
+  grapple now leaves the rest of the turn's movement. A reaction can slow a walk
+  under way, so the walk asks again before each step what it can still pay for.
+- **`speed_change_ft` is signed and additive.** Halving and doubling wait for the
+  spell that needs them (Slow, Haste: `w5a`, debt #102).
+- **A Fly Speed is more ground and nothing else** (`docs/questions.md` #52). `pace_ft`
+  is the better of the two. A crawling creature is not flying, so Prone hides it.
+  **A Swim Speed is reported and moves nobody**: no field has water.
+- **`MovementRule` is a closed vocabulary** and an effect names the members it
+  brings. A feature that has one for good gives its owner an effect with no
+  deadline. Jump distance, Levitate and carrying an ally along (Heightened Focus)
+  stay unmodelled: the field has nothing to jump, no height, and the last is a
+  feature's own.
+- **Escaping a grapple for 5 feet of movement needs no member** (Revelation in
+  Flesh): its Command ends the grapple and then pays, since the feet are back
+  with the Speed.
+- **Cloak of Shadows's shunt never happens**, since no walk ends in a creature's
+  space (§ w2j2).
+
+### Reach is asked with the weapon
+
+`reach_bonus_ft(weapon)`, because one feature lengthens the Unarmed Strike and
+the other Heavy and Versatile weapons. The three Unarmed Strike options, a
+grapple's range and the Opportunity Attack read the same reach. Where
+only the fist reaches the creature leaving, the fist is what strikes it. A walk
+closes to the longest reach in hand (§ w2k), so a monk with a lengthened fist and a
+short weapon stops where only the fist lands, and its policy has to use it.
+
+### One swap an attack
+
+- **Each attack of the Attack action adds one to `swaps`**, and drawing or stowing
+  a weapon takes one. "Before or after" then needs no choice from the policy: an
+  attack that used none has left one for whatever comes next in the turn.
+- **Swaps are spent before the object interaction**, which can also pick a weapon
+  up. The interaction still draws nothing (§ w2k), so a draw that finds no swap
+  left may move an earlier stow onto it: a Greatsword, a Shortsword and the Light
+  attack's Dagger are two draws and one stow, whatever order pays for them.
+- **What is left goes with the turn**, the object interaction included, or a
+  Reaction later in the round would draw or stow with it.
+- **`EQUIPS` is gone.** Being part of the Attack action (§ w3u) is what the rule
+  asks, so an attack at any other cost has no swap of its own. The Light attack
+  may take one an earlier attack left, and so draw the second weapon.
+- **The Light weapon that attacked is followed wherever it goes**, not the hand it was
+  in: a turn can now stow it, fill that hand twice over and draw it again. 20,000
+  random turns, checked against which weapons had attacked, found no disagreement.
+- **`fold()` tells a Command whose action it is part of before asking whether it is
+  legal**, or it would be allowed a draw it then cannot pay for.
+- **A Shield is never stowed**: doffing one takes an action (§ w2k).
+- **A swap serves an attack with a weapon alone.** Nothing on offer stows a weapon only to
+  free a hand for a Grapple; no feature in the map asks for it.
+
+### What it cost
+
+By `tests/bench/pair.py --launches 8` against the milestone branch, the calls go
+from 3,032,941 to 3,032,741 under `--no-provoking` and from 5,225,303 to
+5,286,825 (+1.2%) in the default configuration, over the same fight; the rate is
+1.008 (quartiles 0.961 to 1.013) and 0.963 (0.945 to 0.968). The default pays for
+movement left being asked of Speed at every step of a walk, and is left to
+`w3x`. The first cut read every effect held for each of Speed and reach and cost
++2.8% and +9.1% of the calls; the store now keeps apart the effects that bear on
+pace, on reach and on other effects, and asks only those.
+
+The runner goes from 3,663,556 calls to 3,724,877 (+1.7%) over 300 iterations of
+`fighter_gwm_l5.yaml`.
+
+The tests were written by a separate agent from the quoted rules. It found three
+faults, all fixed here: a swap left over was still there on another creature's
+turn, a swap spent on a stow could not be given back for the draw that needed
+it, and a Dash's feet outlasted a Speed of 0.
+
+Every build in `builds/`, and the Fighter and the Rogue together, gave the same
+per-seed results as the milestone branch over 500 seeds, against two dummies that
+hit back and two that do not. The Rogue has no `apl:` and was given an attack.
+
+Sources: `ROADMAP.md` `w3v`, § Sequencing principles, 10;
+`docs/feature-hook-map.md` § Gaps; XPHB "Attack", "Dash", "Speed", "Immunity",
+"Invisible", "Petrified", "Prone", "Rage"; § w0d, § w1a, § w1c, § w1h, § w2c,
+§ w2c2, § w2j, § w2j2, § w2k, § w3e, § w3p, § w3u.

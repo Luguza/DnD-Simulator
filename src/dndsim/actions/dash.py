@@ -11,7 +11,8 @@ __all__ = ["Dash"]
 
 class Dash(Action[None]):
     """ "you gain extra movement for the current turn. The increase equals your
-    Speed." Not offered at Speed 0, where it would buy nothing."""
+    Speed", or a special speed when that is more. Not offered at Speed 0, where
+    it would buy nothing."""
 
     __slots__ = ()
 
@@ -20,7 +21,7 @@ class Dash(Action[None]):
     KIND: ClassVar[ActionKind | None] = ActionKind.DASH
 
     def _permits(self) -> bool:
-        return self.actor.speed_ft > 0
+        return self.actor.pace_ft > 0
 
     def _perform(self, rng: Rng) -> None:
-        self.actor.economy.grant_movement(self.actor.speed_ft)
+        self.actor.economy.grant_movement(self.actor.pace_ft)

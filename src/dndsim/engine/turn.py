@@ -258,7 +258,7 @@ def take_turn(
         with world.aftermath:
             clock.expire_after(end)
         return 0
-    creature.economy.turn_started(creature.speed_ft)
+    creature.economy.turn_started(creature.pace_ft)
     _announce(ON_TURN_START, creature, start)
     with world.aftermath:
         clock.expire_after(start)
@@ -289,6 +289,7 @@ def take_turn(
         choice.execute(rng=rng)
         taken += 1
 
+    creature.economy.turn_ended()
     with world.aftermath:
         clock.expire_before(end)
     _repeat_saves(world, creature, SaveRepeat.TURN_END, rng)

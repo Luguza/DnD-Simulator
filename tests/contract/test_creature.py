@@ -89,6 +89,7 @@ def test_a_creature_is_the_combatant_a_context_carries() -> None:
         "armour_class",
         "level",
         "conditions",
+        "has_condition",
         "has_taken_turn",
         "position",
         "distance_to",

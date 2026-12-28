@@ -33,7 +33,7 @@ from dndsim.engine.world import World
 from dndsim.hooks.contexts import MoveContext
 from dndsim.hooks.definitions import ON_MOVE
 from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER, SIZE_WIDTH_CELLS
-from dndsim.rules.enums import ActionCost, Size
+from dndsim.rules.enums import ActionCost, MovementRule, Size
 
 __all__ = ["Move", "Retreat", "Walk"]
 
@@ -79,6 +79,10 @@ class _Terrain:
     ) -> None:
         side = world.side_of(actor) if actor in world else None
         own_size = actor.size
+        rank = SIZE_ORDER[own_size]
+        rules = actor.movement_rules
+        passes = MovementRule.PASSES_CREATURES in rules
+        passes_larger = MovementRule.PASSES_LARGER in rules
         blocked: list[Cell] = []
         difficult: list[Cell] = []
         crowded: list[Cell] = []
@@ -97,12 +101,17 @@ class _Terrain:
                 continue
             if (
                 size is not own_size
-                and abs(SIZE_ORDER[size] - SIZE_ORDER[own_size]) >= 2
-            ) or creature.incapacitated:
+                and (
+                    abs(SIZE_ORDER[size] - rank) >= 2
+                    or (passes_larger and SIZE_ORDER[size] > rank)
+                )
+            ) or (passes or creature.incapacitated):
                 difficult.extend(cells)
             else:
                 blocked.extend(cells)
         self.blocked = frozenset(blocked)
+        if MovementRule.IGNORES_DIFFICULT_TERRAIN in rules:
+            difficult.clear()
         self.difficult = frozenset(difficult)
         self.crowded = frozenset(crowded)
         self.passable = len(self.crowded) != len(self.blocked)
@@ -135,7 +144,8 @@ class Walk(Action[tuple[Cell, ...]]):
     nor two or more sizes smaller, and a footprint entering the space of a
     creature it may pass that is neither Tiny nor its ally. It may pass an
     ally, a Tiny creature, an Incapacitated one, or one two or more sizes
-    larger or smaller, and no one else, and it ends in nobody's space. One
+    larger or smaller, and no one else, and it ends in nobody's space. Its
+    `movement_rules` change what it may pass and what costs it extra. One
     holding a `NO_APPROACH` effect walks no step that ends closer to its
     caster than the square it left. Every creature it grapples is dragged with
     it. `execute()` returns the squares walked (`docs/decisions.md` § w2j2).
@@ -162,7 +172,7 @@ class Walk(Action[tuple[Cell, ...]]):
 
     def _permits(self) -> bool:
         actor, target = self.actor, self.target
-        if target is actor or target.dead or actor.speed_ft == 0:
+        if target is actor or target.dead or actor.pace_ft == 0:
             return False
         if not actor.economy.can_move(CELL_SIZE_FT):
             return False
@@ -428,18 +438,20 @@ def _step_ft(actor: Creature, towed: tuple[Creature, ...]) -> int:
     """What one square costs `actor` before terrain: five feet more while an
     effect it holds `CRAWLS`, and five more while it drags a creature that is
     neither Tiny nor two or more sizes smaller (XPHB Rules Glossary
-    "Grappled")."""
+    "Grappled"), nor, under `DRAGS_FREELY`, of its size or smaller."""
     step = CELL_SIZE_FT
-    for effect in actor.effects:
+    for effect in actor.effects.active:
         if effect.CRAWLS:
             step += CELL_SIZE_FT
             break
+    if not towed:
+        return step
     rank = SIZE_ORDER[actor.size]
-    if any(
-        creature.size is not Size.TINY and rank - SIZE_ORDER[creature.size] < 2
-        for creature in towed
-    ):
-        step += CELL_SIZE_FT
+    freely = MovementRule.DRAGS_FREELY in actor.movement_rules
+    for creature in towed:
+        smaller = rank - SIZE_ORDER[creature.size]
+        if creature.size is not Size.TINY and smaller < (0 if freely else 2):
+            return step + CELL_SIZE_FT
     return step
 
 
@@ -474,7 +486,7 @@ def _unafraid(
 def _sources_of_fear(world: World, actor: Creature) -> tuple[Creature, ...]:
     """The seated casters of the `NO_APPROACH` effects `actor` holds."""
     sources: list[Creature] = []
-    for effect in actor.effects:
+    for effect in actor.effects.active:
         if effect.NO_APPROACH and effect.caster is not None:
             source = world.holder(effect.caster)
             if source is not None:

@@ -1459,8 +1459,9 @@ def test_a_thrown_copy_is_another_weapon_than_the_next() -> None:
 
 
 def test_a_weapon_stowed_for_another_light_one_is_another_than_it() -> None:
-    """A Shield leaves one hand: the Dagger is stowed, with the turn's object
-    interaction, and the Handaxe drawn."""
+    """A Shield leaves one hand: the Dagger is stowed as its own attack's
+    unequip and the Handaxe drawn as the next one's equip, so the object
+    interaction is still in hand."""
     world, hero, near, _ = armed(
         weapon=DAGGER, off_hand=None, shield=True, carried=(HANDAXE,)
     )
@@ -1469,8 +1470,9 @@ def test_a_weapon_stowed_for_another_light_one_is_another_than_it() -> None:
     assert extra(world, hero) == {"Handaxe"}
     do(shot(world, hero, near, HANDAXE))
     assert (hero.held, dict(hero.stowed)) == ((HANDAXE,), {DAGGER: 1})
-    assert not hero.economy.can_interact()
-    assert extra(world, hero) == {"Handaxe"}
+    assert hero.economy.can_interact()
+    # The interaction stows the Handaxe to throw the Dagger back.
+    assert extra(world, hero) == {"Dagger", "Handaxe"}
 
 
 def test_the_weapon_that_attacked_is_not_another_for_having_been_stowed() -> None:

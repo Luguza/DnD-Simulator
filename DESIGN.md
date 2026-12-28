@@ -374,7 +374,7 @@ A totally ordered clock, `TimeKey(round, initiative, phase)` where phase is
 `START`(0) or `END`(1) — a **Value Object** whose natural ordering *is* the
 timeline, so expiry is a comparison rather than bespoke arithmetic. `Duration` is
 a declarative **Value Object** too, with named constructors
-(`until_end_of_next_turn_of(c)`) acting as **Factory Methods** that keep D&D's
+(`until_end_of_next_turn_of(c)`, `rounds(n)`, `minutes(n)`) acting as **Factory Methods** that keep D&D's
 timing vocabulary out of feature code. It resolves to an absolute `TimeKey` at
 application time. The load-bearing field is `through_phase`:
 

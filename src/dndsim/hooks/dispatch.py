@@ -114,7 +114,8 @@ class Dispatcher:
 
     Takes a reset ledger, an action economy and an action list; attachment
     sequence is the last tiebreak in the dispatch order. `referee` is the
-    encounter its handlers ask, `None` outside one.
+    encounter its handlers ask, `None` outside one. `muted`, unless `None`,
+    says which attached sources are not called now.
     """
 
     __slots__ = (
@@ -124,6 +125,7 @@ class Dispatcher:
         "_resets",
         "_sequence",
         "_table",
+        "muted",
         "referee",
     )
 
@@ -141,6 +143,7 @@ class Dispatcher:
         self._table: dict[HookSpec, tuple[BoundHandler, ...]] = {}
         self._sequence = 0
         self.referee: Referee | None = None
+        self.muted: Callable[[HookSource], bool] | None = None
 
     @property
     def resets(self) -> ResetManager:
@@ -212,7 +215,13 @@ class Dispatcher:
     def handlers(self, spec: HookSpec) -> tuple[BoundHandler, ...]:
         """What `dispatch(spec, ...)` would run, in the order it would run them:
         the same tuple the dispatch walks."""
-        return self._table.get(spec, ())
+        handlers = self._table.get(spec, ())
+        return handlers if self.muted is None else self._audible(handlers)
+
+    def _audible(self, handlers: tuple[BoundHandler, ...]) -> tuple[BoundHandler, ...]:
+        """Those of `handlers` whose source is not `muted`."""
+        muted = self.muted
+        return tuple(b for b in handlers if muted is None or not muted(b.source))
 
     def responsive(self, spec: HookSpec) -> bool:
         """Whether dispatching `spec` could run anything at all on this creature.
@@ -226,6 +235,8 @@ class Dispatcher:
         handlers = self._table.get(spec)
         if handlers is None:
             return False
+        if self.muted is not None:
+            handlers = self._audible(handlers)
         economy = self._economy
         for bound in handlers:
             cost = bound.costs
@@ -250,6 +261,8 @@ class Dispatcher:
         handlers = self._table.get(spec)
         if handlers is None:
             return
+        if self.muted is not None:
+            handlers = self._audible(handlers)
         frame = ctx._frame
         if frame.veto_reason is not None:
             # The second half of a paired dispatch does not run either.

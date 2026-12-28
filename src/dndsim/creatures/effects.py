@@ -11,7 +11,7 @@ gain and loss are announced as well, and stores can share one `Clock`
 DESIGN.md § Durations.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from enum import Enum, unique
 from typing import Any, ClassVar, Final, NamedTuple, Protocol
@@ -19,6 +19,7 @@ from typing import Any, ClassVar, Final, NamedTuple, Protocol
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.log import EventLog
 from dndsim.core.timeline import Duration, Expiry, TimeKey
+from dndsim.creatures.stats import Weapon
 from dndsim.hooks.contexts import (
     Combatant,
     ConditionContext,
@@ -26,6 +27,7 @@ from dndsim.hooks.contexts import (
     EffectContext,
     Spell,
 )
+from dndsim.hooks.contexts import Effect as AnyEffect
 from dndsim.hooks.definitions import (
     ON_CONDITION_GAINED,
     ON_CONDITION_LOST,
@@ -34,7 +36,7 @@ from dndsim.hooks.definitions import (
 )
 from dndsim.hooks.registry import HookSpec
 from dndsim.hooks.source import HookSource
-from dndsim.rules.enums import Ability, Condition, SaveRepeat
+from dndsim.rules.enums import Ability, Condition, MovementRule, SaveRepeat
 
 __all__ = [
     "EFFECT_APPLIED",
@@ -69,7 +71,8 @@ class Stacking(Enum):
 
     REFRESH = "refresh"
     """The incumbent's deadline is recomputed and nothing new attaches — Rage
-    re-entered, a Frightened re-applied by the same dragon."""
+    re-entered, a Frightened re-applied by the same dragon. It keeps the
+    first `caster`, whoever applied the second (`docs/decisions.md` § w3e)."""
 
     STACK = "stack"
     """Both are held, independently, each with its own deadline and charges."""
@@ -100,6 +103,8 @@ class Holder(Combatant, Protocol):
     def dispatch(self, spec: HookSpec, ctx: Context) -> None: ...
 
     def drop_held(self) -> None: ...
+
+    def mute(self, muted: Callable[[HookSource], bool] | None) -> None: ...
 
 
 class Roster(Protocol):
@@ -194,8 +199,29 @@ class Effect(HookSource):
     NO_APPROACH: ClassVar[bool] = False
     """Whether holding it forbids moving willingly closer to its `caster`."""
 
+    MOVEMENT_RULES: ClassVar[frozenset[MovementRule]] = frozenset()
+    """The rules of movement holding it excepts its holder from."""
+
+    SUPPRESSES: ClassVar[bool] = False
+    """Whether it overrides `suppresses()`. Derived per class; never declared."""
+
+    LENGTHENS_REACH: ClassVar[bool] = False
+    """Whether it overrides `reach_bonus_ft()`. Derived like `SUPPRESSES`."""
+
+    CHANGES_PACE: ClassVar[bool] = False
+    """Whether it bears on how far its holder moves in a turn. Derived like
+    `SUPPRESSES`."""
+
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+        cls.SUPPRESSES = cls.suppresses is not Effect.suppresses
+        cls.LENGTHENS_REACH = cls.reach_bonus_ft is not Effect.reach_bonus_ft
+        cls.CHANGES_PACE = (
+            cls.SPEED_ZERO
+            or cls.CRAWLS
+            or cls.speed_change_ft is not Effect.speed_change_ft
+            or cls.fly_speed_ft is not Effect.fly_speed_ft
+        )
         named = (vars(klass).get("CONDITION") for klass in cls.__mro__)
         cls.CONDITIONS = frozenset(one for one in named if one is not None)
 
@@ -247,9 +273,35 @@ class Effect(HookSource):
         return type(self)
 
     @property
-    def speed_reduction_ft(self) -> int:
-        """How many feet holding it takes off Speed; 0 unless overridden."""
+    def speed_change_ft(self) -> int:
+        """How many feet holding it adds to Speed and to every special speed,
+        negative to take them off; 0 unless overridden."""
         return 0
+
+    @property
+    def fly_speed_ft(self) -> int:
+        """The Fly Speed holding it gives, before any `speed_change_ft`, so
+        one equal to its holder's Speed is the stat block's; 0 unless
+        overridden."""
+        return 0
+
+    @property
+    def swim_speed_ft(self) -> int:
+        """The Swim Speed holding it gives, as `fly_speed_ft` is given."""
+        return 0
+
+    def reach_bonus_ft(self, weapon: Weapon) -> int:
+        """How many feet holding it adds to the reach of a melee attack with
+        `weapon`; 0 unless overridden."""
+        return 0
+
+    def suppresses(self, other: AnyEffect) -> bool:
+        """Whether `other`, held by the same creature, does nothing now.
+
+        Asked again each time it matters, so the answer may follow who stands
+        where. False unless overridden (`docs/decisions.md` § w3v).
+        """
+        return False
 
     @property
     def blindsight_ft(self) -> int:
@@ -355,11 +407,29 @@ class EffectStore:
     events hold open.
     """
 
-    __slots__ = ("_clock", "_held", "_holder", "follow_ups", "log", "roster")
+    __slots__ = (
+        "_clock",
+        "_held",
+        "_holder",
+        "_judging",
+        "_lengthening",
+        "_pacing",
+        "_suppressors",
+        "follow_ups",
+        "log",
+        "roster",
+    )
 
     def __init__(self, holder: Holder, *, now: TimeKey) -> None:
         self._holder = holder
         self._held: list[Effect] = []
+        # Those of `_held` that `SUPPRESSES`, that `LENGTHENS_REACH` and that
+        # `CHANGES_PACE`, so that the hot path asks nothing of the rest.
+        self._suppressors: list[Effect] = []
+        self._lengthening: list[Effect] = []
+        self._pacing: list[Effect] = []
+        # The effects `suppressed()` is being asked about right now.
+        self._judging: list[Effect] = []
         self._clock = Clock(now)
         self.log: EventLog | None = None
         self.roster: Roster | None = None
@@ -385,7 +455,50 @@ class EffectStore:
         self._clock = clock
 
     def __iter__(self) -> Iterator[Effect]:
+        """Every effect held, a suppressed one included."""
         return iter(self._held)
+
+    @property
+    def active(self) -> Sequence[Effect]:
+        """The effects held that nothing suppresses: those that do something."""
+        if not self._suppressors:
+            return self._held
+        return [held for held in self._held if not self.suppressed(held)]
+
+    @property
+    def pacing(self) -> Sequence[Effect]:
+        """Those of `active` that `CHANGES_PACE`."""
+        if not self._suppressors:
+            return self._pacing
+        return [held for held in self._pacing if not self.suppressed(held)]
+
+    def suppressed(self, source: HookSource) -> bool:
+        """Whether `source` is an effect that another one held, itself not
+        suppressed, suppresses now. It is still held: its deadline runs and its
+        repeat save is rolled."""
+        judging = self._judging
+        # An answer that turns on itself, as two creatures each hidden from the
+        # other's sight can give, takes the effect in question as active.
+        if not isinstance(source, Effect) or source in judging:
+            return False
+        judging.append(source)
+        try:
+            return any(
+                other is not source
+                and other.suppresses(source)
+                and not self.suppressed(other)
+                for other in self._suppressors
+            )
+        finally:
+            judging.pop()
+
+    def reach_bonus_ft(self, weapon: Weapon) -> int:
+        """How many feet the effects held add to the reach of `weapon`."""
+        return sum(
+            effect.reach_bonus_ft(weapon)
+            for effect in self._lengthening
+            if not self.suppressed(effect)
+        )
 
     def __len__(self) -> int:
         return len(self._held)
@@ -398,7 +511,9 @@ class EffectStore:
         `on_effect_applied` handler vetoing it.
 
         The incumbent is looked up again after the dispatch, which may have
-        removed or applied one (`docs/decisions.md` § w1c).
+        removed or applied one (`docs/decisions.md` § w1c). Until then nobody
+        knows it, so an `on_effect_applied` handler is handed the application
+        and never what is already held (`docs/decisions.md` § w3e).
         """
         with one_event(self._holder):
             return self._apply(effect)
@@ -417,6 +532,13 @@ class EffectStore:
             if not held:
                 self._clock._holding.append(self)
             held.append(effect)
+            if effect.LENGTHENS_REACH:
+                self._lengthening.append(effect)
+            if effect.CHANGES_PACE:
+                self._pacing.append(effect)
+            if effect.SUPPRESSES:
+                self._suppressors.append(effect)
+                self._holder.mute(self.suppressed)
             log = self.log
             if log is not None:
                 log.write((EFFECT_APPLIED, self._holder.name, effect.name))
@@ -454,6 +576,14 @@ class EffectStore:
         held.remove(effect)
         if not held:
             self._clock._holding.remove(self)
+        if effect.LENGTHENS_REACH:
+            self._lengthening.remove(effect)
+        if effect.CHANGES_PACE:
+            self._pacing.remove(effect)
+        if effect.SUPPRESSES:
+            self._suppressors.remove(effect)
+            if not self._suppressors:
+                self._holder.mute(None)
         effect._store = None
         log = self.log
         if log is not None:

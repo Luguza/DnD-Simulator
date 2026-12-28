@@ -176,6 +176,10 @@ class Combatant(Protocol):
         a Paralyzed creature has Incapacitated too."""
         ...
 
+    def has_condition(self, condition: Condition) -> bool:
+        """Whether `condition` is one of `conditions`."""
+        ...
+
     @property
     def has_taken_turn(self) -> bool:
         """Whether a turn of its has begun in this encounter."""
@@ -268,9 +272,10 @@ UNNAMED: Final = Against()
 
 class Effect(Protocol):
     """An effect on its way onto a creature: its name, the creature that made
-    it, and whether it requires its target to be seen."""
+    it, the conditions it is, and whether it requires its target to be seen."""
 
     REQUIRES_SIGHT: ClassVar[bool]
+    CONDITIONS: ClassVar[frozenset[Condition]]
 
     @property
     def name(self) -> str: ...
