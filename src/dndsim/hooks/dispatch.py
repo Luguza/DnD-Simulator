@@ -272,6 +272,14 @@ class Dispatcher:
         handlers = self._table.get(spec, ())
         return handlers if self.muted is None else self._audible(handlers)
 
+    @property
+    def listened(self) -> Mapping[HookSpec, tuple[BoundHandler, ...]]:
+        """The hooks something attached listens to: dispatching any other does
+        nothing. Live, for a caller that would build a context only to have
+        nobody handed it; a hook whose every source is muted is still in it
+        (`docs/decisions.md` § w3x)."""
+        return self._table
+
     def _audible(self, handlers: tuple[BoundHandler, ...]) -> tuple[BoundHandler, ...]:
         """Those of `handlers` whose source is not `muted`."""
         muted = self.muted

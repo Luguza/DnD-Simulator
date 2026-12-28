@@ -192,11 +192,13 @@ class Expiry:
 
     def expires_before(self, now: TimeKey) -> bool:
         """True when the effect must be gone before `now`'s hooks run."""
-        return now > self.end or (now == self.end and not self.through_phase)
+        # `TimeKey`'s order, read off its precomputed form for the hot path.
+        end = self.end._ordinal
+        return now._ordinal > end if self.through_phase else now._ordinal >= end
 
     def expires_after(self, now: TimeKey) -> bool:
         """True when the effect must be gone once `now`'s hooks have run."""
-        return now >= self.end
+        return now._ordinal >= self.end._ordinal
 
 
 @dataclass(frozen=True, slots=True)

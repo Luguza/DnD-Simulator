@@ -10,12 +10,13 @@ from typing import Final
 
 from dndsim.core.rng import Rng
 
-__all__ = ["AS_ROLLED", "Dice", "DiceRules"]
+__all__ = ["AS_ROLLED", "PARSED", "Dice", "DiceRules"]
 
-_PARSED: "dict[str, Dice]" = {}
+PARSED: "dict[str, Dice]" = {}
 """Notation already parsed, keyed by the exact string the caller passed.
 
 Keyed before `strip()`, so `"2d6 "` and `"2d6"` are two entries for one value.
+Filled by `Dice.parse()` alone.
 """
 
 _NOTATION: Final = re.compile(r"(?P<count>\d*)[dD](?P<sides>\d+)")
@@ -73,7 +74,7 @@ class Dice:
         Memoised: repeated notation returns the same frozen instance
         (`docs/decisions.md` § w0i).
         """
-        cached = _PARSED.get(notation)
+        cached = PARSED.get(notation)
         if cached is not None:
             return cached
         text = notation.strip()
@@ -81,7 +82,7 @@ class Dice:
         if match is None:
             raise ValueError(_rejection(notation, text))
         parsed = cls(count=int(match["count"] or 1), sides=int(match["sides"]))
-        _PARSED[notation] = parsed
+        PARSED[notation] = parsed
         return parsed
 
     def doubled(self) -> "Dice":
@@ -92,17 +93,8 @@ class Dice:
         return Dice(count=self.count * 2, sides=self.sides)
 
     def roll(self, rng: Rng) -> int:
-        """Roll the pool and return the total.
-
-        A loop, not `sum(...)` over a generator: the generator's frame costs more
-        than it saves at typical pool sizes, on the hot path.
-        """
-        roll = rng.roll
-        sides = self.sides
-        total = 0
-        for _ in range(self.count):
-            total += roll(sides)
-        return total
+        """Roll the pool and return the total."""
+        return rng.total(self.count, self.sides)
 
     def throw(self, rng: Rng, rules: DiceRules = AS_ROLLED) -> list[int]:
         """Roll the pool under `rules` and return each die, in the order

@@ -83,7 +83,12 @@ def distance_ft(
     across = origin.x - destination.x
     down = origin.y - destination.y
     if origin_size is Size.MEDIUM and destination_size is Size.MEDIUM:
-        return CELL_SIZE_FT * max(across, -across, down, -down, 0)
+        # `max(abs(across), abs(down))`, without the calls.
+        if across < 0:
+            across = -across
+        if down < 0:
+            down = -down
+        return CELL_SIZE_FT * (across if across > down else down)
     origin_width = SIZE_WIDTH_CELLS[origin_size]
     destination_width = SIZE_WIDTH_CELLS[destination_size]
     # One `max` over both axes' gaps is the same answer as the max of two.
@@ -109,7 +114,15 @@ def in_reach(
     Inclusive, and measured with `distance_ft` between footprints. The one
     reach query: callers ask it rather than comparing a distance themselves
     (`docs/decisions.md` § w0g3).
+
+    The one-square case is answered here, without the call, and must agree with
+    `distance_ft` (`docs/decisions.md` § w3x).
     """
+    if origin_size is Size.MEDIUM and destination_size is Size.MEDIUM:
+        return (
+            -reach_ft <= CELL_SIZE_FT * (origin.x - destination.x) <= reach_ft
+            and -reach_ft <= CELL_SIZE_FT * (origin.y - destination.y) <= reach_ft
+        )
     return (
         distance_ft(
             origin,

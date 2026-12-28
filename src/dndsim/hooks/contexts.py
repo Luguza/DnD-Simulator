@@ -24,7 +24,7 @@ from typing import (
     dataclass_transform,
 )
 
-from dndsim.core.dice import AS_ROLLED, Dice, DiceRules
+from dndsim.core.dice import AS_ROLLED, PARSED, Dice, DiceRules
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError, PhaseError
 from dndsim.core.geometry import Cell as Square
 from dndsim.core.rng import Rng
@@ -342,8 +342,10 @@ class DamagePart(NamedTuple):
         return f"{_amount(self.dice, self.flat)} [{self.source}]"
 
 
-@dataclass(frozen=True, slots=True)
-class Modifier:
+_new_part: Final = tuple.__new__
+
+
+class Modifier(NamedTuple):
     """A contribution whose dice do **not** double: a bonus to a D20 Test,
     healing, temporary hit points, a bump to a save DC or to AC
     (`docs/decisions.md` § w0f)."""
@@ -356,12 +358,17 @@ class Modifier:
         return f"{_amount(self.dice, self.flat)} [{self.source}]"
 
 
-@dataclass(frozen=True, slots=True)
-class Reduction(Modifier):
+class Reduction(NamedTuple):
     """A reduction of incoming damage, of `types` alone or, with `None`, of
-    whatever it deals."""
+    whatever it deals. Its dice do not double."""
 
+    dice: Dice | None
+    flat: int
+    source: str
     types: frozenset[DamageType] | None = None
+
+    def __str__(self) -> str:
+        return f"{_amount(self.dice, self.flat)} [{self.source}]"
 
 
 @dataclass(frozen=True, slots=True)
@@ -571,9 +578,14 @@ class _Bag:
 
     A bag holds its context's frame, from which every mutation reads whether
     the context is live and which source to attribute it to.
+
+    `_touched` is whether anything was put in it since it was last emptied by
+    `reopen()`, which leaves alone one that was not. Every mutator sets it by
+    asking `_acting_source()`; one that does not ask, or an engine-side write,
+    has to set it itself (`docs/decisions.md` § w3x).
     """
 
-    __slots__ = ("_frame",)
+    __slots__ = ("_frame", "_touched")
 
     TRAVELS: ClassVar[bool] = False
     """Whether later contexts are handed this bag, so that the context which
@@ -581,6 +593,7 @@ class _Bag:
 
     def __init__(self) -> None:
         self._frame: _Frame | None = None
+        self._touched = False
 
     def _bind(self, frame: "_Frame") -> None:
         """Attach this bag to its context's frame. The context does this once."""
@@ -600,6 +613,7 @@ class _Bag:
                 "of a context and are bound when it is constructed; a loose one "
                 "has no event to contribute to."
             )
+        self._touched = True
         return _acting_source(frame, action)
 
     def clear(self) -> None:
@@ -681,14 +695,18 @@ class DamageBag(_DiceBag):
         else:
             source = frame.source
         if dice is not None and not isinstance(dice, Dice):
-            dice = Dice.parse(dice)
+            dice = PARSED.get(dice) or Dice.parse(dice)
         elif dice is None and flat == 0:
             raise ValueError(
                 f"{source} added no damage: pass dice, flat, or both. An empty "
                 "contribution is a feature that meant to return SKIPPED."
             )
-        part = DamagePart(dice, flat, damage_type, source, doubles)
+        # `DamagePart(...)` without the Python call a `NamedTuple`'s `__new__`
+        # is: the hot path builds one per contribution (`docs/decisions.md`
+        # § w3x).
+        part = _new_part(DamagePart, (dice, flat, damage_type, source, doubles, 1))
         self._parts.append(part)
+        self._touched = True
         if not doubles:
             self._altered = True
         return part
@@ -931,6 +949,7 @@ class ModifierBag(_Bag):
             )
         modifier = Modifier(dice, flat, source)
         self._parts.append(modifier)
+        self._touched = True
         return modifier
 
     @property
@@ -1134,12 +1153,17 @@ class D20Roll(_Bag):
     def throw(self, rng: Rng, ledger: AdvantageLedger, modifier: int) -> None:
         """Roll the die under `ledger`'s advantage or disadvantage and add
         `modifier`. A roll already replaced rolls nothing."""
+        self._touched = True
         self._rng = rng
         self._ledger = ledger
         self._modifier = modifier
         replaced = self._replaced
         if replaced is None:
-            self._edge = edge = ledger.edge()
+            # With no claim either way there is no edge, whatever is forbidden.
+            edge = 0
+            if ledger._advantage or ledger._disadvantage:
+                edge = ledger.edge()
+            self._edge = edge
             natural = rng.roll(20)
             if edge:
                 second = rng.roll(20)
@@ -1159,6 +1183,7 @@ class D20Roll(_Bag):
 
     def settle(self) -> None:
         """Take no more changes: the outcome has been read off the roll."""
+        self._touched = True
         self._settled = True
 
     def _read(self) -> None:
@@ -1320,17 +1345,10 @@ class AttackRoll(D20Roll):
     ) -> None:
         """Hold the roll against `armour_class`. `critical` makes any hit a
         Critical Hit."""
+        self._touched = True
         self._armour_class = armour_class
         self._crit_threshold = crit_threshold
         self._critical = critical
-        self._judge(armour_class)
-
-    def _read(self) -> None:
-        super()._read()
-        if self._armour_class is not None:
-            self._judge(self._armour_class)
-
-    def _judge(self, armour_class: int) -> None:
         natural = self._natural
         hits = self._turned
         if hits is None:
@@ -1342,7 +1360,7 @@ class AttackRoll(D20Roll):
             # whether the roll hit (`docs/decisions.md` § w1f).
             self._outcome = (
                 Outcome.CRITICAL_HIT
-                if self._critical or natural >= self._crit_threshold
+                if critical or natural >= crit_threshold
                 else Outcome.HIT
             )
         else:
@@ -1350,14 +1368,26 @@ class AttackRoll(D20Roll):
                 Outcome.CRITICAL_MISS if natural == NATURAL_ONE else Outcome.MISS
             )
 
+    def _read(self) -> None:
+        super()._read()
+        self._compare_again()
+
+    def _compare_again(self) -> None:
+        armour_class = self._armour_class
+        if armour_class is not None:
+            self.compare(
+                armour_class,
+                crit_threshold=self._crit_threshold,
+                critical=self._critical,
+            )
+
     def _turn(self, *, hits: bool, action: str, reason: str) -> None:
         source, _ = self._after(action)
-        armour_class = self._armour_class
-        if armour_class is None:
+        if self._armour_class is None:
             raise PhaseError(f"{action} on an attack not yet compared to an AC")
         self._changes.append(f"{source}: {reason}")
         self._turned = hits
-        self._judge(armour_class)
+        self._compare_again()
 
     @property
     def outcome(self) -> Outcome:
@@ -1542,11 +1572,15 @@ def _make_reopen(
     lines.append("    self._pending.clear()")
     for name in handed_bags:
         # A handed bag is rebound, never cleared: it holds the event's damage.
-        lines.append(f"    {name}._bind(frame)")
+        # `_Bag._bind()`, written out for the hot path.
+        lines.append(f"    {name}._frame = frame")
     for name in owned_bags:
-        lines.append(f"    self.{name}.clear()")
-    for name in travelling_bags:
-        lines.append(f"    self.{name}._bind(frame)")
+        lines.append(f"    _bag = self.{name}")
+        lines.append("    if _bag._touched:")
+        lines.append("        _bag.clear()")
+        lines.append("        _bag._touched = False")
+        if name in travelling_bags:
+            lines.append("    _bag._frame = frame")
     # `RoundContext` and its kin carry one field or none, and `def f(self, *,)`
     # is a syntax error rather than an empty keyword list.
     signature = "self, *, " + ", ".join(parameters) if parameters else "self"

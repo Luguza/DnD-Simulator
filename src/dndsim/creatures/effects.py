@@ -105,6 +105,8 @@ class Holder(Combatant, Protocol):
 
     def dispatch(self, spec: HookSpec, ctx: Context) -> None: ...
 
+    def listens_to(self, spec: HookSpec) -> bool: ...
+
     def drop_held(self) -> None: ...
 
     def mute(self, muted: Callable[[HookSource], bool] | None) -> None: ...
@@ -625,13 +627,14 @@ class EffectStore:
         self._clock.expire_after(now)
 
     def _sweep(self, now: TimeKey, *, through: bool) -> None:
-        if not self._held:
-            return
-        expired = [
-            held
-            for held in self._held
-            if held.expiry is not None and _is_over(held.expiry, now, through)
-        ]
+        expired: list[Effect] = []
+        # A loop, not a comprehension, for the hot path (`docs/decisions.md` § w3x).
+        for held in self._held:
+            expiry = held.expiry
+            if expiry is not None and (
+                expiry.expires_after(now) if through else expiry.expires_before(now)
+            ):
+                expired.append(held)
         for effect in expired:
             # An earlier effect's `on_effect_expired` handler may have removed
             # this one already; removing it twice fires its hook twice.
@@ -699,10 +702,6 @@ class EffectStore:
             return None
         key = effect.key
         return next((held for held in self._held if held.key == key), None)
-
-
-def _is_over(expiry: Expiry, now: TimeKey, through: bool) -> bool:
-    return expiry.expires_after(now) if through else expiry.expires_before(now)
 
 
 def one_event(creature: Holder) -> AbstractContextManager[None]:

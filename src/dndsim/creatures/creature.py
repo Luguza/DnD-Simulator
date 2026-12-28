@@ -270,7 +270,7 @@ class Creature:
     @property
     def incapacitated(self) -> bool:
         """Whether an effect denies every Action, Bonus Action and Reaction."""
-        return any(effect.INCAPACITATES for effect in self.effects.active)
+        return self._is_incapacitated()
 
     @property
     def size(self) -> Size:
@@ -304,7 +304,11 @@ class Creature:
         )
 
     def _is_incapacitated(self) -> bool:
-        return self.incapacitated
+        # A loop, not `any()`, for the hot path (`docs/decisions.md` § w3x).
+        for effect in self.effects.active:  # noqa: SIM110
+            if effect.INCAPACITATES:
+                return True
+        return False
 
     def modifier(self, ability: Ability) -> int:
         """The modifier for one ability score."""
@@ -666,6 +670,10 @@ class Creature:
         """Run this creature's handlers for `spec` over `ctx`; a hook nothing
         listens to is a no-op."""
         self.dispatcher.dispatch(spec, ctx)
+
+    def listens_to(self, spec: HookSpec) -> bool:
+        """Whether anything attached has a handler for `spec`."""
+        return spec in self.dispatcher.listened
 
     def __repr__(self) -> str:
         return f"<{self.name} {self.hp}/{self.max_hp} hp at {self.position}>"
