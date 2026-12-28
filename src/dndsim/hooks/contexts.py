@@ -702,7 +702,8 @@ class DamageBag(_DiceBag):
                 "contribution is a feature that meant to return SKIPPED."
             )
         # `DamagePart(...)` without the Python call a `NamedTuple`'s `__new__`
-        # is: the hot path builds one per contribution (§ w3x).
+        # is: the hot path builds one per contribution (`docs/decisions.md`
+        # § w3x).
         part = _new_part(DamagePart, (dice, flat, damage_type, source, doubles, 1))
         self._parts.append(part)
         self._touched = True
@@ -1182,6 +1183,7 @@ class D20Roll(_Bag):
 
     def settle(self) -> None:
         """Take no more changes: the outcome has been read off the roll."""
+        self._touched = True
         self._settled = True
 
     def _read(self) -> None:
@@ -1343,6 +1345,7 @@ class AttackRoll(D20Roll):
     ) -> None:
         """Hold the roll against `armour_class`. `critical` makes any hit a
         Critical Hit."""
+        self._touched = True
         self._armour_class = armour_class
         self._crit_threshold = crit_threshold
         self._critical = critical

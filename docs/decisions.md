@@ -9673,3 +9673,124 @@ Sources: `ROADMAP.md` `w3w`, `w5a`, § Sequencing principles, 10;
 `docs/feature-hook-map.md` § Gaps; XPHB "Charmed", "D20 Tests", "Actions",
 "Riposte", "Polearm Master", "Sentinel", "Relentless Rage"; § w0g, § w0g3, § w1f,
 § w1i, § w2k, § w3e, § w3p, § w3r, § w3s, § w3t, § w3u.
+
+## w3x — the levers of the hook rows
+
+Debt #67: the spike under the 22k floor. `w3p`–`w3w` had left it at 0.764 of
+`3804f05` on `--no-provoking` and 0.751 in the default configuration, where the
+floor is 0.94 on the first. **The levers take it to 0.984 and 0.915**, so the debt
+is retired and the floor stands.
+
+### The levers
+
+Every one keeps the fights. In the order taken, with `tests/bench/pair.py`'s
+median against `3804f05` after each group (eight launches; the last line sixteen, at the final commit):
+
+| Lever | `--no-provoking` | Default |
+|---|---|---|
+| none | 0.764 | 0.751 |
+| No context for a hook nobody listens to; a bag nobody touched is not emptied; enums hashed by identity; one call to hold a roll against an AC | 0.893 | 0.843 |
+| A pool of dice is one call to the generator; a reach query, a sweep of deadlines and a resource spent without their inner calls | 0.952 | 0.886 |
+| A walk reads its movement once a question; incapacitation and movement left without `any()` and `max()`; `Modifier` and `Reduction` are tuples | 0.966 | 0.916 |
+| `DamageBag.add()` reads the parsed notation itself | 0.984 | 0.915 |
+
+`pair.py` also prints the calls: 2,641,106 on `3804f05` to 2,118,122 (−19.8%) under `--no-provoking` and 4,678,599 to 4,040,391 (−13.6%) in the
+default. Much of that was never the hook rows'. The enum hash, a die a call and the
+context for nobody are as old as the spike, and `3804f05` still pays for them, so
+the ratio being near 1 does not say that what the rows added is gone.
+
+### No context for a hook nobody listens to
+
+`Dispatcher.listened` is the live table, and `resolve_attack()`, `land_damage()`
+and a resource being spent ask it before they build a context. A dispatch with no
+handler did nothing, so nothing observable goes: no handler ran, nothing was
+queued and nobody could veto. What did more than dispatch is kept:
+
+- **The declaration is always built.** The roll, the bonuses and the ledgers live
+  on it, and every later context points at it. So is the hit's, which the weapon's
+  own damage is added through.
+- **A spent resource still settles the follow-ups**, which `apply_pending()` did
+  on its way past.
+- **The question is asked where the dispatch was, not once at the start.** An
+  effect applied halfway through an attack may bring a listener, and an observer
+  may arrive in the middle (§ w3w), so the event's own handlers are asked first and
+  the observers after them, off the live mapping.
+- A hook whose every source is muted is still in the table: its context is built
+  for nobody, which costs time and nothing else.
+
+With no listener, no observer and nothing halving it, the damage skips the ledger:
+what no one resisted is `_undefended()`, which `mitigate()`'s own shortcut also is.
+
+The dispatcher returning early on an empty hook stays, for every other caller.
+
+### A bag nobody touched
+
+`reopen()` emptied five bags an attack, and most attacks fill one or none. A bag
+now knows whether it was `_touched`, and `reopen()` leaves the others alone.
+**The danger is a mutator that forgets to say so**, whose contribution would then
+reach the next attack. So the flag is set in `_acting_source()`, which a mutator
+has to ask anyway to know whom to credit; only the two `add()`s that write that
+call out, and the engine's own writes to a `D20Roll`, set it themselves. `tests/contract/test_levers.py`
+calls every mutator of every bag a context owns and fails for one it does not know.
+
+### The enums' hash
+
+The standard `Enum.__hash__` is a Python function that hashes the member's name,
+called on every lookup keyed by a damage type, an ability or a weapon property:
+seventeen times an attack. Members are singletons compared by identity, so the
+identity hash is as good, and it is C. It changes the order a *set* of members
+iterates in, which a string hash already did from one process to the next: nothing
+could rely on it before either. It does mean that `PYTHONHASHSEED` no longer varies that
+order, so running one seed under several hash seeds no longer looks for such a loop.
+
+### A pool of dice
+
+`Rng` gains `total(count, sides)`, which is `count` of `roll(sides)`, off the same
+stream. § w0c keeps the primitive at one face so that a golden can script it, and
+it still is: `ScriptedRng.total()` is its own `roll()`s. `MersenneRng` writes the
+rejection loop out a second time, the one duplicate here, and a test holds the two
+to the same stream. `roll_damage()` throws a critical hit's dice as the pool twice
+rather than a doubled pool once: the same faces in the same order, and no `Dice`
+built.
+
+### Not taken
+
+- **Logging less.** § w3w priced the credit at most of its cost and only on a
+  `FULL` log, which the runner does not write. The spike keeps writing one: a
+  benchmark that logs less than it did is not faster.
+- **The fixture's own code**, `tools/spike.py` and `tools/spike_features.py`. It is
+  a tenth of the profile and part of what is measured.
+- **Skipping the hit's bag when nobody would add to it.** The spike has a listener
+  on every hit, so nothing here could price it.
+
+### What is left
+
+By profile, the default configuration's distance from `--no-provoking` is the walk:
+`Move` planned and asked for its route three times, and the audience of a step.
+The floor is not quoted on it.
+
+### The benchmark gate
+
+The reference goes from 0.00264 to 0.00306 (§ w3i): the median of three runs of
+`measure_gate()` on this container, 0.00306, 0.00313 and 0.00295. A cost the gate would have let through
+under the old one no longer passes.
+
+### The witnesses
+
+Over 60 encounters each of two seeds, in both configurations and with both pooled
+and fresh contexts, every record of the `FULL` log with its credit, every creature's
+hit points and square, and the generator's next number are the milestone branch's.
+So are the runner's per-seed results over 300 seeds and the credited records of 40
+traces, for each build and for the three together, against two dummies that do
+nothing and two that hit back with a resistance and a vulnerability. The runner
+makes 3,162,342 calls where it made 3,808,372 (−17%) over 300 iterations of `fighter_gwm_l5.yaml`.
+
+The tests were written by a separate agent from the contracts. It ran 2,880 bouts on
+the old source and the new to the same hash, and broke a copy of the source in
+thirteen ways, each of which a test now catches. One difference it confirmed, fixed
+here: the first cut asked who was watching a miss or incoming damage before the
+event's own handlers ran, and missed an onlooker one of them had just set
+listening.
+
+Sources: `ROADMAP.md` `w3x`, § Sequencing principles, 10; § w0c, § w0i, § w1k,
+§ w2i2, § w3i, § w3w, § The plan review after w3r.

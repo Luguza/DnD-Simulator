@@ -825,8 +825,9 @@ def _miss(
     """Offer the attacker its miss, and return the damage to deal if the
     attack stays one. Whether it did is on the roll."""
     bag = contexts.miss_bag()
-    watched = observed(attacker, ON_OBSERVED_MISS)
-    if not watched and ON_MISS not in attacker.dispatcher.listened:
+    if ON_MISS not in attacker.dispatcher.listened and not observed(
+        attacker, ON_OBSERVED_MISS
+    ):
         return bag
     bag._type = weapon.damage_type
     miss = contexts.missed(
@@ -837,7 +838,8 @@ def _miss(
         attack=declared,
     )
     attacker.dispatcher.dispatch(ON_MISS, miss)
-    if watched:
+    # Asked again: the miss's own handlers may have set somebody watching.
+    if observed(attacker, ON_OBSERVED_MISS):
         roll = declared.roll
         observe(ON_OBSERVED_MISS, miss, attacker, still=lambda: not roll.outcome.is_hit)
     _seal(miss, "on_miss", attacker, defender)

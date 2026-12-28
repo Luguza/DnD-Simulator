@@ -349,10 +349,13 @@ def land_damage(
     began = 0 if log is None else log.mark()
     listened = defender.dispatcher.listened
     follow_ups = defender.effects.follow_ups
-    watched = follow_ups is not None and ON_OBSERVED_DAMAGE in follow_ups.observed
     landing = amounts
     wards: Sequence[Ward] = ()
-    if ON_INCOMING_DAMAGE in listened or watched or halved_by is not None:
+    if (
+        ON_INCOMING_DAMAGE in listened
+        or halved_by is not None
+        or (follow_ups is not None and ON_OBSERVED_DAMAGE in follow_ups.observed)
+    ):
         incoming = contexts.incoming(
             defender=defender,
             attacker=attacker,
@@ -368,7 +371,7 @@ def land_damage(
             incoming.halve(halved_by)
             incoming.stamp(None, None)
         defender.dispatch(ON_INCOMING_DAMAGE, incoming)
-        if watched:
+        if follow_ups is not None and follow_ups.observed:
             observe(ON_OBSERVED_DAMAGE, incoming, defender)
         if incoming._pending:
             apply_pending(incoming, defender, attacker)
@@ -381,7 +384,7 @@ def land_damage(
         landing, total = mitigated.amounts, mitigated.total
         wards = ledger._wards
     else:
-        # Nobody to hand the context to, so no defence (§ w3x).
+        # Nobody to hand the context to, so no defence (`docs/decisions.md` § w3x).
         total = _undefended(amounts)
     # The total is settled: what the damage leads to had no hand in it.
     decided = 0 if log is None else log.mark()
