@@ -9329,8 +9329,8 @@ why the answers have the shape they do.
   what one Bonus Action a turn already came to.
   "Another weapon" is the piece and not the hand: one stowed after it attacked is
   still the one that did.
-- **Swapping weapons between two attacks still costs the object interaction**,
-  which the rules do not ask for (debt #101).
+- **Swapping weapons between two attacks still cost the object interaction**,
+  which the rules do not ask for, until § w3v.
 - **A cheaper Command is a subclass** with its own id, as the Light attack is one
   of `Attack`. The policy then names which it takes, and what rides the parent
   rides it too, as do the `with:` parameters written for it (`LINEAGE`). At any
@@ -9434,6 +9434,9 @@ which switching handlers off has to go through, `engine/follow_ups.py` and
   deadline. Jump distance, Levitate and carrying an ally along (Heightened Focus)
   stay unmodelled: the field has nothing to jump, no height, and the last is a
   feature's own.
+- **Escaping a grapple for 5 feet of movement needs no member** (Revelation in
+  Flesh): its Command ends the grapple and then pays, since the feet are back
+  with the Speed.
 - **Cloak of Shadows's shunt never happens**, since no walk ends in a creature's
   space (§ w2j2).
 
