@@ -56,7 +56,9 @@ and `w1j` was held at the round cap on one (`docs/decisions.md` § The M0 / W1
 milestone review). If you find a real one, do **not** guess: open a spec PR on
 `claude/task-<id>-spec` per `docs/workflow.md` § When the spec is wrong, leave the row at `next`, and take
 it through steps 5 and 6 like a task PR. Once the spec PR is open, close the
-claim PR and delete its branch.
+claim PR and delete its branch, but only if the branch holds nothing except the
+claim commit. A branch with work on it stays, with its draft PR open: the
+watchdog adopts it after the spec PR has merged, and starts by merging M in.
 
 ## 3. Implement
 
