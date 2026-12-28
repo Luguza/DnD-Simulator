@@ -88,8 +88,10 @@ spec PR has merged, take the draft up again at step 4 instead of handing off.
 ## 4. Finish the PR
 
 A draft you took over, or came back to after its spec PR, may be only a claim, or
-half the work. If a `claude/task-<id>-spec` PR for it is open, drive that to a
-merge first. Then merge M into the draft's branch, re-read the row, and go back
+half the work. If a `claude/task-<id>-spec` PR for it is open and is not your
+own, look at that PR's last activity: under two hours old, its session is alive
+and the draft is only parked, so stop. Otherwise drive the spec PR to a merge
+first. Then merge M into the draft's branch, re-read the row, and go back
 to step 2 unless the done-when is met. A `claude/task-review-*` one goes back to
 `/plan-review` instead.
 

@@ -134,7 +134,7 @@ mode, not the loop's, and the loop does not start one itself
 - **Every row's Depends are `done`.**
 - **Produces cells disjoint from each other's and from any row in flight.** A
   file two of them need is given to one by a spec PR merged *before* the other
-  opens its PR; `w2a`'s correction (#69) landed mid-review and cost it two
+  starts implementing; `w2a`'s correction (#69) landed mid-review and cost it two
   rounds of findings against a row that was about to change.
 - **At most one priced row**, and its paired runs taken while nothing else
   runs on its container: § Sequencing principles, 10 asks for the spike paired
@@ -343,7 +343,8 @@ worker, and both paths below drive the Routine rather than spawn around it.
   or gate before any work is the other half of that guard, because GitHub
   accepts only the first push of a branch. A live session pushes at least once
   an hour, so two hours without activity on an open PR means its session is
-  gone, and the watchdog adopts it rather than reporting it (§ When the loop is
+  gone (a draft parked behind its open `-spec` PR counts that PR's activity as
+  its own), and the watchdog adopts it rather than reporting it (§ When the loop is
   stuck).
 - **Fast path.** On merging, the session fires the Routine (`fire_trigger`)
   instead of waiting for the schedule, so the next task starts in a fresh
