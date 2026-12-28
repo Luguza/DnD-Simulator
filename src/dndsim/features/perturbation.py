@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from typing import Any, Final, TypeAlias, TypeVar
 
+from dndsim.apl.schema import ROOTS
 from dndsim.core.timeline import Duration
 from dndsim.hooks.contexts import Amount
 from dndsim.rules.enums import Ability, DamageType, SaveRepeat
@@ -56,8 +57,6 @@ STRUCTURAL_FIELDS: Final = (
 )
 """The fields any profile may set, which perturb nothing."""
 
-_ROOTS: Final = frozenset({"self", "target", "trigger", "allies", "enemies"})
-
 _T = TypeVar("_T")
 
 Read: TypeAlias = Callable[[Any], _T]
@@ -95,10 +94,15 @@ class Halved:
 
 @dataclass(frozen=True, slots=True)
 class Reduced:
-    """Each hit's damage of `types`, every type unless given, less `amount`."""
+    """Each hit's damage of `types`, every type unless given and never none,
+    less `amount`."""
 
     amount: Amount
     types: frozenset[DamageType] = frozenset(DamageType)
+
+    def __post_init__(self) -> None:
+        if not self.types:
+            raise ValueError("a reduction of no damage type changes nothing")
 
 
 DamageTaken: TypeAlias = Resistance | Halved | Reduced
@@ -190,9 +194,9 @@ class Perturbation:
             )
         if self.repeat is not None and self.save is None:
             raise ValueError("repeat= says when save= is rolled again; there is none")
-        if self.targets.split(".", 1)[0] not in _ROOTS:
+        if self.targets.split(".", 1)[0] not in ROOTS:
             raise ValueError(
-                f"targets={self.targets!r} starts with none of {sorted(_ROOTS)}"
+                f"targets={self.targets!r} starts with none of {sorted(ROOTS)}"
             )
         for key in ("to_hit", "damage_per_hit", "target_ac", "target_save"):
             if getattr(self, key) == 0:

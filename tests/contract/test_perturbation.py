@@ -33,6 +33,7 @@ WISDOM: Final = Save(Ability.WISDOM)
 def bless() -> Perturbation:
     return Perturbation(
         to_hit=Amount("1d4"),
+        target_save=Amount("1d4"),
         targets="allies.within(30)",
         max_targets=3,
         duration=Duration.rounds(10),
@@ -53,7 +54,7 @@ def hypnotic_pattern() -> Perturbation:
 
 
 def test_the_design_examples_list_only_their_perturbation_keys() -> None:
-    assert bless().keys() == ("to_hit",)
+    assert bless().keys() == ("to_hit", "target_save")
     assert hypnotic_pattern().keys() == ("action_denied", "speed")
 
 
@@ -282,6 +283,8 @@ def test_a_quantity_of_zero_is_refused(key: str) -> None:
         Perturbation(**read).of(None)
 
 
-def test_a_resistance_to_nothing_is_refused() -> None:
+def test_a_defence_against_no_damage_type_is_refused() -> None:
     with pytest.raises(ValueError, match="no damage type"):
         Resistance(frozenset())
+    with pytest.raises(ValueError, match="no damage type"):
+        Reduced(Amount("1d10"), frozenset())

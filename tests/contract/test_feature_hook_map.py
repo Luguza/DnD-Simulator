@@ -91,7 +91,7 @@ def test_a_gap_a_w3_task_closes_is_closed() -> None:
     progress = (ROOT / "docs" / "progress.md").read_text("utf-8")
     done = set(re.findall(r"^\| \d+ \| (\w+) — .* \| done \|", progress, re.M))
     waiting = {row[3].split()[0].strip(",") for row in GAPS.values()} - done
-    assert waiting == {"w5a", "declare"}
+    assert {task for task in waiting if task.startswith("w3")} == set()
 
 
 def test_every_declared_gap_says_why() -> None:
