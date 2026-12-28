@@ -10,12 +10,13 @@ from typing import Final
 
 from dndsim.core.rng import Rng
 
-__all__ = ["AS_ROLLED", "Dice", "DiceRules"]
+__all__ = ["AS_ROLLED", "PARSED", "Dice", "DiceRules"]
 
-_PARSED: "dict[str, Dice]" = {}
+PARSED: "dict[str, Dice]" = {}
 """Notation already parsed, keyed by the exact string the caller passed.
 
 Keyed before `strip()`, so `"2d6 "` and `"2d6"` are two entries for one value.
+Filled by `Dice.parse()` alone; `DamageBag.add()` reads it first.
 """
 
 _NOTATION: Final = re.compile(r"(?P<count>\d*)[dD](?P<sides>\d+)")
@@ -73,7 +74,7 @@ class Dice:
         Memoised: repeated notation returns the same frozen instance
         (`docs/decisions.md` § w0i).
         """
-        cached = _PARSED.get(notation)
+        cached = PARSED.get(notation)
         if cached is not None:
             return cached
         text = notation.strip()
@@ -81,7 +82,7 @@ class Dice:
         if match is None:
             raise ValueError(_rejection(notation, text))
         parsed = cls(count=int(match["count"] or 1), sides=int(match["sides"]))
-        _PARSED[notation] = parsed
+        PARSED[notation] = parsed
         return parsed
 
     def doubled(self) -> "Dice":

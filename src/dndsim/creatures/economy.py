@@ -283,7 +283,10 @@ class ActionEconomy:
         if speed is None or started_at is None:
             return self._movement
         now = speed()
-        return max(self._movement + now - started_at, 0) if now else 0
+        if not now:
+            return 0
+        left = self._movement + now - started_at
+        return left if left > 0 else 0
 
     def can_move(self, distance_ft: int) -> bool:
         """Whether the creature still has that many feet of movement."""

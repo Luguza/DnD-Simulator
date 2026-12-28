@@ -39,10 +39,10 @@ __all__ = ["Move", "Retreat", "Walk"]
 
 
 class _Plan:
-    """One planned route, what each step costs, and the squares it may not
-    stop in."""
+    """One planned route, what each step costs, the squares it may not stop
+    in, and the movement left, which `key` holds too."""
 
-    __slots__ = ("costs", "crowded", "key", "step", "walked")
+    __slots__ = ("costs", "crowded", "key", "movement_ft", "step", "walked")
 
     def __init__(
         self,
@@ -50,8 +50,10 @@ class _Plan:
         walked: tuple[Cell, ...],
         costs: tuple[int, ...],
         crowded: frozenset[Cell],
+        movement_ft: int,
     ) -> None:
         self.key = key
+        self.movement_ft = movement_ft
         self.walked = walked
         self.costs = costs
         self.crowded = crowded
@@ -214,7 +216,7 @@ class Walk(Action[tuple[Cell, ...]]):
         and the actor can stop, with what each step costs."""
         actor = self.actor
         plan = self._route()
-        budget = actor.economy.movement_ft
+        budget = plan.movement_ft
         if plan.step:
             end = budget // plan.step
         else:
@@ -253,12 +255,13 @@ class Walk(Action[tuple[Cell, ...]]):
         was."""
         actor = self.actor
         towed = self._towed()
-        key = (actor.position, self.target.position, actor.economy.movement_ft, towed)
+        left = actor.economy.movement_ft
+        key = (actor.position, self.target.position, left, towed)
         planned = self._planned
         if planned is not None and planned.key == key:
             return planned
         if self._arrived(towed):
-            plan = self._planned = _Plan(key, (), (), frozenset())
+            plan = self._planned = _Plan(key, (), (), frozenset(), left)
             return plan
         terrain = _Terrain(self.world, actor, towed)
         step_ft = _step_ft(actor, towed)
@@ -269,7 +272,7 @@ class Walk(Action[tuple[Cell, ...]]):
         # With nobody passable on the field, no square of a route is in anyone's
         # space, and `_walkable()` has nothing to trim.
         crowded = terrain.crowded if terrain.passable else frozenset()
-        plan = self._planned = _Plan(key, walked, costs, crowded)
+        plan = self._planned = _Plan(key, walked, costs, crowded, left)
         return plan
 
     @abstractmethod

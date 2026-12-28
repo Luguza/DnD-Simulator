@@ -24,7 +24,7 @@ from typing import (
     dataclass_transform,
 )
 
-from dndsim.core.dice import AS_ROLLED, Dice, DiceRules
+from dndsim.core.dice import AS_ROLLED, PARSED, Dice, DiceRules
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError, PhaseError
 from dndsim.core.geometry import Cell as Square
 from dndsim.core.rng import Rng
@@ -345,8 +345,7 @@ class DamagePart(NamedTuple):
 _new_part: Final = tuple.__new__
 
 
-@dataclass(frozen=True, slots=True)
-class Modifier:
+class Modifier(NamedTuple):
     """A contribution whose dice do **not** double: a bonus to a D20 Test,
     healing, temporary hit points, a bump to a save DC or to AC
     (`docs/decisions.md` § w0f)."""
@@ -359,12 +358,17 @@ class Modifier:
         return f"{_amount(self.dice, self.flat)} [{self.source}]"
 
 
-@dataclass(frozen=True, slots=True)
-class Reduction(Modifier):
+class Reduction(NamedTuple):
     """A reduction of incoming damage, of `types` alone or, with `None`, of
-    whatever it deals."""
+    whatever it deals. Its dice do not double."""
 
+    dice: Dice | None
+    flat: int
+    source: str
     types: frozenset[DamageType] | None = None
+
+    def __str__(self) -> str:
+        return f"{_amount(self.dice, self.flat)} [{self.source}]"
 
 
 @dataclass(frozen=True, slots=True)
@@ -691,7 +695,7 @@ class DamageBag(_DiceBag):
         else:
             source = frame.source
         if dice is not None and not isinstance(dice, Dice):
-            dice = Dice.parse(dice)
+            dice = PARSED.get(dice) or Dice.parse(dice)
         elif dice is None and flat == 0:
             raise ValueError(
                 f"{source} added no damage: pass dice, flat, or both. An empty "

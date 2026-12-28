@@ -270,7 +270,7 @@ class Creature:
     @property
     def incapacitated(self) -> bool:
         """Whether an effect denies every Action, Bonus Action and Reaction."""
-        return any(effect.INCAPACITATES for effect in self.effects.active)
+        return self._is_incapacitated()
 
     @property
     def size(self) -> Size:
@@ -304,7 +304,11 @@ class Creature:
         )
 
     def _is_incapacitated(self) -> bool:
-        return self.incapacitated
+        # A loop, not `any()`: the economy asks before anything is spent.
+        for effect in self.effects.active:  # noqa: SIM110
+            if effect.INCAPACITATES:
+                return True
+        return False
 
     def modifier(self, ability: Ability) -> int:
         """The modifier for one ability score."""
