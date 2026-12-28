@@ -16,7 +16,7 @@ PARSED: "dict[str, Dice]" = {}
 """Notation already parsed, keyed by the exact string the caller passed.
 
 Keyed before `strip()`, so `"2d6 "` and `"2d6"` are two entries for one value.
-Filled by `Dice.parse()` alone; `DamageBag.add()` reads it first.
+Filled by `Dice.parse()` alone.
 """
 
 _NOTATION: Final = re.compile(r"(?P<count>\d*)[dD](?P<sides>\d+)")

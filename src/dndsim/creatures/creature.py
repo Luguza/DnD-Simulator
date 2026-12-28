@@ -304,7 +304,7 @@ class Creature:
         )
 
     def _is_incapacitated(self) -> bool:
-        # A loop, not `any()`: the economy asks before anything is spent.
+        # A loop, not `any()`, for the hot path (`docs/decisions.md` § w3x).
         for effect in self.effects.active:  # noqa: SIM110
             if effect.INCAPACITATES:
                 return True

@@ -8219,8 +8219,8 @@ A thousand encounters a repeat is § w0i's floor. The kernel's 5,000,000
 rounds take about a second, near one spike repeat. At 120,000 rounds (a 25 ms
 kernel) three consecutive gate runs on one container returned medians 7%
 apart, which leaves a 10% gate no room; at 5,000,000 they were 2.2% apart
-(0.00264, 0.00265, 0.00259), and that is the reference's provenance. A run
-takes about twenty seconds.
+(0.00264, 0.00265, 0.00259), which was the first reference's provenance; `w3x`
+re-recorded it (§ w3x, The benchmark gate). A run takes about twenty seconds.
 
 ### The witness
 

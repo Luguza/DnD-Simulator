@@ -628,8 +628,7 @@ class EffectStore:
 
     def _sweep(self, now: TimeKey, *, through: bool) -> None:
         expired: list[Effect] = []
-        # A loop, not a comprehension: two sweeps a turn, most of which find
-        # nothing (`docs/decisions.md` § w3x).
+        # A loop, not a comprehension, for the hot path (`docs/decisions.md` § w3x).
         for held in self._held:
             expiry = held.expiry
             if expiry is not None and (

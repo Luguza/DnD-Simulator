@@ -935,8 +935,8 @@ def resolve_attack(
         )
     if ability is None:
         ability = attack_ability(attacker, weapon)
-    # Hoisted past `Creature.dispatch()`: nine dispatches per resolution
-    # (`docs/decisions.md` § w0i).
+    # Hoisted past `Creature.dispatch()`, for the hot path (`docs/decisions.md`
+    # § w0i).
     strike = attacker.dispatcher.dispatch
     parry = defender.dispatcher.dispatch
     # What each side listens to. A hook nobody does is not dispatched, and a
