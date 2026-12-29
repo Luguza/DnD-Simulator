@@ -255,6 +255,7 @@ class Walk(Action[tuple[Cell, ...]]):
                     (self.target.position == toward and not self.target.dead)
                     or not terrain.stands(actor.position)
                 )
+                and sum(costs[index:]) <= self.purse.movement_ft
                 and all(map(clear, rest))
                 and (not sources or _unafraid(actor, rest, sources) == rest)
                 and (not rest or terrain.stands(rest[-1]))

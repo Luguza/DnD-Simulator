@@ -847,8 +847,8 @@ def test_a_grappler_is_planned_again_with_its_captive(
 
 
 def walks(kind: str, world: World, hero: Creature, foe: Creature, feet: int) -> Any:
-    """The squares the hero walks toward the foe: on its turn, which has 30 feet
-    and is charged for these, or on `feet` granted, for which it is not."""
+    """The squares the hero walks toward the foe: on its turn, which has its
+    Speed and is charged for these, or on `feet` granted, for which it is not."""
     routes = told(hero)
     ready(hero)
     if kind == "move":
@@ -861,7 +861,7 @@ def walks(kind: str, world: World, hero: Creature, foe: Creature, feet: int) -> 
     walked = routes[0][0] if routes else ()
     assert hero.position == (walked[-1] if walked else Cell(0, 0))
     charged = 5 * len(walked) if kind == "move" else 0
-    assert hero.economy.movement_ft == 30 - charged
+    assert hero.economy.movement_ft == hero.speed_ft - charged
     return walked
 
 
@@ -1066,6 +1066,48 @@ def test_a_walk_with_no_target_left_leaves_an_allys_space(
     if gone == "killed":
         assert hero.position.x == 2 + allies
         assert len(walked) == 2 + allies
+
+
+class Slowed(Effect):
+    """10 feet off its holder's Speed."""
+
+    __slots__ = ()
+
+    ID = "test.slowed"
+
+    @property
+    def speed_change_ft(self) -> int:
+        return -10
+
+
+@pytest.mark.parametrize("event", ["on_leave_reach", "on_enter_radius"])
+@pytest.mark.parametrize(
+    ("kind", "ally", "end"),
+    [
+        # 20 feet would end on the ally, so 15 and a square short of it.
+        ("move", True, Cell(3, -1)),
+        ("move", False, Cell(4, 0)),
+        # What was granted is not the turn's, and only Speed 0 ends it.
+        ("straight", True, Cell(6, 0)),
+        ("straight", False, Cell(6, 0)),
+    ],
+)
+def test_a_walk_slowed_on_the_way_is_planned_with_what_is_left(
+    event: str, kind: str, ally: bool, end: Cell
+) -> None:
+    """Through the one gap, (4, 0), in a wall; 30 feet, and 20 once slowed."""
+    leaving = event == "on_leave_reach"
+    one = at("reactor", 0, 1) if leaving else at("reactor", 9, 5)
+    wall = [at(f"wall {y}", 4, y) for y in range(-7, 8) if y]
+    world, hero, foe = field(goal=Cell(7, 0), others=(one, *wall))
+    if ally:
+        world.seat(at("ally", 4), "heroes")
+    reacts(one, GiveEffect(hero, Slowed(hero)), event=event, radius=35)
+    walked = walks(kind, world, hero, foe, 30)
+    assert hero.speed_ft == 20
+    assert hero.position == end
+    assert len(walked) == end.x
+    assert apart(world)
 
 
 # --- What it tells, and what it refuses ---------------------------------------

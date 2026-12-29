@@ -10926,7 +10926,7 @@ What a reaction changes for the walk itself is another matter: the walk had kept
 it planned, and could end in the space of a creature moved into it, close on one it fears, or pass
 through one no longer Incapacitated. So once anybody has moved or died, or any effect has
 begun or ended, the rest of the route is asked about again at every step, and planned again
-from there when it cannot be walked, would cost otherwise, or was for a target that has moved or died.
+from there when it cannot be walked, would cost otherwise or more than is left, or was for a target that has moved or died.
 A walker in somebody's space goes on out of it first; if the way on is
 blocked as well and there is no other plan, it stays there, as one knocked Prone there does. `Aftermath.changes` counts all of these;
 everything that moves goes through `walk_provoking()`, and every effect through its store. Asking after
