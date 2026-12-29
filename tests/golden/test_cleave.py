@@ -131,14 +131,20 @@ def test_once_per_turn_and_again_on_the_next_creature_s(
     assert second.hp == 60 - 4 - 6
 
 
-@pytest.mark.parametrize("cells", [(1,), (-1, 1), (2, 3)])
+@pytest.mark.parametrize(
+    ("cells", "left"), [((1,), [52]), ((-1, 1), [52, 60]), ((2, 3), [52, 60])]
+)
 def test_nobody_both_beside_the_first_and_within_reach(
-    strike: Strike, scripted_rng: ScriptedRngFactory, cells: tuple[int, ...]
+    strike: Strike,
+    scripted_rng: ScriptedRngFactory,
+    cells: tuple[int, ...],
+    left: list[int],
 ) -> None:
-    # Alone; 10 feet from the first; 15 feet from the hero.
+    # Alone; 10 feet from the first; 15 feet from the hero. The first loses 5 + 3,
+    # and nobody else anything.
     _, hero, foes = fight(scripted_rng, cells=cells)
     strike(hero, foes[0], [9, 5])
-    assert [foe.hp for foe in foes[1:]] == [60] * len(foes[1:])
+    assert [foe.hp for foe in foes] == left
 
 
 def test_the_policy_says_whom(strike: Strike, scripted_rng: ScriptedRngFactory) -> None:
