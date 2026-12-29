@@ -27,7 +27,7 @@ from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage, disengaged
 from dndsim.actions.dodge import Dodge, Dodging
-from dndsim.actions.move import Move, Retreat, Walk
+from dndsim.actions.move import Approach, Move, Retreat, Walk
 from dndsim.actions.opportunity_attack import (
     OpportunityAttack,
     OpportunityGrapple,
@@ -69,6 +69,7 @@ from dndsim.engine import attack, d20, damage, dying, healing, saves
 from dndsim.engine.damage import resolve_damage
 from dndsim.engine.dying import MEDICINE, STABILIZE_DC
 from dndsim.engine.saves import saving_throw
+from dndsim.engine.triggers import Allowance
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import AbilityCheckContext, StabilizeContext
 from dndsim.hooks.decorator import R, hook
@@ -742,6 +743,14 @@ def _walking(
     return Move(actor, target, world=seated)
 
 
+def _granted(
+    actor: Creature, target: Creature, *others: Creature, feet: int = 15
+) -> Approach:
+    """A walk straight toward `target` on `feet` a feature granted."""
+    seated = _in_world(actor, target, *others)
+    return Approach(actor, target, world=seated, allowance=Allowance(actor, feet))
+
+
 def _penned(actor: Creature) -> tuple[Creature, ...]:
     """Enough bodies to fill every square around `actor`."""
     return tuple(
@@ -1005,6 +1014,19 @@ SCENARIOS: Final[dict[type[Action[Any]], tuple[tuple[str, Build, bool], ...]]] =
         ),
         ("dead-actor", lambda: _walking(_dead_actor(), goblin(TWO_EAST)), False),
         ("down-actor", lambda: _walking(_downed_actor(), goblin(TWO_EAST)), False),
+    ),
+    Approach: (
+        ("legal", lambda: _granted(fighter(), goblin(TWO_EAST)), True),
+        ("in-reach", lambda: _granted(fighter(), goblin()), False),
+        ("too-few-feet", lambda: _granted(fighter(), goblin(TWO_EAST), feet=4), False),
+        (
+            "blocked",
+            lambda: _granted(fighter(), goblin(TWO_EAST), goblin(EAST)),
+            False,
+        ),
+        ("speed-zero", lambda: _granted(fighter(speed=0), goblin(TWO_EAST)), False),
+        ("dead-target", lambda: _granted(fighter(), _dead(goblin(TWO_EAST))), False),
+        ("down-actor", lambda: _granted(_downed_actor(), goblin(TWO_EAST)), False),
     ),
     Retreat: (
         (
@@ -1405,6 +1427,7 @@ WRITERS: Final = (
         ("spend", "grant", "move", "grant_movement", "turn_started", "interact"),
     ),
     (Resources, ("spend", "add", "recover", "transaction")),
+    (Allowance, ("move",)),
     (EffectStore, ("apply", "remove", "expire_before", "expire_after")),
     (
         Creature,

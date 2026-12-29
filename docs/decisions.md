@@ -10862,7 +10862,7 @@ correctness; XPHB Rules Glossary "Condition", "Unconscious", "Prone"; § w1c, §
 
 ## w4k — a move granted in the middle of a turn
 
-Debt #108; #111 opened.
+Debt #108; #111 and #112 opened.
 
 ### One request, for all the texts that wait on it
 
@@ -10874,7 +10874,8 @@ Its fields are what the eight texts differ in:
 - **`reaction`** is for a creature sent on its own Reaction (Maneuvering Attack, Mantle of
   Inspiration, Inspiring Movement). A handler can spend only its owner's, through `costs=`. It is
   spent once there is a step to take, and `on_action` and `on_action_taken` see it, as they do
-  every other Reaction (§ w3w).
+  every other Reaction (§ w3w). A veto there leaves it unspent, as it does a costed handler's
+  and not a Command's.
 - **`to`** is where. A policy's choice, `StraightToward` for Brutal Strike's, or `None` to stay.
 
 A Command that grants a walk calls `resolve_follow_up()` itself.
@@ -10916,6 +10917,16 @@ walk both cannot hold. The first does: a save against Prone that waited for the 
 come too late to stop it. `Aftermath.walking()` sets the queue aside for the length of the walk. Such walks
 nest, so they have a limit of their own, 10, which a cycle meets well before Python's.
 
+Who may answer a walk is settled before its first step (§ w0g3), and a creature that a
+reaction brings beside the walker on the way is not among them. A push or a pull could already do that; a granted
+walk makes it likelier. It is on the hot path and rare, so it is debt #112.
+
+### Straight toward
+
+The direction is taken again at each step, as a pull's is (§ w3t). From a square off the
+eight compass directions the walk bends once; after a push it does not, since that leaves
+the two on one of them.
+
 ### Withdraw
 
 - It no longer declares anything: the walk is immediate, on anybody's turn, and only
@@ -10943,3 +10954,45 @@ vocabulary's and not this row's, and it is `w4g`'s, before a policy is searched 
 
 Both differences in calls are within the two values one run can report (§ w1g). What a walk now
 does that it did not is keep its purse in a slot and compare one argument with `None`.
+
+### Reviewer pass — Withdraw
+
+Only the values that changed were derived again; the rest are § w3j's.
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_cunning_strike.py` (Withdraw) | 14 | 13 | 0 | 0 | 1 |
+| `test_improved_cunning_strike.py` | 2 | 2 | 0 | 0 | 0 |
+
+**Unsettled**: whether Withdraw can be bought at Speed 0. It is not, and the die is kept, by the ruling
+§ w3j took for Trip on a target too large: there is no effect to add (`docs/questions.md` #54).
+
+Clauses neither implemented nor declared: none.
+
+<details><summary>Deriver's workings</summary>
+
+Attack: Advantage keeps 12 of [2, 12]; 12 + 3 + 3 = 18 at level 5, 12 + 3 + 4 = 19 at level 11,
+against AC 15. Rapier 5 + 3 = 8. Speed 30, half is 15 feet; they start 5 feet apart.
+
+- 37: {WEAPON: 8, SNEAK: 9}. One die off 3d6: 4 + 5.
+- 38: 20. 5 + 15, with the turn's movement all spent.
+- 39: 0. "Without provoking Opportunity Attacks".
+- 40: 30. The move is not out of the turn's movement: the distance is half of Speed, not of what is left.
+- 41: 15. Three squares back into reach.
+- 42: 1. Withdraw offers none; the ordinary retreat leaves the reach once.
+- 43: {WEAPON: 8, SNEAK: 9}. Sneak Attack is once per turn, anybody's.
+- 44: 20. The quote has no "on your turn".
+- 45: unsettled; {WEAPON: 8, SNEAK: 15} if it cannot be bought at Speed 0, SNEAK 9 if it can.
+- 46: 5. Half of 0 is 0, either way.
+- 47: {WEAPON: 8, SNEAK: 9}. Huge: Trip takes no place, Withdraw is bought.
+- 48: False.
+- 49: 20. The Huge footprint's near edge is 5 feet away, and then 15 more.
+- 50: {WEAPON: 8, SNEAK: 9} on both turns.
+- Improved, 8: {WEAPON: 8, SNEAK: 4}. 6d6 less two dice: four 1s.
+- Improved, 9: 5. Poison and Trip have the two places, so nobody walks.
+
+</details>
+
+Sources: `ROADMAP.md` `w4k`, § Sequencing principles, 10; `docs/feature-hook-map.md` § Gaps; XPHB 129
+"Withdraw", "Tactical Shift", "Remarkable Athlete", "Brutal Strike", "Maneuvering Attack", "Relentless
+Avenger", "Mantle of Inspiration", "Inspiring Movement"; § w2c2, § w2e, § w3j, § w3t, § w3u, § w3w.
