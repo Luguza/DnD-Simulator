@@ -1706,6 +1706,18 @@ class SmitesWhenTold(Smites):
         return super().smite(ctx) if ctx.choices["smite"] else R.SKIPPED
 
 
+class SmitesUnderGate(Smites):
+    """The smite, under the same gate, whatever its parameters."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_under_gate"
+
+    @hook("on_hit", gate=RIDDEN)
+    def smite(self, ctx: HitContext) -> R:
+        return super().smite(ctx)
+
+
 class Heals(Used):
     """4 hit points a round."""
 
@@ -2208,6 +2220,17 @@ def test_a_trials_own_entry_answers_a_gate_shared_with_what_is_beside_it() -> No
     row = Entry(RIDDEN, with_=(("smite", "1"),))
     found = report(SmitesWhenTold, 18_000, beside=(RidesToo,), entries=(row,), **EASY)
     assert_right(found)
+
+
+def test_an_entry_that_declines_leaves_the_gate_to_what_is_beside_it() -> None:
+    row = Entry(RIDDEN, if_="target.hp < 0", with_=(("smite", "1"),))
+    trial = Trial(Rides, beside=(SmitesUnderGate,), entries=(row,))
+    left = []
+    for attached in (False, True):
+        stage = set_stage(trial, 0, attached=attached)
+        stage.encounter.run()
+        left.append(stage.creatures[FOE].hp)
+    assert left[0] == left[1]
 
 
 # --- and the same each time -------------------------------------------------------

@@ -350,9 +350,11 @@ def set_stage(
         used = trial.entries
         if used is None:
             used = _entries((trial.feature,))
-        # A bare entry would answer a gate they share before the trial's own.
+        # A bare entry answers a gate they share only when the trial's own do not.
         named = {entry.action for entry in used}
-        entries = tuple(entry for entry in entries if entry.action not in named) + used
+        shared = tuple(entry for entry in entries if entry.action in named)
+        entries = tuple(entry for entry in entries if entry.action not in named)
+        entries += used + shared
     encounter = Encounter(world, policy={}, rng=rng, max_rounds=trial.rounds)
     for one, side in ((owner, "ours"), (ally, "ours"), (foe, "theirs")):
         encounter.join(one, side, initiative=ORDER[one.name])
