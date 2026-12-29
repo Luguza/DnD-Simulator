@@ -1,0 +1,250 @@
+---
+name: feature-authoring
+description: Write a class, subclass, feat or species feature for the D&D simulator — quote the rule, pick the hook, implement or declare every clause, give a buff or debuff its Perturbation profile, and write the golden. Use when a task packet hands you feature ids to author.
+---
+
+# Authoring a feature
+
+**Read, in this order, and nothing else of the documentation:** this page; your features'
+rows in `docs/feature-hook-map.md` and, for each code in their `gap` column, its row in §
+Gaps (`grep`, the file is long); for a handler, in `docs/hooks.md`, `### Context` and the
+section of each context you handle; `src/dndsim/features/TEMPLATE.py`, which you copy; and
+the exemplar nearest your feature under `src/dndsim/features/classes/`:
+
+| Yours is | Copy |
+|---|---|
+| a rider on a hit | `rogue/sneak_attack.py` |
+| a Reaction, or anything the player chooses to use mid-event | `rogue/uncanny_dodge.py` |
+| an action the player takes, with uses, that leaves a state behind | `barbarian/rage.py` with `barbarian/raging.py` |
+
+Read any source under `src/`, but neither follow nor copy its pointers to
+`docs/decisions.md`. Needing that file, `DESIGN.md` or `ROADMAP.md` is a gap in this page:
+report it.
+
+## 1. Quote the rule
+
+Never write a rule from memory. `uv run dndsim content fetch` fills `data/`; then
+
+```sh
+uv run python -c "from dndsim.content.loader import Dataset; from dndsim.content.refs import *
+for f in subclass_features(Dataset(), 'Barbarian', 'Berserker'): print(f.name, f.level, f.text, sep=' | ')"
+```
+
+`class_features(data, class)` and `optional_feature(data, name)` are its siblings. A
+species' traits are `species(data)['Orc'].traits` (`content/species.py`); a feat is
+`prose(entry['entries'])` of its XPHB entry in `data.read('feats.json')['feat']`. The page
+is the entry's `page` in the JSON. Copy the governing sentences whole into `SOURCE_REF`,
+then **split them into clauses. Every clause ends up in a handler, in `NEEDS_HOOK` or in
+`APPROXIMATED`; none is dropped.** If a condition you apply is to carry one, check in its
+class under `src/dndsim/conditions/` that it does. A number or a term your sentence leans
+on but another feature defines (a save DC, "Monk weapon") is quoted too, after its
+heading, with both pages in the citation: `"XPHB 103, 101"`.
+
+A class feature sets `CLASS`, `LEVEL` and, for a subclass's, `SUBCLASS` (the short name,
+`"Berserker"`) even when it reads no table: a build is checked against them. A feat or a
+species trait sets none of the three, or every other class's build is refused.
+
+## 2. Pick the hook, not the `if`
+
+The hook's **scope** decides who `self.owner` is, so a feature never compares
+`ctx.attacker` with its owner: `on_hit` and `on_hit_taken` are one hit from its two sides.
+A handler is `(self, ctx: <the hook's context>) -> R`: `R.APPLIED` if it changed
+something, `R.SKIPPED` if its conditions were not met.
+
+| You want to | Write |
+|---|---|
+| give or impose an edge | `ctx.grant_advantage(self.name)`, `ctx.impose_disadvantage(...)`; a `Feature` passes `self.ID` |
+| change a d20 before it is rolled | `ctx.bonus.add(flat=2)`, `ctx.bonus.add(dice="1d4")` |
+| add damage | `ctx.damage.add(dice="2d6")`, `ctx.damage.add(flat=3)` |
+| defend | `ctx.add_resistance(...)`, `ctx.halve(...)`, `ctx.reduce(flat=5)` |
+| leave a state on someone | `ctx.apply_effect(target, effect)` |
+| start something else (damage, a save, a push, an attack) | `ctx.follow_up(...)`, after the event |
+| spend a use | `self.creature.resources.can_spend(key)`, then `.spend(key)` |
+
+`self.owner` answers questions; `self.creature` is the same creature with its `resources`,
+`effects`, `economy` and `stats`. An `Effect` has only `owner`; if it needs more, keep the
+`Creature` you were given, as `raging.py` does.
+
+Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
+
+- **`once_per=`** is a frequency limit. `Reset.TURN` is "once per turn", *any* creature's
+  turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` comes back as your turn
+  starts. Alone it is "not again until the start of your next turn", spent on anyone's
+  turn; for "once on each of your turns" the handler also asks
+  `self.creature.on_own_turn`, or an Opportunity Attack gets it.
+- **`costs=`** is a Reaction or Bonus Action.
+- **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
+  benefit that is never refused is not. What the policy also chooses (which option, whom,
+  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`.
+
+## 3. The traps
+
+- **`dice` doubles on a Critical Hit; `flat` never does.**
+- **A number that scales is read**: `self.table_int("Rage Damage")`. The columns are the
+  class table's (`SUBCLASS` set reads the subclass's; its class's is then
+  `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`). A
+  number the prose prints outright ("8 plus", "30-foot") is written.
+- **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
+  is a Melee weapon making a ranged attack. For what `ctx.weapon` does not list
+  (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
+- **An effect applied in a hook does not act on that same event.** Reckless Attack both
+  applies its effect and grants Advantage on the attack at hand.
+- **A context is dead when the handler returns.** Store values, never `ctx` or its bags.
+- **An Unarmed Strike has a weapon**, `UNARMED_STRIKE` (`creatures/stats.py`); `ctx.weapon
+  is None` is an attack with no weapon at all.
+- **Immunity to a condition** is an `EARLY` veto at `on_effect_applied`, as
+  `conditions/petrified.py` writes it; Resistance is a handler at `on_incoming_damage`.
+- To keep a creature from making Opportunity Attacks, an effect *on it* vetoes
+  `on_leave_reach` in `EARLY`: that stops its own and nobody else's.
+- To end or spend from your side what sits on another creature, hold that `Creature`, as
+  `Grappling` does (`actions/unarmed.py`).
+- `ctx.veto()` only in `phase=Phase.EARLY` or `FINAL`; `LATE` and `FINAL` need a `# PHASE:
+  <why>` comment. Default to neither: `ctx.halve()` is applied in the right order whenever
+  it is called.
+- No `try`, `hasattr`, `getattr`, private access or `isinstance` chain; under 60 lines of
+  code a file, not counting imports, docstrings, comments and the quote. A longer one puts
+  its state or Command in its own module, as Rage does.
+
+## 4. States, saves and actions
+
+A state is an `Effect` subclass with its own `ID`, `SOURCE_REF` and handlers, or a
+condition from `src/dndsim/conditions/`. It ends by itself:
+
+- `duration=`: `Duration.minutes(1)`, or, for "until the start of your next turn",
+  `Duration.until_start_of_next_turn_of(self.owner.initiative)` — **your** initiative,
+  also when the effect sits on the enemy. `charges=1` and `self.consume()` end one after a
+  use; "the next attack roll against it" is consumed at `on_incoming_attack_declared`,
+  since a miss uses it up too.
+- `caster=` is who made it, `repeat_save=RepeatSave(ability, dc, SaveRepeat.TURN_END)`
+  rolls "repeats the save at the end of each of its turns" and ends it.
+- `STACKING` is what a second application does: `REFRESH` (the default) restarts the
+  first, `UNIQUE_PER_SOURCE` holds one for each `caster`, `STACK` holds both, `REJECT`
+  ignores the second. Refreshing keeps the *first* object and its fields, so for "until
+  you use this feature again" on another creature, remove the old one and apply the new.
+  Most conditions refresh, keeping the first one's caster and repeat save, which is the
+  engine's (debt #105) and not a clause for you to declare; Grappled is held once for each
+  grappler, and Exhaustion counts levels.
+
+A DC is `save_dc(self.creature, Ability.STRENGTH)` (`engine/saves.py`), 8 + proficiency +
+the modifier of the ability named. A save asked for by a **handler** is a follow-up:
+
+```python
+ctx.follow_up(ForceSave(
+    (ctx.defender,), Ability.WISDOM, dc, self.owner,
+    against=Against(self.ID, Frightened.CONDITIONS),
+    on_failure=lambda target: (GiveEffect(target, Frightened(target, ...)),),
+))  # and on_success=, for what a success leaves; damaging=True if either deals damage
+```
+
+Something the player does on their turn is a **Command**: an `Action` subclass whose `ID`
+is in the feature's `COMMANDS` and which `commands(world)` returns, **once and not once
+per target**: whom it is for is a `Param(..., selects=True)`, one creature or several.
+`_permits()` says whether it can be done and changes nothing; `self.choices` is still
+empty there. `_perform(rng)` does it, the `COST` already paid, and calls the engine:
+
+```python
+def _perform(self, rng: Rng) -> None:
+    actor, dc = self.actor, save_dc(self.actor, Ability.STRENGTH)
+    actor.resources.spend(self.ID)
+    near = actor.within(30)  # never the actor; the policy may have picked too far
+    targets = [one for one in self.choices["targets"] if one in near]
+    with one_event(actor):  # creatures/effects.py
+        saves = force_save(actor, targets, ability=Ability.WISDOM, dc=dc, rng=rng,
+                           against=..., log=self.world.log)
+        for one, save in zip(targets, saves, strict=True):
+            if save.outcome is SaveOutcome.FAILURE:
+                one.effects.apply(...)
+```
+
+`save_for_half()`, `resolve_damage()` and `heal()` are called the same way. "No action
+required" is `COST = None`, and then `_permits()` must be false once it is done, or the
+policy takes it until the turn raises. No policy can read that your state is already up,
+so refuse to pay for it twice. A second thing the player may do, such as pay a Rage for
+the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
+
+**"When you take the Attack action, you can expend ..." is not a Command** but a gated
+handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
+after it. "You can replace one of your attacks" is one, with `ATTACKS = 1`.
+
+A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, with each
+rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
+(Recovery(RecoveryTrigger.LONG_REST, ALL),))`. Another feature's pool is keyed by *its*
+`ID`. With a wrong key `can_spend()` just says no and your feature never fires, so have
+the golden see it spend.
+
+## 5. The profile
+
+**A feature that changes how a creature attacks, is attacked, or may act declares it**, or
+the policy cannot value it. `BUFF_PROFILE` is for you and your allies, `DEBUFF_PROFILE`
+for enemies, both on the `Feature` and not on its `Effect`:
+
+```python
+DEBUFF_PROFILE = Perturbation(
+    their_disadvantage=True,
+    targets="enemies.within(30)",
+    duration=Duration.minutes(1),
+    save=lambda f: Save(Ability.WISDOM, save_dc(f.creature, Ability.STRENGTH)),
+    repeat=SaveRepeat.TURN_END,
+)
+```
+
+- Every key is read **from the creature the effect sits on**; `features/perturbation.py`
+  says what each means. The keys are closed: a clause none fits is named in a comment
+  beside the profile, never bent into a near one. With no key that fits, or for a rider on
+  a single hit (Sneak Attack), there is no profile. Advantage for you alone against one
+  creature is `advantage=True` on you, with "against one creature" in the comment.
+- What scales or depends on the owner is a function of the feature, a `duration=` until
+  your next turn included.
+- **If the text has a saving throw, `save=` is set**, and `repeat=` when it is repeated,
+  `TURN_START` or `TURN_END` as the text names it. `ends_on_damage=True` for "until it
+  takes damage"; `max_targets=` for "one creature"; no `duration=` when it is over with
+  the event it answers. `targets=` is a group of `docs/apl.md` § Namespace, or `"target"`
+  for the creature you hit or chose.
+- The profile is what a *failed* save does; what a success leaves goes in the comment.
+
+## 6. When it does not fit
+
+Both are successes, and tuples with one entry per clause:
+
+- `NEEDS_HOOK = ("on_X: <what is missing and the clause it stops>",)`: cannot be
+  expressed. The rest of the feature is still written.
+- `APPROXIMATED = ("<what is lost, and why>",)`: expressed lossily. Choose this one when
+  the lossy version is nearer the rule than leaving the clause out.
+
+Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`. Never edit
+`hooks/`, `engine/` or `core/` to make it fit.
+
+## 7. The golden
+
+`tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
+or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
+running the code**, in a comment, and assert exact integers:
+
+- `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
+  is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in
+  `weapon_fixtures.py`; a Heavy one has Disadvantage under Strength 13, or under Dexterity
+  13 if it is Ranged.
+- Sides, distance, follow-ups and time need a `World` with both creatures seated. There
+  are two scripts of dice: what a **follow-up** rolls comes from
+  `World(rng=scripted_rng([...]))`, what an attack or a **Command** rolls from the one
+  given to `strike` or `execute(rng=)`.
+- A gated handler needs a policy: `creature.dispatcher.bind(gate=Policy())`, with `Policy`
+  from `interaction_fixtures.py`. That one chooses nothing: with a `Param`, bind a real
+  `Apl`, as `tests/contract/test_choices_and_riders.py` does. `strike` is no action;
+  `on_action` needs `Attack(...).execute(rng=...)`.
+- Time: give each creature its own `InitiativeKey`, set the clock to the caster's turn
+  before the effect is applied, then `world.clock.expire_before(TimeKey(...))`, as
+  `test_rage.py`. A repeat save is rolled by `take_turn()` (`engine/turn.py`). A new
+  turn's budgets are `creature.dispatcher.resets.turn_started(own=...)`.
+- Cover: it applies; it does not when its condition fails; a Critical Hit, if it deals
+  damage; the budget or use runs out; the state ends when the text says; the profile, read
+  with `.of(feature)`.
+- `data/` is not in CI: type the table column in by hand.
+
+A reviewer blind to your arithmetic works each number out again from your quote.
+
+## 8. Before you hand it over
+
+`uv run pytest tests/golden tests/contract/test_features.py` as you work; at the end `uv
+run pre-commit run --all-files`, `uv run pytest`, and one row per feature id:
+`implemented | needs_hook | approximated`, with the reason for the last two.

@@ -324,6 +324,13 @@ class Creature:
         roster = self.effects.roster
         return roster is not None and roster.has_taken_turn(self)
 
+    @property
+    def on_own_turn(self) -> bool:
+        """Whether the turn in progress is this creature's; true of one in no
+        encounter."""
+        effects = self.effects
+        return effects.roster is None or effects.now.initiative == self.initiative
+
     def distance_to(self, other: Combatant) -> int:
         """Feet between the two creatures' footprints."""
         return distance_ft(

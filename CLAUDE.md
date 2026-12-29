@@ -308,6 +308,7 @@ there is local to a module.
 | `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
+| `.claude/skills/feature-authoring/`, writing a feature | § w3g |
 
 Add a section there when a task lands, rather than growing this file.
 

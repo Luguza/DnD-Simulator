@@ -16,7 +16,9 @@ the 536 need nothing that is missing; 349 have at least one gap.
 - `hook` is a name from `hooks.md`, or `command` (a Command the feature offers),
   `build` (settled when the character is built) or `none` (no hook exists).
 - `resource` is the pool or the action cost spent; `once_per` is a
-  `core.timeline.Reset`: `turn` is any turn, `own_turn` the owner's.
+  `core.timeline.Reset`: `turn` is any turn, `own_turn` the owner's. Where the
+  rule says "on your turn" the handler also asks `self.creature.on_own_turn`; where it says
+  "until the start of your next turn" it does not.
 - `gap_kind` is **additive** (a new hook) or **structural** (a missing context
   field or mutator, or a hook at the wrong point), or both; `gap` names the
   codes defined in § Gaps. A code written `#n` is `ROADMAP.md` § The W0 debt
@@ -28,68 +30,71 @@ the 536 need nothing that is missing; 349 have at least one gap.
 
 ## Gaps
 
-| gap | kind | features | goes to | what is missing |
-|---|---|---|---|---|
-| OBS-ATTACK | additive | 20 | w3w | another creature's attack, miss, hit or damage, or a miss against the owner |
-| SPELLDMG | additive | 19 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's |
-| OBS-TEST | additive | 13 | w3w | another creature's check, save or death save, or its drop to 0 |
-| ON-ACTION | additive | 7 | w3w | a creature taking an action, Bonus Action or Reaction: which one, and refusing it |
-| #17 | additive | 3 | w3w | the healer's side of `on_heal` |
-| #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius |
-| OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending |
-| OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting |
-| FOLLOW | structural | 93 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack |
-| #90 | structural | 57 | w3p | who stands near whom, and on which side |
-| #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler |
-| DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes |
-| D20 | structural | 35 | w3r | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` |
-| #39 | structural | 34 | w3p | who can see whom |
-| ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed |
-| RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest |
-| SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change |
-| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight |
-| WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack |
-| COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions |
-| SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect |
-| LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness |
-| COMPANION | structural | 15 | declare | another creature joins the fight or is commanded |
-| #40 | structural | 13 | w3q | a hit cannot be made critical, and no attack context carries the distance |
-| DICE | structural | 13 | w3s | a damage or healing die cannot be rerolled, floored or maximised |
-| RIDER | structural | 12 | w3u | a feature cannot add to another feature's Command ("when you activate your Rage, ...") |
-| BAG | structural | 11 | w3s | a part already in the damage bag cannot be retyped, replaced or multiplied, nor a die added that a Critical Hit leaves single |
-| #89 | structural | 11 | w3q | the attack's ability, its Advantage, and that damage came from a hit |
-| FORM | structural | 10 | declare | the stat block changes mid-fight |
-| ADV | structural | 7 | w3r | Advantage and Disadvantage can only be added: neither forgone, forbidden, nor one source of it removed; and `on_forced_save` can add none |
-| PLACED | structural | 7 | declare | a movable thing or lasting area on the grid that is not a creature |
-| ROLL | structural | 7 | w3t | a handler cannot roll a die and read it |
-| HALFSAVE | structural | 6 | w3r | a save does not say it halves damage, and no result can change the fraction |
-| PIERCE | structural | 5 | w3s | damage cannot ignore Resistance or Immunity |
-| ABSORB | structural | 2 | w3s | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them |
-| #100 | structural | 2 | w3w | a saving throw answered while the event it decides is still open |
-| #49 | structural | 2 | w3v | an immunity does not suppress a condition already held |
-| GRANT | structural | 2 | declare | an effect offering another creature a Command |
-| MASTERY | structural | 2 | w3q | a mastery swapped or added for one attack |
-| ORIGIN | structural | 2 | w5a | a spell cast from a space other than the caster's |
-| PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number |
-| REACH | structural | 2 | w3v | reach lengthened mid-fight |
-| BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn |
-| BY-TYPE | structural | 1 | declare | damage taken split by type |
-| CHECK-ABILITY | structural | 1 | declare | a check made with another ability |
-| #23 | structural | 1 | w3s | a reduction limited to certain damage types |
-| #37 | structural | 1 | w3r | a save cannot be made to fail |
-| #45 | structural | 1 | w3w | a cast cannot drop or refuse one target |
-| DISPEL | structural | 1 | w5a | an effect does not record the spell, or the level, that made it |
-| EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round |
-| NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken |
-| OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning |
-| SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative |
-| SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight |
+| gap | kind | features | goes to | what was missing | what an author writes |
+|---|---|---|---|---|---|
+| OBS-ATTACK | additive | 20 | w3w | another creature's attack, miss, hit or damage, or a miss against the owner | `on_observed_attack_declared`, `on_observed_attack_rolled`, `on_observed_hit`, `on_observed_miss`, `on_observed_damage`, `on_observed_attack_resolved`. Each hands out the owner's own context and mutators; the rolled, miss and resolved ones reach the creature attacked too, which is how it answers a miss against it |
+| SPELLDMG | additive | 19 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's | `on_spell_damage_roll` to add with `ctx.damage.add()`, `on_spell_damage_rolled` to reroll. Neither fires until there is a spell engine |
+| OBS-TEST | additive | 13 | w3w | another creature's check, save or death save, or its drop to 0 | `on_observed_test` before the roll and `on_observed_test_resolved` after it, for a check, a save or a death save; narrow the kind with `isinstance()`. A drop to 0 is `on_observed_drop`, with `ctx.prevent()` |
+| ON-ACTION | additive | 7 | w3w | a creature taking an action, Bonus Action or Reaction: which one, and refusing it | `on_action`, where an `EARLY` handler's `ctx.veto()` refuses it; `on_action_taken` and `on_observed_action` once it is done. Which one is `ctx.kind`, `ctx.cost` and `ctx.action` |
+| #17 | additive | 3 | w3w | the healer's side of `on_heal` | `on_healing_given`, with the rules for the dice on `ctx.healing`: `ctx.healing.maximise_dice()`, `ctx.healing.reroll_dice()` |
+| #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius | `on_enter_radius`, on a source that overrides `radius_ft` |
+| OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending | `on_observed_turn_start`, `on_observed_turn_end` |
+| OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting | `on_observed_cast`, which does not fire until there is a spell engine |
+| FOLLOW | structural | 93 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. A walk of the owner's own is no follow-up: `self.creature.economy.grant_movement()` gives the feet |
+| #90 | structural | 57 | w3p | who stands near whom, and on which side | `ctx.defender.within(10)`, then `is_ally_of()` or `is_enemy_of()` of `self.owner`; `distance_to()` for one creature. An aura is an `Effect` each creature it can reach carries from `on_encounter_start`, whose handlers skip while its `caster` is too far |
+| #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler | a `Param` in `PARAMS`, read in the gated handler as `ctx.choices` and in a Command as `self.choices` |
+| DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes | `Duration.rounds()`, `Duration.minutes()`; a save that ends it is `RepeatSave`, passed as `repeat_save` |
+| D20 | structural | 35 | w3r | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` | `ctx.roll.reroll()`, `ctx.roll.replace()`, `ctx.roll.floor()`, `ctx.roll.add()`, `ctx.roll.subtract()` at `on_attack_rolled`, `on_hit_taken`, `on_miss`, `on_save_resolved` or `on_check_resolved`; the outcome itself is `ctx.make_hit()`, `ctx.make_miss()`, `ctx.succeed()`, `ctx.fail()`. AC raised after a hit is `ctx.roll.subtract()` |
+| #39 | structural | 34 | w3p | who can see whom | `self.creature.can_see()` |
+| ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed | a subclass of the Command with its own `ID` and `COST` for another price; `ATTACKS` and `ONCE_PER_ATTACK_ACTION` for one that replaces attacks; `fold()` for one carried out inside another; `economy.grant()` with `barred` for an extra action |
+| RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest | `self.creature.resources.restore()`, and `self.creature.resources.spells.restore()` for a slot |
+| SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change | - |
+| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`. Halving or doubling Speed, a jump and height are not there: `NEEDS_HOOK` |
+| WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack | on `ctx.attack`, or on `ctx` itself at the declaration: `ranged`, `thrown`, `attack_action`, `opportunity`, `light`, `spell`; the grip is `ctx.weapon.two_handed` |
+| COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions | on the other creature, as `ctx.defender.size`: `size`, `creature_type`, `armour_class`, `level`, `conditions`, `has_condition()`, `has_taken_turn` |
+| SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect | `ctx.against.conditions`, `ctx.against.effect`, `ctx.against.spell` |
+| LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness | - |
+| COMPANION | structural | 15 | declare | another creature joins the fight or is commanded | - |
+| #40 | structural | 13 | w3q | a hit cannot be made critical, and no attack context carries the distance | `ctx.make_critical()` at `on_declare_attack` or `on_incoming_attack_declared`; `ctx.attack.distance_ft` |
+| DICE | structural | 13 | w3s | a damage or healing die cannot be rerolled, floored or maximised | `ctx.damage.reroll_dice()`, `ctx.damage.floor_dice()`, `ctx.damage.maximise_dice()` before the throw; `ctx.thrown.reroll()`, `ctx.thrown.roll_twice()` at `on_damage_rolled`; the same three rules on `ctx.healing` |
+| RIDER | structural | 12 | w3u | a feature cannot add to another feature's Command ("when you activate your Rage, ...") | `RIDES` names the Command and `ride()` adds to it, with `command.fold()` or `referee.ask()`; the policy's choice is `command.choices` |
+| BAG | structural | 11 | w3s | a part already in the damage bag cannot be retyped, replaced or multiplied, nor a die added that a Critical Hit leaves single | `ctx.damage.retype()`, `ctx.damage.replace()`, `ctx.damage.multiply()`; a die that stays single is `ctx.damage.add()` with `doubles=False` |
+| #89 | structural | 11 | w3q | the attack's ability, its Advantage, and that damage came from a hit | `ctx.attack.ability`, `ctx.attack.had_advantage`, `ctx.attack.had_disadvantage`; at `on_incoming_damage`, `ctx.is_hit` |
+| FORM | structural | 10 | declare | the stat block changes mid-fight | - |
+| ADV | structural | 7 | w3r | Advantage and Disadvantage can only be added: neither forgone, forbidden, nor one source of it removed; and `on_forced_save` can add none | `ctx.forbid_advantage()`, `ctx.forbid_disadvantage()`, `ctx.ignore_advantage()`, `ctx.ignore_disadvantage()`; at `on_forced_save`, `ctx.grant_advantage()` and `ctx.impose_disadvantage()` take the target too |
+| PLACED | structural | 7 | declare | a movable thing or lasting area on the grid that is not a creature | - |
+| ROLL | structural | 7 | w3t | a handler cannot roll a die and read it | `ctx.roll_dice()` |
+| HALFSAVE | structural | 6 | w3r | a save does not say it halves damage, and no result can change the fraction | `ctx.halves_damage`; at `on_save_resolved`, `ctx.take_none_on_success()` and `ctx.take_half_on_failure()` |
+| PIERCE | structural | 5 | w3s | damage cannot ignore Resistance or Immunity | `ctx.damage.ignore_resistance()`, `ctx.damage.ignore_immunity()` |
+| ABSORB | structural | 2 | w3s | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them | a `ResourceSpec` with `absorbs=True`, offered at `on_incoming_damage` or `on_observed_damage` with `ctx.absorb()` |
+| #100 | structural | 2 | w3w | a saving throw answered while the event it decides is still open | `ctx.roll_save()`, which answers at once |
+| #49 | structural | 2 | w3v | an immunity does not suppress a condition already held | `suppresses()` on the `Effect` that gives the immunity, and an `EARLY` veto at `on_effect_applied` for a new one |
+| GRANT | structural | 2 | declare | an effect offering another creature a Command | - |
+| MASTERY | structural | 2 | w3q | a mastery swapped or added for one attack | `ctx.swap_mastery()`, `ctx.add_mastery()` at `on_declare_attack` |
+| ORIGIN | structural | 2 | w5a | a spell cast from a space other than the caster's | - |
+| PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number | `ctx.prevent()` with `hit_points` |
+| REACH | structural | 2 | w3v | reach lengthened mid-fight | `reach_bonus_ft()` on an `Effect` |
+| BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn | - |
+| BY-TYPE | structural | 1 | declare | damage taken split by type | - |
+| CHECK-ABILITY | structural | 1 | declare | a check made with another ability | - |
+| #23 | structural | 1 | w3s | a reduction limited to certain damage types | `ctx.reduce()` with `types` |
+| #37 | structural | 1 | w3r | a save cannot be made to fail | `ctx.fail()` at `on_save_resolved` |
+| #45 | structural | 1 | w3w | a cast cannot drop or refuse one target | `ctx.drop_target()` at `on_cast_spell` or `on_forced_save` |
+| DISPEL | structural | 1 | w5a | an effect does not record the spell, or the level, that made it | - |
+| EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round | - |
+| NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken | - |
+| OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning | - |
+| SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
+| SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
-`done`, so its codes are closed: `docs/decisions.md` § that row says what a
-handler asks instead. A `w5a` code waits for the spell engine. `declare` means the
-feature ships with a `NEEDS_HOOK` or `APPROXIMATED` entry until a task of its own
-builds the missing part; the next section says why.
+`done`, so its codes are closed, and the last column is the call that answers each;
+[`hooks.md`](hooks.md) has its signature and the hooks it is offered at. The note on
+a feature's row below was written while its gaps were open: where the note says
+something cannot be done and the code is closed, it can. A `w5a` code waits for the
+spell engine. `declare` means the feature ships with a `NEEDS_HOOK` or
+`APPROXIMATED` entry until a task of its own builds the missing part; the next
+section says why.
 
 ## Declared gaps
 
@@ -525,7 +530,7 @@ The shape the pass was asked to confirm:
 | paladin.ancients.elder_champion | on_forced_save | self | normal | - | - | medium | structural | ADV #90 SAVEWHY | Needs Disadvantage per target, enemies in aura only, from own spells or Channel Divinity only; the context offers only dc_bonus |
 | paladin.ancients.elder_champion | none | - | - | - | - | high | structural | ACTION | Action spells castable as a Bonus Action |
 | paladin.devotion.oath_of_devotion_spells | build | - | - | - | - | high | - | - | - |
-| paladin.devotion.sacred_weapon | command | - | - | channel_divinity | - | medium | structural | DUR | a free option just before the Attack action |
+| paladin.devotion.sacred_weapon | on_action | self | normal | channel_divinity | - | medium | structural | DUR | gated, when `ctx.kind` is the Attack action |
 | paladin.devotion.sacred_weapon | on_declare_attack | self | normal | - | - | high | - | - | - |
 | paladin.devotion.sacred_weapon | on_hit | self | late | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit |
 | paladin.devotion.aura_of_devotion | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
@@ -551,7 +556,7 @@ The shape the pass was asked to confirm:
 | paladin.glory.living_legend | on_save_resolved | target | late | reaction | - | high | structural | D20 | Reroll a failed save; succeed() is not a reroll |
 | paladin.glory.living_legend | on_ability_check | self | normal | - | - | high | - | - | - |
 | paladin.vengeance.oath_of_vengeance_spells | build | - | - | - | - | high | - | - | - |
-| paladin.vengeance.vow_of_enmity | command | - | - | channel_divinity | - | medium | structural | DUR | 1 minute. Free option just before the Attack action; transfer is another free Command |
+| paladin.vengeance.vow_of_enmity | on_action | self | normal | channel_divinity | - | medium | structural | DUR | 1 minute. Gated, when `ctx.kind` is the Attack action; the transfer is a free Command |
 | paladin.vengeance.vow_of_enmity | on_declare_attack | self | normal | - | - | high | - | - | Effect sits on the paladin and names the vowed creature |
 | paladin.vengeance.relentless_avenger | on_hit | self | normal | - | - | high | structural | WEAPON FOLLOW | Context does not say the attack is an Opportunity Attack; half-Speed move without provoking cannot be started |
 | paladin.vengeance.soul_of_vengeance | none | - | - | reaction | - | medium | additive+structural | OBS-ATTACK FOLLOW #40 | Vowed creature's attack on anyone, hit or miss, ends; make a melee attack if in range |

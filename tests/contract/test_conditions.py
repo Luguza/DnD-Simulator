@@ -44,7 +44,7 @@ from dndsim.conditions.unconscious import Unconscious
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import Effect
+from dndsim.creatures.effects import Effect, RepeatSave
 from dndsim.creatures.stats import Armour, StatBlock
 from dndsim.engine.attack import PREVENTED, resolve_attack
 from dndsim.engine.damage import resolve_damage
@@ -68,7 +68,13 @@ from dndsim.hooks.definitions import (
 from dndsim.hooks.registry import Scope, all_hooks
 from dndsim.hooks.source import HookSource
 from dndsim.rules import enums
-from dndsim.rules.enums import Ability, DamageType, Outcome, SaveOutcome
+from dndsim.rules.enums import (
+    Ability,
+    DamageType,
+    Outcome,
+    SaveOutcome,
+    SaveRepeat,
+)
 from weapon_fixtures import GREATSWORD
 
 SCORES: Final = MappingProxyType(
@@ -761,6 +767,16 @@ def test_a_condition_written_about_its_imposer_refuses_to_arrive_without_one(
 
     with pytest.raises(ValueError, match="no caster"):
         condition(victim)
+
+
+@pytest.mark.parametrize("condition", [Charmed, Frightened, Grappled])
+def test_a_condition_written_about_its_imposer_takes_a_repeat_save(
+    condition: type[SourcedCondition],
+) -> None:
+    victim, imposer = combatant("victim"), combatant("imposer", cell=EAST)
+    save = RepeatSave(Ability.WISDOM, 13, SaveRepeat.TURN_END)
+    worn = condition(victim, caster=imposer, repeat_save=save)
+    assert worn.repeat_save == save
 
 
 @pytest.mark.parametrize(
