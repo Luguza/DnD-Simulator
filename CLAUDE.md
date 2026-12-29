@@ -98,7 +98,7 @@ exactly the lockfile-pinned versions. `uv lock --check` is a hook — a
 `pyproject.toml` dependency edit needs `uv lock` in the same commit.
 
 The `dndsim` CLI (`uv run dndsim --help`) has `sim`, `inspect`, `validate`,
-`trace`, `bench` and `content fetch` (`w2h`); `check` is `w3b`'s, `day`
+`trace`, `bench`, `content fetch` (`w2h`) and `check` (`w3b`); `day` is
 `w6a`'s, `compare` `w6b`'s, `fit` `w8f`'s and `derive` `w8k`'s.
 
 ## Architecture: the load-bearing decisions
@@ -309,6 +309,7 @@ there is local to a module.
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
 | `.claude/skills/feature-authoring/`, writing a feature | § w3g |
+| `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b |
 
 Add a section there when a task lands, rather than growing this file.
 

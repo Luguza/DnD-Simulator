@@ -77,14 +77,12 @@ lands. `/retro` applies that split.
   spend path had — the finding the round cap held `w1b` on. A field with a floor,
   a ceiling or a ledger behind it is a read-only property, and the methods
   allowed to move it are listed where it is defined.
-- **`LATE`/`FINAL` handlers need a `# PHASE:` justification comment.**
-  Unjustified late phases are how ordering becomes load-bearing by accident;
+- **A `# PHASE:` comment has to justify the phase.** `dndsim check` finds a
+  missing one; whether what it says needs `LATE` or `FINAL` is yours to judge.
   `rg "PHASE:"` should stay under ~30 hits repo-wide.
 
 ## Determinism
 
-- **`import random` outside `core/rng.py`** is banned (the linter enforces it —
-  check anyway when the linter is touched).
 - Output must not depend on worker count, dict iteration order or wall-clock
   time: a run must reproduce byte-for-byte **at any `--jobs` value**, or
   `trace`, the goldens and every regression diff break at once.
@@ -146,8 +144,6 @@ lands. `/retro` applies that split.
 - **The author did not write the tests.** One agent producing both the feature
   and its golden only proves the feature does what the author thought — say so
   and ask for an independent test.
-- Feature files stay **under 60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d); no `try`/`except`, no `hasattr`, no
-  private access in `features/`.
 
 ## Repo hygiene
 

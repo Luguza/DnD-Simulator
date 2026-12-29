@@ -1,6 +1,6 @@
 """The public surface: running, tracing, inspecting and validating a build, the
-benchmark and the content fetch (DESIGN.md § Interfaces: library, CLI, and
-files; `docs/decisions.md` § w2g, § w2h)."""
+benchmark, the feature linter and the content fetch (DESIGN.md § Interfaces:
+library, CLI, and files; `docs/decisions.md` § w2g, § w2h, § w3b)."""
 
 import time
 from collections.abc import Mapping, Sequence
@@ -11,10 +11,11 @@ from typing import Any, NamedTuple
 
 from dndsim import __version__
 from dndsim.apl.apl import Apl
+from dndsim.apl.reachability import unreachable
 from dndsim.builds.loader import Catalogue, load_build, parse_build
 from dndsim.builds.schema import BuildSpec
 from dndsim.content.fetch import fetch
-from dndsim.content.loader import DEFAULT_DATA_DIR, Dataset
+from dndsim.content.loader import DEFAULT_DATA_DIR, ContentError, Dataset
 from dndsim.core.geometry import Cell
 from dndsim.core.log import LogLevel, Record
 from dndsim.creatures.dummy import DummySpec
@@ -28,10 +29,12 @@ from dndsim.reporting.result import (
 )
 from dndsim.sim.runner import iteration_seeds, run
 from dndsim.sim.scenario import PARTY, Scenario, build_hash, load
+from dndsim.tools.check_features import CheckReport, check
 from dndsim.tools.spike import BUDGET_PER_SECOND, measure
 
 __all__ = [
     "Bench",
+    "CheckReport",
     "DummySpec",
     "RunnerBench",
     "LogLevel",
@@ -44,6 +47,7 @@ __all__ = [
     "load_catalogue",
     "read_build",
     "run_bench",
+    "run_check",
     "run_sim",
     "run_trace",
     "validate_build",
@@ -168,8 +172,8 @@ def validate_build(spec: BuildSpec, catalogue: Catalogue) -> None:
 def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
     """The character `spec` builds against `catalogue`, as JSON values: what it
     is built from, its numbers, what it carries, every source attached and
-    every resource with its recovery, and its policy as parsed. Raises what
-    `validate_build` raises."""
+    every resource with its recovery, and its policy as parsed, with the
+    entries that can never fire. Raises what `validate_build` raises."""
     build = load_build(spec, catalogue)
     character = build.character(Cell(0, 0))
     stats = character.stats
@@ -215,6 +219,10 @@ def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
         "apl": {
             "hash": build.apl.canonical_hash,
             "entries": [entry.to_mapping() for entry in build.apl.entries],
+            "unreachable": [
+                {"entry": dead.entry, "reason": dead.reason}
+                for dead in unreachable(build.apl)
+            ],
         },
     }
 
@@ -297,3 +305,15 @@ def _bench_runner(
         rates.append(resolutions / elapsed)
         per_encounter.append(encounters / elapsed)
     return RunnerBench(median(rates), median(per_encounter), resolutions)
+
+
+def run_check(packet: Path | None = None, base: str | None = None) -> CheckReport:
+    """`check()` of the checkout this package runs from. Raises `ContentError`
+    outside one, and `PacketError` for a `packet` and `base` it refuses."""
+    root = Path(__file__).resolve().parents[2]
+    if not (root / "tests" / "golden").is_dir():
+        raise ContentError(
+            f"{root} is no checkout of this repository, and `check` reads its "
+            "sources and its goldens; run it from one, with `uv run`"
+        )
+    return check(root, packet=packet, base=base)

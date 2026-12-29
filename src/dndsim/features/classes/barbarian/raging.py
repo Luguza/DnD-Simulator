@@ -3,7 +3,7 @@ the rules below"). `docs/decisions.md` § w3d."""
 
 from typing import ClassVar
 
-from dndsim.core.timeline import Duration, Expiry
+from dndsim.core.timeline import Duration
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.hooks.contexts import (
@@ -19,8 +19,6 @@ from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import Ability, DamageType
 
 __all__ = ["Raging"]
-
-_STR = Ability.STRENGTH
 
 
 class Raging(Effect):
@@ -49,24 +47,20 @@ class Raging(Effect):
         "your next turn. You can maintain a Rage for up to 10 minutes.",
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "No Concentration or Spells is not enforced: nothing casts until W5 "
-        "(ROADMAP.md § The W0 debt register #46)",
+        "No Concentration or Spells is not enforced: nothing casts yet (debt #46)",
     )
 
     def __init__(self, owner: Creature, *, duration: Duration, bonus: int) -> None:
         super().__init__(owner, duration=duration)
         self.creature = owner
         self.bonus = bonus
-        self.limit: Expiry | None = None
+        self.limit = Duration.minutes(10).resolve(owner.effects.now)
 
     def refresh(self) -> None:
         """Duration: until the end of the owner's next turn, and never past 10
         minutes from when the Rage began."""
         super().refresh()
-        if self.limit is None:
-            self.limit = Duration.minutes(10).resolve(self.creature.effects.now)
-        if self.expiry is not None and self.expiry.end > self.limit.end:
-            self.expiry = self.limit
+        self.expiry = min(self.expiry or self.limit, self.limit, key=lambda e: e.end)
 
     @hook("on_condition_gained")
     def incapacitated(self, ctx: ConditionContext) -> R:
@@ -95,7 +89,7 @@ class Raging(Effect):
     @hook("on_damage_roll")
     def rage_damage(self, ctx: DamageRollContext) -> R:
         """Rage Damage: the bonus, to a Strength attack's damage."""
-        if ctx.attack.ability is not _STR:
+        if ctx.attack.ability is not Ability.STRENGTH:
             return R.SKIPPED
         ctx.damage.add(flat=self.bonus)
         return R.APPLIED
@@ -111,7 +105,7 @@ class Raging(Effect):
     @hook("on_ability_check")
     def strength_checks(self, ctx: AbilityCheckContext) -> R:
         """Strength Advantage, on a check."""
-        if ctx.ability is not _STR:
+        if ctx.ability is not Ability.STRENGTH:
             return R.SKIPPED
         ctx.grant_advantage(self.name)
         return R.APPLIED
@@ -119,7 +113,7 @@ class Raging(Effect):
     @hook("on_saving_throw")
     def strength_saves(self, ctx: SavingThrowContext) -> R:
         """Strength Advantage, on a save."""
-        if ctx.ability is not _STR:
+        if ctx.ability is not Ability.STRENGTH:
             return R.SKIPPED
         ctx.grant_advantage(self.name)
         return R.APPLIED

@@ -246,5 +246,6 @@ A reviewer blind to your arithmetic works each number out again from your quote.
 ## 8. Before you hand it over
 
 `uv run pytest tests/golden tests/contract/test_features.py` as you work; at the end `uv
-run pre-commit run --all-files`, `uv run pytest`, and one row per feature id:
+run pre-commit run --all-files`, `uv run pytest`, `uv run dndsim check --packet <your
+packet> --base <the branch you left>`, and one row per feature id:
 `implemented | needs_hook | approximated`, with the reason for the last two.

@@ -10068,3 +10068,105 @@ the skill tells authors not to declare it one by one.
 Sources: `ROADMAP.md` `w3g`, `w3j`, § The W0 debt register #105; DESIGN.md § The
 feature-authoring skill, § Buffs and debuffs; `docs/feature-hook-map.md` § Gaps; XPHB 54,
 103, 117; § w1c, § w3d, § w3f, § w3u, § w3w, § The plan review after w3f.
+
+## w3b — the feature linter, the no-op detector, `dndsim check`
+
+`dndsim check` is one list of findings over the checkout it runs from. A test
+calls the same `check()`, so CI holds every PR to it with no workflow edit.
+
+### Two ways of looking
+
+What a file's *text* breaks is read from its syntax tree: private access, a `try`,
+the line count. What a *declaration* breaks is read from the imported class: a
+`SOURCE_REF`, a `DEBUFF_PROFILE`, a golden, a handler that never applied. The class has
+already resolved an inherited or computed value, which a tree cannot; the price is that
+such a finding names a file and no line.
+
+Content is everything under `features/` and `spells/` but the four files that are its
+machinery, listed by name. A new file is therefore linted unless somebody says it is
+not content, and `w5a` adds its own three to that list.
+
+### Where a rule needed a reading
+
+- **The sixty lines** are counted as § w3d settled, the tuple around the quote included.
+  Counted for the first time, `raging.py` had 65: it had grown since § w3d, which
+  said every exemplar was under. It is 60 now, the 10-minute limit being worked out
+  as the Rage begins rather than at its first refresh. Whether that reading of the
+  rule stands is debt #91's, at the milestone review.
+- **An `isinstance` chain** is two questions about one value's type in one function,
+  or two class patterns in one `match`. One is a narrowing, which the standing rules
+  allow.
+- **Private access** is any `_name` not on `self`, `cls` or `super()`. A subclass
+  calling its base's `_permits()` is how a Command is written.
+- **An `expectation`** is found by its name, since `w3l` declares its shape, and is
+  followed through the names it uses into the same file's helpers: an import at
+  the top of the module is where the engine would come from. If `w3l`'s declaration is
+  wrapped in a class of `dndsim`'s, the check has to let that one name through. A
+  `self.x` the class does not define is inherited from `dndsim` or was given to the
+  instance by it, so it counts: `self.table_int("Rages")` is the likeliest way in.
+- **A saving throw in the text** is one a creature is told to make: "must succeed on a
+  Constitution saving throw", "on a failed save". "Advantage on Strength saving throws"
+  is not one, nor is one "you make". The wordings are those of the imported XPHB entries. The text is the quotes
+  in the profile's own module, so a state in another module has its repeat quoted by the
+  feature too.
+
+### The no-op detector reports handlers, not features
+
+DESIGN.md has it report a feature none of whose hooks applied. A handler is the finer
+question at the same cost, and the one that found something: two of Rage's seven,
+Advantage on Strength checks and saves, had no golden. Both have one now.
+
+It runs `tests/golden/` in a process of its own, with a pytest plugin that keeps every
+`BoundHandler` an authored source is attached as and reads the count each already
+carries (§ w0i). Nothing in `hooks/` changed. Counting in the running process instead was
+rejected: the answer would depend on which tests had run before. Only the goldens
+count, not the interaction matrix or the contract tests: a handler only they reach has
+no number worked out from its rule.
+
+**A Command is not a handler**, so a feature that is only Commands is held to having a
+golden and to nothing finer. A clause that needs a hook gets no handler: one that only
+returns `R.SKIPPED` is reported as silent, and `NEEDS_HOOK` already says it. A feature
+with nothing but `NEEDS_HOOK` needs no golden.
+
+### The packet
+
+`--packet` and `--base` come together. The allowlist is what follows "Files you may
+write:" in the packet; the diff is the work tree against the point where the branch left
+the base, uncommitted and untracked files included, because the session runs this before
+its last commit as well as after it. `hooks/`, `engine/`, `core/` and the dependency
+files are refused even when a packet lists them (`ROADMAP.md` § Standing rules, 1 and 8).
+
+### Which APL entries can never fire (#83)
+
+`unreachable()` reports only what it can prove, so an author can delete what it
+names; an entry it misses costs what it cost before. Two proofs:
+
+- **The condition holds in no state.** Each expression has an interval: hit points are
+  whole and not negative, a percentage is 0 to 1. Assuming the clause true narrows them,
+  and an empty one is the proof.
+- **An earlier entry takes the action first**: the same action, weapon and option, aimed
+  no more narrowly, and "this `if:` holds and that one does not" has no state. This
+  proof leaves out an entry that also walks, since its `move:` can still happen.
+
+Evaluating clauses on sampled states instead was rejected: never true in ten thousand
+samples is not never. What depends on the scenario (a selector that finds nobody, an
+action never on offer) is not decided, nor is `best_scored`, which nothing offers until
+`w8b` (debt #99).
+
+### The separate test author
+
+It found seven faults, all fixed before review. The three that mattered: an
+expectation computed through a method was missed; `* path` bullets in a packet
+allowed every file in the repository's root; and a committed change that the work tree had
+undone was not in the diff. It also set 60,000 generated entry pairs against the compiled
+conditions, outside the suite, and no entry reported dead was seen to fire.
+
+### What moved out of `CODING_STANDARDS.md`
+
+Its own rule is that a line goes when a check for it lands. The ban on `random`, the
+sixty lines and the defensive blocks have left; for a `# PHASE:` comment the check
+finds a missing one, and whether the reason is good stays with the reviewer.
+
+Sources: `ROADMAP.md` `w3b`, `w3l`, § Task packet template, § Standing rules, § The W0
+debt register #83, #91, #99; DESIGN.md § Failing loudly — layered, § CLI surface; XPHB 51;
+§ w0i, § w2e, § w3d, § w3f, § The plan review after w3f.
