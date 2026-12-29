@@ -8,6 +8,7 @@ import multiprocessing
 import os
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from functools import cache, partial
@@ -128,6 +129,10 @@ class _Claim:
         ours = OWNER if root == "self" else ALLY
         self.covers = FOE if name == "DEBUFF_PROFILE" else ours
         self.lasts = profile.duration is not None
+        # The log credits no handler with these.
+        self.passive = not self.lasts and not self.keys.isdisjoint(
+            {"extra_attacks", "crit_range"}
+        )
         # One handed to every hit it answers, not to an attack that may miss.
         self.per_hit = not self.lasts and self.keys <= {
             "damage_per_hit",
@@ -157,11 +162,59 @@ def _claims(feature: Feature) -> list[_Claim]:
 
 class _Beside(NamedTuple):
     """What the features `beside` the one measured do without it: the effects
-    they give and the ids their saves are against, and what those with no
-    profile deal on each attack, as `Line.riders`."""
+    they give and the ids their saves are against, and what they deal on each
+    attack beyond what their profiles say, as `Line.riders`."""
 
     names: frozenset[str]
     riders: dict[_Which, tuple[float, float, float]]
+
+
+class _Prices:
+    """What each attack is worth in closed form: the trial's own, and what is
+    `beside` the feature as far as its profiles say. `riders` is the rest."""
+
+    def __init__(
+        self,
+        trial: Trial,
+        calm: Stage,
+        riders: Mapping[_Which, tuple[float, float, float]],
+    ) -> None:
+        self.lines = _lines(trial, calm, _saves_forced_on(trial.feature))
+        self.riders = riders
+        self.beside = [
+            claim
+            for feature in calm.features[: len(trial.beside)]
+            for claim in _claims(feature)
+            if claim.lasts or claim.passive
+        ]
+
+    def line(self, pair: tuple[str, str], index: int) -> Line:
+        """Attack `index` of a turn's, one past the known ones being like the
+        first."""
+        lines = self.lines[pair]
+        line = lines[index if index < len(lines) else 0]
+        riders = self.riders.get((*pair, index))
+        return line if riders is None else replace(line, riders=riders)
+
+    def in_play(self, held: AbstractSet[str], ever: AbstractSet[str]) -> list[_Claim]:
+        """The claims of what is beside, while `held` hold its effects, of all
+        that `ever` do in the fight."""
+        return [
+            claim
+            for claim in self.beside
+            if claim.passive
+            or claim.covers in held
+            # An aura is an effect on its owner alone.
+            or (claim.covers not in ever and OWNER in held)
+        ]
+
+    def worth(self, line: Line, claims: Sequence[_Claim]) -> Worth:
+        """`line` with `claims` in play."""
+        return _worth(
+            line,
+            tuple(c.profile for c in claims if c.covers == line.attacker),
+            tuple(c.profile for c in claims if c.covers == line.defender),
+        )
 
 
 class _Compared:
@@ -173,16 +226,14 @@ class _Compared:
         stage = set_stage(trial, seed, attached=True, saves=saves)
         self.trial = trial
         self.stage = stage
-        self.lines = _lines(trial, calm, saves)
-        *beside, feature = stage.features
-        self.claims = _claims(feature)
-        self.beside = [claim for each in beside for claim in _claims(each)]
+        self.prices = _Prices(trial, calm, known.riders)
+        self.lines = self.prices.lines
+        self.claims = _claims(stage.features[-1])
         # `ORDER` is a constant, so nothing here waits for the fight.
         calm.encounter.run()
         stage.encounter.run()
         routine = saves is not None
-        self.riders = known.riders
-        self.calm = Fight(calm.log, trial.feature.ID, frozenset(), routine=routine)
+        self.calm = Fight(calm.log, trial.feature.ID, None, routine=routine)
         self.fight = Fight(stage.log, trial.feature.ID, known.names, routine=routine)
 
     def row(self) -> _Row:
@@ -220,43 +271,26 @@ class _Compared:
                 counts["failed"] += failed
         return counts
 
-    def worth_of(self, which: _Which) -> Worth:
-        """An attack of a turn's without the feature."""
-        return self._worth(self._line(which[:2], which[2]))
-
-    def _worth(self, line: Line, claims: Sequence[_Claim] = ()) -> Worth:
-        """`line` with the features `beside` this one and `claims` in play."""
-        claims = (*self.beside, *claims)
-        return _worth(
-            line,
-            tuple(c.profile for c in claims if c.covers == line.attacker),
-            tuple(c.profile for c in claims if c.covers == line.defender),
-        )
-
     def _baseline(self) -> Iterator[float]:
         """How far each turn without the feature is from the closed form."""
         for turn in self.calm.turns:
-            yield sum(s.damage for slots in turn.slots.values() for s in slots) - sum(
-                self._worth(line).damage
-                for pair in self.lines
-                for line in self._made(turn, pair)
-            )
+            for pair in self.lines:
+                slots = turn.slots.get(pair, [])
+                for index in range(self._made(turn, pair)):
+                    slot = slots[index] if index < len(slots) else None
+                    beside = self._beside_at(self.calm, turn, slot)
+                    worth = self.prices.worth(self.prices.line(pair, index), beside)
+                    yield (0 if slot is None else slot.damage) - worth.damage
 
-    def _made(self, calm: Turn, pair: tuple[str, str]) -> list[Line]:
-        """The lines of `pair` on a turn without the feature, as many as were
-        made."""
+    def _made(self, calm: Turn, pair: tuple[str, str]) -> int:
+        """How many attacks of `pair` a turn without the feature has."""
         if pair[0] != calm.creature or pair not in self.lines:
-            return []
-        made = max(len(calm.slots.get(pair, [])), 1)
-        return [self._line(pair, index) for index in range(made)]
+            return 0
+        return len(calm.slots.get(pair, []))
 
-    def _line(self, pair: tuple[str, str], index: int) -> Line:
-        """Attack `index` of a turn's, one past the known ones being like the
-        first."""
-        lines = self.lines[pair]
-        line = lines[index if index < len(lines) else 0]
-        riders = self.riders.get((*pair, index))
-        return line if riders is None else replace(line, riders=riders)
+    def _beside_at(self, fight: Fight, turn: Turn, slot: Slot | None) -> list[_Claim]:
+        held = turn.beside if slot is None else slot.beside
+        return self.prices.in_play(held, fight.ever_beside)
 
     def _differences(self) -> Iterator[tuple[_Which, float, float]]:
         """Which it is, the measured difference and the predicted one, of each
@@ -266,23 +300,27 @@ class _Compared:
             pairs = dict.fromkeys((*self.lines, *turn.slots, *calm.slots))
             opened = [c for c in self.claims if self._in_play(c, turn.held)]
             for pair in pairs:
-                lines = self._made(calm, pair)
-                allowed = _allowed(pair[0], len(lines), opened)
+                made = self._made(calm, pair)
+                allowed = _allowed(pair[0], made, opened)
                 slots, before = turn.slots.get(pair, []), calm.slots.get(pair, [])
                 for index in range(max(len(slots), len(before), allowed)):
                     slot = slots[index] if index < len(slots) else None
                     claims = self._claims_at(turn, slot)
                     if claims is None:
                         continue
-                    was = before[index].damage if index < len(before) else 0
-                    measured = (0 if slot is None else slot.damage) - was
+                    was = before[index] if index < len(before) else None
+                    measured = (0 if slot is None else slot.damage) - (
+                        0 if was is None else was.damage
+                    )
                     expected = 0.0
-                    if lines:
-                        line = self._line(pair, index)
+                    if made:
+                        line = self.prices.line(pair, index)
                         if index < allowed:
-                            expected += self._value(line, claims, claims)
-                        if index < len(lines):
-                            expected -= self._value(line, (), claims)
+                            beside = self._beside_at(self.fight, turn, slot)
+                            expected += self._value(line, [*beside, *claims], claims)
+                        if index < made:
+                            beside = self._beside_at(self.calm, calm, was)
+                            expected -= self._value(line, beside, claims)
                     yield (*pair, index), measured, expected
 
     def _value(
@@ -290,7 +328,7 @@ class _Compared:
     ) -> float:
         """What `line` is worth with `claims`: a hit, when all of `asked` are
         about hits alone, and otherwise an attack."""
-        value = self._worth(line, claims)
+        value = self.prices.worth(line, claims)
         if asked and all(claim.per_hit for claim in asked):
             return value.per_hit
         return value.damage
@@ -308,8 +346,7 @@ class _Compared:
     ) -> bool:
         if claim.lasts:
             return claim.stands_for(self.fight) in held
-        # The log credits no handler with these.
-        return credited or not claim.keys.isdisjoint({"extra_attacks", "crit_range"})
+        return credited or claim.passive
 
     def _wrong_saves(self) -> Iterator[str]:
         for claim in self.claims:
@@ -389,8 +426,10 @@ class _Compared:
                 "trial casts; give the DC, as `save_dc()` works it out"
             )
         creature = self.stage.creatures[claim.covers]
-        own = claim.profile.target_save
-        changed = [own] if repeated and own is not None else []
+        claims = [c for c in self.prices.beside if c.covers == claim.covers]
+        if repeated:
+            claims.append(claim)
+        changed = [c.profile.target_save for c in claims if c.profile.target_save]
         return p_fail(save_bonus(creature, save.ability), save.dc, changed)
 
     def _undamaged(self, claim: _Claim, attacker: str, attacks: int) -> float:
@@ -398,10 +437,14 @@ class _Compared:
         lines = self.lines.get((attacker, claim.covers))
         if not claim.profile.ends_on_damage or not lines:
             return 1.0
-        return math.prod(
-            1 - self._worth(lines[min(i, len(lines) - 1)], [claim]).hit
-            for i in range(attacks)
-        )
+        claims = [*self.prices.beside, claim]
+        chances = []
+        for index in range(attacks):
+            line = lines[min(index, len(lines) - 1)]
+            # A save for half deals damage either way.
+            harmless = line.save_bonus is None
+            chances.append(harmless * (1 - self.prices.worth(line, claims).hit))
+        return math.prod(chances)
 
 
 _DEALT: Final = "the damage our side deals"
@@ -503,31 +546,38 @@ def _rows(trial: Trial, known: _Beside, seeds: Sequence[int]) -> list[_Row]:
 
 
 class _Seen(NamedTuple):
-    """What some fights without the feature showed: every name, and by attack
-    and how it came out (0 a miss, 1 a hit, 2 a Critical Hit), how many there
-    were and what they dealt."""
+    """What some fights without the feature showed: every name, whose handlers
+    had a hand in the owner's attacks, and by attack and how it came out (0 a
+    miss, 1 a hit, 2 a Critical Hit), how many there were and what they dealt
+    beyond the closed form."""
 
     names: set[str]
+    credits: set[str]
     made: Counter[tuple[_Which, int]]
-    dealt: Counter[tuple[_Which, int]]
+    beyond: defaultdict[tuple[_Which, int], float]
 
 
 def _seen(trial: Trial, seeds: Sequence[int]) -> _Seen:
     saves = _saves_forced_on(trial.feature)
-    seen = _Seen(set(), Counter(), Counter())
+    seen = _Seen(set(), set(), Counter(), defaultdict(float))
     for seed in seeds:
         stage = set_stage(trial, seed, attached=False, saves=saves)
+        prices = _Prices(trial, stage, {})
         stage.encounter.run()
-        routine = saves is not None
-        fight = Fight(stage.log, trial.feature.ID, frozenset(), routine=routine)
+        fight = Fight(stage.log, trial.feature.ID, None, routine=saves is not None)
         seen.names.update(fight.names)
+        seen.credits.update(fight.credits)
         for turn in fight.turns:
             for pair, slots in turn.slots.items():
+                if pair[0] != turn.creature or pair not in prices.lines:
+                    continue
                 for index, slot in enumerate(slots):
-                    if pair[0] == turn.creature:
-                        key = ((*pair, index), slot.landed + slot.critical)
-                        seen.made[key] += 1
-                        seen.dealt[key] += slot.damage
+                    beside = prices.in_play(slot.beside, fight.ever_beside)
+                    worth = prices.worth(prices.line(pair, index), beside)
+                    how = slot.landed + slot.critical
+                    known = (worth.missed, worth.plain, worth.doubled)[how]
+                    seen.made[(*pair, index), how] += 1
+                    seen.beyond[(*pair, index), how] += slot.damage - known
     return seen
 
 
@@ -535,34 +585,41 @@ def _beside(trial: Trial, chunks: Sequence[Sequence[int]]) -> _Beside:
     """What `trial.beside` does, over the same fights it is then compared in."""
     if not trial.beside:
         return _Beside(frozenset(), {})
-    names: set[str] = set()
-    made: Counter[tuple[_Which, int]] = Counter()
-    dealt: Counter[tuple[_Which, int]] = Counter()
-    for seen in _pool().map(partial(_seen, trial), chunks):
-        names |= seen.names
-        made += seen.made
-        dealt += seen.dealt
-    if all(f.BUFF_PROFILE or f.DEBUFF_PROFILE for f in trial.beside):
-        return _Beside(frozenset(names), {})
-    if not made[(OWNER, FOE, 0), 1]:
+    seen = _Seen(set(), set(), Counter(), defaultdict(float))
+    for some in _pool().map(partial(_seen, trial), chunks):
+        seen.names.update(some.names)
+        seen.credits.update(some.credits)
+        seen.made.update(some.made)
+        for key, beyond in some.beyond.items():
+            seen.beyond[key] += beyond
+    if all(map(_priced, trial.beside)):
+        return _Beside(frozenset(seen.names), {})
+    if seen.credits and not seen.made[(OWNER, FOE, 0), 1]:
         raise ValueError(
             f"at AC {trial.target_ac} the owner hits with a Critical Hit or not at "
             "all, which leaves what is `beside` the feature unpriced on any other "
             "hit; give the trial a lower `target_ac`"
         )
-    alone = _Compared(trial, _Beside(frozenset(), {}), 0)
-    riders: dict[_Which, tuple[float, float, float]] = {}
-    for which in {which for which, _ in made}:
-        if which[:2] in alone.lines:
-            one = alone.worth_of(which)
-            missed, plain, doubled = (
-                dealt[which, how] / made[which, how] - known
-                if made[which, how]
-                else 0.0
-                for how, known in enumerate((one.missed, one.plain, one.doubled))
-            )
-            riders[which] = missed, plain, doubled
-    return _Beside(frozenset(names), riders)
+
+    def mean(which: _Which, how: int) -> float:
+        made = seen.made[which, how]
+        return seen.beyond[which, how] / made if made else 0.0
+
+    riders = {
+        which: (mean(which, 0), mean(which, 1), mean(which, 2))
+        for which in {which for which, _ in seen.made}
+    }
+    return _Beside(frozenset(seen.names), riders)
+
+
+def _priced(feature: type[Feature]) -> bool:
+    """Whether its profiles say what it does to any attack, and not only to
+    those it answers."""
+    profiles = [p for p in (feature.BUFF_PROFILE, feature.DEBUFF_PROFILE) if p]
+    return bool(profiles) and all(
+        profile.duration is not None or _Claim("", profile).passive
+        for profile in profiles
+    )
 
 
 @cache

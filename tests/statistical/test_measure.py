@@ -28,6 +28,7 @@ from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Expectation, Feature, Tables
 from dndsim.features.classes.barbarian.rage import Rage
 from dndsim.features.classes.rogue.sneak_attack import SneakAttack
+from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
 from dndsim.features.perturbation import (
     Halved,
     Minus,
@@ -1106,6 +1107,35 @@ class Dazes(Gives):
     )
 
 
+class DazedAndWeak(Dazed):
+    """Subtracts 5 from its holder's saves besides."""
+
+    __slots__ = ()
+
+    ID = "test.stat_dazed_and_weak"
+
+    @hook("on_saving_throw")
+    def weaken(self, ctx: SavingThrowContext) -> R:
+        ctx.bonus.add(flat=-5)
+        return R.APPLIED
+
+
+class DazesAndWeakens(Dazes):
+    """The ally's forced save hurts the foe either way, so it always wakes."""
+
+    __slots__ = ()
+
+    ID = "test.stat_dazes_and_weakens"
+    EFFECT = DazedAndWeak
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        target_save=-5,
+        targets="target",
+        duration=ONE_ROUND,
+        ends_on_damage=True,
+    )
+
+
 class DazesForGood(Dazes):
     """Does not declare that damage ends it."""
 
@@ -1656,6 +1686,32 @@ def test_a_save_of_what_is_beside_it_is_not_the_feature_s() -> None:
     """Whether or not the feature asks for one of its own."""
     assert_right(report(FoeExposed, 60_000, beside=(SavesForNothing,), target_ac=22))
     assert_right(report(HoldsEnd, 60_000, beside=(SavesForNothing,), **AFAR))
+
+
+@pytest.mark.parametrize(
+    ("feature", "beside", "attacks", "setup"),
+    cases(
+        (ToHit, UncannyDodge, 40_000, FAIR),
+        (ArmorClassAndThorns, UncannyDodge, 60_000, ALONE),
+        (Blessed, FoeExposed, 130_000, HARD),
+        (Blessed, Dazes, 40_000, HARD),
+        (Blessed, HoldsEnd, 40_000, HARD),
+        (Blessed, ShieldForARound, 40_000, HARD),
+    ),
+)
+def test_what_is_beside_counts_only_while_it_is_in_play(
+    feature: type[Feature],
+    beside: type[Feature],
+    attacks: int,
+    setup: Mapping[str, Any],
+) -> None:
+    """One hit a round, a foe held until it saves, a shield for a round."""
+    assert_right(report(feature, attacks, beside=(beside,), **setup))
+
+
+def test_a_save_for_half_ends_what_damage_ends() -> None:
+    found = report(DazesAndWeakens, 32_000, target_ac=24)
+    assert not [fault for fault in found.faults if fault.startswith("the turns")]
 
 
 @pytest.mark.parametrize(

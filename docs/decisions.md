@@ -10255,11 +10255,15 @@ are faults with it as without.
 
 A feature that needs another is measured with that one on in both fights, and what the
 other does is not charged to it. Its effects and the ids its saves are against are learned
-from the fights without the feature, all of them, since one fight can miss a rare one.
-Most riders declare no profile, so the closed form cannot price them; what they deal on a
-miss, a hit and a Critical Hit is measured in those same fights and added to it. That is
-exact for one attack a turn, and a rider once a turn beside a second attack is somewhat
-overpriced on it. One that changes how often attacks hit still has to declare it.
+from the fights without the feature, all of them, since one fight can miss a rare one. A
+profile of its own is priced on the attacks rolled while its effect is held, in either
+fight, and not on all of them: a foe held until it saves is not held throughout.
+
+The rest has no price in closed form: a rider declares no profile, and Uncanny Dodge's
+answers one hit a round and not each. What such a feature changes in the damage of a miss,
+a hit and a Critical Hit is measured in those same fights and added. That is exact for one
+attack a turn, and a rider once a turn beside a second attack is somewhat overpriced on
+it. One that changes how often attacks hit still has to declare it.
 
 ### Rage in three modules
 

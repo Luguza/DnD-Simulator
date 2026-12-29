@@ -24,10 +24,11 @@ __all__ = ["Fight", "Slot", "Span", "Turn"]
 class Slot:
     """One attack, or one save the routine forced: its damage, whether it hit
     or the save failed, who held one of the feature's effects as it was declared
-    or rolled,
+    or rolled, who held one of what is `beside` it,
     and whether the feature had a hand in it."""
 
     held: frozenset[str]
+    beside: frozenset[str]
     damage: int = 0
     landed: bool = False
     critical: bool = False
@@ -36,12 +37,14 @@ class Slot:
 
 @dataclass(slots=True)
 class Turn:
-    """One turn: whose, who held an effect once it was open, and its attacks by
+    """One turn: whose, who held an effect of the feature's and of what is
+    `beside` it once it was open, and its attacks by
     attacker and defender, in order."""
 
     round: int
     creature: str
     held: frozenset[str] = frozenset()
+    beside: frozenset[str] = frozenset()
     slots: dict[tuple[str, str], list[Slot]] = field(default_factory=dict)
 
 
@@ -64,11 +67,17 @@ class Span:
 
 class Fight:
     """A fight's log, read. `known` are the effects, and what saves are
-    against, that are not the feature's, and `feature_id` is what its handlers
+    against, that are not the feature's, `None` for a fight it is not in, and
+    `feature_id` is what its handlers
     are credited as."""
 
     def __init__(
-        self, log: EventLog, feature_id: str, known: frozenset[str], *, routine: bool
+        self,
+        log: EventLog,
+        feature_id: str,
+        known: frozenset[str] | None,
+        *,
+        routine: bool,
     ) -> None:
         self.turns: list[Turn] = []
         self.sums: Counter[str] = Counter()
@@ -79,6 +88,11 @@ class Fight:
         self._known = known
         self._routine = routine
         self._held: Counter[str] = Counter()
+        self._beside: Counter[str] = Counter()
+        self.ever_beside: set[str] = set()
+        """Who ever held an effect of what is beside the feature."""
+        self.credits: set[str] = set()
+        """Whose handlers had a hand in the owner's attacks."""
         self._given: Counter[tuple[str, str]] = Counter()
         self._latest: dict[str, Span] = {}
         self._against: str | None = None
@@ -104,8 +118,11 @@ class Fight:
                 assert isinstance(record, CreditedRecord)
                 reader(*record[1:], by=record.by)
 
-    def _now(self) -> frozenset[str]:
-        return frozenset(name for name, count in self._held.items() if count)
+    def _others(self, name: str) -> bool:
+        return self._known is None or name in self._known
+
+    def _new_slot(self) -> Slot:
+        return Slot(_holders(self._held), _holders(self._beside))
 
     def _slot(self, pair: tuple[str, str], slot: Slot) -> Slot:
         self.turns[-1].slots.setdefault(pair, []).append(slot)
@@ -118,7 +135,9 @@ class Fight:
         self.turns.append(Turn(number, name))
 
     def _turn_open(self, name: str, *, by: Any) -> None:
-        held = self.turns[-1].held = self._now()
+        turn = self.turns[-1]
+        held = turn.held = _holders(self._held)
+        turn.beside = _holders(self._beside)
         for each in held:
             if each == name:
                 self._latest[each].turns += 1
@@ -127,7 +146,9 @@ class Fight:
 
     def _effect_applied(self, name: str, effect: str, *, by: Any) -> None:
         self.names.add(effect)
-        if effect in self._known:
+        if self._others(effect):
+            self._beside[name] += 1
+            self.ever_beside.add(name)
             return
         if not self._held[name]:
             span = self._latest.get(name)
@@ -145,7 +166,9 @@ class Fight:
             self._begin(name, saved=False).held = True
 
     def _effect_ended(self, name: str, effect: str, *, by: Any) -> None:
-        if effect not in self._known:
+        if self._others(effect):
+            self._beside[name] -= 1
+        else:
             self._held[name] -= 1
             self._given[name, effect] -= 1
 
@@ -155,19 +178,20 @@ class Fight:
         return span
 
     def _attack_open(self, *, by: Any) -> None:
-        self._rolled = Slot(self._now())
+        self._rolled = self._new_slot()
 
     def _attack_roll(self, *_: Any, by: Any) -> None:
         # What the declaration used up helped this attack, and what a hit gives
         # did not; a second record is of the same roll.
         if self._rolled is not None and not self._thrown:
-            self._rolled.held |= self._now()
+            self._rolled.held |= _holders(self._held)
+            self._rolled.beside |= _holders(self._beside)
             self._thrown = True
 
     def _attack(
         self, a: str, d: str, weapon: str, outcome: Outcome | None, dealt: int, by: Any
     ) -> None:
-        slot = self._rolled or Slot(self._now())
+        slot = self._rolled or self._new_slot()
         self._rolled, self._thrown = None, False
         slot.damage = dealt
         slot.landed = outcome is not None and outcome.is_hit
@@ -176,6 +200,7 @@ class Fight:
         self._slot((a, d), slot)
         self._dealt(a, d, dealt)
         if (a, d) == (OWNER, FOE):
+            self.credits.update(by)
             self.sums["attacks"] += 1
             self.sums["hits"] += slot.landed
             self.sums["crits"] += slot.critical
@@ -210,10 +235,11 @@ class Fight:
         failed = outcome is SaveOutcome.FAILURE
         if self._routine and self._forced(name):
             active = self.turns[-1].creature
-            slot = Slot(self._now(), landed=failed, credited=self._id in by)
+            slot = self._new_slot()
+            slot.landed, slot.credited = failed, self._id in by
             self._slot((active, name), slot)
             return
-        if self._against in self._known:
+        if self._known is None or self._against in self._known:
             return
         self.saves.append((name, ability, dc, failed))
         if not self._held[name]:
@@ -222,3 +248,7 @@ class Fight:
     def _heal(self, healer: str | None, name: str, n: int, *, by: Any) -> None:
         if name in OURS:
             self.sums["healed"] += n
+
+
+def _holders(held: Counter[str]) -> frozenset[str]:
+    return frozenset(name for name, count in held.items() if count)
