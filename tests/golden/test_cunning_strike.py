@@ -155,7 +155,8 @@ def test_the_second_hit_of_a_turn_has_no_effect(strike: Strike) -> None:
 
 
 def test_one_sneak_attack_has_one_effect(strike: Strike) -> None:
-    # A 1 on the one save there is: Poison, which is named first.
+    # A 1 on the one save there is. It is for Poison, whose feature `fight()`
+    # attaches first, whatever order the policy names them in.
     world, rogue, enemy = fight("trip", "poison", saves=[1])
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}
