@@ -323,11 +323,13 @@ class _Compared:
             opened = self._in_play(turn.held)
             for pair in pairs:
                 made = self._made(calm, pair)
-                allowed = _allowed(pair[0], made, opened)
                 slots, before = turn.slots.get(pair, []), calm.slots.get(pair, [])
+                # What a creature gains on its turn is in time for that turn's.
+                held = turn.held.union(*(slot.held for slot in slots))
+                allowed = _allowed(pair[0], made, opened, self._in_play(held))
                 for index in range(max(len(slots), len(before), allowed)):
                     slot = slots[index] if index < len(slots) else None
-                    claims = self._claims_at(turn, slot)
+                    claims = self._claims_at(held, slot)
                     if claims is None:
                         continue
                     was = before[index] if index < len(before) else None
@@ -355,10 +357,12 @@ class _Compared:
             return value.per_hit
         return value.damage
 
-    def _claims_at(self, turn: Turn, slot: Slot | None) -> list[_Active] | None:
-        """The claims in play as `slot` was rolled, or on `turn` for one never
-        made; `None` when nothing of the feature's was."""
-        held = turn.held if slot is None else slot.held
+    def _claims_at(
+        self, held: frozenset[str], slot: Slot | None
+    ) -> list[_Active] | None:
+        """The claims in play as `slot` was rolled, or, for one never made, while
+        `held` hold an effect; `None` when nothing of the feature's was."""
+        held = held if slot is None else slot.held
         credited = slot is not None and slot.credited
         claims = self._in_play(held, credited=credited)
         return claims if claims or held else None
@@ -498,15 +502,17 @@ def _worth(
     return worth(line, attacker, defender, foes=line.attacker == FOE)
 
 
-def _allowed(attacker: str, attacks: int, claims: Sequence[_Active]) -> int:
-    """How many attacks the claims leave `attacker`, who has `attacks`."""
-    for claim, on in claims:
-        if attacker in on and attacks:
-            if claim.profile.action_denied:
-                return 0
-            extra = claim.profile.extra_attacks
-            attacks += extra if isinstance(extra, int) else 0
-    return attacks
+def _allowed(
+    attacker: str, attacks: int, opened: Sequence[_Active], gained: Sequence[_Active]
+) -> int:
+    """How many attacks `attacker`, who has `attacks`, is left by the claims in
+    play as its turn `opened`, and given by those in play by its last attack."""
+    if not attacks or any(
+        claim.profile.action_denied for claim, on in opened if attacker in on
+    ):
+        return 0
+    extras = (claim.profile.extra_attacks for claim, on in gained if attacker in on)
+    return attacks + sum(extra for extra in extras if isinstance(extra, int))
 
 
 def _saves_forced_on(feature: type[Feature]) -> str | None:

@@ -361,6 +361,14 @@ class SmitesFlat(Smites):
     EXPECTATION = "not asked here"
 
 
+class Marked(Effect):
+    """What marks how long its holder makes a second attack."""
+
+    __slots__ = ()
+
+    ID = "test.stat_marked"
+
+
 class Doubles(Local):
     """Two attacks to the Attack action, the second worth 0.95 * 24 = 22.8 a
     round with an arbalest at AC 9."""
@@ -384,6 +392,35 @@ class DoublesAsTwo(Doubles):
     ID = "test.stat_doubles_as_two"
     BUFF_PROFILE = Perturbation(extra_attacks=2)
     EXPECTATION = "not asked here"
+
+
+class DoublesForAMinute(Gives):
+    """The second attack from the turn it is used on."""
+
+    __slots__ = ()
+
+    ID = "test.stat_doubles_for_a_minute"
+    EFFECT = Marked
+    BUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        extra_attacks=1, duration=MINUTE
+    )
+    EXPECTATION: ClassVar[Expectation | str | None] = {"dealt": 22.8}
+
+    def use(self, world: World, rng: Rng) -> None:
+        super().use(world, rng)
+        self.creature.economy.allow_attacks(2)
+
+
+class DoublesForAMinuteUntrue(DoublesForAMinute):
+    """Declares the second attack, and only marks its owner."""
+
+    __slots__ = ()
+
+    ID = "test.stat_doubles_for_a_minute_untrue"
+    EXPECTATION = "not asked here"
+
+    def use(self, world: World, rng: Rng) -> None:
+        Gives.use(self, world, rng)
 
 
 class Flurry(Used):
@@ -1601,6 +1638,7 @@ UNWISE: Final = {"abilities": {Ability.WISDOM: 1}}
         (AllyGuided, 10_000, HARD),
         (Smites, 18_000, EASY),
         (Doubles, 6_000, OPEN),
+        (DoublesForAMinute, 6_000, OPEN),
         (Flurry, 6_000, OPEN),
         (CritRange, 26_000, KEEN),
         (ImprovedCritical, 26_000, KEEN),
@@ -1684,6 +1722,7 @@ def test_a_feature_passes_beside_a_second_attack(
         (SmitesTenPercentOver, 10_000, EASY, "'dealt' is expected"),
         (SmitesFlat, 12_000, EASY, f"{DEALT}: the profile"),
         (DoublesAsTwo, 5_000, OPEN, f"{DEALT}: the profile"),
+        (DoublesForAMinuteUntrue, 5_000, OPEN, f"{DEALT}: the profile"),
         (CritRangeFour, 10_000, KEEN, "'crit' is expected"),
         (ArmorClassLess, 10_000, ALONE, "'taken' is expected"),
         (OwnSavesLess, 31_000, UNWISE, f"{TAKEN}: the profile"),
