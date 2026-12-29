@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Final
 
 import pytest
-from closed_form import PREDICTED, UNMEASURED, Line, Worth, p_fail, worth
+from closed_form import PREDICTED, UNMEASURED, Line, Worth, given, p_fail, worth
 from intervals import CONFIDENCE, Interval, student_t, t_quantile, wilson
 
 from dndsim.core.dice import Dice
@@ -215,6 +215,34 @@ def test_what_rides_an_attack_is_added_as_it_comes_out() -> None:
     """0.35 * 1 + 0.60 * (10 + 2) + 0.05 * (17 + 3) = 8.55."""
     ridden = worth(replace(BLADE, riders=(1.0, 2.0, 3.0)))
     assert ridden.damage == pytest.approx(8.55)
+
+
+def test_an_attack_whose_roll_is_known() -> None:
+    """7 and +7 is 14, one short of AC 15."""
+    miss = (7, 14)
+    assert given(BLADE, miss, ((), ())) == pytest.approx(0.0)
+    assert given(
+        BLADE, miss, ((), ()), ([Perturbation(to_hit=1)], ())
+    ) == pytest.approx(10.0)
+    # A d4 always makes it; one less d4 on a 17 misses on 3 or 4.
+    d4 = Amount("1d4")
+    assert given(
+        BLADE, miss, ((), ()), ([Perturbation(to_hit=d4)], ())
+    ) == pytest.approx(10.0)
+    hit = (10, 17)
+    assert given(
+        BLADE, hit, ((), ()), ((), [Perturbation(target_ac=d4)])
+    ) == pytest.approx(5.0)
+    # A 1 stays a miss and a 20 a Critical Hit.
+    assert given(
+        BLADE, (1, 8), ((), ()), ([Perturbation(to_hit=9)], ())
+    ) == pytest.approx(0.0)
+    assert given(
+        BLADE, (20, 27), ((), ()), ((), [Perturbation(target_ac=99)])
+    ) == pytest.approx(17.0)
+    # A second die beside the 7: 8 to 19 hit for 10, and a 20 for 17.
+    helped = given(BLADE, miss, ((), ()), ([ADVANTAGE], ()))
+    assert helped == pytest.approx((12 * 10 + 17) / 20)
 
 
 def test_a_save_for_half() -> None:

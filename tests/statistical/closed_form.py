@@ -26,7 +26,7 @@ from dndsim.features.perturbation import (
 from dndsim.hooks.contexts import Amount
 from dndsim.rules.enums import DamageType
 
-__all__ = ["PREDICTED", "UNMEASURED", "Line", "Worth", "p_fail", "worth"]
+__all__ = ["PREDICTED", "UNMEASURED", "Line", "Worth", "given", "p_fail", "worth"]
 
 PREDICTED: Final = frozenset(
     {
@@ -186,14 +186,11 @@ def worth(
         needed = _plus(needed, quantity)
     for quantity in _set(attacker, "to_hit"):
         needed = _plus(needed, _less(quantity))
-    helped = any(_set(attacker, "advantage") + _set(defender, "advantage_against"))
-    spoiled = foes and any(
-        _set(attacker, "their_disadvantage") + _set(defender, "their_disadvantage")
-    )
+    edge = _edge(attacker, defender, foes=foes)
     range_ = min([20, *_set(attacker, "crit_range")])
     hit = critical = 0.0
     for natural in range(1, 21):
-        chance = _natural(natural, helped - spoiled)
+        chance = _natural(natural, edge)
         lands = 1.0 if natural == 20 else 0.0
         if 1 < natural < 20:
             lands = sum(c for least, c in needed.items() if natural >= least)
@@ -208,6 +205,64 @@ def worth(
         landed(critical=False) + plain,
         landed(critical=True) + doubled,
     )
+
+
+def given(
+    line: Line,
+    roll: tuple[int, int],
+    before: tuple[Sequence[Perturbation], Sequence[Perturbation]],
+    added: tuple[Sequence[Perturbation], Sequence[Perturbation]] = ((), ()),
+    *,
+    foes: bool = False,
+) -> float:
+    """What `line` deals on the average, knowing its `roll`, the d20 and the
+    total, with the profiles `before` on the attacker and on the defender; and
+    what it then deals with those `added` too. For a save, the d20 is not read."""
+    natural, total = roll
+    attacker = (*before[0], *added[0])
+    defender = (*before[1], *added[1])
+    found = worth(line, attacker, defender, foes=foes)
+    gained: _Spread = {0: 1.0}
+    if line.save_bonus is not None:
+        for quantity in _set(added[1], "target_save"):
+            gained = _plus(gained, quantity)
+        fails = sum(c for n, c in gained.items() if total + n < line.armour_class)
+        return fails * found.plain + (1 - fails) * found.missed
+    for quantity in _set(before[1], "target_ac") + _set(added[1], "target_ac"):
+        gained = _plus(gained, _less(quantity))
+    for quantity in _set(added[0], "to_hit"):
+        gained = _plus(gained, quantity)
+    edge = _edge(attacker, defender, foes=foes)
+    was = _edge(before[0], before[1], foes=foes)
+    if edge == was:
+        faces = [natural]
+    elif was == 0:
+        better = max if edge > 0 else min
+        faces = [better(natural, other) for other in range(1, 21)]
+    else:
+        # Which of its two dice is the one left cannot be known.
+        return found.damage
+    range_ = min([20, *_set(attacker, "crit_range")])
+    mean = 0.0
+    for face in faces:
+        base = total - natural + face
+        lands = sum(c for n, c in gained.items() if base + n >= line.armour_class)
+        if face in (1, 20):
+            lands = float(face == 20)
+        dealt = found.doubled if face >= range_ else found.plain
+        mean += lands * dealt + (1 - lands) * found.missed
+    return mean / len(faces)
+
+
+def _edge(
+    attacker: Sequence[Perturbation], defender: Sequence[Perturbation], *, foes: bool
+) -> int:
+    """1 with Advantage, -1 with Disadvantage, 0 with neither or both."""
+    helped = any(_set(attacker, "advantage") + _set(defender, "advantage_against"))
+    spoiled = foes and any(
+        _set(attacker, "their_disadvantage") + _set(defender, "their_disadvantage")
+    )
+    return helped - spoiled
 
 
 def _rolled(line: Line, times: int = 1) -> _Spread:

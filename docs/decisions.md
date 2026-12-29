@@ -10226,7 +10226,8 @@ first type declared as one to its second would cancel within the side.
 - **`allies` covers the owner when it holds one of the effects too**, since "you and your
   allies" has no root of its own in `targets`.
 - **With no `duration`** the attacks compared are those the log credits to the feature
-  (§ w3w), and hits alone when the profile only changes damage.
+  (§ w3w). Such a feature may answer hits alone, or misses, so each is predicted from the
+  d20 the attack without it rolled, and not from the chance of any attack.
 - **How long it lasts is a third comparison**: the turns a use holds its creature against
   those the save, the repeat, the deadline and `ends_on_damage` predict. That is where a
   missing `repeat=` shows. The creature's own turns and the others' are counted apart: an

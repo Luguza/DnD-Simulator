@@ -49,6 +49,8 @@ from dndsim.hooks.contexts import (
     GiveEffect,
     HitContext,
     IncomingDamageContext,
+    MissContext,
+    SaveResolvedContext,
     SavingThrowContext,
 )
 from dndsim.hooks.decorator import R, hook
@@ -531,6 +533,68 @@ class ArmorClassLess(ArmorClass):
     ID = "test.stat_armor_class_less"
     BUFF_PROFILE = Perturbation(target_ac=14, duration=MINUTE)
     EXPECTATION = {"taken": -14.0}
+
+
+class Parries(Local):
+    """Takes 3 off each attack that hits its owner."""
+
+    __slots__ = ()
+
+    ID = "test.stat_parries"
+    BUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(target_ac=3)
+
+    @hook("on_hit_taken")
+    def parry(self, ctx: HitContext) -> R:
+        ctx.roll.subtract(flat=3)
+        return R.APPLIED
+
+
+class ParriesLess(Parries):
+    """Declares 6 for the 3."""
+
+    __slots__ = ()
+
+    ID = "test.stat_parries_less"
+    BUFF_PROFILE = Perturbation(target_ac=6)
+
+
+class Corrects(Local):
+    """Adds 1d8 to each attack that misses."""
+
+    __slots__ = ()
+
+    ID = "test.stat_corrects"
+    BUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(to_hit=Amount("1d8"))
+
+    @hook("on_miss")
+    def correct(self, ctx: MissContext) -> R:
+        ctx.roll.add(dice="1d8")
+        return R.APPLIED
+
+
+class CorrectsMore(Corrects):
+    """Declares 8 for the 1d8."""
+
+    __slots__ = ()
+
+    ID = "test.stat_corrects_more"
+    BUFF_PROFILE = Perturbation(to_hit=8)
+
+
+class Persists(Local):
+    """Adds 1d8 to each save its owner fails."""
+
+    __slots__ = ()
+
+    ID = "test.stat_persists"
+    BUFF_PROFILE = Perturbation(target_save=Amount("1d8"))
+
+    @hook("on_save_resolved")
+    def persist(self, ctx: SaveResolvedContext) -> R:
+        if not ctx.failed:
+            return R.SKIPPED
+        ctx.roll.add(dice="1d8")
+        return R.APPLIED
 
 
 class Steadfast(Effect):
@@ -1730,6 +1794,9 @@ UNWISE: Final = {"abilities": {Ability.WISDOM: 1}}
         (HoldsAgain, 32_000, AFAR),
         (HoldsAgainRepeated, 40_000, AFAR),
         (ShieldsBoth, 28_000, {}),
+        (Parries, 60_000, {}),
+        (Corrects, 60_000, {**AFAR, "target_ac": 18}),
+        (Persists, 140_000, {}),
         (WeakensItsOwnRepeat, 24_000, FAIR),
         (Dazes, 45_000, {"target_ac": 24}),
         (ShieldForARound, 31_000, ALONE),
@@ -1814,6 +1881,8 @@ def test_a_feature_passes_beside_a_second_attack(
         (HoldsRepeatedElsewhere, 20_000, AFAR, f"{TURNS}: the profile"),
         (HoldsAgainForLess, 30_000, AFAR, "the turns .*: the profile"),
         (ShieldsBothAsSelf, 28_000, {}, f"{TAKEN}: the profile"),
+        (ParriesLess, 60_000, {}, f"{TAKEN}: the profile"),
+        (CorrectsMore, 60_000, {**AFAR, "target_ac": 18}, f"{DEALT}: the profile"),
         (HoldsForLess, 5_000, {}, f"{TURNS}: the profile"),
         (DazesForGood, 25_000, {"target_ac": 24}, f"{TURNS}: the profile"),
         (HoldsThroughDamage, 10_000, {}, f"{TURNS}: the profile"),

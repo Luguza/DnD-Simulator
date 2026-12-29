@@ -43,6 +43,8 @@ class Slot:
     landed: bool = False
     critical: bool = False
     credited: bool = False
+    roll: tuple[int, int] | None = None
+    """The d20 as first thrown, and its total; no d20, 0, for a save."""
 
 
 @dataclass(slots=True)
@@ -220,12 +222,15 @@ class Fight:
     def _attack_open(self, *, by: Any) -> None:
         self._rolled = self._new_slot()
 
-    def _attack_roll(self, *_: Any, by: Any) -> None:
+    def _attack_roll(
+        self, a: str, d: str, natural: int, total: int, *_: Any, by: Any
+    ) -> None:
         # What the declaration used up helped this attack, and what a hit gives
         # did not; a second record is of the same roll.
         if self._rolled is not None and not self._thrown:
             self._rolled.held |= _holders(self._held)
             self._rolled.beside |= _holders(self._beside)
+            self._rolled.roll = natural, total
             self._thrown = True
 
     def _attack(
@@ -278,6 +283,7 @@ class Fight:
             active = self.turns[-1].creature
             slot = self._new_slot()
             slot.landed, slot.credited = failed, self._id in by
+            slot.roll = 0, total
             self._slot((active, name), slot)
             return
         if self._known is None or self._against in self._known:

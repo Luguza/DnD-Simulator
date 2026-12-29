@@ -17,7 +17,7 @@ from statistics import fmean
 from types import MappingProxyType
 from typing import Final, NamedTuple, TypeAlias
 
-from closed_form import UNMEASURED, Line, Worth, p_fail, worth
+from closed_form import UNMEASURED, Line, Worth, given, p_fail, worth
 from fight import Fight, Slot, Span, Turn
 from intervals import Interval, student_t, wilson
 from trial import (
@@ -118,6 +118,9 @@ class _Row(NamedTuple):
 # --- one pair of fights -----------------------------------------------------------
 
 
+_Sides: TypeAlias = tuple[tuple[Perturbation, ...], tuple[Perturbation, ...]]
+
+
 class _Claim:
     """One profile, its numbers read, and the creatures it says it covers: the
     owner, the foe, or our side for a group of allies."""
@@ -137,11 +140,6 @@ class _Claim:
         self.passive = not self.lasts and not self.keys.isdisjoint(
             {"extra_attacks", "crit_range"}
         )
-        # One handed to every hit it answers, not to an attack that may miss.
-        self.per_hit = not self.lasts and self.keys <= {
-            "damage_per_hit",
-            "damage_taken",
-        }
 
     def bearers(self, ever: AbstractSet[str]) -> dict[str, str]:
         """Who has to hold an effect for each creature covered to be under it,
@@ -231,11 +229,18 @@ class _Prices:
 
     def worth(self, line: Line, claims: Sequence[_Active]) -> Worth:
         """`line` with `claims` in play."""
-        return _worth(
-            line,
-            tuple(c.claim.profile for c in claims if line.attacker in c.on),
-            tuple(c.claim.profile for c in claims if line.defender in c.on),
-        )
+        return _worth(line, *_sides(line, claims))
+
+    def given(
+        self,
+        line: Line,
+        roll: tuple[int, int],
+        before: Sequence[_Active],
+        added: Sequence[_Active],
+    ) -> float:
+        """`line` with `added` in play, where with `before` alone its d20 and
+        its total were `roll`."""
+        return _given(line, roll, _sides(line, before), _sides(line, added))
 
 
 class _Compared:
@@ -338,23 +343,22 @@ class _Compared:
                     expected = 0.0
                     if made:
                         line = self.prices.line(pair, index)
-                        if index < allowed:
-                            beside = self._beside_at(self.fight, turn, slot)
-                            expected += self._value(line, [*beside, *claims], claims)
-                        if index < made:
-                            beside = self._beside_at(self.calm, calm, was)
-                            expected -= self._value(line, beside, claims)
+                        now = self._beside_at(self.fight, turn, slot)
+                        then = self._beside_at(self.calm, calm, was)
+                        answers = any(not active.claim.lasts for active in claims)
+                        if answers and was is not None and was.roll is not None:
+                            # It may answer hits alone, or misses, or low rolls.
+                            on = partial(self.prices.given, line, was.roll, then)
+                            expected -= on([])
+                            expected += on(claims) if index < allowed else 0.0
+                        else:
+                            if index < allowed:
+                                expected += self.prices.worth(
+                                    line, [*now, *claims]
+                                ).damage
+                            if index < made:
+                                expected -= self.prices.worth(line, then).damage
                     yield (*pair, index), measured, expected
-
-    def _value(
-        self, line: Line, claims: Sequence[_Active], asked: Sequence[_Active]
-    ) -> float:
-        """What `line` is worth with `claims`: a hit, when all of `asked` are
-        about hits alone, and otherwise an attack."""
-        value = self.prices.worth(line, claims)
-        if asked and all(active.claim.per_hit for active in asked):
-            return value.per_hit
-        return value.damage
 
     def _claims_at(
         self, held: frozenset[str], slot: Slot | None
@@ -505,6 +509,20 @@ def _worth(
     line: Line, attacker: tuple[Perturbation, ...], defender: tuple[Perturbation, ...]
 ) -> Worth:
     return worth(line, attacker, defender, foes=line.attacker == FOE)
+
+
+@cache
+def _given(line: Line, roll: tuple[int, int], before: _Sides, added: _Sides) -> float:
+    return given(line, roll, before, added, foes=line.attacker == FOE)
+
+
+def _sides(line: Line, claims: Sequence[_Active]) -> _Sides:
+    """The profiles of `claims` on the attacker of `line`, and on its
+    defender."""
+    return (
+        tuple(c.claim.profile for c in claims if line.attacker in c.on),
+        tuple(c.claim.profile for c in claims if line.defender in c.on),
+    )
 
 
 def _allowed(

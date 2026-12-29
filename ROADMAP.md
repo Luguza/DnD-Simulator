@@ -925,9 +925,12 @@ feature that is expressible-but-lossy landing silently as "implemented".
       implementation. You write it; the reviewer pass re-derives the number from
       your quoted `SOURCE_REF` alone, so a figure back-read from your own code is
       caught there
-- [ ] an `expectation` declared per feature as a literal or a closed-form
+- [ ] an `EXPECTATION` declared per feature: by measure, a literal or a closed-form
       expression of declared inputs (AC, ability modifier, proficiency bonus,
-      level) — importing `dndsim` inside one is a linter error
+      level) — importing `dndsim` inside one is a linter error — or, for a feature no
+      measure shows, the reason as text
+- [ ] a `Trial` in `tests/statistical/trials_<class>.py` for each feature with a number
+      or a profile
 - [ ] every feature file under 60 lines of code (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d)
 - [ ] `dndsim check --packet <this packet> --base <the milestone branch>` clean,
       the no-op detector's findings included
@@ -977,7 +980,7 @@ honest.
 8. **Never add a dependency, and never write test harness code.** Test cases
    against the existing fixture only — otherwise there are six competing
    `conftest.py` helpers by the end of W4.
-9. **Declare an `expectation`, and never compute it from the engine.** A literal
+9. **Declare an `EXPECTATION`, and never compute it from the engine.** A literal
    or a closed-form expression of AC, ability modifier, proficiency bonus and
    level. An expectation that calls `dndsim` agrees with the implementation by
    construction and tests nothing — it is the one check in the project an author
