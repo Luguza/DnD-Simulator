@@ -26,7 +26,9 @@ _TESTS: Final = Path(__file__).parents[1]
 
 
 class Sources:
-    """The modules under `folders`, each a place imports are looked up in."""
+    """The modules under `folders`, each a place imports are looked up in, as they
+    are when this is made: a digest is of the code that was imported, whatever
+    is edited while the trials run."""
 
     def __init__(
         self,
@@ -36,15 +38,21 @@ class Sources:
             _TESTS / "statistical",
         ),
     ) -> None:
-        self._folders = tuple(folders)
+        self.folders = tuple(folders)
+        self._texts = {
+            path: path.read_text(encoding="utf-8")
+            for folder in self.folders
+            for pattern in ("*.py", "*.json")
+            for path in folder.rglob(pattern)
+        }
         self._trees: dict[Path, ast.Module] = {}
         self._digests: dict[Path, str] = {}
 
     def digest(self, trial: Trial) -> str:
         """Of all that decides what measuring `trial` finds: its own values, the
-        modules of the features in it and what those import from the content, the
-        harness, and `dndsim` outside the content. Comments, docstrings and
-        layout are left out."""
+        modules of the features in it, the harness, `dndsim` outside the content,
+        and what any of them imports. Comments, docstrings and layout are left
+        out."""
         types: set[str] = set()
         spelled = _spell(trial, types)
         used = self._engine | self._reached({HARNESS, *types})
@@ -56,39 +64,34 @@ class Sources:
         """The digest of every Python file and record in the folders, as
         written."""
         found = {
-            path.relative_to(folder).as_posix(): path.read_bytes()
-            for folder in self._folders
-            for pattern in ("*.py", "*.json")
-            for path in folder.rglob(pattern)
+            path.relative_to(folder).as_posix(): text
+            for folder in self.folders
+            for path, text in self._texts.items()
+            if path.is_relative_to(folder)
         }
         return _sha256(
-            "\n".join(
-                f"{name} {hashlib.sha256(found[name]).hexdigest()}"
-                for name in sorted(found)
-            )
+            "\n".join(f"{name} {_sha256(found[name])}" for name in sorted(found))
         )
 
     @cached_property
     def _engine(self) -> dict[str, Path]:
-        found = {}
-        for folder in self._folders:
-            for path in (folder / "dndsim").rglob("*.py"):
-                parts = path.relative_to(folder).with_suffix("").parts
-                name = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
-                if not _is_content(name):
-                    found[name] = path
-        return found
+        """`dndsim` outside the content, and what it imports of the content."""
+        names = set()
+        for folder in self.folders:
+            for path in self._texts:
+                if path.is_relative_to(folder / "dndsim") and path.suffix == ".py":
+                    parts = path.relative_to(folder).with_suffix("").parts
+                    package = parts[-1] == "__init__"
+                    names.add(".".join(parts[:-1] if package else parts))
+        return self._reached(name for name in names if not _is_content(name))
 
     def _reached(self, names: Iterable[str]) -> dict[str, Path]:
-        """`names` and every module they import, what `_engine` holds left out
-        and not followed."""
+        """`names` and every module they import."""
         found: dict[str, Path] = {}
         waiting = list(names)
         while waiting:
             name = waiting.pop()
-            if name in found or name in self._engine:
-                continue
-            path = self._find(name)
+            path = None if name in found else self._find(name)
             if path is not None:
                 found[name] = path
                 waiting += _packages(name)
@@ -97,12 +100,12 @@ class Sources:
 
     def _find(self, name: str) -> Path | None:
         place = Path(*name.split("."))
-        for folder in self._folders:
+        for folder in self.folders:
             for path in (
                 folder / place.with_suffix(".py"),
                 folder / place / "__init__.py",
             ):
-                if path.is_file():
+                if path in self._texts:
                     return path
         return None
 
@@ -118,7 +121,7 @@ class Sources:
 
     def _parse(self, path: Path) -> ast.Module:
         if path not in self._trees:
-            self._trees[path] = ast.parse(path.read_text(encoding="utf-8"))
+            self._trees[path] = ast.parse(self._texts[path])
         return self._trees[path]
 
     def _digest(self, path: Path) -> str:
@@ -169,6 +172,8 @@ def _spell(value: object, types: set[str]) -> str:
     if value is None or type(value) in (bool, int, float, str):
         return repr(value)
     kind = value if isinstance(value, type) else type(value)
+    if "<locals>" in kind.__qualname__:
+        raise TypeError(f"{kind.__qualname__} is made by a call: no digest can tell it")
     types.add(kind.__module__)
     name = f"{kind.__module__}.{kind.__qualname__}"
     if isinstance(value, type):

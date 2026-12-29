@@ -30,7 +30,8 @@ FEATURES: Final[tuple[type[Feature], ...]] = tuple(
 def test_a_feature_is_worth_what_it_declares(
     listed: Listed, request: pytest.FixtureRequest
 ) -> None:
-    recorded = read(listed, SOURCES.digest(listed.trial))
+    digest = SOURCES.digest(listed.trial)
+    recorded = read(listed, digest)
     recording = request.config.getoption("--record")
     if recorded is None:
         assert recording, (
@@ -40,6 +41,10 @@ def test_a_feature_is_worth_what_it_declares(
         )
         report = measure(listed.trial)
         assert not report.faults, "\n".join(report.faults)
+        # The workers import from disk, and later than this process did.
+        assert Sources(SOURCES.folders).digest(listed.trial) == digest, (
+            "edited while it was measured: measure it again"
+        )
         recorded = report.unmeasured
         write(listed, recorded, TRIALS, SOURCES)
     elif not recording and listed in sample(TRIALS, SOURCES.tree):

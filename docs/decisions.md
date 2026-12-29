@@ -11028,17 +11028,26 @@ features, and the rest are read from `tests/statistical/recorded_<class>.json`.
   what several share into a helper, leaves the others' records alone. A value that has no
   spelling of its own, such as a function, is refused: guessed at, it would let a changed
   trial keep its record.
-- **The features' modules are found from the types the trial holds**, and their imports are
-  followed through `features/` and `content/`. `content/` is followed because the row's
-  "outside the content" would otherwise leave `content/tables.py`, which every
-  `table_value()` runs, in no digest.
-- **All of `dndsim` outside those two counts, the CLI and the tools with it**, as the row
-  says. Following imports there too would spare the trials an edit to `cli.py`, and was
-  rejected: what the engine runs is not all reached by an import written out, and a digest
-  that misses something is the one fault here that nothing points at.
+- **The features' modules are found from the types the trial holds**, and every import is
+  followed, the engine's into `content/` too. The row's "outside the content" read strictly
+  would leave `content/tables.py`, which every `table_value()` runs, in no digest.
+- **All of `dndsim` outside `features/` and `content/` counts, the CLI and the tools with it**,
+  as the row says. Following imports there instead would spare the trials an edit to
+  `cli.py`, and was rejected: what the engine runs is not all reached by an import written
+  out, and a digest that misses something is the one fault here that nothing points at.
+  `builds/` imports nearly all of `content/`, so an edit to the importer is an engine change here.
+- **The sources are read once, when the run starts, and again before a record is written**,
+  which has to find the same. The separate test author found that a file edited while an
+  earlier trial was measured had its new digest recorded for its old code; and the workers
+  import from disk, later, so either copy may be the one that ran. They also found that a class made by a call digests like any other the same call makes,
+  so a trial that holds one is refused.
 - **The syntax tree is what is hashed**, without bare strings. Its shape is Python's own, so a
   new `.python-version` makes every trial stale too, which it should.
 - **What a trial left unmeasured is recorded with it**, so the suite goes on reporting it as
   skipped, and a sampled trial has to leave exactly the same.
 - **The sample is drawn by the digest of `src/` and `tests/`**, records included. The run
   before a push and CI's draw the same two, and the next change draws others.
+
+Measured on four cores: the seven trials took 156 seconds of every run, and the two drawn for the
+last run took 18; the two longest, Trip and Steady Aim, would take 86. Recording all seven
+took 130 seconds, which is what a change to the engine now costs its session, once.
