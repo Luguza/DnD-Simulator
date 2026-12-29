@@ -2082,6 +2082,7 @@ agent-authored content from drifting:
 | `dndsim` imports inside an analytic expectation | Stops the oracle from becoming a tautology |
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
+| A `DEBUFF_PROFILE` that disagrees with its quote about the save or its repeat | The scorer reads the profile, never the text |
 | A feature file over **60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d) | A feature needing more is a design smell; it goes back to the architect |
 | A batch PR touching `hooks/`, `engine/`, `core/`, or any file outside its packet's allowlist | The freeze is structural or it is nothing |
 | A new third-party dependency in a content batch | — |
@@ -2391,7 +2392,7 @@ src/dndsim/
   actions/    base.py attack.py opportunity_attack.py dash.py dodge.py
               disengage.py stabilize.py pick_up.py move.py cast_spell.py
   spells/     base.py concentration.py templates.py level0..level6/
-  apl/        expr.py schema.py namespace.py apl.py dummy.py
+  apl/        expr.py schema.py namespace.py apl.py dummy.py reachability.py
               score/  registry.py context.py horizon.py coefficients.py
                       terms/ damage.py offensive.py defensive.py
                              lethality.py restoration.py resources.py

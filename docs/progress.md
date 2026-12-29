@@ -85,8 +85,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | done | #136 |
 | — | ⏸ plan review | done | #137 |
 | 50 | w3g — the feature-authoring skill 🔒 | done | #138 |
-| 51 | w3b — feature linter, no-op detector, `check` | next | |
-| 52 | w3l — statistical harness | queued | |
+| 51 | w3b — feature linter, no-op detector, `check` | done | #139 |
+| 52 | w3l — statistical harness | next | |
 | 53 | w3j — the canary batch 🚀 | queued | |
 | — | ⏸ **M2 / W3 milestone review** | queued | |
 
