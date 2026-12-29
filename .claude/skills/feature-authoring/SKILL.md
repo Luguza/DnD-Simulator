@@ -127,9 +127,10 @@ condition from `src/dndsim/conditions/`. It ends by itself:
   first, `UNIQUE_PER_SOURCE` holds one for each `caster`, `STACK` holds both, `REJECT`
   ignores the second. Refreshing keeps the *first* object and its fields, so for "until
   you use this feature again" on another creature, remove the old one and apply the new.
-  Most conditions refresh, keeping the first one's caster and repeat save, which is the
-  engine's (debt #105) and not a clause for you to declare; Grappled is held once for each
-  grappler, and Exhaustion counts levels.
+  A condition is not refreshed: each application keeps its own deadline, repeat save and
+  caster, and the creature has the condition until the last one ends, so a clause you add to
+  one must be safe to do twice. Grappled is held once for each grappler, and Exhaustion
+  counts levels.
 
 A DC is `save_dc(self.creature, Ability.STRENGTH)` (`engine/saves.py`), 8 + proficiency +
 the modifier of the ability named. A save asked for by a **handler** is a follow-up:

@@ -60,6 +60,7 @@ class ActionEconomy:
         "_movement",
         "_speed",
         "_started_at",
+        "_swaps",
         "_taken",
         "actions",
         "bonus_actions",
@@ -70,7 +71,6 @@ class ActionEconomy:
         "light_stowed",
         "reactions",
         "swap_stowed",
-        "swaps",
     )
 
     def __init__(
@@ -90,9 +90,7 @@ class ActionEconomy:
         self._speed = speed
         self._started_at: int | None = None
         self.interactions = 0
-        # Weapons this turn's attacks of the Attack action may still equip or
-        # unequip, one each (`docs/decisions.md` § w3v).
-        self.swaps = 0
+        self._swaps = 0
         # Whether one of those stowed a weapon, which the object interaction could
         # have done instead.
         self.swap_stowed = False
@@ -323,6 +321,28 @@ class ActionEconomy:
             )
         self.interactions -= 1
 
+    @property
+    def swaps(self) -> int:
+        """Weapons this turn's attacks of the Attack action may still equip or
+        unequip, one each (`docs/decisions.md` § w3v). Moved by `grant_swap()`
+        and `take_swaps()`; none are left over at either end of a turn."""
+        return self._swaps
+
+    def grant_swap(self) -> None:
+        """Let one more weapon be equipped or unequipped."""
+        self._swaps += 1
+
+    def take_swaps(self, count: int) -> None:
+        """Equip or unequip `count` weapons, or raise if fewer are left."""
+        if count < 0:
+            raise EconomyError(f"{count} is not a number of weapons to swap")
+        if count > self._swaps:
+            raise EconomyError(
+                f"equipping or unequipping {count} weapon(s) is more than the "
+                f"{self._swaps} this turn's attacks have left; ask `swaps` first"
+            )
+        self._swaps -= count
+
     def turn_started(self, movement_ft: int) -> None:
         """The creature's own turn has begun: everything back.
 
@@ -336,7 +356,7 @@ class ActionEconomy:
         self._movement = movement_ft
         self._started_at = None if self._speed is None else self._speed()
         self.interactions = 1
-        self.swaps = 0
+        self._swaps = 0
         self.swap_stowed = False
         self.light_attack = None
         self.light_attack_made = False
@@ -350,7 +370,7 @@ class ActionEconomy:
         """The creature's own turn is over, and with it its object interaction
         and what its attacks left to equip or unequip."""
         self.interactions = 0
-        self.swaps = 0
+        self._swaps = 0
         self.swap_stowed = False
 
     def _nothing_to_spend(self, cost: ActionCost) -> str:

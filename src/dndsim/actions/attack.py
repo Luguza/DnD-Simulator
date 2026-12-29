@@ -198,7 +198,7 @@ class Attack(Action[AttackResult]):
             with one_event(actor):
                 result = self._resolve(rng, weapon)
                 if self.attack_action and result is not PREVENTED:
-                    actor.economy.swaps += 1
+                    actor.economy.grant_swap()
             return result
         # What the attack costs, the piece shot and the weapon thrown, is gone
         # before anything that follows from it starts.
@@ -231,7 +231,9 @@ class Attack(Action[AttackResult]):
                     actor.draw(stowed, each)
             return result
         economy = actor.economy
-        economy.swaps += (1 if self.attack_action else 0) - plan.swaps
+        if self.attack_action:
+            economy.grant_swap()
+        economy.take_swaps(plan.swaps)
         if plan.interacts:
             economy.interact()
         elif plan.stow:

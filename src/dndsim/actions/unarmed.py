@@ -139,7 +139,7 @@ class _Option(Action[SaveOutcome | None]):
             key=lambda each: save_bonus(target, each),
         )
         if self.attack_action:
-            actor.economy.swaps += 1
+            actor.economy.grant_swap()
         with one_event(actor):
             (result,) = force_save(
                 actor,

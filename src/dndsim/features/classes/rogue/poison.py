@@ -97,8 +97,11 @@ def _foe_hit(at: Any) -> float:
 
 def _poisoned(at: Any) -> float:
     """How often the foe's turn finds it Poisoned, over all the rounds: by the
-    hit just before it, or from an earlier turn whose save at its end failed."""
+    hit just before it, or by an earlier one, each of which it has saved
+    against on its own at the end of every turn since."""
     new = _hit(at) * _fail(at)
-    kept = (1 - new) * _fail(at)
-    late = kept * (1 - kept**at.rounds) / (1 - kept) / at.rounds
-    return float(new / (1 - kept) * (1 - late))
+    clear, poisoned = 1.0, 0.0
+    for turns in range(at.rounds):
+        clear *= 1 - new * _fail(at) ** turns
+        poisoned += 1 - clear
+    return float(poisoned / at.rounds)
