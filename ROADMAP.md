@@ -4,13 +4,13 @@ Companion to [DESIGN.md](DESIGN.md). This document sequences the build so that
 **decisions with the widest blast radius are made first**, and every interface a
 later agent depends on exists — in code, not prose — before that agent starts.
 
-99 tasks across 9 waves, `W0`–`W8`. DESIGN.md § Build order is the one-table
+104 tasks across 9 waves, `W0`–`W8`. DESIGN.md § Build order is the one-table
 summary; this is the operational detail.
 
 ## Sequencing principles
 
 1. **Vocabulary before everything.** `rules/enums.py` and the hook registry are
-   imported by all ~630 content implementations. A rename after the grind begins
+   imported by all ~650 content implementations. A rename after the grind begins
    is a mass edit; a rename in W0 is free.
 2. **Interfaces are code, not documents.** A wave is only "done" when its public
    types exist and are importable, so the next wave's agents can write against a
@@ -62,7 +62,7 @@ summary; this is the operational detail.
    generalises: when a later wave's requirement is *known* and costs a signature
    rather than a design, it goes in now — but only the signature. Speculative
    generality is still the enemy; a known consumer is not speculation.
-9. **The reviewer is the bottleneck, not the agents.** Roughly 191 nominal
+9. **The reviewer is the bottleneck, not the agents.** Roughly 197 nominal
    agent-days funnel through one person, so every deliverable is designed to be
    *reviewable in minutes* — disposition tables, quoted citations, arithmetic
    written out in goldens, a hard file-size cap. Batches are sized for a review
@@ -150,9 +150,9 @@ flowchart TD
     M1{{"<b>M1</b> — a level-5 Fighter<br/>kills a dummy, golden-verified"}}
     W3["<b>W3 · Freeze gate</b><br/>goldens, linter, docs, exemplars,<br/>paper pass, hook gaps, skill, stats<br/>harness, <b>canary batch</b>,<br/>runner levers, options,<br/>hook levers<br/><i>~34 nominal days · mostly solo</i>"]
     M2{{"<b>M2</b> — API frozen<br/>by a real batch, not by inspection"}}
-    W4["<b>W4 · Martial grind</b><br/>Barbarian, Fighter, Rogue, Monk,<br/>masteries, feats, maneuvers, species<br/><i>~31 nominal days · fully parallel</i>"]
+    W4["<b>W4 · Martial grind</b><br/>Barbarian, Fighter, Rogue, Monk,<br/>masteries, feats, maneuvers, species,<br/>what the canary left<br/><i>~35 nominal days · fully parallel</i>"]
     M3{{"<b>M3</b> — martial slice complete"}}
-    W5["<b>W5 · Spells + casters</b><br/>engine, then 8 classes,<br/>spells on demand<br/><i>~29 nominal days</i>"]
+    W5["<b>W5 · Spells + casters</b><br/>engine, then 8 classes and<br/>2 martial subclasses that cast,<br/>spells on demand<br/><i>~31 nominal days</i>"]
     W6["<b>W6 · Adventuring day</b><br/>rests, chaining, attrition,<br/>compare + sweep<br/><i>~6 nominal days</i>"]
     M4{{"<b>M4</b> — attrition v1<br/><b>the project's stated goal</b>"}}
     W7["<b>W7 · Monsters</b><br/>statblock parser, bestiary<br/><i>~7 nominal days</i>"]
@@ -320,7 +320,7 @@ correction has opened one (#68), and `w2f2` has retired three (#13, #24,
 #63) and opened one (#69), and the `w2f` spec correction opened one (#70),
 and `w2f` has retired four (#12, #25, #27, #36), opened four (#71–#74) and
 left one at its round cap (#75), and `w2i2` has narrowed one (#67), and the
-`w2j` spec correction split one (#57), re-owned one (#60) and opened one (#76), and `w2j` has retired two (#61, #62), narrowed one (#57) to the drag and opened two (#77 for the owner's answer to `docs/questions.md` #20, #78), and `w2j2` has retired three (#57, #60, #78) and left one at its round cap (#79), and the `w2k` spec correction opened one (#80), and `w2k` has retired three (#68, #69, #74), and the `w2g` spec correction re-owned one (#59), and `w2g` has retired two (#65, #66), and `w2g2` has retired one (#59) and left one at its round cap (#81), and the `w2h` spec correction opened two (#82, #83), and the M1 / W2 milestone review retired eight (#53, #54, #56, #58, #64, #75, #79, #81), re-owned two (#67, #76), opened three (#84–#86) and left one at its round cap (#87), and `w3n` has retired two (#85, #86) and `w3m` one (#76), and `w3a` one (#84), and `w3d` has opened three (#88–#90) and left one at its round cap (#91), and the plan review after `w3d` re-owned one (#88) and opened one (#92), and `w3o` has retired one (#88), and `w3k` has opened two (#93, #94), and `w3e` has re-owned one (#16), opened two (#95, #96) and left one at its round cap (#97), and the `w3f` spec correction re-owned nineteen (#16, #17, #21–#23, #31, #37–#40, #43–#45, #49, #82, #89, #90, #92, #93), and `w3p` has retired three (#21, #39, #90) and opened one (#98), and `w3q` has retired four (#40, #89, #93, #98), and `w3r` two (#37, #38), and the plan review after `w3r` has re-owned one (#67) and retired one (#87), and `w3s` has retired one (#23), and a fix outside the queue has opened one (#99), and the `w3t` spec correction one (#100), and `w3t` has retired one (#44), and `w3u` has retired one (#92) and opened one (#101), and `w3v` has retired five (#16, #31, #43, #49, #101), opened one (#102) and left one at its round cap (#103), and `w3w` has retired five (#17, #22, #45, #82, #100), and `w3x` has retired one (#67), and `w3f` one (#95), and the plan review after `w3f` has retired one (#77) and opened one (#104), and `w3g` has opened one (#105), and `w3b` has retired one (#83), and `w3l` has opened one (#106), and `w3j` four (#107–#110), so the table stands at 21.
+`w2j` spec correction split one (#57), re-owned one (#60) and opened one (#76), and `w2j` has retired two (#61, #62), narrowed one (#57) to the drag and opened two (#77 for the owner's answer to `docs/questions.md` #20, #78), and `w2j2` has retired three (#57, #60, #78) and left one at its round cap (#79), and the `w2k` spec correction opened one (#80), and `w2k` has retired three (#68, #69, #74), and the `w2g` spec correction re-owned one (#59), and `w2g` has retired two (#65, #66), and `w2g2` has retired one (#59) and left one at its round cap (#81), and the `w2h` spec correction opened two (#82, #83), and the M1 / W2 milestone review retired eight (#53, #54, #56, #58, #64, #75, #79, #81), re-owned two (#67, #76), opened three (#84–#86) and left one at its round cap (#87), and `w3n` has retired two (#85, #86) and `w3m` one (#76), and `w3a` one (#84), and `w3d` has opened three (#88–#90) and left one at its round cap (#91), and the plan review after `w3d` re-owned one (#88) and opened one (#92), and `w3o` has retired one (#88), and `w3k` has opened two (#93, #94), and `w3e` has re-owned one (#16), opened two (#95, #96) and left one at its round cap (#97), and the `w3f` spec correction re-owned nineteen (#16, #17, #21–#23, #31, #37–#40, #43–#45, #49, #82, #89, #90, #92, #93), and `w3p` has retired three (#21, #39, #90) and opened one (#98), and `w3q` has retired four (#40, #89, #93, #98), and `w3r` two (#37, #38), and the plan review after `w3r` has re-owned one (#67) and retired one (#87), and `w3s` has retired one (#23), and a fix outside the queue has opened one (#99), and the `w3t` spec correction one (#100), and `w3t` has retired one (#44), and `w3u` has retired one (#92) and opened one (#101), and `w3v` has retired five (#16, #31, #43, #49, #101), opened one (#102) and left one at its round cap (#103), and `w3w` has retired five (#17, #22, #45, #82, #100), and `w3x` has retired one (#67), and `w3f` one (#95), and the plan review after `w3f` has retired one (#77) and opened one (#104), and `w3g` has opened one (#105), and `w3b` has retired one (#83), and `w3l` has opened one (#106), and `w3j` four (#107–#110), and the M2 / W3 milestone review has retired five (#94, #97, #107, #109, #110), narrowed one (#91) and re-owned four (#103, #105, #106, #108), so the table stands at 16.
 Every one of them was the right thing to write — a hostile spike needs real
 machinery now, not finished machinery later — and every one of them is invisible
 six months from now, when the file around it has grown and the paragraph
@@ -345,12 +345,12 @@ Retired so far: **#1, #2, #4 and #10 by `w1a`**, **#7 by `w1e`**, **#3 and
 `w3n`**, **#76 by `w3m`**, **#84 by `w3a`**, **#88 by `w3o`**, **#21, #39
 and #90 by `w3p`**, **#40, #89, #93 and #98 by `w3q`**, **#37 and #38
 by `w3r`**, **#23 by `w3s`**, **#17, #22, #45, #82 and #100 by `w3w`**, **#67
-by `w3x`**, **#95 by `w3f`**, **#77 by the plan review after `w3f`** and **#83 by
-`w3b`** (`docs/decisions.md` § w1a, § w1e, § w1f, § w1c, § w1d, § w1j, § w1k, § The
+by `w3x`**, **#95 by `w3f`**, **#77 by the plan review after `w3f`**, **#83 by
+`w3b`** and **#94, #97, #107, #109 and #110 by the M2 / W3 milestone review** (`docs/decisions.md` § w1a, § w1e, § w1f, § w1c, § w1d, § w1j, § w1k, § The
 M0 / W1 milestone review, § w2b, § w2c, § w2c2, § w2e, § w2f2, § w2f, § w2j,
 § w2j2, § w2k, § w2g, § w2g2, § The M1 / W2 milestone review, § w3n,
 § w3m, § w3a, § w3o, § w3p, § w3q, § w3r, § w3f, § The plan review after
-w3f, § w3b).
+w3f, § w3b, § The M2 / W3 milestone review).
 
 | # | The stand-in or debt | Where | Retired by | What it costs if nobody does |
 |---|---|---|---|---|
@@ -361,20 +361,15 @@ w3f, § w3b).
 | 72 | Weapon Mastery's count is not checked: a build may name more kinds of weapon than its class grants | `creatures/character.py` | `w4a` | harmless while a mastery implements nothing. The Fighter and Barbarian print the count as a table column, the Rogue, Paladin and Ranger only in the feature's prose ("two kinds"), which nothing imports; `w4a` makes the masteries act, and is the first place an extra one is worth anything (`docs/decisions.md` § w2f) |
 | 73 | A feat requiring the Spellcasting or Pact Magic feature is refused for every class | `creatures/character.py` | `w5a` | War Caster, Spell Sniper and Ritual Caster cannot be taken by anyone: nothing imported says which classes cast, and refusing is the loud failure. A caster's build is not expressible before `w5a`'s `spells:` key in any case (`docs/decisions.md` § w2f) |
 | 80 | Nothing is recovered after a fight: spent ammunition and thrown weapons stay gone (XPHB "Ammunition": "After a fight, you can spend 1 minute to recover half the ammunition (round down) you used in the fight") | `engine/adventuring_day.py` | `w6a` | exact for a single fight, where `w2k` makes them gone until it ends (`docs/questions.md` #32); wrong across an adventuring day, where an archer's quiver and a thrower's stack run dry a fight too early (`docs/decisions.md` § The `w2k` spec correction) |
-| 91 | Left at PR #107's round cap: `Raging` quotes "it ends early if you don Heavy armor" and neither implements nor declares it, and the PR re-read the sixty-line rule as code lines in `DESIGN.md`, `CODING_STANDARDS.md` and `ROADMAP.md` rather than through a spec PR | `features/classes/barbarian/raging.py`, `DESIGN.md`, `CODING_STANDARDS.md` | the M2 / W3 milestone review | a raging creature put into Heavy armour mid-fight keeps its Rage silently; the counting rule `w3b` builds was settled by a task PR the reviewer contested |
-| 94 | Left at PR #116's round cap, by the loop's decision under the owner's 2026-12-20 ruling: `blind.py` masks the shapes its docstring lists and refuses the commonest uncovered ones, but no check separates an input number from an expected one in general. The verdict on `f43ec42` found that `3.5 * n` or `6 * n` mixed into an expected operand passes both. Later uncovered shapes go under this row and are not fixed one by one (`docs/decisions.md` § w3k, the coverage limit) | `.claude/skills/feature-review/blind.py` | the next milestone review, which decides whether `CODING_STANDARDS.md` restricts a golden's expected value to the covered shapes | a deriver can see the author's number in an uncovered shape, and its re-derivation of that value is then not independent |
+| 91 | `Raging` quotes "it ends early if you don Heavy armor" and neither implements nor declares it, and declares "No Concentration or Spells", which it does not quote | `features/classes/barbarian/raging.py` | `w4c` | a clause nobody can see is missing. Nothing puts armour on in a fight, so the entry is a declaration (`docs/decisions.md` § The M2 / W3 milestone review) |
 | 96 | The cast's own facts: `SPELLINFO`, `ORIGIN`, `DISPEL` and `SPELL-LIST` in `docs/feature-hook-map.md` § Gaps, and the callers of the three cast-side hooks `w3w` defines (`on_spell_damage_roll`, `on_spell_damage_rolled` and `on_observed_cast`) | `hooks/contexts.py`, the spell engine | `w5a` | Metamagic, the Evoker and every spell-damage rider have a hook that never fires, or a context that cannot answer |
-| 97 | Left at PR #117's round cap: `docs/feature-hook-map.md` puts more rows in `late` and `final` than the ~30 `# PHASE:` comments CLAUDE.md § Conventions allows. | `docs/feature-hook-map.md`, `CLAUDE.md` | the M2 / W3 milestone review | PLAUSIBLE, not contested on the merits: nearly every such row waits on a mutator `w3r` or `w3s` has yet to design (`D20`, `BAG`, `DICE`, `HALFSAVE`, `ADV`), and whether it still needs a late band is known only then. If nobody looks, the W4 authors overshoot the ceiling by following the map |
 | 99 | A build whose policy is `best_scored` alone, the default with no `apl:`, is refused by `load()`: the scorer does not exist, and running it reported 0 damage as a result | `sim/scenario.py`'s `_check_acts()` | `w8b` | the default policy the scorer makes competent is still refused |
 | 102 | An effect changes Speed by feet alone: nothing halves or doubles it | `Effect`, `Creature` | `w5a` | Slow and Haste cannot be written exactly; no class feature the map lists needs either (`docs/decisions.md` § w3v) |
-| 103 | Left at PR #133's round cap: `ActionEconomy.swaps` is a writable attribute that `Attack` and the Unarmed Strike's options add to and subtract from, where `CODING_STANDARDS.md` asks a field with a floor to be a read-only property moved by its own methods | `creatures/economy.py`, `actions/attack.py`, `actions/unarmed.py` | the M2 / W3 milestone review | PLAUSIBLE, not contested on the merits: no caller takes more than is left, but one that did would leave a negative count and raise nothing |
+| 103 | Left at PR #133's round cap: `ActionEconomy.swaps` is a writable attribute that `Attack` and the Unarmed Strike's options add to and subtract from, where `CODING_STANDARDS.md` asks a field with a floor to be a read-only property moved by its own methods | `creatures/economy.py`, `actions/attack.py`, `actions/unarmed.py` | `w4i` | PLAUSIBLE, not contested on the merits: no caller takes more than is left, but one that did would leave a negative count and raise nothing |
 | 104 | `w3l` predicts what a profile is worth with a closed form of its own, because the estimator is W8's | `tests/statistical/` | `w8a2` | two copies of the expected-damage arithmetic that can disagree: a profile the batch passed would be scored as something else (`docs/decisions.md` § The plan review after w3f) |
-| 105 | A condition applied again replaces its deadline with the new one, sooner or later, and keeps the first one's repeat save: a 1-round Poisoned over a 1-minute one ends after the round | `creatures/effects.py`'s `REFRESH` | the M2 / W3 milestone review, before the W4 grind | every feature that applies a condition can shorten another's, and no author can write round it (`docs/decisions.md` § w3g) |
-| 106 | One trial of the statistical harness takes about 8 seconds on four cores, and CI runs every feature's on every PR | `tests/statistical/`, `.github/workflows/` | the M2 / W3 milestone review, before the W4 grind | three trials cost half a minute; one each for W4's features would add well over half an hour to every run. Which trials a PR has to run, and where, is decided before there are hundreds (`docs/decisions.md` § w3l) |
-| 107 | No Command is the Hide action, so nothing hides: Cunning Action offers two of its three actions | `actions/`, `features/classes/rogue/cunning_action.py` | the M2 / W3 milestone review, which places it | a Rogue cannot hide for Advantage, and every W4 feature that reads "take the Hide action" is declared a gap (`docs/decisions.md` § w3j) |
-| 108 | A move granted in the middle of a turn, "up to half your Speed without provoking Opportunity Attacks", is feet added to the turn and a Disengage until it ends | `engine/follow_ups.py`, `features/classes/rogue/withdraw.py` | the M2 / W3 milestone review, which places it | Withdraw makes all of the turn's later movement safe, and buys nothing on another creature's turn; the features of W4 with that wording are approximated the same way (`docs/decisions.md` § w3j) |
-| 109 | Tools do not exist: a creature has no tool proficiencies and carries none, and a check does not name the one it uses | `creatures/`, `hooks/contexts.py`, `features/classes/rogue/reliable_talent.py`, `poison.py` | the M2 / W3 milestone review, which places it | Reliable Talent floors no check made with a tool, and Poison takes a Poisoner's Kit as carried; nothing in a fight makes a tool check yet (`docs/decisions.md` § w3j) |
-| 110 | No Command is the Utilize or the Magic action, and no object, lock, trap or pocket is on the field | `actions/`, `features/classes/rogue/fast_hands.py` | the M2 / W3 milestone review, which places it | Fast Hands does nothing at all; using a magic item stays out of scope (`docs/decisions.md` § w3j) |
+| 105 | A condition applied again replaces its deadline with the new one, sooner or later, and keeps the first one's repeat save: a 1-round Poisoned over a 1-minute one ends after the round | `creatures/effects.py`'s `REFRESH` | `w4i` | every feature that applies a condition can shorten another's, and no author can write round it (`docs/decisions.md` § w3g) |
+| 106 | A trial of the statistical harness takes 10 to 45 seconds on four cores, and every run of the suite measures every feature's | `tests/statistical/` | `w4j` | the seven there are take 134 of the suite's 409 seconds; W4's features would add well over half an hour to every run (`docs/decisions.md` § The M2 / W3 milestone review) |
+| 108 | A move granted in the middle of a turn, "up to half your Speed without provoking Opportunity Attacks", is feet added to the turn and a Disengage until it ends | `engine/follow_ups.py`, `features/classes/rogue/withdraw.py` | `w4k` | Withdraw makes all of the turn's later movement safe, and buys nothing on another creature's turn; the features of W4 with that wording are approximated the same way (`docs/decisions.md` § w3j) |
 
 ### What the W1 critical-path gate changed
 
@@ -741,35 +736,40 @@ plan review after w3r).
 > parallel batches would otherwise have hit simultaneously, at six times the
 > rework.
 >
-> Arcane Trickster is not in this slice (`w4e`), so the canary does not settle the
-> spellcasting question below; the M2 / W3 milestone review does, which writes
-> W4's queue.
+> Arcane Trickster is not in this slice, so the canary does not settle the
+> spellcasting question; the M2 / W3 milestone review did, and the two subclasses
+> that need a spell list are `w5g`'s.
 
 ## W4 — The martial grind 🚀
 
 Fully parallel, and only now — the canary batch `w3j` has already run one slice
-through the frozen API and the frictions it found are fixed. Each batch touches
+through the frozen API, and `w4i`, `w4k` and `w4j` settle what it left before any
+batch starts. Each batch touches
 disjoint files; the only shared surface is the frozen API. Every row is sized for
 one review sitting (15–25 features); split further by subclass if you want more
 agents, never merge rows to get fewer.
 
 | ID | Task | Mode | Depends | Scope |
 |---|---|---|---|---|
-| w4a | Weapon masteries | 🚀 | w3j | Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex **Debt #72**: check a build's Weapon Mastery count against the class's, in `creatures/character.py` (`docs/decisions.md` § w2f). A mastery is used only by a wielder who may use it, one a feature swapped or added included (`docs/decisions.md` § w3q). |
-| w4b | Fighting styles + martial feats | 🚀 | w3j | Archery, Defense, Dueling, GWF, + GWM, Sharpshooter, Crossbow Expert, Dual Wielder, Charger, Grappler… **Debt #71**: apply each implemented feat's own Ability Score Increase, imported by `content/feats.py` and applied in `creatures/character.py`, registering its choice where it offers one (`docs/decisions.md` § w2f). |
-| w4b2 | **General combat feats** | 🚀 | w3j | the combat-relevant remainder of the 77 XPHB feats that is not martial-weapon-shaped — Alert, Lucky, Tough, Savage Attacker, Resilient, Sentinel, Polearm Master, Shield Master, Defensive Duelist, Mage Slayer, War Caster, Heavy Armor Master, Inspiring Leader, Healer, Skulker, Elemental Adept, Fey-Touched, Telekinetic… Origin feats need `w2f`'s `background` field, and Alert needs `on_initiative_roll` **Debt #71**: apply each implemented feat's own Ability Score Increase, imported by `content/feats.py` and applied in `creatures/character.py`, registering its choice where it offers one (`docs/decisions.md` § w2f). |
-| w4c | Barbarian 1–12 | 🚀 | w3j | core + Berserker, Wild Heart, World Tree, Zealot; Wild Heart registers its Rage of the Wilds options for the build schema to check (`docs/decisions.md` § The `w2f` spec correction) |
-| w4d | Fighter 1–12 | 🚀 | w3j | core + Champion, Eldritch Knight, Psi Warrior. **Battle Master is not in this row at all** — subclass features included, see `w4d2` |
-| w4d2 | **Battle Master** | 🚀 | w3j | the whole subclass — Combat Superiority, Student of War, Know Your Enemy, Improved Combat Superiority, Relentless — **and** its 20 maneuvers. Split out of `w4d` because it is a sub-project, not a subclass: one resource, one rider shape, its own save DC — which also makes it an unusually clean batch on its own. Splitting the maneuvers from the features that grant and refresh them is how a subclass ends up owned by nobody. The maneuvers a Battle Master chooses join `builds/schema.py`, checked against these 20 (`docs/decisions.md` § The `w2f` spec correction) |
-| w4e | Rogue 1–12 — *remainder after the canary* | 🚀 | w3j | Arcane Trickster, Assassin, Soulknife (core + Thief already landed in `w3j`) |
-| w4f | Monk 1–12 | 🚀 | w3j | core + Mercy, Shadow, Elements, Open Hand |
-| w4h | **Species traits** | 🚀 | w3j | the ~18 combat-relevant 2024 traits — Relentless Endurance, Breath Weapon, Savage Attacks, Large Form… — landing in `features/species/`, off `w2a`'s `races.json` import; a trait with a choice (Draconic Ancestry and the like) registers its options for the build schema to check (`docs/decisions.md` § The `w2f` spec correction) |
-| w4g | Slice integration, `NEEDS_HOOK` / `APPROXIMATED` triage, no-op sweep, **API freeze review** | 🔒 | w4a–w4f, w4b2, w4d2, w4h | every disposition row is resolved: implemented, hook queued, or approximation accepted in writing |
+| w4i | **Conditions that keep their own ends, and the swaps**: debts #105 and #103 | 🔒 | w3j | `creatures/effects.py`, `conditions/`, `creatures/economy.py`, `actions/attack.py`, `actions/unarmed.py`; the authoring skill and `features/TEMPLATE.py` where they describe `REFRESH`. **Debt #105**: a condition applied while it is already held neither shortens nor lengthens the first one: each application keeps its own deadline, repeat save and caster, the creature has the condition until the last of them ends, and what the condition does is applied once (`docs/questions.md` #8, answered). An effect that is not a condition keeps `REFRESH` as it is, and Grappled and Exhaustion keep their own rules. A test holds a 1-round Poisoned over a 1-minute one, both orders, and two repeat saves. **Debt #103**: `ActionEconomy.swaps` is a read-only property with named methods, and taking one that is not there raises. Hot-path files, so priced on the spike with `tests/bench/pair.py` |
+| w4k | **A move granted in the middle of a turn**: debt #108 | 🔒 | w4i | `hooks/contexts.py` (a kind of `FollowUp`), `engine/follow_ups.py`, `engine/triggers.py`, `actions/move.py`, `features/classes/rogue/withdraw.py` with its golden and its trial, `docs/feature-hook-map.md` § Gaps and the authoring skill. **Debt #108**: a follow-up walks a creature up to a number of feet at once, on anyone's turn, provoking nobody or nobody but those the text leaves out, and those feet are neither the turn's movement nor a Disengage for the rest of it. Where it walks to is the policy's choice, in the forms `move:` already has; Brutal Strike's "straight toward the target" is one a feature fixes. Withdraw drops its `NEEDS_HOOK` and both its `APPROXIMATED` entries. The ones that wait on it: Withdraw, Tactical Shift, Remarkable Athlete, Brutal Strike and Maneuvering Attack in W4, Relentless Avenger, Mantle of Inspiration and Inspiring Movement in W5. No hook is added and none changes its scope or its context's mutators; priced on the spike |
+| w4j | **Which trials a run measures**: debt #106 | 👥 | w3l | `tests/statistical/`, `docs/workflow.md`, the authoring skill. **Debt #106**: what the suite spends on trials does not grow with the number of features. A trial draws from fixed seeds, so the same sources give the same result: a trial that passed is recorded, in a file for each class beside its trials, with a digest of the code it ran, comments and docstrings left out (the feature's modules and what they import from `features/`, `src/dndsim/` outside the content, the harness, the trial's own definition). One command measures and records the trials whose digest is not the recorded one; the suite fails such a trial without measuring it and names the command, and measures a sample of fixed size, chosen by the digest of the tree, so a wrong record is found. An engine change makes every trial stale, and its session measures them all. No workflow edit (`docs/decisions.md` § The M2 / W3 milestone review) |
+| w4a | Weapon masteries | 🚀 | w4i, w4j, w4k | Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex **Debt #72**: check a build's Weapon Mastery count against the class's, in `creatures/character.py` (`docs/decisions.md` § w2f). A mastery is used only by a wielder who may use it, one a feature swapped or added included (`docs/decisions.md` § w3q). |
+| w4b | Fighting styles + martial feats | 🚀 | w4i, w4j, w4k | Archery, Defense, Dueling, GWF, + GWM, Sharpshooter, Crossbow Expert, Dual Wielder, Charger, Grappler… **Debt #71**: apply each implemented feat's own Ability Score Increase, imported by `content/feats.py` and applied in `creatures/character.py`, registering its choice where it offers one (`docs/decisions.md` § w2f). |
+| w4b2 | **General combat feats** | 🚀 | w4i, w4j, w4k | the combat-relevant remainder of the 77 XPHB feats that is not martial-weapon-shaped, the Epic Boons (level 19) left out — Alert, Lucky, Tough, Savage Attacker, Resilient, Sentinel, Polearm Master, Shield Master, Defensive Duelist, Mage Slayer, Heavy Armor Master, Inspiring Leader, Healer, Skulker, Telekinetic… The ones that only give or change a spell are `w5g`'s. Origin feats need `w2f`'s `background` field, and Alert needs `on_initiative_roll` **Debt #71**: apply each implemented feat's own Ability Score Increase, imported by `content/feats.py` and applied in `creatures/character.py`, registering its choice where it offers one (`docs/decisions.md` § w2f). |
+| w4c | Barbarian 1–12 | 🚀 | w4i, w4j, w4k | core + Berserker, Wild Heart, World Tree, Zealot; Wild Heart registers its Rage of the Wilds options for the build schema to check (`docs/decisions.md` § The `w2f` spec correction). **Debt #91**: `features/classes/barbarian/raging.py` declares the clause on donning Heavy armor, and quotes the one on Concentration it declares or drops it |
+| w4d | Fighter 1–12 | 🚀 | w4i, w4j, w4k | core + Champion, Psi Warrior; Eldritch Knight is `w5g`'s. **Battle Master is not in this row at all** — subclass features included, see `w4d2` |
+| w4d2 | **Battle Master** | 🚀 | w4i, w4j, w4k | the whole subclass — Combat Superiority, Student of War, Know Your Enemy, Improved Combat Superiority, Relentless — **and** its 20 maneuvers. Split out of `w4d` because it is a sub-project, not a subclass: one resource, one rider shape, its own save DC — which also makes it an unusually clean batch on its own. Splitting the maneuvers from the features that grant and refresh them is how a subclass ends up owned by nobody. The maneuvers a Battle Master chooses join `builds/schema.py`, checked against these 20 (`docs/decisions.md` § The `w2f` spec correction) |
+| w4e | Rogue 1–12 — *remainder after the canary* | 🚀 | w4i, w4j, w4k | Assassin, Soulknife; Arcane Trickster is `w5g`'s (core + Thief already landed in `w3j`) |
+| w4f | Monk 1–12 | 🚀 | w4i, w4j, w4k | core. Its four subclasses are `w4f2` |
+| w4f2 | **Monk subclasses** 1–12 | 🚀 | w4f | Mercy, Shadow, Elements, Open Hand; split off `w4f`, which maps to 34 features where a row is sized for 25 (`docs/decisions.md` § The M2 / W3 milestone review) |
+| w4h | **Species traits** | 🚀 | w4i, w4j, w4k | the 35 traits `docs/feature-hook-map.md` lists, in two packets — Relentless Endurance, Breath Weapon, Savage Attacks, Large Form… — landing in `features/species/`, off `w2a`'s `races.json` import; a trait with a choice (Draconic Ancestry and the like) registers its options for the build schema to check (`docs/decisions.md` § The `w2f` spec correction) |
+| w4g | Slice integration, `NEEDS_HOOK` / `APPROXIMATED` triage, no-op sweep, **API freeze review** | 🔒 | w4a, w4b, w4b2, w4c, w4d, w4d2, w4e, w4f, w4f2, w4h | every disposition row is resolved: implemented, hook queued, or approximation accepted in writing |
 
-Eldritch Knight and Arcane Trickster need minimal spellcasting: either stub their
-spell list behind `NEEDS_HOOK` or pull `w5a` forward for those two. **The M2 / W3
-milestone review settles this**, because the answer orders W4's queue
-(`docs/decisions.md` § The plan review after w3f).
+Eldritch Knight, Arcane Trickster and the feats that only give or change a spell
+wait for the spell engine, as `w5g`: neither stubbed here nor a reason to pull
+`w5a` forward (`docs/decisions.md` § The M2 / W3 milestone review). M3 and M4 do
+not wait for them.
 
 ## W5 — Spell engine + casters 🚀
 
@@ -781,6 +781,7 @@ milestone review settles this**, because the answer orders W4's queue
 | w5d | Bard + Sorcerer | 🚀 | w5b | + 10 metamagic, registered as the options `w5a`'s `metamagic:` key is checked against; this batch does not edit `builds/schema.py` (`docs/decisions.md` § The `w2f` spec correction) |
 | w5e | Warlock + Wizard | 🚀 | w5b | + 28 invocations, registered as the options `w5a`'s `invocations:` key is checked against; this batch does not edit `builds/schema.py` (`docs/decisions.md` § The `w2f` spec correction) |
 | w5f | Spell implementations, on demand | 🚀 | w5a | 212 combat spells, levels 0–6, pulled as the classes above need them |
+| w5g | **The martials that cast**: Eldritch Knight and Arcane Trickster 1–12, and the feats that only give or change a spell | 🚀 | w5a | the two subclasses `w4d` and `w4e` leave; War Caster, Spell Sniper, Elemental Adept, Fey-Touched, Shadow-Touched, Magic Initiate, Ritual Caster, Blessed Warrior and Druidic Warrior, which `w4b` and `w4b2` leave. **Each implemented feat's own Ability Score Increase** is applied as `w4b2` applies its feats' (debt #71's rule). The spells the two subclasses pick are `w5f`'s (`docs/decisions.md` § The M2 / W3 milestone review) |
 
 ## W6 — Adventuring day 👥
 
@@ -935,7 +936,7 @@ feature that is expressible-but-lossy landing silently as "implemented".
       measure shows, the reason as text
 - [ ] a `Trial` in `tests/statistical/trials_<class>.py` for each feature with a number
       or a profile
-- [ ] every feature file under 60 lines of code (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d)
+- [ ] every feature file under 60 lines of code (`dndsim check` counts them: imports, docstrings, comments, the quoted `SOURCE_REF` text and the `EXPECTATION` excluded — `docs/decisions.md` § w3d, § The M2 / W3 milestone review)
 - [ ] `dndsim check --packet <this packet> --base <the milestone branch>` clean,
       the no-op detector's findings included
 - [ ] `pytest` green

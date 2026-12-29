@@ -141,9 +141,16 @@ lands. `/retro` applies that split.
   by clause against the handlers (PR #107: two of its four rounds).
 - **One golden test with exact-integer assertions**, its arithmetic written out
   in a comment. Distributions prove nothing; a hand-computed number does.
-- **The author did not write the tests.** One agent producing both the feature
-  and its golden only proves the feature does what the author thought — say so
-  and ask for an independent test.
+- **An expected value is numbers written out** (`40 - 5 - 11`), or a name bound
+  to them, and never computed from a name the test also uses as an input
+  (`6 * n` where `n` sets up the case): `blind.py` cannot tell the
+  input from the author's working, and may show the deriver both
+  (`docs/decisions.md` § The M2 / W3 milestone review).
+- **The author is not the only one who worked the number out.** The author
+  writes the golden, and the reviewer pass (`.claude/skills/feature-review/`)
+  derives it again; a batch without the pass's table in its decision record is a
+  finding. Any other test, of a harness or of the engine, is written by another
+  agent than the code's.
 
 ## Repo hygiene
 

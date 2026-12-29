@@ -63,8 +63,8 @@ settled decisions and not implementation detail.
 | Policy structure | Two layers: a **global fitted scorer** (`best_scored`) under a **per-build searched overlay** of departures. Score is in expected-damage points, gauged so a plain attack is 1 and doing nothing is 0 |
 | v1 output | Adventuring-day attrition |
 | Death & stop condition | Death saves rolled; healing is an APL action; day ends on TPK or a declared retreat threshold |
-| Content order | **Martials first, full vertical slice** (Barbarian/Fighter/Rogue/Monk, 16 subclasses, levels 1–12, masteries, martial feats) |
-| Species | **In scope** — the ~18 combat-relevant 2024 species traits |
+| Content order | **Martials first, full vertical slice** (Barbarian/Fighter/Rogue/Monk, 14 subclasses, levels 1–12, masteries, martial feats) |
+| Species | **In scope** — the 35 combat-relevant 2024 species traits |
 | Spells | **Engine built up front, individual spells added on demand** |
 | **Out of v1 scope** | **Multiclassing, magic items and attunement** — see below |
 
@@ -128,10 +128,10 @@ are used consistently throughout both documents:
 
 - **~400 combat-relevant features** — the non-spell grind, and the number the
   paper pass classifies.
-- **~18 species traits** — not part of the 735 (they live in 5etools' `races.json`),
+- **35 species traits** — not part of the 735 (they live in 5etools' `races.json`),
   small enough to ride along with the martial batches.
 - **212 combat spells** — a separate grind, pulled on demand.
-- **~630 implementations** at full coverage.
+- **~650 implementations** at full coverage.
 
 This drives every architectural decision below: the feature API must be
 learnable from a short document, uniform across wildly different mechanics, and
@@ -158,7 +158,7 @@ decision is wrong.
 
 1. **The engine calls features; features never drive the engine.** Every
    extension point is a named hook the dispatcher invokes with one context
-   object. ~630 independently-authored units can coexist only because none of
+   object. ~650 independently-authored units can coexist only because none of
    them is in control.
 2. **Contexts are attribute-locked; features call mutators, never assign
    fields.** Two features cannot clobber each other because nobody writes a
@@ -353,7 +353,7 @@ work that would otherwise be procedural code an author could misplace:
 
 This is *"make illegal states unrepresentable"* rather than *"test for illegal
 states"*. Every rule made structural is one that never needs a test — the
-highest-leverage move available when ~630 units are written by different hands.
+highest-leverage move available when ~650 units are written by different hands.
 
 **The failure mode this creates, named by M0 so it is recognised next time: an
 optimisation that skips a step it believed was the identity.** Two of the three
@@ -1215,7 +1215,7 @@ above — four structural fields on the first, five on the second — or force
 approximated and wrong.
 
 Only buff, debuff and control features need this — on the order of 30–50
-implementations across the whole project, not 630. But **it is authoring surface,
+implementations across the whole project, not 650. But **it is authoring surface,
 so it is a W3 decision, not a W8 one.** The declaration must be in the authoring
 skill and the linter before the grind writes 400 features, or it is a retrofit
 across every one of them. That is the one place the seam rule lands outside W2,
@@ -2084,7 +2084,7 @@ agent-authored content from drifting:
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
 | A `DEBUFF_PROFILE` that disagrees with its quote about the save or its repeat | The scorer reads the profile, never the text |
-| A feature file over **60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d) | A feature needing more is a design smell; it goes back to the architect |
+| A feature file over **60 lines of code** (counted as code: imports, docstrings, comments, the quoted `SOURCE_REF` text and the `EXPECTATION` excluded — `docs/decisions.md` § w3d, § The M2 / W3 milestone review) | A feature needing more is a design smell; it goes back to the architect |
 | A batch PR touching `hooks/`, `engine/`, `core/`, or any file outside its packet's allowlist | The freeze is structural or it is nothing |
 | A new third-party dependency in a content batch | — |
 
@@ -2112,7 +2112,7 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > calculation put 50k at the theoretical limit of this object model in CPython —
 > reachable only by giving up the Parameter Object per hook, the automatic
 > provenance per contribution, or the frozen value per damage part, which are
-> the things that make ~630 agent-written features safe. The full argument, the
+> the things that make ~650 agent-written features safe. The full argument, the
 > per-step measurements and the two levers taken (a compiled `reopen()`, and
 > MT19937 words in place of PCG32) are in `docs/decisions.md` § w0i.
 >
@@ -2275,7 +2275,7 @@ preference.** M0 spent the cheap ones already (see `docs/decisions.md` § w0i);
 against a frozen dataclass's ~0.9 µs. What is
 **not** in reserve is the object model: collapsing an attack's contexts into one
 or dropping per-part provenance buys real time and costs `parts_by_source`, the
-no-op detector and the trace, which are what make ~630 agent-written features
+no-op detector and the trace, which are what make ~650 agent-written features
 safe to accept. M0 declined that trade with the numbers in front of it; a later
 agent under CI pressure should not re-open it without them.
 
@@ -2485,7 +2485,7 @@ and a drifted doc is how you get 40 wrong features in one batch.
 
 The user's explicit direction — *"we design skills for subagents to use in
 crawling 5e.tools and parsing the prose into code"* — and the leverage that makes
-~630 implementations tractable. It is a first-class deliverable, and if it needs
+~650 implementations tractable. It is a first-class deliverable, and if it needs
 more than ~3 pages the API is too complicated and gets simplified rather than
 documented harder.
 
@@ -2532,7 +2532,7 @@ documented harder.
 10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
     citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
-    review a side-by-side read rather than 630 trips to the book, and it is what
+    review a side-by-side read rather than 650 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
     linter error.
 11. **The analytic expectation.** Every feature declares `EXPECTATION` as a
@@ -2591,7 +2591,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-99 tasks, their dependency edges, delegation modes and the task-packet template.
+104 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
@@ -2601,8 +2601,8 @@ retire, and which task retires each.
 | **W1** | `Creature` and AC derivation, resources, effects, grid, damage + attack resolution, saves, conditions, death saves, event log | interfaces importable |
 | **W2** | Content importers, actions, turn/encounter loop, target dummy, APL, build loader, runner, API + CLI | **M1:** a level-5 Fighter kills a dummy, golden-verified |
 | **W3** | Golden harness, linter, doc generators, reference exemplars, **the paper pass**, hook gap resolution, authoring skill, interaction matrix, statistical harness, **the canary batch** | **M2:** API frozen — *by a real batch, not by inspection* |
-| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 16 subclasses, 8 masteries, martial feats, 20 maneuvers, ~18 species traits | **M3:** martial slice complete |
-| **W5** | Spell engine, then Paladin/Ranger, then full casters; spells on demand | casters playable |
+| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 14 subclasses, 8 masteries, martial feats, 20 maneuvers, 35 species traits | **M3:** martial slice complete |
+| **W5** | Spell engine, then Paladin/Ranger, the two martial subclasses that cast, then full casters; spells on demand | casters playable |
 | **W6** | Rests, encounter chaining, attrition metrics, compare + sweep | **M4:** attrition v1 — the project's stated goal |
 | **W7** | Stat-block parser, bestiary import | real monsters |
 | **W8** | **Policy derivation** — the expected-damage estimator, buff evaluation by counterfactual, the global scorer and its corpus fit, candidate generation, paired evaluation, racing search, ablation, coordinate ascent, `dndsim derive` | **M5:** attrition under a *derived* policy — the number that is about the build |
@@ -2757,7 +2757,7 @@ more dangerous failure than a check that fails.
    with a confidence column, human triage of the low-confidence and gap rows
    only, and the additive-vs-structural split that makes the hook-gap budget
    honest.
-6. **Review capacity, not agent throughput, is the constraint.** Roughly 191
+6. **Review capacity, not agent throughput, is the constraint.** Roughly 197
    nominal agent-days funnel through one person; every parallelism gain lands on
    the same desk. *Mitigated by:* designing artefacts to be reviewable in minutes
    — disposition tables, quoted citations, arithmetic in goldens, the file-size

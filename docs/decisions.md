@@ -10657,3 +10657,135 @@ In the quote but touched by no test:
 Sources: `ROADMAP.md` `w3j`, `w4e`, § Task packet template, § The W0 debt register #91, #97,
 #107–#110; `docs/questions.md` #29; DESIGN.md § Failing loudly — layered; XPHB 129, 130, 137;
 § w2d, § w2j, § w3g, § w3k, § w3l.
+
+## The M2 / W3 milestone review
+
+Over `w3g`, `w3b`, `w3l` and `w3j` (PRs #138–#141), and the ten debt rows and the one
+open question this gate owned. The five questions, then the retro.
+
+### M2 is met
+
+The canary needed nothing in `hooks/`, `engine/` or `core/`, and what it did revise is
+revised (§ w3j). Of the API's two candidates for simplifying (§ w3g), a Command's empty
+`choices` while on offer and the two scripts of dice in a golden, its friction report names
+neither, so both stay.
+
+**Two changes to the engine still come before the first batch**, `w4i` and `w4k` below. Neither
+adds a hook or changes one. They are rows of W4 and not of W3, as `w2i` and `w3n` opened their
+waves, and every batch depends on them.
+
+### No number moved
+
+`tests/bench/pair.py` against `3804f05`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,645,606 to 2,118,122 (−19.9%) | 0.992 (0.971–1.022) |
+| Default | 4,678,599 to 4,040,391 (−13.6%) | 0.911 (0.894–0.946) |
+
+The first is above the floor of 0.94 (§ w2i2), and both are inside the quartiles the last gate
+read (§ The plan review after w3f).
+
+### The debt rows
+
+- **#105, a condition cut short by its second application**, goes to `w4i`. The owner has
+  ruled on it: a creature stays Unconscious "until every reason for it has ended"
+  (`docs/questions.md` #8), and `Downed` already is a second instance for that reason
+  (§ w1j). So each application keeps its own end, and the condition acts once. Taking the
+  later of the two deadlines instead was rejected: a repeat save belongs to one of them, and
+  a save against the one would end the other.
+- **#103, the writable `swaps`**, goes with it, being two of the same files.
+- **#108, a granted move**, gets `w4k`. Five of W4's features have the wording, and
+  three of W5's. Left approximated, each would be written twice, and the approximation is not
+  a small one: a Fighter's Tactical Shift would make its whole turn safe to walk.
+- **#106, what trials cost.** Measured here on four cores: the suite took 409 seconds, of which
+  the seven trials that measure something took 134, Trip 45 of them. (§ w3l's "about 8 seconds" was
+  three features at 200,000 attacks each.) A hundred more would add about half an hour to every
+  run. `w4j` records a trial that passed with a digest of the code it ran, which works because a
+  trial's seeds are fixed. Rejected: a CI job for trials alone, which is a workflow edit and
+  still grows; fewer attacks in CI, which decides nothing (§ w3l); and measuring only what the
+  PR changed, since the test job checks out one commit and has no base to compare with.
+- **#91** is two things. **The counting rule stands**, now ruled at a gate and not by the
+  task PR that needed it: the cap is there so that a file can be reviewed in a sitting, and
+  a quote or an import costs a reviewer nothing. **The `EXPECTATION` and the functions it calls no
+  longer count either.** Poison was at exactly 60 and dropped a measure to fit (§ w3j), so
+  the cap was taking checks away; it reads 44 now. `raging.py`'s clause on donning
+  Heavy armor is `w4c`'s, which writes in that file. No Command puts armour on, so
+  it is a declaration.
+- **#94: a golden's expected value is numbers written out**, or a name bound to them, and never
+  computed from an input of the test. Every golden already keeps to it (`40 - 5 - 11` is numbers, and
+  the `taken` of `test_rage.py` is itself an expected value), so it costs an author nothing, and it closes the class
+  `blind.py` cannot see. It is a rule for the reviewer and not a check, since telling an input from
+  an expected number is what no check here can do (§ w3k, the coverage limit).
+- **#97: 39 rows of the map are `late`, 24 of them in features of levels 1 to 12**, where 43 were
+  `late` or `final`. The map was written before `w3r` and `w3s` designed the mutators, and those made most of its reasons
+  moot: a type, a factor, a floor, a rule for the dice and a forbidden Advantage hold whatever
+  runs after them (§ w3r, § w3s). So 26 rows became `normal`. A row is `late` now if it
+  spends something on the result of a roll, or raises its total, and a free bonus could still turn
+  it, or if it waits to see the Advantage the others give, as Restore Balance and Brutal Strike do; 22 rows
+  of the first shape were `early` or `normal` and joined them. The
+  ceiling of about 30 stands for the levels v1 builds.
+- **#107, the Hide action, is not a missing Command but a missing place to hide.** The
+  action asks for a creature that is Heavily Obscured or behind Three-Quarters or Total Cover, and the
+  field has neither, by the owner's own answer (`docs/questions.md` #12). Built, it would be legal
+  for a Halfling alone. It is `HIDE` in the map's declared gaps. Since the other
+  reading is worth real damage to a Rogue, the owner is asked (#55).
+- **#109 and #110** are declared gaps too, `TOOL` and `OBJECT`. No check in a fight uses a
+  tool and no object is on the field; five features and one name them.
+
+### Who settles the two subclasses that cast
+
+Eldritch Knight and Arcane Trickster are taken out of `w4d` and `w4e` and are **`w5g`**, after the
+spell engine, with the feats that only give or change a spell.
+
+- **Stubbed in W4**, of Eldritch Knight's four features to level 12 only War Bond does something
+  without a spell, and Arcane Trickster's three all need one. They would be written once as
+  declarations and again as features.
+- **`w5a` pulled forward** puts the largest design left in the project ahead of ten batches
+  that do not need it, and moves M3 and M4 behind it.
+- **What it costs**: M3's martial slice has fourteen subclasses and not sixteen. W6 needs neither,
+  so M4 does not move.
+
+### The W4 queue
+
+- **`w4f` is split.** It maps to 34 features to level 12, where a row is sized for 25;
+  the subclasses are `w4f2`. The Barbarian has 24, the Fighter without Eldritch Knight 19 besides
+  the Battle Master, and the Rogue's remainder 7. The species map to 35, most of them
+  one line of Resistance or Darkvision, and stay one row, in two packets.
+- **Four rows before the first gate**, one more than `docs/workflow.md` § Plan reviews
+  has: that gate is to look at a batch, and `w4a` is the first. Four stand before the last
+  one too, because the fourth, `w4g`, is itself the review of the batches; a gate just before it
+  would read the same records twice.
+- **No seam of W8's is uncut**, and nothing that landed contradicts DESIGN.md but the
+  subclass and species counts, corrected. The map lists 35 species traits where the plan said
+  about 18, so full coverage is some 650 implementations and not 630.
+
+### Retro
+
+- **Rounds.** `w3b` was clean at its first review. `w3g`, `w3l` and `w3j` each ran to
+  the cap, with four to six review commits. `w3l`'s and `w3j`'s findings were nearly all real faults of
+  the statistical harness, a program of 2,000 lines whose inputs are open-ended; its
+  separate test author had found fourteen before review. Each round also found one the last
+  had not, which is what `blind.py` did (§ w3k). W4 writes trials and no harness code, so no
+  rule is added.
+- **Nothing said how a session runs a batch.** `/next-task` says "write the code and the
+  tests", and `w3j` worked out for itself who fills in the packet, who writes, who derives and
+  where a gap goes. Ten more rows need the same answer: `docs/workflow.md` § A batch row,
+  with a pointer in `/next-task` step 3.
+- **Two rules on who writes the tests disagreed.** `CODING_STANDARDS.md` asked for a golden
+  that was not its author's, while the packet, § Standing rules, 4 and CLAUDE.md have the author
+  write it and the reviewer pass derive it again. The canary showed the second works, finding a fault
+  that everything else had passed (§ w3j). The standard now says so.
+- **Every debt row the canary opened was a gap the project had decided to leave**, but one. The
+  skill told an author to give it a number, and the map already had a form for it: a
+  `declare` code with its reason. § A batch row, 4 offers both.
+- **This PR's first review was cancelled.** The run its last push started, which skips a draft,
+  began in the same second as the one for `ready_for_review`, and the two share a concurrency
+  group. `/next-task` step 4 says to wait for it.
+- **No workflow edit is proposed.** PR #112, the benchmark gate, still waits for the owner
+  (`docs/questions.md` #46), who can merge it once this milestone is on `main`.
+
+Sources: `ROADMAP.md` `w4a`–`w4k`, `w5g`, § Task packet template, § The W0 debt register;
+`docs/feature-hook-map.md` § Gaps, § Declared gaps; `docs/questions.md` #8, #12, #46, #55; XPHB
+"Hide"; PRs #112, #138–#141; § w1j, § w2i2, § w3d, § w3g, § w3j, § w3k, § w3l, § w3r, § w3s, § The
+plan review after w3f.
