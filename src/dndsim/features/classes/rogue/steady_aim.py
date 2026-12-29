@@ -1,4 +1,4 @@
-"""Steady Aim (XPHB 129). `aiming.py` is what it leaves behind."""
+"""Steady Aim (XPHB 129)."""
 
 from collections.abc import Sequence
 from typing import Any, ClassVar

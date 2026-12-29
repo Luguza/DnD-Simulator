@@ -299,3 +299,21 @@ def test_withdraw_on_another_creatures_turn_costs_no_die(strike: Strike) -> None
     world.clock.expire_before(TimeKey(1, FOES, TurnPhase.START))
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5, 6], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 15}
+
+
+def test_an_effect_that_cannot_be_bought_takes_no_place(strike: Strike) -> None:
+    # Huge: no Trip, so the one effect is Withdraw. 2d6 = 4 + 5, and 15 feet more.
+    world, rogue, enemy = fight("trip", "withdraw", enemy=enemy_of(Size.HUGE))
+    struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
+    assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}
+    assert not enemy.has_condition(Condition.PRONE)
+    assert rogue.economy.movement_ft == 45
+
+
+def test_the_next_turn_s_sneak_attack_has_its_own_effect(strike: Strike) -> None:
+    world, rogue, enemy = fight("withdraw")
+    for number in (1, 2):
+        world.clock.expire_before(TimeKey(number, SEAT, TurnPhase.START))
+        rogue.dispatcher.resets.turn_started(own=True)
+        struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
+        assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}

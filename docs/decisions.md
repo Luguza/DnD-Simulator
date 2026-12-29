@@ -10358,8 +10358,8 @@ Poison is at exactly 60 and dropped a measure to fit.
 
 ### Two rulings
 
-- **A policy that names more effects than it may** gets the first in the build's feature
-  order. The order written in `with:` is lost when an entry is compiled, no
+- **A policy that names more effects than it may** gets the first that can be bought, in the
+  build's feature order; a Trip refused for size takes no place. The order written in `with:` is lost when an entry is compiled, no
   rule speaks to it, and an `if:` says it properly. `forgo()` states it.
 - **Trip on a target too large** is not bought, so the die is kept. The text has the cost
   paid to "add the effect", and there is none to add.
