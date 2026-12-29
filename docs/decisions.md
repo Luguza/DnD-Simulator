@@ -10007,11 +10007,11 @@ those rows.
 |---|---|
 | Stunning Strike (Monk) | right, profile included: a hit, a Focus Point, a save, and what each result leaves; the halved Speed declared |
 | Intimidating Presence (Berserker) | right, profile included; 77 lines of code against the 60 |
-| Vow of Enmity (Vengeance), on the revised skill | right, profile included; two approximations declared |
+| Vow of Enmity (Vengeance), on the revised skill | by its agent's report alone: every clause written or declared, two approximations, a `BUFF_PROFILE` |
 
-"Right" is the loop's reading of each against the quoted text and each agent's own
+"Right" is the loop's reading of the code against the quoted text, beside the agent's own
 golden; no third party re-derived the numbers, since nothing was to be accepted. The
-skill's profile example is close to Intimidating Presence's, so the other two are the
+skill's profile example is close to Intimidating Presence's, so Stunning Strike is the
 evidence that an author can derive one. Each agent also reported where the skill had
 misled it. The last trial's changes have not been tried on a fourth; the canary (`w3j`)
 is the next reader.
