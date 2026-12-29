@@ -10840,7 +10840,17 @@ Grappled stays `UNIQUE_PER_SOURCE` (§ w2j).
 `ActionEconomy.swaps` is read-only, with `grant_swap()` and `take_swaps()`. An attack
 grants its own before it takes what its plan spends, since the plan was priced with it.
 
-@@PRICE@@
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `87fdee0`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,040 to 2,118,122 (−0.1%) | 0.995 (0.957–1.036) |
+| Default | 4,040,391 to 4,046,091 (+0.1%) | 1.055 (1.006–1.210) |
+
+Both differences in calls are within the two values one run can report (§ w1g). What is
+new on the attack's path is the two calls that move the swaps.
 
 Sources: `ROADMAP.md` `w4i`; `docs/questions.md` #8; `CODING_STANDARDS.md` § Structural
 correctness; XPHB Rules Glossary "Condition", "Unconscious", "Prone"; § w1c, § w1h, § w1j, § w2b, § w2j,

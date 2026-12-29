@@ -1336,11 +1336,13 @@ def test_a_turn_can_close_and_then_swing() -> None:
 # --- Move while crawling or afraid (XPHB Rules Glossary: Prone, Frightened) ----
 
 
-def test_a_prone_creature_crawls_at_ten_feet_a_square() -> None:
+@pytest.mark.parametrize("applications", [1, 2])
+def test_a_prone_creature_crawls_at_ten_feet_a_square(applications: int) -> None:
     """ "Your only movement options are to crawl" — each foot costs one extra:
     30 feet buys three squares, (1, 1) to (3, 3), and leaves nothing."""
     seated, fighter, goblin = closing(Cell(10, 10))
-    fighter.effects.apply(Prone(fighter))
+    for _ in range(applications):
+        fighter.effects.apply(Prone(fighter))
 
     walked = Move(fighter, goblin, world=seated).execute(rng=no_dice())
 
@@ -1377,6 +1379,24 @@ def test_a_frightened_creature_is_offered_no_move_toward_its_source() -> None:
 
     assert not Move(fighter, goblin, world=seated).is_legal()
     assert "move" not in ids(offers(seated, fighter))
+
+
+def test_a_creature_frightened_by_two_approaches_neither() -> None:
+    """The fighter stands between them, so a step toward one is a step away from
+    the other: only the fear of the one it walks toward forbids it."""
+    seated, fighter, goblin = closing(Cell(4, 4))
+    dread = creature("dread", cell=Cell(-4, -4), initiative=SECOND)
+    seated.seat(dread, "monsters")
+    fear = Frightened(fighter, caster=goblin)
+    fighter.effects.apply(fear)
+    fighter.effects.apply(Frightened(fighter, caster=dread))
+    assert not Move(fighter, goblin, world=seated).is_legal()
+    assert not Move(fighter, dread, world=seated).is_legal()
+
+    fighter.effects.remove(fear)
+
+    assert Move(fighter, goblin, world=seated).is_legal()
+    assert not Move(fighter, dread, world=seated).is_legal()
 
 
 def test_once_the_fear_ends_the_move_is_offered_again() -> None:

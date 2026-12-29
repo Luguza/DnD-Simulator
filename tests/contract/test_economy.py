@@ -302,3 +302,45 @@ def test_a_creatures_economy_is_denied_exactly_while_it_is_incapacitated() -> No
 
     fighter.effects.remove(stun)
     assert all(fighter.economy.can_spend(cost) for cost in costs)
+
+
+# --- weapon swaps (`docs/decisions.md` § w4i) ---------------------------------
+
+
+def test_swaps_are_granted_one_at_a_time_and_taken_by_count() -> None:
+    economy = started()
+    assert economy.swaps == 0
+    for _ in range(3):
+        economy.grant_swap()
+    assert economy.swaps == 3
+    economy.take_swaps(2)
+    assert economy.swaps == 1
+    economy.take_swaps(0)
+    assert economy.swaps == 1
+
+
+@pytest.mark.parametrize("count", [2, -1])
+def test_swaps_that_are_not_there_are_refused_and_nothing_is_taken(count: int) -> None:
+    economy = started()
+    economy.grant_swap()
+    with pytest.raises(EconomyError):
+        economy.take_swaps(count)
+    assert economy.swaps == 1
+
+
+def test_swaps_cannot_be_assigned() -> None:
+    economy = started()
+    with pytest.raises(AttributeError):
+        setattr(economy, "swaps", 1)  # noqa: B010
+    assert economy.swaps == 0
+
+
+@pytest.mark.parametrize("boundary", ["start", "end"])
+def test_no_swap_is_left_over_at_either_end_of_a_turn(boundary: str) -> None:
+    economy = started()
+    economy.grant_swap()
+    if boundary == "start":
+        economy.turn_started(SPEED)
+    else:
+        economy.turn_ended()
+    assert economy.swaps == 0
