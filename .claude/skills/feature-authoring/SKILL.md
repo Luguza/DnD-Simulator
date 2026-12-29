@@ -1,6 +1,6 @@
 ---
 name: feature-authoring
-description: Write a class, subclass, feat or species feature for the D&D simulator — quote the rule, pick the hook, implement or declare every clause, give a buff or debuff its Perturbation profile, and write the golden. Use when a task packet hands you feature ids to author.
+description: Write a class, subclass, feat or species feature for the D&D simulator — quote the rule, pick the hook, implement or declare every clause, give a buff or debuff its Perturbation profile, declare what it is worth, and write the golden. Use when a task packet hands you feature ids to author.
 ---
 
 # Authoring a feature
@@ -15,7 +15,7 @@ the exemplar nearest your feature under `src/dndsim/features/classes/`:
 |---|---|
 | a rider on a hit | `rogue/sneak_attack.py` |
 | a Reaction, or anything the player chooses to use mid-event | `rogue/uncanny_dodge.py` |
-| an action the player takes, with uses, that leaves a state behind | `barbarian/rage.py` with `barbarian/raging.py` |
+| an action the player takes, with uses, that leaves a state behind | `barbarian/rage.py` with `enter_rage.py` and `raging.py` |
 
 Read any source under `src/`, but neither follow nor copy its pointers to
 `docs/decisions.md`. Needing that file, `DESIGN.md` or `ROADMAP.md` is a gap in this page:
@@ -198,11 +198,42 @@ DEBUFF_PROFILE = Perturbation(
 - **If the text has a saving throw, `save=` is set**, and `repeat=` when it is repeated,
   `TURN_START` or `TURN_END` as the text names it. `ends_on_damage=True` for "until it
   takes damage"; `max_targets=` for "one creature"; no `duration=` when it is over with
-  the event it answers. `targets=` is a group of `docs/apl.md` § Namespace, or `"target"`
+  the event it answers. `targets=` is a group of `docs/apl.md` § Namespace (`allies` for "you and your allies"
+  too), or `"target"`
   for the creature you hit or chose.
 - The profile is what a *failed* save does; what a success leaves goes in the comment.
 
-## 6. When it does not fit
+## 6. The expectation
+
+**Every feature says in `EXPECTATION` what it is worth**, worked out from the quote and
+from nothing of `dndsim`'s: `check` refuses one that reads the engine or your own handlers.
+It is measured in 200,000 attacks and your number has to lie inside the interval.
+
+```python
+EXPECTATION = {
+    "dealt": lambda at: 2 * (21 - at.target_ac + at.strength + at.proficiency) / 20,
+}
+```
+
+- The measures, `MEANS` and `RATES` in `tests/statistical/measure.py`: what the feature
+  adds a round to the damage `dealt`, `taken` (negative for what it keeps off you) and
+  `healed`; and, with it, how often you `hit` or `crit`, the foe hits you (`foe_hit`) or
+  fails your save (`foe_save_failed`). Name those your feature changes. `at` is `Inputs` in
+  `trial.py`, whose docstring describes the fight.
+- Halving rounds down: for a sum of d6s or other even dice, what it keeps off is half and
+  1/4 more.
+- None of the measures shows it (movement, a skill, temporary hit points)? Then it is the
+  reason, as text: `EXPECTATION = "Speed: nobody moves in a trial"`.
+
+**A feature with a number or a profile has a `Trial`** in
+`tests/statistical/trials_<class>.py`, copied from the two there: its level, abilities,
+weapon and `tables=`. `entries=` are its APL rows if its bare ids will not do, `beside=`
+what it needs to work (a Berserker's feature needs `Rage`), `foe_type=` the damage its
+Resistance is to. The same trial measures the
+profile while it holds, and fails one more than 10% off. If that is because no key can say
+a clause, `lacks="<the clause>"` reports it instead. Add trials, never harness code.
+
+## 7. When it does not fit
 
 Both are successes, and tuples with one entry per clause:
 
@@ -214,7 +245,7 @@ Both are successes, and tuples with one entry per clause:
 Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`. Never edit
 `hooks/`, `engine/` or `core/` to make it fit.
 
-## 7. The golden
+## 8. The golden
 
 `tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
 or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
@@ -243,9 +274,10 @@ running the code**, in a comment, and assert exact integers:
 
 A reviewer blind to your arithmetic works each number out again from your quote.
 
-## 8. Before you hand it over
+## 9. Before you hand it over
 
-`uv run pytest tests/golden tests/contract/test_features.py` as you work; at the end `uv
+`uv run pytest tests/golden tests/contract/test_features.py` as you work, and `uv run
+pytest tests/statistical -k <your ID>`; at the end `uv
 run pre-commit run --all-files`, `uv run pytest`, `uv run dndsim check --packet <your
 packet> --base <the branch you left>`, and one row per feature id:
 `implemented | needs_hook | approximated`, with the reason for the last two.

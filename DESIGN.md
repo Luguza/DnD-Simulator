@@ -2068,7 +2068,8 @@ That property has to be defended: an expectation computed by calling the engine
 passes forever and means nothing. So an expectation **must be a literal number
 or a closed-form expression of declared inputs** (AC, ability modifier,
 proficiency bonus, level) — any import from `dndsim` inside an expectation is a
-linter error, not a review comment.
+linter error, not a review comment. A feature none of the measures shows says so, with
+the reason, in its place (`docs/decisions.md` § w3l).
 
 **Linter** (`dndsim check`), enforcing the rules above plus the rules that keep
 agent-authored content from drifting:
@@ -2534,9 +2535,9 @@ documented harder.
     review a side-by-side read rather than 630 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
     linter error.
-11. **The analytic expectation.** Every feature declares `expectation` as a
+11. **The analytic expectation.** Every feature declares `EXPECTATION` as a
     literal or a closed-form expression of declared inputs (AC, ability modifier,
-    proficiency bonus, level). It is the one oracle in the project an author
+    proficiency bonus, level), or as the reason no measure shows it. It is the one oracle in the project an author
     cannot fake, and it stays that way only because importing `dndsim` inside one
     is a linter error rather than a review comment.
 12. Checklist: quoted `SOURCE_REF`, declared `expectation`, golden test with the

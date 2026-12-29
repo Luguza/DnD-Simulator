@@ -28,6 +28,15 @@ class SneakAttack(Feature):
         "doesn't have the Incapacitated condition, and you don't have "
         "Disadvantage on the attack roll.",
     )
+    EXPECTATION = {
+        # 1d6 for every two levels, rounded up, doubled on a Critical Hit, on
+        # the turn's one attack, which an ally beside the foe allows.
+        "dealt": lambda at: (
+            (3.5 * ((at.level + 1) // 2))
+            * (21 - at.target_ac + at.dexterity + at.proficiency + 1)
+            / 20
+        ),
+    }
 
     def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
         super().__init__(owner, tables=tables)
