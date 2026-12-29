@@ -10,7 +10,7 @@ Sources: XPHB (2024) Rules Glossary "Condition"; DESIGN.md § Durations;
 from typing import Any, ClassVar
 
 from dndsim.core.timeline import Duration
-from dndsim.creatures.effects import Effect
+from dndsim.creatures.effects import Effect, RepeatSave
 from dndsim.hooks.contexts import Combatant
 from dndsim.rules import enums
 
@@ -80,10 +80,17 @@ class SourcedCondition(Condition):
         duration: Duration | None = None,
         charges: int | None = None,
         caster: Combatant | None = None,
+        repeat_save: RepeatSave | None = None,
     ) -> None:
         if caster is None:
             raise ValueError(
                 f"{type(self).ID} was applied with no caster, and its rules "
                 "text is written about the creature that imposed it"
             )
-        super().__init__(owner, duration=duration, charges=charges, caster=caster)
+        super().__init__(
+            owner,
+            duration=duration,
+            charges=charges,
+            caster=caster,
+            repeat_save=repeat_save,
+        )

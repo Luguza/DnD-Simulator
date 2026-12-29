@@ -3,8 +3,10 @@
 `docs/decisions.md` § w3e, § w3f.
 """
 
+import ast
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 
 from dndsim.core.timeline import Reset
@@ -92,6 +94,36 @@ def test_a_gap_a_w3_task_closes_is_closed() -> None:
     done = set(re.findall(r"^\| \d+ \| (\w+) — .* \| done \|", progress, re.M))
     waiting = {row[3].split()[0].strip(",") for row in GAPS.values()} - done
     assert {task for task in waiting if task.startswith("w3")} == set()
+
+
+def _defined() -> Iterator[str]:
+    """Every name `src/` defines: classes, functions, fields, enum members and
+    parameters."""
+    for path in (ROOT / "src").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+            match node:
+                case ast.ClassDef(name=name) | ast.FunctionDef(name=name):
+                    yield name
+                case ast.AnnAssign(target=ast.Name(id=name)):
+                    yield name
+                case ast.Assign(targets=[ast.Name(id=name)]):
+                    yield name
+                case ast.arg(arg=name):
+                    yield name
+
+
+def test_a_closed_gap_names_calls_that_exist_and_an_open_one_none() -> None:
+    known = {*_defined(), "True", "False", "isinstance"}
+    known.update(spec.name for spec in all_hooks())
+    wrong = []
+    for code, row in GAPS.items():
+        calls = re.findall(r"`([^`]+)`", row[5])
+        if bool(calls) is not row[3].startswith("w3"):
+            wrong.append(f"{code}: goes to {row[3]} and writes {row[5]!r}")
+        for name in re.findall(r"[A-Za-z_]\w*", " ".join(calls)):
+            if name not in known:
+                wrong.append(f"{code}: {name} does not exist")
+    assert wrong == []
 
 
 def test_every_declared_gap_says_why() -> None:
