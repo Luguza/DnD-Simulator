@@ -18,6 +18,15 @@ from dndsim.engine.attack import resolve_attack
 from golden_harness import ScriptedRngFactory, Strike, Struck, TallyContexts
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--record",
+        action="store_true",
+        help="measure the feature trials that are not recorded on this code, and "
+        "record those that pass (docs/decisions.md § w4j)",
+    )
+
+
 @pytest.fixture
 def scripted_rng() -> Iterator[ScriptedRngFactory]:
     """Hands out `ScriptedRng`s, and fails the test if any face is left over."""
