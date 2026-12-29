@@ -34,7 +34,7 @@ def test_a_hit_pushes_as_far_as_chosen_and_10_feet_at_most(
     strike: Strike, feet: int | None, away: int
 ) -> None:
     hero, foe = pair(feet=feet)
-    # 5 + 3 = 8.
+    # 5 + 3 = 8; from 5 feet away, 10 more, 5 more, and 10 more of the 30.
     assert strike(hero, foe, [9, 5]).damage_dealt == 8
     assert hero.distance_to(foe) == away
 
@@ -44,6 +44,7 @@ def test_a_creature_larger_than_large_stays(
     strike: Strike, size: Size, away: int
 ) -> None:
     hero, foe = pair(size)
+    # 5 + 10 = 15, or 5 still.
     strike(hero, foe, [9, 5])
     assert hero.distance_to(foe) == away
 

@@ -35,6 +35,7 @@ def test_the_next_attack_roll_has_advantage_and_a_miss_uses_it_up(
     _, hero, one, _ = fight()
     # 5 + 3 = 8.
     assert strike(hero, one, [9, 5]).damage_dealt == 8
+    # 8 + 6 = 14 misses, the higher of two and then alone.
     assert strike(hero, one, [2, 8]).outcome is Outcome.MISS
     assert strike(hero, one, [8]).outcome is Outcome.MISS
 
@@ -42,6 +43,7 @@ def test_the_next_attack_roll_has_advantage_and_a_miss_uses_it_up(
 def test_a_hit_with_the_advantage_vexes_again(strike: Strike) -> None:
     _, hero, one, _ = fight()
     strike(hero, one, [9, 5])
+    # The 9 counts: 5 + 3 = 8.
     assert strike(hero, one, [2, 9, 5]).damage_dealt == 8
     assert strike(hero, one, [2, 9, 5]).damage_dealt == 8
 

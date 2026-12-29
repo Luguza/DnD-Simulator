@@ -71,6 +71,7 @@ def test_a_critical_extra_attack_doubles_the_die(
 ) -> None:
     _, hero, (first, second) = fight(scripted_rng, 20, 4, 5)
     strike(hero, first, [9, 5])
+    # 2d10 without the modifier: 4 + 5 = 9.
     assert second.hp == 60 - 9
 
 
@@ -89,6 +90,7 @@ def test_a_missed_extra_attack_leaves_the_next_one_whole(
 ) -> None:
     _, hero, (first, second) = fight(scripted_rng, 8)
     strike(hero, first, [9, 5])
+    # 8 + 6 = 14 misses; the next attack deals 5 + 3 = 8.
     assert second.hp == 60
     assert strike(hero, second, [9, 5]).damage_dealt == 8
 
@@ -101,6 +103,7 @@ def test_a_prevented_extra_attack_leaves_the_next_one_whole(
     second.attach(shield)
     strike(hero, first, [9, 5])
     second.detach(shield)
+    # 5 + 3 = 8.
     assert strike(hero, second, [9, 5]).damage_dealt == 8
 
 
@@ -109,6 +112,7 @@ def test_a_mark_whose_attack_was_never_made_touches_no_other(strike: Strike) -> 
     first, second = fighter("One", cell=1), fighter("Two", cell=2)
     world = seated([hero], [first, second])
     hero.effects.apply(Cleaving(hero, second, HALBERD))
+    # Each is 5 + 3 = 8.
     assert strike(hero, first, [9, 5]).damage_dealt == 8
     assert strike(hero, second, [9, 5]).damage_dealt == 8
     # One of the Attack action is not the extra one, whomever it is on.
@@ -122,6 +126,7 @@ def test_a_mark_whose_attack_was_never_made_touches_no_other(strike: Strike) -> 
 def test_once_per_turn_and_again_on_the_next_creature_s(
     strike: Strike, scripted_rng: ScriptedRngFactory
 ) -> None:
+    # The two extra attacks deal 4 and 6, without the modifier.
     world, hero, (first, second) = fight(scripted_rng, 9, 4, 9, 6)
     strike(hero, first, [9, 5])
     strike(hero, first, [9, 5])
@@ -152,6 +157,7 @@ def test_the_policy_says_whom(strike: Strike, scripted_rng: ScriptedRngFactory) 
         scripted_rng, 9, 4, cells=(1, 2, 1), second="lowest_hp of enemies"
     )
     far.hp = 30
+    # The one with fewest hit points loses 4, without the modifier.
     strike(hero, first, [9, 5])
     assert (near.hp, far.hp) == (60, 30 - 4)
 
@@ -159,9 +165,13 @@ def test_the_policy_says_whom(strike: Strike, scripted_rng: ScriptedRngFactory) 
 def test_no_cleave_on_a_miss_unmastered_or_not_wanted(
     strike: Strike, scripted_rng: ScriptedRngFactory
 ) -> None:
-    _, hero, (first, _) = fight(scripted_rng)
+    _, hero, (first, second) = fight(scripted_rng)
+    # 8 + 6 = 14 misses.
     strike(hero, first, [8])
-    _, hero, (first, _) = fight(scripted_rng, masters=False)
+    assert second.hp == 60
+    _, hero, (first, second) = fight(scripted_rng, masters=False)
     strike(hero, first, [9, 5])
-    _, hero, (first, _) = fight(scripted_rng, declines=True)
+    assert second.hp == 60
+    _, hero, (first, second) = fight(scripted_rng, declines=True)
     strike(hero, first, [9, 5])
+    assert second.hp == 60

@@ -48,14 +48,22 @@ def test_a_hit_is_a_constitution_save_against_14(
 def test_no_save_on_a_miss_unmastered_or_not_wanted(
     strike: Strike, scripted_rng: ScriptedRngFactory
 ) -> None:
-    strike(*pair(scripted_rng), [8])
-    strike(*pair(scripted_rng, masters=False), [9, 3, 4])
-    strike(*pair(scripted_rng, declines=True), [9, 3, 4])
+    # 8 + 6 = 14 misses; no save is scripted, and one rolled would fail the test.
+    hero, foe = pair(scripted_rng)
+    strike(hero, foe, [8])
+    assert not foe.has_condition(Condition.PRONE)
+    for hero, foe in (
+        pair(scripted_rng, masters=False),
+        pair(scripted_rng, declines=True),
+    ):
+        strike(hero, foe, [9, 3, 4])
+        assert not foe.has_condition(Condition.PRONE)
 
 
 def test_a_creature_the_hit_kills_does_not_save(
     strike: Strike, scripted_rng: ScriptedRngFactory
 ) -> None:
+    # 3 + 4 + 3 = 10, all it has.
     hero, foe = pair(scripted_rng, hp=10)
     strike(hero, foe, [9, 3, 4])
     assert foe.dead
@@ -64,6 +72,7 @@ def test_a_creature_the_hit_kills_does_not_save(
 def test_the_profile() -> None:
     assert Topple.DEBUFF_PROFILE is not None
     topple = Topple(fighter("Hero", MAUL, seat=HERO, strength=16))
+    # 8 + 3 + 3 = 14.
     assert Topple.DEBUFF_PROFILE.of(topple) == Perturbation(
         advantage_against=True,
         targets="target",

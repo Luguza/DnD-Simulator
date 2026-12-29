@@ -39,6 +39,7 @@ def test_the_next_attack_roll_alone_has_disadvantage(
     # Against anybody, and used up whether it misses (11 + 3 = 14) or hits
     # (12 + 3 = 15) for 4 + 0.
     assert strike(foe, other, faces).damage_dealt == dealt
+    # One d20: 12 + 3 = 15 hits, for 4 + 0.
     assert strike(foe, hero, [12, 4]).damage_dealt == 4
 
 

@@ -29,6 +29,7 @@ def pair(
 @pytest.mark.parametrize("d20", [1, 8])
 def test_a_miss_deals_the_ability_modifier(strike: Strike, d20: int) -> None:
     struck = strike(*pair(), [d20])
+    # Strength's +3, and no dice.
     assert struck.outcome is not Outcome.HIT
     assert struck.parts_by_source == {"mastery.graze": 3}
     assert struck.damage_dealt == 3
@@ -58,7 +59,7 @@ def test_a_weapon_with_another_mastery_does_not_graze(strike: Strike) -> None:
 def test_the_damage_is_the_weapon_s_type(strike: Strike) -> None:
     hero, foe = pair()
     foe.attach(Resists(foe, DamageType.SLASHING))
-    # Half of 3, rounded down.
+    # Half of 3, rounded down; then none of it.
     assert strike(hero, foe, [8]).damage_dealt == 1
     foe.attach(Immune(foe, DamageType.SLASHING))
     assert strike(hero, foe, [8]).damage_dealt == 0
@@ -67,4 +68,5 @@ def test_the_damage_is_the_weapon_s_type(strike: Strike) -> None:
 def test_what_adds_to_a_damage_roll_does_not_increase_it(strike: Strike) -> None:
     hero, foe = pair()
     hero.attach(Searing(hero))
+    # Strength's +3 alone.
     assert strike(hero, foe, [8]).damage_dealt == 3
