@@ -263,8 +263,8 @@ report. Never edit
 
 `tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
 or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
-running the code**, in a comment, and assert exact integers, each written as the number
-itself: arithmetic in an assertion shows the reviewer your working:
+running the code**, in a comment, and assert exact integers written out, never computed
+from one of the test's inputs:
 
 - `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
   is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in

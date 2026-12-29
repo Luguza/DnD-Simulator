@@ -63,8 +63,8 @@ settled decisions and not implementation detail.
 | Policy structure | Two layers: a **global fitted scorer** (`best_scored`) under a **per-build searched overlay** of departures. Score is in expected-damage points, gauged so a plain attack is 1 and doing nothing is 0 |
 | v1 output | Adventuring-day attrition |
 | Death & stop condition | Death saves rolled; healing is an APL action; day ends on TPK or a declared retreat threshold |
-| Content order | **Martials first, full vertical slice** (Barbarian/Fighter/Rogue/Monk, 16 subclasses, levels 1–12, masteries, martial feats) |
-| Species | **In scope** — the ~18 combat-relevant 2024 species traits |
+| Content order | **Martials first, full vertical slice** (Barbarian/Fighter/Rogue/Monk, 14 subclasses, levels 1–12, masteries, martial feats) |
+| Species | **In scope** — the 35 combat-relevant 2024 species traits |
 | Spells | **Engine built up front, individual spells added on demand** |
 | **Out of v1 scope** | **Multiclassing, magic items and attunement** — see below |
 
@@ -128,7 +128,7 @@ are used consistently throughout both documents:
 
 - **~400 combat-relevant features** — the non-spell grind, and the number the
   paper pass classifies.
-- **~18 species traits** — not part of the 735 (they live in 5etools' `races.json`),
+- **35 species traits** — not part of the 735 (they live in 5etools' `races.json`),
   small enough to ride along with the martial batches.
 - **212 combat spells** — a separate grind, pulled on demand.
 - **~630 implementations** at full coverage.
@@ -2601,7 +2601,7 @@ retire, and which task retires each.
 | **W1** | `Creature` and AC derivation, resources, effects, grid, damage + attack resolution, saves, conditions, death saves, event log | interfaces importable |
 | **W2** | Content importers, actions, turn/encounter loop, target dummy, APL, build loader, runner, API + CLI | **M1:** a level-5 Fighter kills a dummy, golden-verified |
 | **W3** | Golden harness, linter, doc generators, reference exemplars, **the paper pass**, hook gap resolution, authoring skill, interaction matrix, statistical harness, **the canary batch** | **M2:** API frozen — *by a real batch, not by inspection* |
-| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 14 subclasses, 8 masteries, martial feats, 20 maneuvers, ~18 species traits | **M3:** martial slice complete |
+| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 14 subclasses, 8 masteries, martial feats, 20 maneuvers, 35 species traits | **M3:** martial slice complete |
 | **W5** | Spell engine, then Paladin/Ranger, the two martial subclasses that cast, then full casters; spells on demand | casters playable |
 | **W6** | Rests, encounter chaining, attrition metrics, compare + sweep | **M4:** attrition v1 — the project's stated goal |
 | **W7** | Stat-block parser, bestiary import | real monsters |

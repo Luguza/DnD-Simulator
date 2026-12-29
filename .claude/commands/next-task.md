@@ -107,7 +107,8 @@ to step 2 unless the done-when is met. A `claude/task-review-*` one goes back to
    the done-when, the debt rows retired and anything you deliberately did not
    do.
 3. Mark it ready for review. One review against the finished diff, not one per
-   push.
+   push. Wait until the last push's own review run shows as skipped: started in the
+   same second, it cancels the real one (#142), and that has to be re-run.
 4. `subscribe_pr_activity` and end your turn.
 
 ## 5. Answer the review

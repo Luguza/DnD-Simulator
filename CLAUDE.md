@@ -109,7 +109,7 @@ Full rationale in `DESIGN.md`; what follows is what you cannot infer from any
 single file.
 
 **Everything hangs off the hook pipeline.** ~630 content implementations (~400
-class/subclass/feat features + ~18 species traits + 212 combat spells) plug into
+class/subclass/feat features + 35 species traits + 212 combat spells) plug into
 a closed registry of 60 hooks. Features never drive the engine; the engine
 dispatches to them. `Effect`, `Condition`, `Feature` and magic items are all
 `HookSource` subclasses with one identical API shape, so learning one teaches
@@ -393,7 +393,9 @@ end of `ROADMAP.md` is what a delegated agent receives.
 - The agent that writes a feature writes its golden, but is never the only party
   that has computed the number: a separate read-only agent re-derives it from
   the quoted `SOURCE_REF` alone before the batch is accepted (`w3k`).
-- Never let the agent that writes the feature write the tests.
+- Never let the agent that writes the feature write its tests, the golden and the
+  trial excepted: the one is derived again, and the other is measured against
+  the declared `EXPECTATION`.
 - Critically review every task specification before implementing it — the task
   packets in `ROADMAP.md`, the contracts in `DESIGN.md`, and any task given in
   chat. Check them against the rest of the design for gaps, contradictions and

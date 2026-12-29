@@ -10712,15 +10712,18 @@ read (§ The plan review after w3f).
   the cap was taking checks away; it reads 44 now. `raging.py`'s clause on donning
   Heavy armor is `w4c`'s, which writes in that file. No Command puts armour on, so
   it is a declaration.
-- **#94: a golden's expected value is a number**, or a name bound to one. That is the shape
-  every golden already has, it costs an author nothing, and it closes the class
+- **#94: a golden's expected value is numbers written out**, or a name bound to them, and never
+  computed from an input of the test. Every golden already keeps to it (`40 - 5 - 11` is numbers, and
+  the `taken` of `test_rage.py` is itself an expected value), so it costs an author nothing, and it closes the class
   `blind.py` cannot see. It is a rule for the reviewer and not a check, since telling an input from
   an expected number is what no check here can do (§ w3k, the coverage limit).
-- **#97: 16 rows of the map are `late`, where 43 were `late` or `final`.** The map was
-  written before `w3r` and `w3s` designed the mutators, and those made most of its reasons
+- **#97: 36 rows of the map are `late`, 21 of them in features of levels 1 to 12**, where 43 were
+  `late` or `final`. The map was written before `w3r` and `w3s` designed the mutators, and those made most of its reasons
   moot: a type, a factor, a floor, a rule for the dice and a forbidden Advantage hold whatever
-  runs after them (§ w3r, § w3s). What is left spends something on a roll that a free
-  bonus could still turn, or raises a total. The ceiling of about 30 stands.
+  runs after them (§ w3r, § w3s). So 27 rows became `normal`. A row is `late` now if it
+  spends something on the result of a roll, or raises its total, and a free bonus could still turn
+  it; 20 rows of that shape were `early` or `normal` and joined them. The
+  ceiling of about 30 stands for the levels v1 builds.
 - **#107, the Hide action, is not a missing Command but a missing place to hide.** The
   action asks for a creature that is Heavily Obscured or behind Three-Quarters or Total Cover, and the
   field has neither, by the owner's own answer (`docs/questions.md` #12). Built, it would be legal
@@ -10772,6 +10775,9 @@ spell engine, with the feats that only give or change a spell.
 - **Every debt row the canary opened was a gap the project had decided to leave**, but one. The
   skill told an author to give it a number, and the map already had a form for it: a
   `declare` code with its reason. § A batch row, 4 offers both.
+- **This PR's first review was cancelled.** The run its last push started, which skips a draft,
+  began in the same second as the one for `ready_for_review`, and the two share a concurrency
+  group. `/next-task` step 4 says to wait for it.
 - **No workflow edit is proposed.** PR #112, the benchmark gate, still waits for the owner
   (`docs/questions.md` #46), who can merge it once this milestone is on `main`.
 

@@ -25,8 +25,8 @@ the 536 need nothing that is missing; 349 have at least one gap.
   register's row.
 - Hooks and gaps are read off the rules text, not off an implementation: a row
   is where an author starts, and the quoted `SOURCE_REF` is what they answer to.
-- `phase` is `late` where the handler spends something on a roll, or raises a
-  total, that a free bonus could still change. A type, a factor, a floor, a rule
+- `phase` is `late` where the handler spends something on the result of a roll
+  already thrown, or raises its total, and a free bonus could still change it. A type, a factor, a floor, a rule
   for the dice or a forbidden Advantage holds whatever runs after it, and is
   `normal`.
 - A hook a feature reads only to work round a gap gets no row, since closing the
@@ -223,15 +223,15 @@ The shape the pass was asked to confirm:
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
 | bard.bardic_inspiration | command | - | - | bonus_action+bardic_inspiration | - | high | - | - | - |
-| bard.bardic_inspiration | on_save_resolved | target | normal | - | - | high | structural | D20 | die is added to a failed save after the roll |
-| bard.bardic_inspiration | on_miss | self | normal | - | - | high | structural | D20 | die is added to a missed attack roll, may turn it to a hit |
-| bard.bardic_inspiration | on_check_resolved | self | normal | - | - | medium | structural | D20 | after the check has failed |
+| bard.bardic_inspiration | on_save_resolved | target | late | - | - | high | structural | D20 | die is added to a failed save after the roll |
+| bard.bardic_inspiration | on_miss | self | late | - | - | high | structural | D20 | die is added to a missed attack roll, may turn it to a hit |
+| bard.bardic_inspiration | on_check_resolved | self | late | - | - | medium | structural | D20 | after the check has failed |
 | bard.spellcasting | build | - | - | slot | - | high | - | - | - |
 | bard.jack_of_all_trades | on_ability_check | self | normal | - | - | high | - | - | - |
 | bard.font_of_inspiration | on_short_rest | self | normal | - | - | high | - | - | - |
 | bard.font_of_inspiration | command | - | - | slot | - | high | structural | RESTORE | free option: a slot buys back one Bardic Inspiration use |
 | bard.countercharm | none | - | - | reaction | - | high | additive+structural | OBS-TEST D20 SAVEWHY #90 | another creature within 30 ft failed; reroll with Advantage; must be against Charmed or Frightened |
-| bard.countercharm | on_save_resolved | target | normal | reaction | - | high | structural | D20 SAVEWHY | own failed save: reroll with Advantage; save does not name the condition |
+| bard.countercharm | on_save_resolved | target | late | reaction | - | high | structural | D20 SAVEWHY | own failed save: reroll with Advantage; save does not name the condition |
 | bard.magical_secrets | build | - | - | - | - | high | - | - | - |
 | bard.superior_inspiration | on_initiative_roll | self | normal | - | - | high | structural | RESTORE | tops bardic_inspiration up to two |
 | bard.words_of_creation | build | - | - | - | - | high | - | - | - |
@@ -251,15 +251,15 @@ The shape the pass was asked to confirm:
 | bard.glamour.mantle_of_majesty | on_forced_save | self | normal | - | - | high | structural | #37 COMBATANT SAVEWHY | missing fact: target's Charmed condition and its source |
 | bard.glamour.mantle_of_majesty | build | - | - | - | - | high | - | - | - |
 | bard.glamour.unbreakable_majesty | command | - | - | bonus_action | short_rest | high | structural | DUR | 1 minute |
-| bard.glamour.unbreakable_majesty | on_hit_taken | target | early | - | turn | high | structural | #100 D20 | forces attacker's save, then hit becomes miss; budget is once per turn per attacker, not overall |
+| bard.glamour.unbreakable_majesty | on_hit_taken | target | late | - | turn | high | structural | #100 D20 | forces attacker's save, then hit becomes miss; budget is once per turn per attacker, not overall |
 | bard.glamour.unbreakable_majesty | on_condition_gained | self | normal | - | - | medium | - | - | ends the presence on Incapacitated |
 | bard.lore.cutting_words | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-ATTACK D20 #39 #90 | subtracts from another creature's successful attack roll or its damage roll within 60 ft |
 | bard.lore.cutting_words | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-TEST D20 #39 #90 | subtracts from another creature's successful ability check |
 | bard.lore.magical_discoveries | build | - | - | - | - | high | - | - | - |
-| bard.lore.peerless_skill | on_miss | self | normal | bardic_inspiration | - | high | structural | D20 | added after the miss; die is kept if it still fails |
-| bard.lore.peerless_skill | on_check_resolved | self | normal | bardic_inspiration | - | medium | structural | D20 | after the check has failed |
+| bard.lore.peerless_skill | on_miss | self | late | bardic_inspiration | - | high | structural | D20 | added after the miss; die is kept if it still fails |
+| bard.lore.peerless_skill | on_check_resolved | self | late | bardic_inspiration | - | medium | structural | D20 | after the check has failed |
 | bard.valor.combat_inspiration | on_hit | self | normal | - | - | high | - | - | - |
-| bard.valor.combat_inspiration | on_hit_taken | target | early | reaction | - | high | structural | D20 | die added to AC after the hit, may turn it to a miss |
+| bard.valor.combat_inspiration | on_hit_taken | target | late | reaction | - | high | structural | D20 | die added to AC after the hit, may turn it to a miss |
 | bard.valor.combat_inspiration | command | - | - | bonus_action+bardic_inspiration | - | high | - | - | - |
 | bard.valor.martial_training | build | - | - | - | - | high | - | - | - |
 | bard.valor.extra_attack | build | - | - | - | - | high | - | - | - |
@@ -308,7 +308,7 @@ The shape the pass was asked to confirm:
 | cleric.trickery.improved_duplicity | on_declare_attack | self | normal | - | - | high | structural | PLACED #90 | Own attacks: needs defender's distance from the illusion |
 | cleric.trickery.improved_duplicity | none | - | - | - | - | high | additive+structural | OBS-ATTACK #90 | Allies' attacks against a creature near the illusion gain Advantage |
 | cleric.trickery.improved_duplicity | on_effect_expired | self | normal | - | - | medium | structural | FOLLOW #90 #92 | Heals self or a chosen creature near the illusion when it ends; dismissal must also fire this |
-| cleric.war.guided_strike | on_miss | self | normal | channel_divinity | - | high | structural | D20 | +10 after the miss is known, possibly turning it into a hit |
+| cleric.war.guided_strike | on_miss | self | late | channel_divinity | - | high | structural | D20 | +10 after the miss is known, possibly turning it into a hit |
 | cleric.war.guided_strike | none | - | - | channel_divinity+reaction | - | high | additive+structural | OBS-ATTACK D20 | Same for another creature's miss within 30 ft |
 | cleric.war.war_domain_spells | build | - | - | - | - | high | - | - | - |
 | cleric.war.war_priest | command | - | - | war_priest+bonus_action | - | high | - | - | - |
@@ -559,7 +559,7 @@ The shape the pass was asked to confirm:
 | paladin.glory.aura_of_alacrity | build | - | - | - | - | high | - | - | - |
 | paladin.glory.aura_of_alacrity | on_turn_start | self | normal | - | - | medium | structural | #90 SPEED | Carried by the ally: starts its turn in the aura, speed +10 ft |
 | paladin.glory.aura_of_alacrity | none | - | - | - | turn | medium | additive+structural | #22 SPEED | An ally entering the aura, on anyone's turn; #22 would need any radius, not only reach |
-| paladin.glory.glorious_defense | on_hit_taken | target | early | reaction+glorious_defense | - | medium | structural | D20 FOLLOW #40 | AC raised after the hit is known, turning it to a miss; then a counterattack if in weapon range |
+| paladin.glory.glorious_defense | on_hit_taken | target | late | reaction+glorious_defense | - | medium | structural | D20 FOLLOW #40 | AC raised after the hit is known, turning it to a miss; then a counterattack if in weapon range |
 | paladin.glory.glorious_defense | none | - | - | reaction+glorious_defense | - | high | additive+structural | OBS-ATTACK #90 FOLLOW | Another creature within 10 ft is hit |
 | paladin.glory.living_legend | command | - | - | bonus_action+living_legend | - | high | structural | RESTORE DUR | The use is restored by spending a level 5 slot |
 | paladin.glory.living_legend | on_miss | self | late | - | own_turn | medium | structural | D20 | Miss becomes a hit; also needs "on your turn", not any turn |
@@ -675,7 +675,7 @@ The shape the pass was asked to confirm:
 | rogue.soulknife.psionic_power | on_short_rest | self | normal | - | - | medium | - | - | - |
 | rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon; its traits table is missing from the text |
 | rogue.soulknife.psychic_blades | command | - | - | bonus_action | own_turn | high | - | - | - |
-| rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | normal | psionic_energy_die | - | high | structural | D20 TOOL | Added after failure is known |
+| rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | late | psionic_energy_die | - | high | structural | D20 TOOL | Added after failure is known |
 | rogue.soulknife.homing_strikes | on_miss | self | late | psionic_energy_die | - | high | structural | D20 | Turns a miss into a hit; die spent only if it works |
 | rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | - | - | - |
 | rogue.soulknife.psychic_veil | command | - | - | psychic_veil+psionic_energy_die+action | - | high | - | - | - |
@@ -769,8 +769,8 @@ The shape the pass was asked to confirm:
 | warlock.fiend.dark_ones_blessing | on_kill | self | normal | - | - | high | - | - | `grant_temp_hp()` on the owner takes no dice |
 | warlock.fiend.dark_ones_blessing | none | - | - | - | - | high | additive+structural | OBS-TEST #90 | Someone else reduces an enemy within 10 ft to 0; also needs side and distance |
 | warlock.fiend.fiend_spells | build | - | - | - | - | high | - | - | - |
-| warlock.fiend.dark_ones_own_luck | on_save_resolved | target | normal | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
-| warlock.fiend.dark_ones_own_luck | on_check_resolved | self | normal | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
+| warlock.fiend.dark_ones_own_luck | on_save_resolved | target | late | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
+| warlock.fiend.dark_ones_own_luck | on_check_resolved | self | late | dark_ones_own_luck | - | high | structural | D20 | 1d10 is added after seeing the roll |
 | warlock.fiend.fiendish_resilience | on_incoming_damage | target | normal | - | - | high | - | - | Resistance |
 | warlock.fiend.hurl_through_hell | on_hit | self | normal | hurl_through_hell | turn | high | structural | FOLLOW COMBATANT OFF-BOARD | Save, then damage; Fiend creature type unknown; target leaves the grid until end of next turn. A slot restores the use |
 | warlock.great_old_one.great_old_one_spells | build | - | - | - | - | high | - | - | - |
@@ -828,7 +828,7 @@ The shape the pass was asked to confirm:
 | wizard.illusionist.improved_illusions | command | - | - | bonus_action | - | medium | structural | ACTION | Minor Illusion as a Bonus Action |
 | wizard.illusionist.phantasmal_creatures | command | - | - | action | long_rest | high | structural | COMPANION ACTION | summons without a slot, at half Hit Points |
 | wizard.illusionist.phantasmal_creatures | build | - | - | - | - | high | - | - | - |
-| wizard.illusionist.illusory_self | on_hit_taken | target | early | reaction | short_rest | high | structural | D20 RESTORE | hit becomes a miss; a level 2+ slot restores the use |
+| wizard.illusionist.illusory_self | on_hit_taken | target | late | reaction | short_rest | high | structural | D20 RESTORE | hit becomes a miss; a level 2+ slot restores the use |
 
 ### invocation
 
@@ -908,7 +908,7 @@ The shape the pass was asked to confirm:
 | metamagic.heightened_spell | on_cast_spell | self | normal | sorcery_point | - | medium | structural | #92 SPELLINFO | which target; whether the spell forces a save; queues an effect on it |
 | metamagic.heightened_spell | on_saving_throw | target | normal | - | - | medium | structural | SAVEWHY | Disadvantage only on saves against this spell |
 | metamagic.quickened_spell | on_cast_spell | self | early | sorcery_point+bonus_action | - | medium | structural | ACTION SPELLINFO | casting time becomes a Bonus Action; also bars other level 1+ spells this turn |
-| metamagic.seeking_spell | on_miss | self | normal | sorcery_point | - | high | structural | D20 WEAPON | rerolls the d20; context does not say it is a spell attack |
+| metamagic.seeking_spell | on_miss | self | late | sorcery_point | - | high | structural | D20 WEAPON | rerolls the d20; context does not say it is a spell attack |
 | metamagic.subtle_spell | on_cast_spell | self | early | sorcery_point | - | medium | structural | SPELLINFO | cannot alter components; matters only against Counterspell |
 | metamagic.transmuted_spell | on_cast_spell | self | early | sorcery_point | - | medium | structural | SPELLINFO #92 | cannot alter damage type; which new type |
 | metamagic.twinned_spell | on_cast_spell | self | early | sorcery_point | - | medium | structural | SPELLINFO | cannot raise effective level or add the extra target |
@@ -926,9 +926,9 @@ The shape the pass was asked to confirm:
 | feat.boon_of_dimensional_travel | command | - | - | - | - | medium | additive | ON-ACTION | Free teleport Command, legal only immediately after an Attack or Magic action; nothing reports which action was just taken |
 | feat.boon_of_energy_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | feat.boon_of_energy_resistance | on_damage_taken | target | normal | reaction | - | high | structural | FOLLOW #90 | Forces a save and deals damage to another creature, chosen within 60 ft, who is no participant |
-| feat.boon_of_fate | on_attack_rolled | self | normal | improve_fate | - | medium | structural | D20 #92 | 2d4 bonus or penalty after the result is known; pool also returns on rolling Initiative |
-| feat.boon_of_fate | on_save_resolved | target | normal | improve_fate | - | medium | structural | D20 | Own save, after the result is known |
-| feat.boon_of_fate | on_check_resolved | self | normal | improve_fate | - | medium | structural | D20 | Own check |
+| feat.boon_of_fate | on_attack_rolled | self | late | improve_fate | - | medium | structural | D20 #92 | 2d4 bonus or penalty after the result is known; pool also returns on rolling Initiative |
+| feat.boon_of_fate | on_save_resolved | target | late | improve_fate | - | medium | structural | D20 | Own save, after the result is known |
+| feat.boon_of_fate | on_check_resolved | self | late | improve_fate | - | medium | structural | D20 | Own check |
 | feat.boon_of_fate | none | - | - | improve_fate | - | high | additive+structural | OBS-ATTACK OBS-TEST #90 D20 | Another creature's attack, check or save within 60 ft, altered after the result |
 | feat.boon_of_fortitude | on_heal | target | normal | - | own_turn | high | - | - | - |
 | feat.boon_of_fortitude | build | - | - | - | - | high | - | - | - |
@@ -954,7 +954,7 @@ The shape the pass was asked to confirm:
 | feat.crusher | on_hit | self | normal | - | turn | high | structural | FOLLOW COMBATANT | Push 5 ft; target's size. The critical-hit effect is applied here and is expressible |
 | feat.crusher | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | feat.defense | build | - | - | - | - | high | - | - | - |
-| feat.defensive_duelist | on_hit_taken | target | early | reaction | - | high | structural | D20 WEAPON | AC bonus after the hit is known may turn it into a miss; missing whether the attack is melee (thrown, spell) |
+| feat.defensive_duelist | on_hit_taken | target | late | reaction | - | high | structural | D20 WEAPON | AC bonus after the hit is known may turn it into a miss; missing whether the attack is melee (thrown, spell) |
 | feat.defensive_duelist | on_incoming_attack_declared | target | normal | - | - | high | structural | WEAPON | Lingering AC against melee attacks; missing whether the attack is melee (thrown, spell) |
 | feat.druidic_warrior | build | - | - | - | - | high | - | - | - |
 | feat.dual_wielder | command | - | - | bonus_action | own_turn | medium | - | - | Needs an Attack-action attack with a Light weapon this turn; assumed readable from the owner's own economy |
@@ -985,7 +985,7 @@ The shape the pass was asked to confirm:
 | feat.lucky | on_ability_check | self | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_initiative_roll | self | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_death_save | self | normal | luck_point | - | high | - | - | - |
-| feat.mage_slayer | on_save_resolved | target | normal | guarded_mind | short_rest | high | - | - | - |
+| feat.mage_slayer | on_save_resolved | target | late | guarded_mind | short_rest | high | - | - | - |
 | feat.mage_slayer | on_hit | self | normal | - | - | medium | additive | SPELLDMG | Queues a Disadvantage effect before damage; damage from the owner's save spells is not seen |
 | feat.mage_slayer | on_concentration_check | self | normal | - | - | medium | - | - | On the damaged creature; must be spent by that one check |
 | feat.magic_initiate | build | - | - | - | - | high | - | - | - |

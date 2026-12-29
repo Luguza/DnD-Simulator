@@ -763,7 +763,7 @@ agents, never merge rows to get fewer.
 | w4e | Rogue 1–12 — *remainder after the canary* | 🚀 | w4i, w4j, w4k | Assassin, Soulknife; Arcane Trickster is `w5g`'s (core + Thief already landed in `w3j`) |
 | w4f | Monk 1–12 | 🚀 | w4i, w4j, w4k | core. Its four subclasses are `w4f2` |
 | w4f2 | **Monk subclasses** 1–12 | 🚀 | w4f | Mercy, Shadow, Elements, Open Hand; split off `w4f`, which maps to 34 features where a row is sized for 25 (`docs/decisions.md` § The M2 / W3 milestone review) |
-| w4h | **Species traits** | 🚀 | w4i, w4j, w4k | the ~18 combat-relevant 2024 traits — Relentless Endurance, Breath Weapon, Savage Attacks, Large Form… — landing in `features/species/`, off `w2a`'s `races.json` import; a trait with a choice (Draconic Ancestry and the like) registers its options for the build schema to check (`docs/decisions.md` § The `w2f` spec correction) |
+| w4h | **Species traits** | 🚀 | w4i, w4j, w4k | the 35 traits `docs/feature-hook-map.md` lists, in two packets — Relentless Endurance, Breath Weapon, Savage Attacks, Large Form… — landing in `features/species/`, off `w2a`'s `races.json` import; a trait with a choice (Draconic Ancestry and the like) registers its options for the build schema to check (`docs/decisions.md` § The `w2f` spec correction) |
 | w4g | Slice integration, `NEEDS_HOOK` / `APPROXIMATED` triage, no-op sweep, **API freeze review** | 🔒 | w4a, w4b, w4b2, w4c, w4d, w4d2, w4e, w4f, w4f2, w4h | every disposition row is resolved: implemented, hook queued, or approximation accepted in writing |
 
 Eldritch Knight, Arcane Trickster and the feats that only give or change a spell

@@ -141,8 +141,9 @@ lands. `/retro` applies that split.
   by clause against the handlers (PR #107: two of its four rounds).
 - **One golden test with exact-integer assertions**, its arithmetic written out
   in a comment. Distributions prove nothing; a hand-computed number does.
-- **An expected value is written as the number**, or as a name bound to it, never
-  as arithmetic on one of the test's inputs (`6 * n`): `blind.py` cannot tell an
+- **An expected value is numbers written out** (`40 - 5 - 11`), or a name bound
+  to them, and never computed from a name the test also uses as an input
+  (`6 * n` where `n` sets up the case): `blind.py` cannot tell the
   input from the author's working, and may show the deriver both
   (`docs/decisions.md` § The M2 / W3 milestone review).
 - **The author is not the only one who worked the number out.** The author
