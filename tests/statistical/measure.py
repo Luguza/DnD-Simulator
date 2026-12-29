@@ -106,18 +106,18 @@ class _Row(NamedTuple):
     """One seed's pair of fights. `means` is the difference in each of `MEANS`
     a round; `off` and `predicted` are, by what is compared, how far the
     measurement is from the prediction and the prediction itself; `baseline` is
-    how far the fight without the feature is from the closed form; `lasted` is
-    `off` and `predicted` of the turns a use holds, first if a use waits for
-    the last one to end and then if it does not, and `renewed` whether one was
-    seen not to; `in_play` is whether the feature did anything its profile could
-    be about."""
+    how far the fight without the feature is from the closed form; `lasted` is,
+    by the creature held, `off` and `predicted` of the turns a use holds, first if
+    a use waits for the last one to end and then if it does not, and `renewed` on
+    whom one was seen not to; `in_play` is whether the feature did anything its
+    profile could be about."""
 
     means: dict[str, float]
     counts: Counter[str]
     off: Mapping[_What, float]
     predicted: Mapping[_What, float]
-    lasted: tuple[_Lasted, _Lasted]
-    renewed: bool
+    lasted: Mapping[str, tuple[_Lasted, _Lasted]]
+    renewed: frozenset[str]
     baseline: float
     in_play: bool
     faults: frozenset[str]
@@ -288,7 +288,10 @@ class _Compared:
             self._counts(),
             off,
             predicted,
-            (self._lasted(cut=False), self._lasted(cut=True)),
+            {
+                name: (self._lasted(name, cut=False), self._lasted(name, cut=True))
+                for name in ORDER
+            },
             self.fight.renewed,
             sum(self._baseline()),
             in_play,
@@ -409,23 +412,24 @@ class _Compared:
 
     # -- how long a use lasts
 
-    def _lasted(self, *, cut: bool) -> _Lasted:
+    def _lasted(self, name: str, *, cut: bool) -> _Lasted:
         off: defaultdict[_What, float] = defaultdict(float)
         predicted: defaultdict[_What, float] = defaultdict(float)
         for claim in self.claims:
-            for what, held, expected in self._holds(claim, cut=cut):
+            for what, held, expected in self._holds(claim, name, cut=cut):
                 off[what] += held - expected
                 predicted[what] += expected
         return off, predicted
 
-    def _holds(self, claim: _Claim, *, cut: bool) -> Iterator[tuple[str, float, float]]:
-        """For each use of a claim that lasts, the turns that opened with its
-        creature held and those the profile predicts, `cut` at the next use."""
-        if not claim.lasts:
+    def _holds(
+        self, claim: _Claim, name: str, *, cut: bool
+    ) -> Iterator[tuple[str, float, float]]:
+        """For each use on `name` of a claim that lasts, the turns that opened
+        with it held and those the profile predicts, `cut` at the next use."""
+        if not claim.lasts or name not in claim.bearers(self.ever).values():
             return
-        bearers = set(claim.bearers(self.ever).values())
         for span in self.fight.spans:
-            if span.creature in bearers and span.turn >= 0:
+            if span.creature == name and span.turn >= 0:
                 own, others = self._expected_turns(claim, span, cut=cut)
                 yield _TURNS, span.turns, own
                 yield _OTHERS, span.others, others
@@ -733,16 +737,18 @@ def _fought(trial: Trial) -> list[_Row]:
     done = _pool().map(partial(_rows, trial, known), chunks)
     rows = [row for some in done for row in some]
     # Asked of all the fights: which one saw a use renewed depends on the dice.
-    renewed = any(row.renewed for row in rows)
+    renewed = frozenset[str]().union(*(row.renewed for row in rows))
     return [_with_turns(row, renewed) for row in rows]
 
 
-def _with_turns(row: _Row, renewed: bool) -> _Row:
-    off, predicted = row.lasted[renewed]
-    return row._replace(
-        off=defaultdict(float, {**row.off, **off}),
-        predicted=defaultdict(float, {**row.predicted, **predicted}),
-    )
+def _with_turns(row: _Row, renewed: frozenset[str]) -> _Row:
+    off = defaultdict(float, row.off)
+    predicted = defaultdict(float, row.predicted)
+    for name, lasted in row.lasted.items():
+        for total, turns in zip((off, predicted), lasted[name in renewed], strict=True):
+            for what, value in turns.items():
+                total[what] += value
+    return row._replace(off=off, predicted=predicted)
 
 
 def _inputs(trial: Trial) -> Inputs:
@@ -766,36 +772,33 @@ def measure(trial: Trial) -> Report:
     and a profile to `TOLERANCE` of what it predicts."""
     rows = _fought(trial)
     faults = list(_expectation_faults(trial, rows))
-    unmeasured: list[str] = []
+    stale = set(trial.lacks)
     profiles = [
         profile
         for profile in (trial.feature.BUFF_PROFILE, trial.feature.DEBUFF_PROFILE)
         if profile is not None
     ]
-    if profiles:
-        keys = {*chain.from_iterable(profile.keys() for profile in profiles)}
-        unmeasured += [
-            f"{key}: {why}" for key, why in UNMEASURED.items() if key in keys
-        ]
-        if any(key not in UNMEASURED for key in keys):
-            unfit = list(_unfit(rows))
-            differences = [] if unfit else list(_profile_differences(rows))
-            wide = [] if unfit else list(_undecided(rows))
-            faults += [*unfit, *wide]
-            unmeasured += _unshown(trial)
-            for part, each in differences:
-                clause = trial.lacks.get(part)
-                if clause is None:
-                    faults.append(each)
-                else:
-                    unmeasured.append(f"{clause} ({each})")
-            excused = trial.lacks.keys() - {part for part, _ in differences}
-            if not (unfit or wide):
-                faults += [
-                    f"the trial says the profile lacks {trial.lacks[part]!r}, and "
-                    f"{part!r} is within the tolerance; take it out of `lacks`"
-                    for part in sorted(excused)
-                ]
+    keys = {*chain.from_iterable(profile.keys() for profile in profiles)}
+    unmeasured = [f"{key}: {why}" for key, why in UNMEASURED.items() if key in keys]
+    if any(key not in UNMEASURED for key in keys):
+        unfit = list(_unfit(rows))
+        differences = [] if unfit else list(_profile_differences(rows))
+        wide = [] if unfit else list(_undecided(rows))
+        faults += [*unfit, *wide]
+        unmeasured += _unshown(trial)
+        for part, each in differences:
+            clause = trial.lacks.get(part)
+            if clause is None:
+                faults.append(each)
+            else:
+                unmeasured.append(f"{clause} ({each})")
+        # Nothing was decided about a part of an unfit or a wide comparison.
+        stale = set() if unfit or wide else stale - {part for part, _ in differences}
+    faults += [
+        f"the trial says the profile lacks {trial.lacks[part]!r}, and {part!r} is "
+        "within the tolerance or not compared; take it out of `lacks`"
+        for part in sorted(stale)
+    ]
     return Report(tuple(faults), tuple(unmeasured))
 
 

@@ -10334,6 +10334,10 @@ excludes are not written, Supreme Sneak and Second-Story Work among them.
 - **`lacks` excused the whole profile.** The die Poison costs is no key's, and saying so
   also hid the error above. It is by comparison now (`dealt`, `taken`, `turns`), and the ones not
   named still have to hold. Trip needs none.
+- **The separate test author found three more faults** in those changes, all fixed: one
+  creature's renewed effect cut the predictions for another's, so it is asked by creature; a trial's
+  own entry lost a shared gate to the bare entry of what is beside it; and `lacks` on a feature
+  with nothing to compare was let through.
 - **An option with an id of its own.** The skill had `Param` for "which option" and no word
   for options that are separate features. Each effect gates its handler with Cunning
   Strike's id and declares its own `Param`, which the build loader already merges and a trial did

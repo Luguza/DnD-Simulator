@@ -347,8 +347,10 @@ def set_stage(
     entries = _entries(features)
     if attached:
         features = (*features, trial.feature)
-        used = trial.entries
-        entries += _entries((trial.feature,)) if used is None else used
+        used = trial.entries or _entries((trial.feature,))
+        # A bare entry would answer a gate they share before the trial's own.
+        named = {entry.action for entry in used}
+        entries = tuple(entry for entry in entries if entry.action not in named) + used
     encounter = Encounter(world, policy={}, rng=rng, max_rounds=trial.rounds)
     for one, side in ((owner, "ours"), (ally, "ours"), (foe, "theirs")):
         encounter.join(one, side, initiative=ORDER[one.name])

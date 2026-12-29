@@ -143,8 +143,8 @@ class Fight:
             uses = [span for span in self.spans if span.creature == name]
             for span, following in pairwise(uses):
                 span.until = following.turn
-        self.renewed = any(span.sure for span in self.spans)
-        """Whether a use was made while the last one still held."""
+        self.renewed = frozenset(span.creature for span in self.spans if span.sure)
+        """Who had a use made on them while the last one still held."""
 
     def _others(self, name: str) -> bool:
         return self._known is None or name in self._known
