@@ -3930,8 +3930,10 @@ a condition is behaviour the engine dispatches to and never a flag it branches
 on. Subclassing one is neither, so the test exempts exactly that identifier in
 exactly `engine/healing.py` and stays as strict everywhere else.
 
-**`Downed` subclasses `Unconscious` rather than applying it**, because
-`Unconscious` stacks `REFRESH`: applied to a creature that already holds one
+**`Downed` subclasses `Unconscious` rather than applying it.** Since § w4i the
+reason is `_wake()`, which ends the drop's Unconscious and not a spell's and tells
+them apart by the class. When this was written it was also that
+`Unconscious` stacked `REFRESH`: applied to a creature that already holds one
 — from a spell, say — the dying condition merged into the spell's effect, so
 the spell ending left a dying creature conscious and a heal stripped the
 spell's condition. A different class is a different stacking key
@@ -8435,7 +8437,7 @@ rows; none is copied here.
   `on_effect_applied` is there to refuse an effect, which is what firing first
   buys; none asks what was already held.
 - **#43: accept the loss.** No feature turns on the second source of a
-  condition.
+  condition. (Since § w4i nothing is lost.)
 - **#16 moves from `w5a` to `w3f`.** Barbarian, Fighter, Monk and
   Rogue all have features that last one minute or ten (the map's `DUR` rows),
   so W4 needs it before W5 starts.
@@ -10830,6 +10832,8 @@ Grappled stays `UNIQUE_PER_SOURCE` (§ w2j).
   foe is Poisoned on 36.2% of its turns where the old form said 35.4%, which the trial's precision
   does not tell apart. So the trial passed with either, and the form was corrected from the
   rule and not from a failure.
+- **`Downed` stays a class of its own**, though two Unconscious no longer merge: healing ends
+  the drop's and leaves a spell's, and the class is how `_wake()` tells them apart.
 - **Prone is ended by one standing up**, however often it was given: `StandUp` already removed
   every one held.
 - **`features/TEMPLATE.py` is not edited**, though the row named it: it does not describe
