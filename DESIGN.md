@@ -268,10 +268,10 @@ rolled, as does the Alert origin feat. Without the hook they are three
 `NEEDS_HOOK` rows in W4 against a registry frozen in W3 — the exact failure the
 freeze is supposed to prevent, arriving through the freeze itself.
 
-The registry is **frozen** to feature-batch authors; CI fails any batch PR
+The registry is **frozen** to feature-batch authors; `dndsim check` fails any batch
 touching `hooks/`, `engine/` or `core/`. A closed, frozen extension point is the
 **Open/Closed Principle** applied literally: features extend behaviour without
-modifying the engine, and the CI rule makes that structural rather than
+modifying the engine, and the check makes that structural rather than
 aspirational.
 
 An unregistered hook returns an empty handler list rather than raising — the
@@ -1188,8 +1188,8 @@ A profile has two halves, and only the first is the closed vocabulary.
 `damage_per_hit`, `extra_attacks`, `crit_range`) and defensive (`target_ac`,
 `target_save`, `advantage_against`, `their_disadvantage`, `damage_taken`,
 `action_denied`, `speed`). **This is the closed list**, appended to deliberately
-and never improvised, and it is the one `w3b`'s linter checks a profile's keys
-against. What each key means, and what it may be set to, is
+and never improvised, and `Perturbation` refuses any other key as it is
+constructed. What each key means, and what it may be set to, is
 `features/perturbation.py`'s to say.
 
 **The structural fields — *who*, *how long*, *at what cost*, *how it ends*.** A
@@ -1227,7 +1227,9 @@ spell calls for CON, is a silent systematic scoring error of exactly the kind th
 estimator/resolver property test exists to prevent — so the same statistical
 harness that already validates a feature's `expectation` validates its profile,
 by measuring the real DPR difference on both sides with and without the feature
-attached and comparing it to the perturbation's prediction. A profile more than
+attached and comparing it to the perturbation's prediction. Until the estimator
+exists the harness makes that prediction itself (`ROADMAP.md` § The W0 debt
+register #104). A profile more than
 10% off its own implementation fails the batch, on the same terms and in the same
 run as everything else `w3l` checks.
 

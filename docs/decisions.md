@@ -9879,3 +9879,94 @@ row.
 Sources: `ROADMAP.md` `w3f`, `w3b`, `w8a2`, § Standing rules, § The W0 debt register
 #95; DESIGN.md § Buffs and debuffs; `docs/feature-hook-map.md` § Gaps; § w0c, § w1g,
 § w3d, § w3e, § w3t, § w3u, § w3v; § The `w3f` spec correction.
+
+## The plan review after w3f
+
+Over `w3s`, `w3t`, `w3u`, `w3v`, `w3w`, `w3x` and `w3f`, with one spec correction,
+two fixes outside the queue (#125, #126) and two changes to the loop itself (PRs
+#124–#127, #129–#136). The five questions,
+then the retro.
+
+### No number moved
+
+`tests/bench/pair.py` against `3804f05`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,645,606 to 2,121,936 (−19.8%) | 1.002 (0.989–1.010) |
+| Default | 4,678,599 to 4,040,391 (−13.6%) | 0.918 (0.908–0.932) |
+
+The first is above the floor of 0.94 (§ w2i2) and agrees with § w3x, so `w3f` cost
+nothing and the feature work starts with the budget whole. `dndsim bench
+--encounters 500` on the same container reads 25,676 a second for the spike and
+4,801 for the runner, 0.19 of it: the "about a fifth" CLAUDE.md states.
+
+### What the next rows had wrong
+
+- **`w3l` compares a profile with a prediction nothing computes.** DESIGN.md § Buffs
+  and debuffs has the harness measure an effect and compare it "to the perturbation's
+  prediction", and the code that turns a perturbation into damage is
+  `engine/estimate.py`, which `w8a` and `w8a2` write in W8. So the
+  harness carries its own closed form for the fixed fight it measures, and debt
+  #104 has `w8a2` replace it. Pulling the estimator forward instead was rejected:
+  `w8a` alone does not evaluate a buff, and the two together are two 🔒 rows in
+  front of a freeze that needs neither.
+- **The same row did not say when a profile holds.** Uncanny Dodge declares
+  `Halved()` and spends a Reaction, so it halves one hit a round; measured over
+  whole rounds against an enemy that hits twice, a correct profile predicts twice
+  the damage saved.
+  A profile with no `duration` "is over with the event it answers"
+  (`features/perturbation.py`), and that event is what it is measured on.
+- **And it has to cover every key at once**, because § Standing rules, 8 forbids a
+  batch from adding harness code. What it cannot measure it names.
+- **An author was sent to `docs/decisions.md`.** `docs/feature-hook-map.md` § Gaps
+  says a closed code's record "says what a handler asks instead". That was written
+  for the rows that closed them. The reader from here on is a batch agent, whose
+  packet keeps even DESIGN.md out of its context, and 327 mapped features
+  name one of those codes. `w3g` writes the call beside each code.
+- **`w3b`'s allowlist check cannot run in CI**, whose test job checks out one commit
+  and has no packet to read. The packet and § Standing rules said CI rejects a write
+  outside it; both now name `dndsim check`, which is given the packet and the base.
+  What reads only the tree is a test, so it needs no workflow edit. Nor is a
+  profile's unknown key the linter's: `w3f` made it a constructor error.
+- **`w3j` did not depend on `w3b` or `w3l`**, both "wired to every batch PR", and it
+  is the first batch. The W4 rows depend on it, so the edge is theirs too, and both
+  rows are now on ROADMAP.md § The critical path.
+- **Who settles the two spellcasting subclasses.** ROADMAP.md said the canary does,
+  because Arcane Trickster "sits inside" it; the row is "Rogue core + Thief only"
+  and `w4e` has Arcane Trickster. The M2 / W3 milestone review settles it, since it
+  writes W4's queue and the answer orders it.
+
+### Obligations and seams
+
+- **Debt #77 is retired.** The owner merged PR #99 on 2026-12-27, and
+  `pytest -m content` runs on every change.
+- **Handed to a later row by a record and named in no row**: a healing spell's
+  `spell` and `slot_level`, an emanation that moves over a creature, and
+  `on_concentration_start` (§ w3w, `w5a`); `enemies.in(template)` as an expression
+  (§ w3f, `w5a`); a rest's two hooks, and the sixth Exhaustion level outside an
+  encounter (§ w3t, `w6a`). Both rows now say so. Of the 60 hooks, the ones nothing
+  dispatches are the casting ones and the two rests, and each has a row.
+- **DESIGN.md** contradicts nothing that landed. No W8 seam is uncut: the vocabulary
+  is closed and `w3g`, `w3b` and `w3l` carry it to the authors.
+- Debts #91, #94, #97 and #103 stay with the M2 / W3 milestone review.
+
+### Retro
+
+- **Review rounds followed the size of the row.** By their review commits, `w3x`
+  and `w3f` took one round, `w3u` and `w3v` four, and `w3w` nine, at 5,332
+  added lines across 53 files; one clause of Charmed was open for three of them.
+  `w5a` is the row most like it, and has collected about a dozen obligations from
+  the W3 records alone. It is to be split before it is taken, as `w3f` was; how is
+  left to that correction, which will know what W4 found.
+- **The separate test author keeps paying**: three faults in `w3v`, eight in `w3w`,
+  one in `w3x`, and the list of what the vocabulary cannot say in `w3f`. No change.
+- **Every claim is red for one run.** `human-merge-required` exits 1 on a diff with
+  no files, which a claim commit is. It clears with the first real push and blocks
+  nothing, so it stays.
+- Nothing for `CODING_STANDARDS.md`, the checks or the skills.
+
+Sources: `ROADMAP.md` `w3g`, `w3b`, `w3l`, `w3j`, `w5a`, `w6a`, `w8a`, `w8a2`,
+§ Task packet template, § Standing rules, § The W0 debt register #77, #104;
+DESIGN.md § Buffs and debuffs; `docs/feature-hook-map.md` § Gaps; PRs #99,
+#124–#136; § w2i2, § w3t, § w3w, § w3x, § w3f, § The plan review after w3r.
