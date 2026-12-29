@@ -11014,3 +11014,40 @@ against AC 15. Rapier 5 + 3 = 8. Speed 30, half is 15 feet; they start 5 feet ap
 Sources: `ROADMAP.md` `w4k`, § Sequencing principles, 10; `docs/feature-hook-map.md` § Gaps; XPHB 129
 "Withdraw", "Tactical Shift", "Remarkable Athlete", "Brutal Strike", "Maneuvering Attack", "Relentless
 Avenger", "Mantle of Inspiration", "Inspiring Movement"; § w2c2, § w2e, § w3j, § w3t, § w3u, § w3w.
+
+## w4j — which trials a run measures
+
+The row is the contract. A run measures two trials (`SAMPLE_SIZE`), whatever the number of
+features, and the rest are read from `tests/statistical/recorded_<class>.json`.
+
+- **The command is a pytest option**, `--record`, and not a script. It is the same test that
+  passes or fails the trial, so a record cannot mean anything else than that test passing,
+  and `-k` picks a feature. Each trial is written as it passes, so a run cut short keeps
+  what it measured.
+- **A trial is digested by its values and not by its lines.** Adding one to a file, or moving
+  what several share into a helper, leaves the others' records alone. A value that has no
+  spelling of its own, such as a function, is refused: guessed at, it would let a changed
+  trial keep its record.
+- **The features' modules are found from the types the trial holds**, and every import is
+  followed, the engine's into `content/` too. The row's "outside the content" read strictly
+  would leave `content/tables.py`, which every `table_value()` runs, in no digest.
+- **All of `dndsim` outside `features/` and `content/` counts, the CLI and the tools with it**,
+  as the row says. Following imports there instead would spare the trials an edit to
+  `cli.py`, and was rejected: what the engine runs is not all reached by an import written
+  out, and a digest that misses something is the one fault here that nothing points at.
+  `builds/` imports nearly all of `content/`, so an edit to the importer is an engine change here.
+- **The sources are read once, when the run starts, and again before a record is written**,
+  which has to find the same. The separate test author found that a file edited while an
+  earlier trial was measured had its new digest recorded for its old code; and the workers
+  import from disk, later, so either copy may be the one that ran. They also found that a class made by a call digests like any other the same call makes,
+  so a trial that holds one is refused.
+- **The syntax tree is what is hashed**, without bare strings. Its shape is Python's own, so a
+  new `.python-version` makes every trial stale too, which it should.
+- **What a trial left unmeasured is recorded with it**, so the suite goes on reporting it as
+  skipped, and a sampled trial has to leave exactly the same.
+- **The sample is drawn by the digest of `src/` and `tests/`**, records included. The run
+  before a push and CI's draw the same two, and the next change draws others.
+
+Measured on four cores: the seven trials took 156 seconds of every run, and the two drawn for the
+last run took 18; the two longest, Trip and Steady Aim, would take 86. Recording all seven
+took 130 seconds, which is what a change to the engine now costs its session, once.

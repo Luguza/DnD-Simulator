@@ -246,6 +246,11 @@ a clause, such as a die of yours the effect costs,
 `lacks={"dealt": "<the clause>"}` (or `taken`, `turns`) reports that comparison instead.
 "Too wide to decide" is answered by more `attacks=`. Add trials, never harness code.
 
+`uv run pytest tests/statistical/test_trials.py --record -k <your ID>` measures the trial
+and, if it passes, records it in `recorded_<class>.json` beside it. Commit that file: the
+suite fails a trial whose code has changed since it was recorded, comments and docstrings
+apart. Never write a record by hand.
+
 ## 7. When it does not fit
 
 Both are successes, and tuples with one entry per clause:
@@ -295,7 +300,7 @@ A reviewer blind to your arithmetic works each number out again from your quote.
 ## 9. Before you hand it over
 
 `uv run pytest tests/golden tests/contract/test_features.py` as you work, and `uv run
-pytest tests/statistical -k <your ID>`; at the end `uv
+pytest tests/statistical/test_trials.py --record` once the code is final; at the end `uv
 run pre-commit run --all-files`, `uv run pytest`, `uv run dndsim check --packet <your
 packet> --base <the branch you left>`, and one row per feature id:
 `implemented | needs_hook | approximated`, with the reason for the last two.

@@ -62,7 +62,13 @@ at the end, not a gate they pass on the way.
    and opens the PR **as a draft**. Then it criticises the ROADMAP spec
    **before** implementing it.
 2. It implements the task and proves it locally:
-   `uv run pre-commit run --all-files` and `uv run pytest`.
+   `uv run pre-commit run --all-files` and `uv run pytest`. A change to code the
+   features' trials run makes their records stale, and the suite says which:
+   once the code is final, `uv run pytest tests/statistical/test_trials.py
+   --record` measures those, in the background if there are many, and what it
+   writes to `tests/statistical/recorded_*.json` is committed with the change
+   (`docs/decisions.md` § w4j). A record is never written by hand, and one that
+   conflicts in a merge is recorded again.
 3. It pushes everything, writes the PR body per `.claude/skills/pr/SKILL.md`, then marks the PR ready. That
    is what makes `claude-code-review.yml` fire once against a complete diff
    instead of once per push — drafts are skipped and reviewed on
