@@ -100,6 +100,26 @@ branch, its row stays `next`, and the PR goes out with the first task alone. A
 gap still gets its spec PR (§ When the spec is wrong): the same run opens it once
 the first task's PR has merged, before it hands off.
 
+## A batch row
+
+A 🚀 row is run by one session, which writes no feature itself
+(`docs/decisions.md` § The M2 / W3 milestone review):
+
+1. It fills in `ROADMAP.md` § Task packet template: the ids, from the row and
+   `docs/feature-hook-map.md`; the level limit, 12; the allowlist. A row of
+   more than 25 features is two packets on disjoint files.
+2. One subagent per packet writes the features, with the packet and the
+   authoring skill, told to open neither `DESIGN.md`, `ROADMAP.md`,
+   `docs/decisions.md` nor `CODING_STANDARDS.md`.
+3. The session runs `dndsim check` with the packet, then the `feature-review`
+   skill, whose derivers are other agents, and puts the disposition table and the
+   pass's report in the decision record.
+4. A gap the author wrote as `(#new)` becomes a debt row with an owner, or a
+   `declare` code in the map. The batch never edits `hooks/`, `engine/` or
+   `core/` to close one.
+5. What the row asks for beside the features, such as a debt in `creatures/` or a
+   key of `builds/`, is the session's own work, in commits of its own.
+
 ## The review loop
 
 The reviewer posts one sticky comment per PR, rewritten on each push, tagging

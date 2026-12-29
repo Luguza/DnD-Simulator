@@ -18,9 +18,11 @@ the encounter and its turn loop, and the opportunity attack). W2 added
 `actions/` (every Command a turn is made of), `content/` (the 5etools import),
 `apl/` (the compiled policy), `builds/` (the build schema and loader), `sim/`
 and `reporting/` (the Monte Carlo runner and `SimResult`), `api.py`, and
-`cli.py` over it. The table below says which record argues each.
+`cli.py` over it. W3 froze the registry and added `features/` (the base every
+feature is written on, and the first Barbarian and Rogue ones), `dndsim check` and
+the statistical harness. The table below says which record argues each.
 
-**W0–W2 and M1 are complete; work is at W3**, the freeze gate before M2. The M0 performance budget is **≥22k
+**W0–W3 and M2 are complete; work is at W4**, the martial grind. The M0 performance budget is **≥22k
 attack resolutions/sec/core** on `w0i`'s hostile configuration, which since
 `w2c2` is the spike's `--no-provoking`; its default adds the enemies'
 opportunity attacks and a skirmisher the hero chases, at about 0.56 of that
@@ -301,17 +303,17 @@ there is local to a module.
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n, § w3x |
 | `docs/feature-hook-map.md`, which hook a feature needs, a gap code | § w3e |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f |
-| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f, § The M2 / W3 milestone review |
+| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r, § The M2 / W3 milestone review |
 | `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
 | `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
-| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j |
-| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j |
-| `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b |
+| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review |
+| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review |
+| `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b, § The M2 / W3 milestone review |
 
 Add a section there when a task lands, rather than growing this file.
 
@@ -342,7 +344,7 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 99 tasks across waves W0–W8 with explicit dependency edges;
+`ROADMAP.md` has 104 tasks across waves W0–W8 with explicit dependency edges;
 `tests/contract/test_roadmap.py` checks each names a task and each cross-wave
 edge is drawn in its wave graph.
 Three constraints dominate:

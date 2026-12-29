@@ -307,6 +307,29 @@ def test_code_lines_exactly(source: str, expected: int) -> None:
     assert code_lines(source) == expected
 
 
+def test_an_expectation_and_its_functions_are_no_code_lines() -> None:
+    source = """class Sneaky(Feature):
+    ID = "test.sneaky"
+    EXPECTATION = {
+        "dealt": lambda at: 3.5 * _hit(at),
+    }
+
+
+def _hit(at):
+    return 1 - _miss(at)
+
+
+def _miss(at):
+    return at.target_ac / 20
+
+
+def _other(at):
+    return _hit(at)
+"""
+    # class; ID; `_other` and its return, which the expectation does not call: 4.
+    assert code_lines(source) == 4
+
+
 def test_the_line_cap_is_sixty_and_for_content_alone() -> None:
     assert MAX_CODE_LINES == 60
     sixty = "# comment\nimport os\n" + "x = 1\n" * 60

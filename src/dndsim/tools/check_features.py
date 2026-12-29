@@ -434,7 +434,9 @@ _Place: TypeAlias = tuple[int, int]
 
 def code_lines(source: str) -> int:
     """The lines of `source` that hold code: not blank, a comment, an import, a
-    docstring or a `SOURCE_REF`'s quote (`docs/decisions.md` § w3d)."""
+    docstring, a `SOURCE_REF`'s quote, or an `EXPECTATION` and the module's
+    functions it is worked out with (`docs/decisions.md` § w3d, § The M2 / W3
+    milestone review)."""
     written = source.splitlines()
 
     def place(line: int, offset: int) -> _Place:
@@ -460,6 +462,7 @@ def code_lines(source: str) -> int:
 
 
 def _uncounted(tree: ast.Module) -> Iterator[ast.expr | ast.stmt]:
+    yield from _expectations(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import | ast.ImportFrom):
             yield node
@@ -475,6 +478,26 @@ def _uncounted(tree: ast.Module) -> Iterator[ast.expr | ast.stmt]:
                 and len(value.elts) == 2
             ):
                 yield value.elts[1]
+
+
+def _expectations(tree: ast.Module) -> Iterator[ast.stmt]:
+    """Every class's `EXPECTATION`, and each function of the module it names,
+    directly or through another."""
+    functions = {node.name: node for node in tree.body if isinstance(node, _Function)}
+    waiting: list[ast.stmt] = [
+        node
+        for scope in tree.body
+        if isinstance(scope, ast.ClassDef)
+        for node in scope.body
+        if isinstance(node, ast.Assign | ast.AnnAssign)
+        and "EXPECTATION" in _stored(node)
+    ]
+    while waiting:
+        found = waiting.pop()
+        yield found
+        for node in ast.walk(found):
+            if isinstance(node, ast.Name) and node.id in functions:
+                waiting.append(functions.pop(node.id))
 
 
 # --- the rules a declaration answers ---------------------------------------------

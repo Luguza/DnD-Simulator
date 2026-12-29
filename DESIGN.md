@@ -2084,7 +2084,7 @@ agent-authored content from drifting:
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
 | A `DEBUFF_PROFILE` that disagrees with its quote about the save or its repeat | The scorer reads the profile, never the text |
-| A feature file over **60 lines of code** (counted as code: imports, docstrings, the quoted `SOURCE_REF` text and comments excluded — `docs/decisions.md` § w3d) | A feature needing more is a design smell; it goes back to the architect |
+| A feature file over **60 lines of code** (counted as code: imports, docstrings, comments, the quoted `SOURCE_REF` text and the `EXPECTATION` excluded — `docs/decisions.md` § w3d, § The M2 / W3 milestone review) | A feature needing more is a design smell; it goes back to the architect |
 | A batch PR touching `hooks/`, `engine/`, `core/`, or any file outside its packet's allowlist | The freeze is structural or it is nothing |
 | A new third-party dependency in a content batch | — |
 
@@ -2591,7 +2591,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-99 tasks, their dependency edges, delegation modes and the task-packet template.
+104 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
@@ -2601,8 +2601,8 @@ retire, and which task retires each.
 | **W1** | `Creature` and AC derivation, resources, effects, grid, damage + attack resolution, saves, conditions, death saves, event log | interfaces importable |
 | **W2** | Content importers, actions, turn/encounter loop, target dummy, APL, build loader, runner, API + CLI | **M1:** a level-5 Fighter kills a dummy, golden-verified |
 | **W3** | Golden harness, linter, doc generators, reference exemplars, **the paper pass**, hook gap resolution, authoring skill, interaction matrix, statistical harness, **the canary batch** | **M2:** API frozen — *by a real batch, not by inspection* |
-| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 16 subclasses, 8 masteries, martial feats, 20 maneuvers, ~18 species traits | **M3:** martial slice complete |
-| **W5** | Spell engine, then Paladin/Ranger, then full casters; spells on demand | casters playable |
+| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 14 subclasses, 8 masteries, martial feats, 20 maneuvers, ~18 species traits | **M3:** martial slice complete |
+| **W5** | Spell engine, then Paladin/Ranger, the two martial subclasses that cast, then full casters; spells on demand | casters playable |
 | **W6** | Rests, encounter chaining, attrition metrics, compare + sweep | **M4:** attrition v1 — the project's stated goal |
 | **W7** | Stat-block parser, bestiary import | real monsters |
 | **W8** | **Policy derivation** — the expected-damage estimator, buff evaluation by counterfactual, the global scorer and its corpus fit, candidate generation, paired evaluation, racing search, ablation, coordinate ascent, `dndsim derive` | **M5:** attrition under a *derived* policy — the number that is about the build |
@@ -2757,7 +2757,7 @@ more dangerous failure than a check that fails.
    with a confidence column, human triage of the low-confidence and gap rows
    only, and the additive-vs-structural split that makes the hook-gap budget
    honest.
-6. **Review capacity, not agent throughput, is the constraint.** Roughly 191
+6. **Review capacity, not agent throughput, is the constraint.** Roughly 197
    nominal agent-days funnel through one person; every parallelism gain lands on
    the same desk. *Mitigated by:* designing artefacts to be reviewable in minutes
    — disposition tables, quoted citations, arithmetic in goldens, the file-size

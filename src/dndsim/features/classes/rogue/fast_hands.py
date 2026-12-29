@@ -26,10 +26,10 @@ class FastHands(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "no lock, trap or pocket is on the field: the Dexterity (Sleight of Hand) "
-        "check as a Bonus Action (#110)",
+        "check as a Bonus Action (OBJECT)",
         "no Command is the Utilize action, and no object needs one: taking it as "
-        "a Bonus Action (#110)",
+        "a Bonus Action (OBJECT)",
         "no Command is the Magic action, and magic items are out of scope: using "
-        "one as a Bonus Action (#110)",
+        "one as a Bonus Action (OBJECT)",
     )
     EXPECTATION = "Locks, traps, pockets and objects: a trial has none"

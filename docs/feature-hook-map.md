@@ -25,6 +25,10 @@ the 536 need nothing that is missing; 349 have at least one gap.
   register's row.
 - Hooks and gaps are read off the rules text, not off an implementation: a row
   is where an author starts, and the quoted `SOURCE_REF` is what they answer to.
+- `phase` is `late` where the handler spends something on a roll, or raises a
+  total, that a free bonus could still change. A type, a factor, a floor, a rule
+  for the dice or a forbidden Advantage holds whatever runs after it, and is
+  `normal`.
 - A hook a feature reads only to work round a gap gets no row, since closing the
   gap removes it, as closing `#89` did Uncanny Dodge's `on_hit_taken`.
 
@@ -45,7 +49,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler | a `Param` in `PARAMS`, read in the gated handler as `ctx.choices` and in a Command as `self.choices` |
 | DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes | `Duration.rounds()`, `Duration.minutes()`; a save that ends it is `RepeatSave`, passed as `repeat_save` |
 | D20 | structural | 35 | w3r | a d20 already rolled cannot be rerolled, replaced, floored or added to, nor its outcome turned, except by `ctx.succeed()` | `ctx.roll.reroll()`, `ctx.roll.replace()`, `ctx.roll.floor()`, `ctx.roll.add()`, `ctx.roll.subtract()` at `on_attack_rolled`, `on_hit_taken`, `on_miss`, `on_save_resolved` or `on_check_resolved`; the outcome itself is `ctx.make_hit()`, `ctx.make_miss()`, `ctx.succeed()`, `ctx.fail()`. AC raised after a hit is `ctx.roll.subtract()` |
-| #39 | structural | 34 | w3p | who can see whom | `self.creature.can_see()`. No Command is the Hide action: declare it, `(#107)` |
+| #39 | structural | 34 | w3p | who can see whom | `self.creature.can_see()`. For the Hide action see HIDE |
 | ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed | a subclass of the Command with its own `ID` and `COST` for another price; `ATTACKS` and `ONCE_PER_ATTACK_ACTION` for one that replaces attacks; `fold()` for one carried out inside another; `economy.grant()` with `barred` for an extra action |
 | RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest | `self.creature.resources.restore()`, and `self.creature.resources.spells.restore()` for a slot |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change | - |
@@ -74,6 +78,9 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | ORIGIN | structural | 2 | w5a | a spell cast from a space other than the caster's | - |
 | PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number | `ctx.prevent()` with `hit_points` |
 | REACH | structural | 2 | w3v | reach lengthened mid-fight | `reach_bonus_ft()` on an `Effect` |
+| TOOL | structural | 5 | declare | a tool carried, proficiency with one, and a check that uses one | - |
+| HIDE | structural | 3 | declare | the Hide action | - |
+| OBJECT | structural | 1 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
 | BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn | - |
 | BY-TYPE | structural | 1 | declare | damage taken split by type | - |
 | CHECK-ABILITY | structural | 1 | declare | a check made with another ability | - |
@@ -105,6 +112,9 @@ section says why.
 | FORM | the Beast stat blocks are `w7b`'s (debt #70), which gives Wild Shape its forms |
 | PLACED | seven features; they need a store of lasting areas on the grid, which no W3 row was given |
 | GRANT | two features; a Command belongs to the creature whose feature offers it |
+| TOOL | nothing in a fight makes a check with a tool; a kit the text asks for is taken as carried, which is an `APPROXIMATED` entry |
+| HIDE | the field is open and evenly lit, so nobody on it is Heavily Obscured or behind cover, which the action asks for (`docs/questions.md` #55). Only a Halfling behind a larger creature could take it |
+| OBJECT | one feature; no object is on the field, and magic items are out of scope |
 | BEHAVIOUR | one feature, Turn Undead's flight; the policy chooses every turn, and an effect that overrides it is a second policy |
 | BY-TYPE | one feature, Thought Shield's reflected damage |
 | CHECK-ABILITY | one feature, on checks a fight seldom asks for |
@@ -168,7 +178,7 @@ The shape the pass was asked to confirm:
 | barbarian.feral_instinct | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | barbarian.instinctive_pounce | command | - | - | - | - | medium | structural | RIDER | movement granted inside the Rage Command, which must know the owner has this feature |
 | barbarian.brutal_strike | on_hit | self | normal | - | own_turn | medium | structural | #92 FOLLOW | 1d10 is easy; effect option chosen is unknown, push 15 ft and own half-Speed move are follow-ups |
-| barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
+| barbarian.brutal_strike | on_declare_attack | self | normal | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
 | barbarian.relentless_rage | on_reduced_to_zero | target | normal | relentless_rage | - | medium | structural | #100 PREVENT-HP | handler cannot roll the owner's Con save; prevent() leaves 1 HP, not twice level |
 | barbarian.improved_brutal_strike | on_hit | self | normal | - | own_turn | high | structural | #92 | which two effect options were chosen is unknown to the handler |
 | barbarian.improved_brutal_strike | on_saving_throw | target | normal | - | - | high | - | - | - |
@@ -177,7 +187,7 @@ The shape the pass was asked to confirm:
 | barbarian.persistent_rage | on_initiative_roll | self | normal | - | long_rest | medium | structural | RESTORE | regains all Rage uses at Initiative, gated by the policy |
 | barbarian.persistent_rage | on_condition_gained | self | normal | - | - | medium | structural | DUR | Rage effect becomes indefinite and ends on Unconscious, not Incapacitated |
 | barbarian.indomitable_might | on_save_resolved | target | normal | - | - | high | - | - | succeed() when the Strength score meets the DC |
-| barbarian.indomitable_might | on_check_resolved | self | final | - | - | high | structural | D20 | check total cannot be seen or floored after the roll |
+| barbarian.indomitable_might | on_check_resolved | self | late | - | - | high | structural | D20 | check total cannot be seen or floored after the roll |
 | barbarian.primal_champion | build | - | - | - | - | high | - | - | - |
 | barbarian.berserker.frenzy | on_hit | self | normal | - | own_turn | high | structural | #89 | needs the ability used by the attack |
 | barbarian.berserker.mindless_rage | on_effect_applied | self | early | - | - | high | structural | RIDER | the Rage Command removes the ones already held |
@@ -232,7 +242,7 @@ The shape the pass was asked to confirm:
 | bard.dance.inspiring_movement | none | - | - | reaction+bardic_inspiration | - | high | additive+structural | OBS-TURN #90 #39 FOLLOW | no hook sees another creature's turn end; then moves owner and an ally (its Reaction) without provoking |
 | bard.dance.tandem_footwork | on_encounter_start | global | normal | bardic_inspiration | - | medium | structural | #90 ROLL | cannot pick allies within 30 ft, nor roll one die and share its number |
 | bard.dance.tandem_footwork | on_initiative_roll | self | normal | - | - | high | structural | ROLL | effect adds the bonus; every ally must get the same rolled number |
-| bard.dance.leading_evasion | on_save_resolved | target | late | - | - | high | structural | HALFSAVE | no mutator sets save-for-half damage to none on success, half on failure; context does not say it is save-for-half |
+| bard.dance.leading_evasion | on_save_resolved | target | normal | - | - | high | structural | HALFSAVE | no mutator sets save-for-half damage to none on success, half on failure; context does not say it is save-for-half |
 | bard.dance.leading_evasion | none | - | - | - | - | medium | additive+structural | OBS-TEST #90 HALFSAVE | shares it with creatures within 5 ft making the same save |
 | bard.glamour.beguiling_magic | on_cast_spell | self | normal | - | long_rest | high | structural | SPELLINFO FOLLOW #92 DUR RESTORE | needs school; forces a Wisdom save; Charmed or Frightened chosen; use restored by a Bardic Inspiration; the repeat save is `RepeatSave`, already built |
 | bard.glamour.beguiling_magic | build | - | - | - | - | high | - | - | - |
@@ -340,7 +350,7 @@ The shape the pass was asked to confirm:
 | druid.moon.circle_forms | command | - | - | wild_shape+bonus_action | - | high | structural | FORM | Modifies Wild Shape: higher CR, AC floor of 13 + Wisdom, triple temp HP |
 | druid.moon.circle_of_the_moon_spells | build | - | - | - | - | high | - | - | - |
 | druid.moon.circle_of_the_moon_spells | on_cast_spell | self | early | - | - | medium | structural | FORM | Exempts these spells from Wild Shape's casting veto |
-| druid.moon.improved_circle_forms | on_hit | self | late | - | - | medium | structural | BAG FORM | Replaces the attack's own damage type with Radiant |
+| druid.moon.improved_circle_forms | on_hit | self | normal | - | - | medium | structural | BAG FORM | Replaces the attack's own damage type with Radiant |
 | druid.moon.improved_circle_forms | on_saving_throw | target | normal | - | - | high | structural | FORM | +Wisdom to Constitution saves, only while in a form |
 | druid.moon.improved_circle_forms | on_concentration_check | self | normal | - | - | medium | structural | FORM | Same bonus; Concentration is a Constitution save on its own hook |
 | druid.moon.moonlight_step | command | - | - | moonlight_step+bonus_action | - | high | structural | RESTORE | Teleport is expressible; buying uses back with a level 2+ slot is not |
@@ -361,8 +371,8 @@ The shape the pass was asked to confirm:
 | druid.stars.starry_form | on_condition_gained | self | normal | - | - | medium | - | - | Ends on own Incapacitated; the handler removes its own creature's effect |
 | druid.stars.archer | command | - | - | bonus_action | - | high | - | - | - |
 | druid.stars.chalice | on_cast_spell | self | normal | - | - | medium | structural | FOLLOW SPELLINFO #92 | Heals self or another within 30 ft; context lacks whether the spell heals |
-| druid.stars.dragon | on_concentration_check | self | final | - | - | high | structural | D20 | Treats a d20 of 9 or lower as 10; only a bonus or Advantage can be added |
-| druid.stars.dragon | on_ability_check | self | final | - | - | high | structural | D20 | Same floor on Intelligence and Wisdom checks |
+| druid.stars.dragon | on_concentration_check | self | normal | - | - | high | structural | D20 | Treats a d20 of 9 or lower as 10; only a bonus or Advantage can be added |
+| druid.stars.dragon | on_ability_check | self | normal | - | - | high | structural | D20 | Same floor on Intelligence and Wisdom checks |
 | druid.stars.cosmic_omen | none | - | - | cosmic_omen+reaction | - | high | additive | OBS-ATTACK OBS-TEST | Any creature within 30 ft about to make a D20 Test: attack, save or check, plus or minus 1d6 |
 | druid.stars.cosmic_omen | on_incoming_attack_declared | target | normal | cosmic_omen+reaction | - | medium | structural | #40 #39 | Woe against an attack on self: -1d6; needs attacker within 30 ft and seen |
 | druid.stars.cosmic_omen | on_long_rest | self | normal | - | - | medium | structural | ROLL | Rolls a die at the rest to fix Weal or Woe; handlers have no dice |
@@ -446,8 +456,8 @@ The shape the pass was asked to confirm:
 | monk.extra_attack | build | - | - | - | - | high | - | - | - |
 | monk.stunning_strike | on_hit | self | normal | focus_point | turn | high | structural | FOLLOW | forces a save |
 | monk.stunning_strike | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
-| monk.empowered_strikes | on_damage_roll | self | late | - | - | medium | structural | BAG #92 | the base damage type changed |
-| monk.evasion | on_save_resolved | target | late | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
+| monk.empowered_strikes | on_damage_roll | self | normal | - | - | medium | structural | BAG #92 | the base damage type changed |
+| monk.evasion | on_save_resolved | target | normal | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
 | monk.heightened_focus | command | - | - | focus_point+bonus_action | - | high | - | - | - |
 | monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED | Step of the Wind carries a willing ally along the owner's later moves |
 | monk.self_restoration | on_turn_end | self | normal | - | own_turn | medium | structural | #92 | Which of the three conditions to remove is a choice |
@@ -532,7 +542,7 @@ The shape the pass was asked to confirm:
 | paladin.devotion.oath_of_devotion_spells | build | - | - | - | - | high | - | - | - |
 | paladin.devotion.sacred_weapon | on_action | self | normal | channel_divinity | - | medium | structural | DUR | gated, when `ctx.kind` is the Attack action |
 | paladin.devotion.sacred_weapon | on_declare_attack | self | normal | - | - | high | - | - | - |
-| paladin.devotion.sacred_weapon | on_hit | self | late | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit |
+| paladin.devotion.sacred_weapon | on_hit | self | normal | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit |
 | paladin.devotion.aura_of_devotion | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
 | paladin.devotion.aura_of_devotion | none | - | - | - | - | high | structural | #90 #49 | Allies in the aura are immune, and a Charmed condition already held is suppressed only while inside |
 | paladin.devotion.smite_of_protection | on_cast_spell | self | normal | - | - | high | structural | #90 | Effect on self works, matching Divine Smite by name; allies in the aura cannot be reached |
@@ -586,7 +596,7 @@ The shape the pass was asked to confirm:
 | ranger.beast_master.primal_companion | command | - | - | - | - | high | structural | COMPANION ACTION | One attack of the Attack action traded for the Beast's Strike |
 | ranger.beast_master.primal_companion | command | - | - | action+slot | - | high | structural | COMPANION DUR | Revives the beast 1 minute later |
 | ranger.beast_master.exceptional_training | command | - | - | bonus_action | - | high | structural | COMPANION | Beast also spends its own Bonus Action on Dash, Disengage, Dodge or Help |
-| ranger.beast_master.exceptional_training | on_hit | self | late | - | - | medium | structural | COMPANION BAG #92 | Beast's hit; damage type swapped to Force by choice |
+| ranger.beast_master.exceptional_training | on_hit | self | normal | - | - | medium | structural | COMPANION BAG #92 | Beast's hit; damage type swapped to Force by choice |
 | ranger.beast_master.bestial_fury | command | - | - | - | - | high | structural | COMPANION | Commanded strike is made twice; cost is the command's |
 | ranger.beast_master.bestial_fury | on_hit | self | normal | - | turn | medium | structural | COMPANION COMBATANT | Beast's hit; it must know the ranger's Hunter's Mark target and damage |
 | ranger.beast_master.share_spells | on_cast_spell | self | normal | - | - | high | structural | SPELLINFO COMPANION | Cannot add a target to the spell being cast; distance to the beast needed too |
@@ -623,17 +633,17 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | rogue.sneak_attack | on_hit | self | normal | - | turn | high | structural | #89 #90 COMBATANT | Advantage not on the hit; ally near target; ally's Incapacitated condition |
 | rogue.weapon_mastery | build | - | - | - | - | high | - | - | - |
-| rogue.cunning_action | command | - | - | bonus_action | - | high | structural | #39 | Dash and Disengage are fine; Hide needs who-sees-whom |
+| rogue.cunning_action | command | - | - | bonus_action | - | high | structural | #39 HIDE | Dash and Disengage are fine; Hide needs who-sees-whom |
 | rogue.steady_aim | command | - | - | bonus_action | - | high | - | - | - |
 | rogue.steady_aim | on_declare_attack | self | normal | - | - | high | - | - | - |
 | rogue.cunning_strike | on_hit | self | normal | - | turn | high | structural | #92 | Dice forgone depend on the option chosen; Sneak Attack's own gaps apply |
 | rogue.cunning_strike | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | Chosen effect lands after the damage is dealt |
-| rogue.poison | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 DUR | the repeat save is `RepeatSave`, already built |
+| rogue.poison | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 DUR TOOL | the repeat save is `RepeatSave`, already built |
 | rogue.trip | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 COMBATANT | Target size |
 | rogue.uncanny_dodge | on_incoming_damage | target | normal | reaction | - | high | structural | #89 #39 | Must be an attack's hit, from an attacker the owner sees |
 | rogue.withdraw | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | Moves the owner without Opportunity Attacks |
 | rogue.evasion | on_save_resolved | target | normal | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
-| rogue.reliable_talent | on_ability_check | self | normal | - | - | high | structural | D20 | Floors the d20 at 10 |
+| rogue.reliable_talent | on_ability_check | self | normal | - | - | high | structural | D20 TOOL | Floors the d20 at 10 |
 | rogue.improved_cunning_strike | on_hit | self | normal | - | turn | high | structural | #92 | Two options chosen, both costing dice |
 | rogue.improved_cunning_strike | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | - |
 | rogue.daze | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | - |
@@ -642,7 +652,7 @@ The shape the pass was asked to confirm:
 | rogue.knock_out | on_damage_taken | target | normal | - | - | high | - | - | - |
 | rogue.obscure | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 | - |
 | rogue.slippery_mind | build | - | - | - | - | high | - | - | - |
-| rogue.elusive | on_incoming_attack_declared | target | final | - | - | high | structural | ADV | No mutator removes or forbids Advantage; imposing Disadvantage is not the same |
+| rogue.elusive | on_incoming_attack_declared | target | normal | - | - | high | structural | ADV | No mutator removes or forbids Advantage; imposing Disadvantage is not the same |
 | rogue.stroke_of_luck | on_miss | self | late | stroke_of_luck | short_rest | high | structural | D20 #40 | A 20 on an attack is also a critical hit |
 | rogue.stroke_of_luck | on_save_resolved | target | late | stroke_of_luck | short_rest | high | structural | D20 | - |
 | rogue.stroke_of_luck | on_check_resolved | self | late | stroke_of_luck | short_rest | high | structural | D20 | - |
@@ -659,20 +669,20 @@ The shape the pass was asked to confirm:
 | rogue.assassin.infiltration_expertise | build | - | - | - | - | medium | - | - | Steady Aim's command reads whether Roving Aim is owned |
 | rogue.assassin.envenom_weapons | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 PIERCE | Damage on the failed Poison save, unaffected by Resistance |
 | rogue.assassin.envenom_weapons | on_turn_end | self | normal | - | - | medium | structural | FOLLOW PIERCE | Read as applying to each failed repeat save too |
-| rogue.assassin.death_strike | on_hit | self | late | - | turn | high | structural | FOLLOW BAG | Attacker cannot multiply an attack's total damage; bag only adds |
+| rogue.assassin.death_strike | on_hit | self | normal | - | turn | high | structural | FOLLOW BAG | Attacker cannot multiply an attack's total damage; bag only adds |
 | rogue.assassin.death_strike | on_round_start | global | normal | - | - | high | - | - | - |
 | rogue.soulknife.psionic_power | build | - | - | psionic_energy_die | - | high | - | - | - |
 | rogue.soulknife.psionic_power | on_short_rest | self | normal | - | - | medium | - | - | - |
 | rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon; its traits table is missing from the text |
 | rogue.soulknife.psychic_blades | command | - | - | bonus_action | own_turn | high | - | - | - |
-| rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | normal | psionic_energy_die | - | high | structural | D20 | Added after failure is known |
+| rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | normal | psionic_energy_die | - | high | structural | D20 TOOL | Added after failure is known |
 | rogue.soulknife.homing_strikes | on_miss | self | late | psionic_energy_die | - | high | structural | D20 | Turns a miss into a hit; die spent only if it works |
 | rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | - | - | - |
 | rogue.soulknife.psychic_veil | command | - | - | psychic_veil+psionic_energy_die+action | - | high | - | - | - |
 | rogue.soulknife.psychic_veil | on_attack_resolved | self | normal | - | - | high | additive | SPELLDMG | Non-attack damage the owner deals is not seen |
 | rogue.soulknife.psychic_veil | on_forced_save | self | normal | - | - | high | - | - | - |
 | rogue.soulknife.rend_mind | on_attack_resolved | self | normal | rend_mind+psionic_energy_die | - | high | structural | FOLLOW DUR | Forces a save after Sneak Attack damage; the repeat save is `RepeatSave`, already built |
-| rogue.thief.fast_hands | command | - | - | bonus_action | - | medium | structural | ACTION | Utilize as a Bonus Action; usable objects are not modelled and magic items are out of scope |
+| rogue.thief.fast_hands | command | - | - | bonus_action | - | medium | structural | ACTION OBJECT | Utilize as a Bonus Action; usable objects are not modelled and magic items are out of scope |
 | rogue.thief.thiefs_reflexes | none | - | - | - | - | high | structural | EXTRA-TURN | Turn order cannot seat one creature twice in round one |
 
 ### sorcerer
@@ -702,10 +712,10 @@ The shape the pass was asked to confirm:
 | sorcerer.clockwork.bastion_of_law | command | - | - | action+sorcery_point | - | high | - | - | - |
 | sorcerer.clockwork.bastion_of_law | on_incoming_damage | target | normal | bastion_of_law | - | high | structural | #92 | warded creature chooses how many d8s to spend |
 | sorcerer.clockwork.trance_of_order | command | - | - | bonus_action | long_rest | high | structural | DUR RESTORE | 1 minute; 5 points restore the use |
-| sorcerer.clockwork.trance_of_order | on_incoming_attack_declared | target | late | - | - | medium | structural | ADV | no mutator voids Advantage; imposing Disadvantage is inexact when Disadvantage is already present |
-| sorcerer.clockwork.trance_of_order | on_attack_rolled | self | late | - | - | high | structural | D20 | d20 of 9 or lower becomes 10; context is read-only |
-| sorcerer.clockwork.trance_of_order | on_saving_throw | target | late | - | - | high | structural | D20 | same floor; concentration, death saves and initiative need it too |
-| sorcerer.clockwork.trance_of_order | on_ability_check | self | late | - | - | high | structural | D20 | same floor on ability checks |
+| sorcerer.clockwork.trance_of_order | on_incoming_attack_declared | target | normal | - | - | medium | structural | ADV | no mutator voids Advantage; imposing Disadvantage is inexact when Disadvantage is already present |
+| sorcerer.clockwork.trance_of_order | on_attack_rolled | self | normal | - | - | high | structural | D20 | d20 of 9 or lower becomes 10; context is read-only |
+| sorcerer.clockwork.trance_of_order | on_saving_throw | target | normal | - | - | high | structural | D20 | same floor; concentration, death saves and initiative need it too |
+| sorcerer.clockwork.trance_of_order | on_ability_check | self | normal | - | - | high | structural | D20 | same floor on ability checks |
 | sorcerer.clockwork.clockwork_cavalcade | command | - | - | action | long_rest | high | structural | DISPEL RESTORE | healing expressible; dispel cannot tell which effects are spells or their level; 7 points restore the use |
 | sorcerer.draconic.draconic_spells | build | - | - | - | - | high | - | - | - |
 | sorcerer.draconic.draconic_resilience | build | - | - | - | - | high | - | - | - |
@@ -764,7 +774,7 @@ The shape the pass was asked to confirm:
 | warlock.fiend.fiendish_resilience | on_incoming_damage | target | normal | - | - | high | - | - | Resistance |
 | warlock.fiend.hurl_through_hell | on_hit | self | normal | hurl_through_hell | turn | high | structural | FOLLOW COMBATANT OFF-BOARD | Save, then damage; Fiend creature type unknown; target leaves the grid until end of next turn. A slot restores the use |
 | warlock.great_old_one.great_old_one_spells | build | - | - | - | - | high | - | - | - |
-| warlock.great_old_one.psychic_spells | on_cast_spell | self | late | - | - | medium | additive+structural | SPELLDMG BAG | Change the spell's damage type to Psychic; bags append only |
+| warlock.great_old_one.psychic_spells | on_cast_spell | self | normal | - | - | medium | additive+structural | SPELLDMG BAG | Change the spell's damage type to Psychic; bags append only |
 | warlock.great_old_one.clairvoyant_combatant | command | - | - | clairvoyant_combatant+bonus_action | - | high | - | - | - |
 | warlock.great_old_one.clairvoyant_combatant | on_declare_attack | self | normal | - | - | high | - | - | - |
 | warlock.great_old_one.clairvoyant_combatant | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
@@ -772,7 +782,7 @@ The shape the pass was asked to confirm:
 | warlock.great_old_one.eldritch_hex | on_cast_spell | self | normal | - | - | medium | structural | SPELLINFO | Needs the ability chosen for Hex, and the rider must end or move with Hex |
 | warlock.great_old_one.thought_shield | on_damage_taken | target | normal | - | - | high | structural | FOLLOW BY-TYPE | Reflects damage; taken amount is one total, so Psychic's share of a mixed hit is unknown |
 | warlock.great_old_one.thought_shield | on_incoming_damage | target | normal | - | - | high | - | - | Resistance |
-| warlock.great_old_one.create_thrall | on_cast_spell | self | late | - | - | medium | structural | COMPANION SPELLINFO DUR | Drop Concentration, one-minute duration, temp HP on the summoned Aberration |
+| warlock.great_old_one.create_thrall | on_cast_spell | self | normal | - | - | medium | structural | COMPANION SPELLINFO DUR | Drop Concentration, one-minute duration, temp HP on the summoned Aberration |
 | warlock.great_old_one.create_thrall | on_hit | self | normal | - | turn | medium | structural | COMPANION COMBATANT | Handler sits on the Aberration; needs whether the target is under the Warlock's Hex |
 
 ### wizard
@@ -806,7 +816,7 @@ The shape the pass was asked to confirm:
 | wizard.diviner.the_third_eye | command | - | - | bonus_action | short_rest | high | structural | #39 ACTION LIGHT | Darkvision, or See Invisibility without a slot |
 | wizard.diviner.greater_portent | build | - | - | - | - | high | - | - | - |
 | wizard.evoker.evocation_savant | build | - | - | - | - | high | - | - | - |
-| wizard.evoker.potent_cantrip | on_miss | self | late | - | - | medium | additive+structural | SPELLDMG WEAPON | cannot tell the attack is a cantrip; the bag cannot be halved |
+| wizard.evoker.potent_cantrip | on_miss | self | normal | - | - | medium | additive+structural | SPELLDMG WEAPON | cannot tell the attack is a cantrip; the bag cannot be halved |
 | wizard.evoker.potent_cantrip | none | - | - | - | - | medium | additive+structural | OBS-TEST SPELLDMG SAVEWHY | caster does not see the target's successful save, nor can it set half damage |
 | wizard.evoker.sculpt_spells | on_cast_spell | self | normal | - | - | medium | structural | SPELLINFO #92 #90 | needs school; which creatures, and which are allies; queues an effect on each |
 | wizard.evoker.sculpt_spells | on_save_resolved | target | normal | - | - | medium | structural | SAVEWHY HALFSAVE | succeed() exists; cannot limit to this spell or turn half damage into none |
@@ -837,14 +847,14 @@ The shape the pass was asked to confirm:
 | invocation.gift_of_the_protectors | on_reduced_to_zero | target | normal | gift_of_the_protectors | long_rest | medium | - | - | the effect on each ally holds the Warlock's `Creature` and spends its one use |
 | invocation.gift_of_the_protectors | on_encounter_start | global | normal | - | - | medium | structural | #90 | Placing the pre-written page effect needs to know which combatants are allies |
 | invocation.investment_of_the_chain_master | command | - | - | bonus_action | - | high | structural | COMPANION | Familiar attacks on command; it also gets a speed and the Warlock's save DC |
-| invocation.investment_of_the_chain_master | on_damage_roll | self | late | - | - | medium | structural | COMPANION BAG | Familiar's physical damage becomes Necrotic or Radiant |
+| invocation.investment_of_the_chain_master | on_damage_roll | self | normal | - | - | medium | structural | COMPANION BAG | Familiar's physical damage becomes Necrotic or Radiant |
 | invocation.investment_of_the_chain_master | none | - | - | reaction | - | high | additive | OBS-ATTACK | Seeing the familiar take damage, to grant Resistance with the Warlock's reaction |
 | invocation.lifedrinker | on_hit | self | normal | hit_die | turn | high | structural | FOLLOW #92 | Heal by a Hit Die roll; optional heal and damage type are choices. The die is only for the heal |
 | invocation.master_of_myriad_forms | command | - | - | action | - | medium | structural | FORM | Alter Self can grant natural weapons; spell text is not in the batch |
 | invocation.one_with_shadows | command | - | - | action | - | medium | structural | LIGHT | Legal only in Dim Light or Darkness; the grid has no light |
 | invocation.otherworldly_leap | command | - | - | bonus_action | - | medium | structural | SPEED | Jump at will; jump distance is not modelled |
 | invocation.pact_of_the_blade | build | - | - | - | - | medium | - | - | Charisma for the pact weapon's attack and damage, plus proficiency |
-| invocation.pact_of_the_blade | on_damage_roll | self | late | - | - | medium | structural | BAG #92 | Per-attack choice of the weapon's damage type; bags append only |
+| invocation.pact_of_the_blade | on_damage_roll | self | normal | - | - | medium | structural | BAG #92 | Per-attack choice of the weapon's damage type; bags append only |
 | invocation.pact_of_the_blade | command | - | - | bonus_action | - | high | - | - | - |
 | invocation.pact_of_the_chain | command | - | - | - | - | medium | structural | COMPANION ACTION | Forgo one attack of the Attack action for the familiar to attack with its Reaction |
 | invocation.pact_of_the_chain | command | - | - | action | - | high | structural | COMPANION | Cast Find Familiar |
@@ -951,16 +961,16 @@ The shape the pass was asked to confirm:
 | feat.dueling | on_damage_roll | self | normal | - | - | high | - | - | - |
 | feat.durable | on_death_save | self | normal | - | - | high | - | - | - |
 | feat.durable | command | - | - | hit_die+bonus_action | - | high | - | - | - |
-| feat.elemental_adept | on_damage_roll | self | late | - | - | medium | additive+structural | SPELLDMG PIERCE DICE | Spell damage of the chosen type ignores Resistance and its 1s count as 2s |
+| feat.elemental_adept | on_damage_roll | self | normal | - | - | medium | additive+structural | SPELLDMG PIERCE DICE | Spell damage of the chosen type ignores Resistance and its 1s count as 2s |
 | feat.fey_touched | build | - | - | - | - | high | - | - | - |
 | feat.grappler | on_declare_attack | self | normal | - | - | medium | - | - | Whether the target is Grappled by the owner is assumed readable from the owner's own grapples |
 | feat.grappler | on_hit | self | normal | - | turn | high | structural | FOLLOW WEAPON | Grapple after an Unarmed Strike hit forces a save; missing whether part of the Attack action |
 | feat.grappler | none | - | - | - | - | high | structural | SPEED COMBATANT | No extra movement cost to drag a grappled creature of the owner's size or smaller |
-| feat.great_weapon_fighting | on_damage_roll | self | late | - | - | high | structural | DICE WEAPON | 1s and 2s count as 3; missing two-handed grip of a Versatile weapon |
+| feat.great_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | DICE WEAPON | 1s and 2s count as 3; missing two-handed grip of a Versatile weapon |
 | feat.great_weapon_master | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the attack is part of the Attack action on the owner's turn |
 | feat.great_weapon_master | command | - | - | bonus_action | - | high | - | - | - |
 | feat.great_weapon_master | on_attack_resolved | self | normal | - | - | medium | - | - | Remembers a Melee critical hit, or a defender at 0 HP, to make Hew legal |
-| feat.healer | command | - | - | healers_kit+action | - | medium | - | - | Spends the target's own Hit Point Die; the Command can reroll its own 1s |
+| feat.healer | command | - | - | healers_kit+action | - | medium | structural | TOOL | Spends the target's own Hit Point Die; the Command can reroll its own 1s |
 | feat.healer | none | - | - | - | - | high | additive+structural | #17 DICE | Rerolling 1s on healing spells the owner casts |
 | feat.heavily_armored | build | - | - | - | - | high | - | - | - |
 | feat.heavy_armor_master | on_incoming_damage | target | normal | - | - | high | structural | #23 #89 | Reduces only Bludgeoning, Piercing and Slashing, and only from an attack's hit |
@@ -986,9 +996,9 @@ The shape the pass was asked to confirm:
 | feat.musician | on_short_rest | self | normal | - | - | high | structural | #90 | Heroic Inspiration to allies, who are not participants in the rest event |
 | feat.musician | on_long_rest | self | normal | - | - | high | structural | #90 | Same as on_short_rest |
 | feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
-| feat.piercer | on_damage_rolled | self | late | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
+| feat.piercer | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
 | feat.piercer | on_hit | self | normal | - | - | high | structural | BAG | One additional die on a critical hit; any dice added to the bag are doubled |
-| feat.poisoner | command | - | - | poison_dose+bonus_action | - | high | structural | DUR | Coating lasts 1 minute or until it deals damage |
+| feat.poisoner | command | - | - | poison_dose+bonus_action | - | high | structural | DUR TOOL | Coating lasts 1 minute or until it deals damage |
 | feat.poisoner | on_attack_resolved | self | normal | - | - | high | structural | FOLLOW | Coated weapon's damage forces a Constitution save, then deals 2d8 Poison and Poisoned |
 | feat.poisoner | on_damage_roll | self | normal | - | - | medium | additive+structural | PIERCE SPELLDMG | Any Poison damage the owner rolls ignores Resistance |
 | feat.polearm_master | command | - | - | bonus_action | - | high | - | - | - |
@@ -997,7 +1007,7 @@ The shape the pass was asked to confirm:
 | feat.protection | on_incoming_attack_declared | target | normal | - | - | high | structural | #90 | Effect on the protected ally; holds only while the owner remains within 5 ft |
 | feat.resilient | build | - | - | - | - | high | - | - | - |
 | feat.ritual_caster | build | - | - | - | - | high | - | - | - |
-| feat.savage_attacker | on_damage_rolled | self | late | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
+| feat.savage_attacker | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
 | feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else |
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
@@ -1005,7 +1015,7 @@ The shape the pass was asked to confirm:
 | feat.shield_master | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone; missing within 5 ft and whether part of the Attack action |
 | feat.shield_master | on_save_resolved | target | normal | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
 | feat.skulker | on_ability_check | self | normal | - | - | high | - | - | - |
-| feat.skulker | none | - | - | - | - | high | structural | #39 | Blindsight 10 ft; a miss while hidden does not reveal the owner |
+| feat.skulker | none | - | - | - | - | high | structural | #39 HIDE | Blindsight 10 ft; a miss while hidden does not reveal the owner |
 | feat.slasher | on_hit | self | normal | - | turn | high | - | - | - |
 | feat.slasher | on_declare_attack | self | normal | - | - | high | - | - | - |
 | feat.speedy | on_incoming_attack_declared | target | normal | - | - | high | structural | WEAPON | Missing: whether the attack is an Opportunity Attack |
@@ -1014,7 +1024,7 @@ The shape the pass was asked to confirm:
 | feat.spell_sniper | on_declare_attack | self | normal | - | - | high | structural | ADV WEAPON | Close-combat Disadvantage cannot be removed; missing whether this is a spell attack |
 | feat.spell_sniper | build | - | - | - | - | high | - | - | - |
 | feat.tavern_brawler | on_hit | self | normal | - | turn | high | structural | FOLLOW WEAPON | Push 5 ft; missing whether part of the Attack action on the owner's turn |
-| feat.tavern_brawler | on_damage_roll | self | late | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
+| feat.tavern_brawler | on_damage_roll | self | normal | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
 | feat.tavern_brawler | build | - | - | - | - | high | - | - | - |
 | feat.telekinetic | command | - | - | bonus_action | - | high | - | - | - |
 | feat.telekinetic | build | - | - | - | - | high | - | - | - |
@@ -1022,7 +1032,7 @@ The shape the pass was asked to confirm:
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |
 | feat.two_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
-| feat.unarmed_fighting | on_damage_roll | self | late | - | - | medium | structural | BAG | 1d6, or 1d8 with empty hands, replaces the strike's normal damage at the roll |
+| feat.unarmed_fighting | on_damage_roll | self | normal | - | - | medium | structural | BAG | 1d6, or 1d8 with empty hands, replaces the strike's normal damage at the roll |
 | feat.unarmed_fighting | on_turn_start | self | normal | - | own_turn | high | structural | FOLLOW #90 | Deals 1d4 to a creature Grappled by the owner, who is not a participant |
 | feat.war_caster | on_concentration_check | self | normal | - | - | high | - | - | - |
 | feat.war_caster | on_leave_reach | observer | normal | reaction | - | high | structural | FOLLOW ACTION | Casts a one-action, single-target spell in place of the Opportunity Attack |
@@ -1081,10 +1091,10 @@ The shape the pass was asked to confirm:
 | species.goliath.powerful_build | on_ability_check | self | normal | - | - | high | structural | SAVEWHY | Only checks to end Grappled |
 | species.halfling.brave | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Frightened |
 | species.halfling.halfling_nimbleness | none | - | - | - | - | high | structural | SPEED | Moving through a larger creature's space |
-| species.halfling.luck | on_attack_rolled | self | late | - | - | high | structural | D20 | Rerolls a natural 1 |
+| species.halfling.luck | on_attack_rolled | self | normal | - | - | high | structural | D20 | Rerolls a natural 1 |
 | species.halfling.luck | on_save_resolved | target | normal | - | - | high | structural | D20 | rerolls a natural 1 |
 | species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 | Initiative too; concentration and death saves arrive as saves |
-| species.halfling.naturally_stealthy | none | - | - | - | - | medium | structural | #39 #90 COMBATANT | Hiding behind a larger creature: who obscures whom, and its size |
+| species.halfling.naturally_stealthy | none | - | - | - | - | medium | structural | #39 #90 COMBATANT HIDE | Hiding behind a larger creature: who obscures whom, and its size |
 | species.human.resourceful | on_long_rest | self | normal | - | - | high | - | - | - |
 | species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
 | species.orc.adrenaline_rush | command | - | - | adrenaline_rush+bonus_action | - | high | - | - | - |

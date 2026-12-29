@@ -107,7 +107,8 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
   <why>` comment. Default to neither: `ctx.halve()` is applied in the right order whenever
   it is called.
 - No `try`, `hasattr`, `getattr`, private access or `isinstance` chain; under 60 lines of
-  code a file, not counting imports, docstrings, comments and the quote. A longer one puts
+  code a file, not counting imports, docstrings, comments, the quote and the `EXPECTATION`
+  with the functions it calls. A longer one puts
   its state or Command in its own module, as Rage does.
 
 ## 4. States, saves and actions
@@ -262,7 +263,8 @@ report. Never edit
 
 `tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
 or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
-running the code**, in a comment, and assert exact integers:
+running the code**, in a comment, and assert exact integers, each written as the number
+itself: arithmetic in an assertion shows the reviewer your working:
 
 - `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
   is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in

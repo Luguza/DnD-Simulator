@@ -67,7 +67,8 @@ spec PR has merged, take the draft up again at step 4 instead of handing off.
   `uv run pre-commit install`: a fresh clone has no hook, and three of W2's
   seven code PRs went red on their first push on ruff alone
   (`docs/decisions.md` § The M1 / W2 milestone review).
-- Write the code and the tests. The done-when column is the acceptance test.
+- Write the code and the tests. The done-when column is the acceptance test. A
+  🚀 row is written by a subagent from a packet: `docs/workflow.md` § A batch row.
 - Commit and push to the draft after each finished part, and at least once an
   hour: a PR quiet for two hours is taken over as dead
   (`docs/workflow.md` § The chain). A draft gets no review, so these pushes
