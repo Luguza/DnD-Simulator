@@ -10921,13 +10921,15 @@ Who may answer a walk is settled before its first step (§ w0g3), and a creature
 reaction brings beside the walker on the way is not among them. A push or a pull could already do that; a granted
 walk makes it likelier. It is on the hot path and rare, so it is debt #112.
 
-A creature that a reaction moves into the way is another matter: the walk had kept to the
-route it planned and could end in that creature's space. Once a reaction has moved somebody, the
-rest of the route is asked about again, and planned again from there when it cannot
-be walked or would cost otherwise. `Aftermath.moves` counts what has moved, all of which goes through
-`walk_provoking()`: asking after every offer instead cost 3.2% of the default configuration's calls. One that still gets nowhere after a second plan ends there.
-What changes who may be passed without moving anybody, an enemy's Incapacitated ending under a
-reaction, is not noticed, as it was not before; it joins #112.
+What a reaction changes for the walk itself is another matter: the walk had kept to the route
+it planned, and could end in the space of a creature moved into it, close on one it fears, or pass
+through one no longer Incapacitated. So the rest of the route is asked about again
+once anybody has moved or any effect has begun or ended, and planned again
+from there when it cannot be walked, would cost otherwise, or was toward where its target no longer is.
+`Aftermath.changes` counts both; everything that moves goes through `walk_provoking()`, and
+every effect through its store. Asking after every offer instead cost 3.2% of the default configuration's calls. A walk
+that still gets nowhere after a second plan ends there. A route that fear or a creature had cut short is not
+lengthened when a reaction takes the cause away: only what was planned is asked about.
 
 ### Straight toward
 
@@ -10957,11 +10959,11 @@ vocabulary's and not this row's, and it is `w4g`'s, before a policy is searched 
 
 | Configuration | Calls | Rate (quartiles) |
 |---|---|---|
-| `--no-provoking` | 2,122,236 to 2,122,840 (+0.0%) | 0.993 (0.969–1.011) |
-| Default | 4,044,571 to 4,067,391 (+0.6%) | 0.993 (0.989–1.017) |
+| `--no-provoking` | 2,122,236 to 2,122,840 (+0.0%) | 1.012 (0.986–1.025) |
+| Default | 4,044,571 to 4,067,391 (+0.6%) | 0.988 (0.962–1.027) |
 
 What a walk now does that it did not: it keeps its purse in a slot, is walked as a leg, and compares the
-encounter's count of moves after each step that somebody watches.
+encounter's count of changes after each step that somebody watches.
 
 ### Reviewer pass — Withdraw
 

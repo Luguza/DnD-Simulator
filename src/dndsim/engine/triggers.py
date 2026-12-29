@@ -300,7 +300,8 @@ def walk_provoking(
     asked (`docs/decisions.md` § w2c2). With an `allowance` that pays, and the
     mover's own movement is left alone (§ w4k).
 
-    Once a reaction has moved somebody else, `passable` is asked whether the
+    Once a reaction has moved somebody else, or an effect has begun or ended,
+    `passable` is asked whether the
     route from the index it is given can still be walked, and the walk stops
     where it stands when it cannot.
 
@@ -349,12 +350,12 @@ def walk_provoking(
             _tow(mover, route[-1], towing)
         mover.position = route[-1]
         if audience is not None:
-            audience.moves += 1
+            audience.changes += 1
         return tuple(route)
     walked = []
     origins: list[Cell] = []
     left = economy.movement_ft
-    moves = 0 if audience is None else audience.moves
+    moves = 0 if audience is None else audience.changes
     for index, square in enumerate(route):
         cost = CELL_SIZE_FT if costs is None else costs[index]
         if charge and left < cost:
@@ -363,8 +364,8 @@ def walk_provoking(
             watch.leaving(square, cost=cost if charge else 0) or mover.is_down
         ):
             break
-        if audience is not None and audience.moves != moves:
-            moves = audience.moves
+        if audience is not None and audience.changes != moves:
+            moves = audience.changes
             if passable is not None and not passable(index):
                 break
         if charge:
@@ -392,13 +393,13 @@ def walk_provoking(
                 or (not crawling and _crawls(mover))
             ):
                 break
-            if audience is not None and audience.moves != moves:
-                moves = audience.moves
+            if audience is not None and audience.changes != moves:
+                moves = audience.changes
                 if passable is not None and not passable(index + 1):
                     break
             left = economy.movement_ft
     if walked and audience is not None:
-        audience.moves += 1
+        audience.changes += 1
     return tuple(walked)
 
 

@@ -54,7 +54,7 @@ class Aftermath:
     context manager: `with aftermath:` is one event.
     """
 
-    __slots__ = ("_asked", "_depth", "_walks", "_world", "moves", "observed", "rng")
+    __slots__ = ("_asked", "_depth", "_walks", "_world", "changes", "observed", "rng")
 
     observed: dict[HookSpec, int]
     """How many seated creatures listen to each observed hook, by hook; one
@@ -66,7 +66,7 @@ class Aftermath:
         self._asked: deque[tuple[str, FollowUp]] = deque()
         self._depth = 0
         self._walks = 0
-        self.moves = 0
+        self.changes = 0
         self.observed = {}
 
     def begin(self) -> None:

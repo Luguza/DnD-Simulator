@@ -25,6 +25,7 @@ from dndsim.apl.namespace import Namespace
 from dndsim.apl.schema import NamespaceSchema
 from dndsim.conditions.frightened import Frightened
 from dndsim.conditions.incapacitated import Incapacitated
+from dndsim.conditions.poisoned import Poisoned
 from dndsim.conditions.prone import Prone
 from dndsim.conditions.restrained import Restrained
 from dndsim.core.errors import EconomyError, EngineAssemblyError, FeatureContractError
@@ -57,7 +58,7 @@ from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
 from dndsim.rules.enums import ActionCost, DamageType
 from interaction_fixtures import Policy, creature
-from observer_fixtures import HIT, HP, ask, cells, line, listen, ready
+from observer_fixtures import HIT, HP, Act, ask, cells, line, listen, ready
 from weapon_fixtures import GREATSWORD, HANDAXE
 
 REACTION: Final = ActionCost.REACTION
@@ -620,7 +621,14 @@ def reacts(
     one: Creature, *requests: FollowUp, event: str = "on_leave_reach", radius: int = 5
 ) -> None:
     """`one` asks for `requests` at the first `event` it is offered."""
-    left = [ask(*requests)]
+    answers(one, ask(*requests), event=event, radius=radius)
+
+
+def answers(
+    one: Creature, act: Act, *, event: str = "on_leave_reach", radius: int = 5
+) -> None:
+    """`one` does `act` at the first `event` it is offered."""
+    left = [act]
 
     def once(ctx: Any) -> R:
         if not left:
@@ -833,6 +841,120 @@ def test_a_grappler_is_planned_again_with_its_captive(
     world, walked = run(Cell(last.x + beside, last.y))
     assert apart(world)
     assert (len(planned), len(walked)) == (3, squares)
+
+
+# --- Something else it was planned with changes --------------------------------
+
+
+def walks(kind: str, world: World, hero: Creature, foe: Creature, feet: int) -> Any:
+    """The squares the hero walks toward the foe: on its turn, which has 30 feet
+    and is charged for these, or on `feet` granted, for which it is not."""
+    routes = told(hero)
+    ready(hero)
+    if kind == "move":
+        Move(hero, foe, world=world).execute(rng=ScriptedRng([]))
+    elif kind == "straight":
+        grant(world, toward(hero, foe, feet, spared=()))
+    else:
+        to = heading("toward first of enemies until in_reach", policy_of(hero, world))
+        grant(world, MoveUpTo(hero, feet, to, spared=()))
+    walked = routes[0][0] if routes else ()
+    assert hero.position == (walked[-1] if walked else Cell(0, 0))
+    charged = 5 * len(walked) if kind == "move" else 0
+    assert hero.economy.movement_ft == 30 - charged
+    return walked
+
+
+@pytest.mark.parametrize("new", [False, True], ids=["source-moved", "frightened-now"])
+def test_fear_that_a_reaction_brings_ahead_stops_the_walk(new: bool) -> None:
+    """The hero is at (1, 0), 35 feet from the source, and would come to 30."""
+    source = at("source", 8, 3) if new else at("source", -3)
+    one = at("reactor", 0, 1)
+    world, hero, foe = field(others=(one, source))
+    fear = Frightened(hero, caster=source)
+    if new:
+        reacts(one, GiveEffect(hero, fear))
+    else:
+        hero.effects.apply(fear)
+        reacts(one, Teleport(source, Cell(8, 3)))
+    assert walks("straight", world, hero, foe, 30) == cells(1)
+    assert source.position == Cell(8, 3)
+
+
+@pytest.mark.parametrize("kind", ["move", "granted", "straight"])
+def test_an_enemy_a_reaction_rouses_is_not_walked_through(kind: str) -> None:
+    """It lies in the one gap of a wall, whose ends 30 feet only just reach."""
+
+    def run(*, roused: bool) -> Any:
+        body, one = at("body", 3), at("reactor", 0, 1)
+        wall = [at(f"wall {y}", 3, y) for y in range(-5, 6) if y]
+        world, hero, foe = field(goal=Cell(6, 0), others=(body, one, *wall))
+        asleep = Incapacitated(body)
+        body.effects.apply(asleep)
+        if not roused:
+            grant(world, toward(hero, foe, 30))
+            return hero.position
+        answers(one, lambda ctx: body.effects.remove(asleep))
+        walked = walks(kind, world, hero, foe, 30)
+        assert not body.incapacitated
+        assert apart(world)
+        return walked
+
+    assert run(roused=False) == Cell(5, 0)
+    walked = run(roused=True)
+    assert walked
+    assert Cell(3, 0) not in walked
+    if kind == "straight":
+        assert walked == cells(1, 2)
+
+
+@pytest.mark.parametrize(
+    ("kind", "reactor", "goal", "squares"),
+    [
+        # `Move` has gone to (1, 1) by then, which is on the way.
+        ("move", Cell(0, 1), Cell(3, 4), 3),
+        ("straight", Cell(0, 1), Cell(3, 4), 4),
+        ("move", Cell(-1, 0), Cell(0, 5), 4),
+        ("straight", Cell(-1, 0), Cell(0, 5), 4),
+        ("move", Cell(-1, 0), Cell(-1, -1), 0),
+        ("straight", Cell(-1, 0), Cell(-1, -1), 0),
+    ],
+)
+def test_a_walk_follows_a_target_a_reaction_moved(
+    kind: str, reactor: Cell, goal: Cell, squares: int
+) -> None:
+    """Once the walk is under way or, by the reactor at (-1, 0), before it is."""
+    one = at("reactor", reactor.x, reactor.y)
+    world, hero, foe = field(others=(one,))
+    reacts(one, Teleport(foe, goal))
+    walked = walks(kind, world, hero, foe, 30)
+    assert foe.position == goal
+    assert hero.distance_to(foe) == 5
+    assert len(walked) == squares
+
+
+@pytest.mark.parametrize("kind", ["move", "granted", "straight"])
+@pytest.mark.parametrize("effect", ["poisoned", "fear-behind", "asleep-aside"])
+def test_an_effect_that_changes_nothing_leaves_the_route(
+    kind: str, effect: str
+) -> None:
+    def run(*, given: bool) -> Any:
+        one, aside = at("reactor", -1), at("aside", 0, 9)
+        world, hero, foe = field(others=(one, aside))
+        made = {
+            "poisoned": GiveEffect(hero, Poisoned(hero)),
+            "fear-behind": GiveEffect(hero, Frightened(hero, caster=one)),
+            "asleep-aside": GiveEffect(aside, Incapacitated(aside)),
+        }
+        if given:
+            reacts(one, made[effect])
+        walked = walks(kind, world, hero, foe, 30)
+        assert len([*hero.effects, *aside.effects]) == given
+        return walked
+
+    planned = run(given=False)
+    assert len(planned) == 6
+    assert run(given=True) == planned
 
 
 # --- What it tells, and what it refuses ---------------------------------------

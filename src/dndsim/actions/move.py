@@ -200,8 +200,8 @@ class Walk(Action[tuple[Cell, ...]]):
     def _perform(self, rng: Rng) -> tuple[Cell, ...]:
         actor, towed = self.actor, self._towed()
         walked = part = self._leg()
-        # Somebody moved into the way: the rest is planned again, once for each
-        # leg that got anywhere.
+        # A reaction changed what it was planned with: the rest is planned
+        # again, once for each leg that got anywhere.
         while self._blocked and self.is_legal():
             stalled = not part
             part = self._leg()
@@ -228,8 +228,8 @@ class Walk(Action[tuple[Cell, ...]]):
 
     def _leg(self) -> tuple[Cell, ...]:
         """Walk the route planned from here, and return the squares walked;
-        `_blocked` is then whether it stopped because the rest of it could no
-        longer be walked."""
+        `_blocked` is then whether it stopped because the rest of it is no longer
+        the walk to take."""
         actor = self.actor
         squares, costs = self._walkable()
         towed = self._towed()
@@ -243,6 +243,7 @@ class Walk(Action[tuple[Cell, ...]]):
             else:
                 bystanders = [one for one in self.world if one not in spared]
         self._blocked = False
+        toward = self.target.position
 
         def passable(index: int) -> bool:
             rest, size = squares[index:], actor.size
@@ -250,8 +251,11 @@ class Walk(Action[tuple[Cell, ...]]):
                 return True
             terrain = _Terrain(self.world, actor, towed)
             clear = clearance(size, terrain.blocked, terrain.towing, terrain.crowded)
+            sources = _sources_of_fear(self.world, actor)
             if (
-                all(map(clear, rest))
+                self.target.position == toward
+                and all(map(clear, rest))
+                and (not sources or _unafraid(actor, rest, sources) == rest)
                 and terrain.stands(rest[-1])
                 and costs[index:]
                 == step_costs(
@@ -263,7 +267,7 @@ class Walk(Action[tuple[Cell, ...]]):
             ):
                 return True
             self._blocked = True
-            # Its key does not name where the others stand.
+            # Its key does not name where the others stand, or who may be passed.
             self._planned = None
             return False
 
