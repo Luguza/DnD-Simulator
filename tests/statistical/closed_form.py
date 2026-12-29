@@ -73,20 +73,34 @@ class Line:
     flat: int
     damage_type: DamageType
     save_bonus: int | None = None
+    riders: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """What else it deals, on the average, on a miss, on any other hit and on a
+    Critical Hit."""
 
 
 class Worth(NamedTuple):
-    """One attack: its mean damage, how often it hits, and how often it is a
-    Critical Hit. For a save, how often it fails, and never."""
+    """One attack: how often it hits, how often it is a Critical Hit, and its
+    mean damage on a miss, on any other hit and on a Critical Hit. For a save,
+    `hit` is how often it fails."""
 
-    damage: float
     hit: float
     critical: float
+    missed: float
+    plain: float
+    doubled: float
+
+    @property
+    def damage(self) -> float:
+        """The mean over everything it can come to."""
+        return (1 - self.hit) * self.missed + self.hit * self.per_hit
 
     @property
     def per_hit(self) -> float:
-        """The mean damage of one that hits."""
-        return self.damage / self.hit if self.hit else 0.0
+        """The mean of one that hits."""
+        if not self.hit:
+            return 0.0
+        doubled = self.critical / self.hit
+        return (1 - doubled) * self.plain + doubled * self.doubled
 
 
 @cache
@@ -165,7 +179,7 @@ def worth(
             line.save_bonus, line.armour_class, _set(defender, "target_save")
         )
         whole = _mean(_defended(full, defender, line.damage_type))
-        return Worth(fails * whole + (1 - fails) * _mean(half), fails, 0.0)
+        return Worth(fails, 0.0, _mean(half), whole, 0.0)
 
     needed: _Spread = {line.armour_class - line.to_hit: 1.0}
     for quantity in _set(defender, "target_ac"):
@@ -186,9 +200,14 @@ def worth(
         hit += chance * lands
         if natural >= range_:
             critical += chance * lands
-    damage = (hit - critical) * landed(critical=False)
-    damage += critical * landed(critical=True)
-    return Worth(damage, hit, critical)
+    missed, plain, doubled = line.riders
+    return Worth(
+        hit,
+        critical,
+        missed,
+        landed(critical=False) + plain,
+        landed(critical=True) + doubled,
+    )
 
 
 def _rolled(line: Line, times: int = 1) -> _Spread:

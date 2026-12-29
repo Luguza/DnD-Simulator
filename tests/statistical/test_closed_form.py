@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Final
 
 import pytest
-from closed_form import PREDICTED, UNMEASURED, Line, p_fail, worth
+from closed_form import PREDICTED, UNMEASURED, Line, Worth, p_fail, worth
 from intervals import CONFIDENCE, Interval, student_t, t_quantile, wilson
 
 from dndsim.core.dice import Dice
@@ -49,6 +49,11 @@ DISADVANTAGE: Final = Perturbation(their_disadvantage=True)
 RESISTANCE: Final = Perturbation(damage_taken=Resistance())
 
 
+def summed(found: Worth) -> tuple[float, float, float]:
+    """Its mean damage, how often it hits, and how often critically."""
+    return found.damage, found.hit, found.critical
+
+
 def near(damage: float, hit: float, critical: float) -> object:
     return pytest.approx((damage, hit, critical), abs=1e-12)
 
@@ -59,7 +64,7 @@ def near(damage: float, hit: float, critical: float) -> object:
 def test_an_attack() -> None:
     # 0.65 * 10 + 0.05 * 7 = 6.85; a hit is then worth 6.85 / 0.65.
     found = worth(BLADE)
-    assert found == near(6.85, 0.65, 0.05)
+    assert summed(found) == near(6.85, 0.65, 0.05)
     assert found.per_hit == pytest.approx(6.85 / 0.65)
 
 
@@ -73,18 +78,20 @@ def test_an_attack() -> None:
     ],
 )
 def test_a_1_misses_and_a_20_hits(armour_class: int, damage: float, hit: float) -> None:
-    assert worth(replace(BLADE, armour_class=armour_class)) == near(damage, hit, 0.05)
+    assert summed(worth(replace(BLADE, armour_class=armour_class))) == near(
+        damage, hit, 0.05
+    )
 
 
 def test_advantage_and_disadvantage() -> None:
     # 1 - 0.35^2 = 0.8775 and 1 - 0.95^2 = 0.0975; 8.775 + 0.0975 * 7.
     advantage = near(9.4575, 0.8775, 0.0975)
-    assert worth(BLADE, [ADVANTAGE]) == advantage
-    assert worth(BLADE, (), [Perturbation(advantage_against=True)]) == advantage
+    assert summed(worth(BLADE, [ADVANTAGE])) == advantage
+    assert summed(worth(BLADE, (), [Perturbation(advantage_against=True)])) == advantage
     # 0.65^2 = 0.4225 and 0.05^2 = 0.0025; 4.225 + 0.0025 * 7.
     disadvantage = near(4.2425, 0.4225, 0.0025)
-    assert worth(BLADE, [DISADVANTAGE], foes=True) == disadvantage
-    assert worth(BLADE, (), [DISADVANTAGE], foes=True) == disadvantage
+    assert summed(worth(BLADE, [DISADVANTAGE], foes=True)) == disadvantage
+    assert summed(worth(BLADE, (), [DISADVANTAGE], foes=True)) == disadvantage
 
 
 def test_edges_cancel_and_do_not_add_up() -> None:
@@ -120,15 +127,15 @@ def test_their_disadvantage_is_not_on_our_own_attacks() -> None:
 def test_what_is_added_to_the_roll_and_to_the_armour_class(
     attacker: list[Perturbation], defender: list[Perturbation], hit: float
 ) -> None:
-    assert worth(BLADE, attacker, defender) == near(10 * hit + 0.35, hit, 0.05)
+    assert summed(worth(BLADE, attacker, defender)) == near(10 * hit + 0.35, hit, 0.05)
 
 
 def test_a_critical_hit_comes_early_and_still_has_to_hit() -> None:
     # 18, 19 and 20: 6.5 + 0.15 * 7.
     keen = [Perturbation(crit_range=18)]
-    assert worth(BLADE, keen) == near(7.55, 0.65, 0.15)
+    assert summed(worth(BLADE, keen)) == near(7.55, 0.65, 0.15)
     # At AC 26 a 19 hits and an 18 does not: 0.10 * 17.
-    assert worth(replace(BLADE, armour_class=26), keen) == near(1.7, 0.10, 0.10)
+    assert summed(worth(replace(BLADE, armour_class=26), keen)) == near(1.7, 0.10, 0.10)
     # The lower of two.
     assert worth(BLADE, [Perturbation(crit_range=19), *keen]) == worth(BLADE, keen)
 
@@ -147,7 +154,7 @@ def test_a_critical_hit_comes_early_and_still_has_to_hit() -> None:
 )
 def test_what_is_added_to_a_hit(extra: int | Amount | Minus, damage: float) -> None:
     found = worth(BLADE, [Perturbation(damage_per_hit=extra)])
-    assert found == near(damage, 0.65, 0.05)
+    assert summed(found) == near(damage, 0.65, 0.05)
 
 
 # --- damage taken, face by face ---------------------------------------------------
@@ -177,7 +184,7 @@ def test_defences_round_each_face_down(
     taken: list[Resistance | Halved | Reduced], damage: float
 ) -> None:
     defender = [Perturbation(damage_taken=less) for less in taken]
-    assert worth(D4, (), defender) == near(damage, 0.65, 0.05)
+    assert summed(worth(D4, (), defender)) == near(damage, 0.65, 0.05)
 
 
 # --- a save -----------------------------------------------------------------------
@@ -204,18 +211,24 @@ def test_how_often_a_save_fails(
     assert p_fail(bonus, dc, changed) == pytest.approx(fails, abs=1e-12)
 
 
+def test_what_rides_an_attack_is_added_as_it_comes_out() -> None:
+    """0.35 * 1 + 0.60 * (10 + 2) + 0.05 * (17 + 3) = 8.55."""
+    ridden = worth(replace(BLADE, riders=(1.0, 2.0, 3.0)))
+    assert ridden.damage == pytest.approx(8.55)
+
+
 def test_a_save_for_half() -> None:
     # 2d4 + 1 is 3 to 9, 6 on average, and halved 1, 2, 2, 3, 3, 4, 4:
     # (1 + 4 + 6 + 12 + 9 + 8 + 4) / 16 = 2.75. DC 13 at +2 fails on 10 or less.
     save = replace(BLADE, armour_class=13, dice=Dice(2, 4), flat=1, save_bonus=2)
-    assert worth(save) == near(0.5 * 6 + 0.5 * 2.75, 0.5, 0.0)
+    assert summed(worth(save)) == near(0.5 * 6 + 0.5 * 2.75, 0.5, 0.0)
     # +4 more fails on 6 or less.
     helped = worth(save, (), [Perturbation(target_save=4)])
-    assert helped == near(0.3 * 6 + 0.7 * 2.75, 0.3, 0.0)
+    assert summed(helped) == near(0.3 * 6 + 0.7 * 2.75, 0.3, 0.0)
     # Resistance after it: 1, 2, 2, 3, 3, 4, 4 failed, and saved 0, 1, 1, 1, 1,
     # 2, 2: (2 + 3 + 4 + 3 + 4 + 2) / 16.
     resisted = worth(save, (), [RESISTANCE])
-    assert resisted == near(0.5 * 2.75 + 0.5 * 18 / 16, 0.5, 0.0)
+    assert summed(resisted) == near(0.5 * 2.75 + 0.5 * 18 / 16, 0.5, 0.0)
 
 
 def test_every_key_is_predicted_or_says_why_not() -> None:
@@ -357,7 +370,7 @@ def test_an_attack_is_worth_what_the_engine_resolves(
         hit += rng.chance * result.outcome.is_hit
         critical += rng.chance * result.outcome.is_critical
     line = Line("a", "b", 7, 15, Dice(1, 4), 4, DamageType.PIERCING)
-    assert worth(line, ours, theirs, foes=True) == pytest.approx(
+    assert summed(worth(line, ours, theirs, foes=True)) == pytest.approx(
         (damage, hit, critical), abs=1e-9
     )
 
@@ -380,7 +393,7 @@ def test_a_save_is_worth_what_the_engine_resolves() -> None:
         damage += rng.chance * dealt
         failed += rng.chance * fails
     line = Line("a", "b", 0, 15, Dice(2, 4), 1, DamageType.PIERCING, save_bonus=3)
-    assert worth(line, (), [RESISTANCE]) == pytest.approx(
+    assert summed(worth(line, (), [RESISTANCE])) == pytest.approx(
         (damage, failed, 0.0), abs=1e-9
     )
 

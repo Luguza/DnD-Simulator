@@ -9,6 +9,7 @@ import os
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from functools import cache, partial
 from itertools import chain
 from statistics import fmean
@@ -17,7 +18,7 @@ from typing import Final, NamedTuple, TypeAlias
 
 from closed_form import UNMEASURED, Line, Worth, p_fail, worth
 from fight import Fight, Slot, Span, Turn
-from intervals import student_t, wilson
+from intervals import Interval, student_t, wilson
 from trial import (
     ALLY,
     FOE,
@@ -76,6 +77,9 @@ TOLERANCE: Final = 0.10
 PRECISION: Final = 0.05
 """The half-width, as a share of what is predicted, past which an interval
 decides nothing."""
+
+_NOTHING: Final = 1e-9
+"""A prediction no larger is rounding."""
 
 _MASTER_SEED: Final = 20_261_229
 
@@ -151,10 +155,19 @@ def _claims(feature: Feature) -> list[_Claim]:
     ]
 
 
+class _Beside(NamedTuple):
+    """What the features `beside` the one measured do without it: the effects
+    they give and the ids their saves are against, and what those with no
+    profile deal on each attack, as `Line.riders`."""
+
+    names: frozenset[str]
+    riders: dict[_Which, tuple[float, float, float]]
+
+
 class _Compared:
     """A fight with the feature beside the same fight without it."""
 
-    def __init__(self, trial: Trial, seed: int) -> None:
+    def __init__(self, trial: Trial, known: _Beside, seed: int) -> None:
         saves = _saves_forced_on(trial.feature)
         calm = set_stage(trial, seed, attached=False, saves=saves)
         stage = set_stage(trial, seed, attached=True, saves=saves)
@@ -168,9 +181,9 @@ class _Compared:
         calm.encounter.run()
         stage.encounter.run()
         routine = saves is not None
+        self.riders = known.riders
         self.calm = Fight(calm.log, trial.feature.ID, frozenset(), routine=routine)
-        known = frozenset(self.calm.effects)
-        self.fight = Fight(stage.log, trial.feature.ID, known, routine=routine)
+        self.fight = Fight(stage.log, trial.feature.ID, known.names, routine=routine)
 
     def row(self) -> _Row:
         rounds = self.trial.rounds
@@ -207,6 +220,10 @@ class _Compared:
                 counts["failed"] += failed
         return counts
 
+    def worth_of(self, which: _Which) -> Worth:
+        """An attack of a turn's without the feature."""
+        return self._worth(self._line(which[:2], which[2]))
+
     def _worth(self, line: Line, claims: Sequence[_Claim] = ()) -> Worth:
         """`line` with the features `beside` this one and `claims` in play."""
         claims = (*self.beside, *claims)
@@ -226,13 +243,20 @@ class _Compared:
             )
 
     def _made(self, calm: Turn, pair: tuple[str, str]) -> list[Line]:
-        """The lines of `pair` on a turn without the feature: as many as were
-        made, one past the known ones being like the first."""
-        lines = self.lines.get(pair, [])
-        if pair[0] != calm.creature or not lines:
+        """The lines of `pair` on a turn without the feature, as many as were
+        made."""
+        if pair[0] != calm.creature or pair not in self.lines:
             return []
         made = max(len(calm.slots.get(pair, [])), 1)
-        return [lines[i if i < len(lines) else 0] for i in range(made)]
+        return [self._line(pair, index) for index in range(made)]
+
+    def _line(self, pair: tuple[str, str], index: int) -> Line:
+        """Attack `index` of a turn's, one past the known ones being like the
+        first."""
+        lines = self.lines[pair]
+        line = lines[index if index < len(lines) else 0]
+        riders = self.riders.get((*pair, index))
+        return line if riders is None else replace(line, riders=riders)
 
     def _differences(self) -> Iterator[tuple[_Which, float, float]]:
         """Which it is, the measured difference and the predicted one, of each
@@ -254,7 +278,7 @@ class _Compared:
                     measured = (0 if slot is None else slot.damage) - was
                     expected = 0.0
                     if lines:
-                        line = lines[index if index < len(lines) else 0]
+                        line = self._line(pair, index)
                         if index < allowed:
                             expected += self._value(line, claims, claims)
                         if index < len(lines):
@@ -382,6 +406,7 @@ class _Compared:
 
 _DEALT: Final = "the damage our side deals"
 _TAKEN: Final = "the damage our side takes"
+_SIDES: Final = (_DEALT, _TAKEN)
 _TURNS: Final = "the turns a use lasts"
 _OTHERS: Final = "the turns of others a use lasts"
 
@@ -473,8 +498,71 @@ def _lines(
 # --- many of them -----------------------------------------------------------------
 
 
-def _rows(trial: Trial, seeds: Sequence[int]) -> list[_Row]:
-    return [_Compared(trial, seed).row() for seed in seeds]
+def _rows(trial: Trial, known: _Beside, seeds: Sequence[int]) -> list[_Row]:
+    return [_Compared(trial, known, seed).row() for seed in seeds]
+
+
+class _Seen(NamedTuple):
+    """What some fights without the feature showed: every name, and by attack
+    and how it came out (0 a miss, 1 a hit, 2 a Critical Hit), how many there
+    were and what they dealt."""
+
+    names: set[str]
+    made: Counter[tuple[_Which, int]]
+    dealt: Counter[tuple[_Which, int]]
+
+
+def _seen(trial: Trial, seeds: Sequence[int]) -> _Seen:
+    saves = _saves_forced_on(trial.feature)
+    seen = _Seen(set(), Counter(), Counter())
+    for seed in seeds:
+        stage = set_stage(trial, seed, attached=False, saves=saves)
+        stage.encounter.run()
+        routine = saves is not None
+        fight = Fight(stage.log, trial.feature.ID, frozenset(), routine=routine)
+        seen.names.update(fight.names)
+        for turn in fight.turns:
+            for pair, slots in turn.slots.items():
+                for index, slot in enumerate(slots):
+                    if pair[0] == turn.creature:
+                        key = ((*pair, index), slot.landed + slot.critical)
+                        seen.made[key] += 1
+                        seen.dealt[key] += slot.damage
+    return seen
+
+
+def _beside(trial: Trial, chunks: Sequence[Sequence[int]]) -> _Beside:
+    """What `trial.beside` does, over the same fights it is then compared in."""
+    if not trial.beside:
+        return _Beside(frozenset(), {})
+    names: set[str] = set()
+    made: Counter[tuple[_Which, int]] = Counter()
+    dealt: Counter[tuple[_Which, int]] = Counter()
+    for seen in _pool().map(partial(_seen, trial), chunks):
+        names |= seen.names
+        made += seen.made
+        dealt += seen.dealt
+    if all(f.BUFF_PROFILE or f.DEBUFF_PROFILE for f in trial.beside):
+        return _Beside(frozenset(names), {})
+    if not made[(OWNER, FOE, 0), 1]:
+        raise ValueError(
+            f"at AC {trial.target_ac} the owner hits with a Critical Hit or not at "
+            "all, which leaves what is `beside` the feature unpriced on any other "
+            "hit; give the trial a lower `target_ac`"
+        )
+    alone = _Compared(trial, _Beside(frozenset(), {}), 0)
+    riders: dict[_Which, tuple[float, float, float]] = {}
+    for which in {which for which, _ in made}:
+        if which[:2] in alone.lines:
+            one = alone.worth_of(which)
+            missed, plain, doubled = (
+                dealt[which, how] / made[which, how] - known
+                if made[which, how]
+                else 0.0
+                for how, known in enumerate((one.missed, one.plain, one.doubled))
+            )
+            riders[which] = missed, plain, doubled
+    return _Beside(frozenset(names), riders)
 
 
 @cache
@@ -492,7 +580,8 @@ def _fought(trial: Trial) -> list[_Row]:
     seeds = [mix(_MASTER_SEED, index) for index in range(fights)]
     size = math.ceil(fights / (4 * (os.cpu_count() or 1)))
     chunks = [seeds[at : at + size] for at in range(0, fights, size)]
-    done = _pool().map(partial(_rows, trial), chunks)
+    known = _beside(trial, chunks)
+    done = _pool().map(partial(_rows, trial, known), chunks)
     return [row for rows in done for row in rows]
 
 
@@ -529,16 +618,18 @@ def measure(trial: Trial) -> Report:
             f"{key}: {why}" for key, why in UNMEASURED.items() if key in keys
         ]
         if any(key not in UNMEASURED for key in keys):
-            found = list(_profile_faults(rows))
-            if not found and not any(
-                row.predicted[side] for row in rows for side in (_DEALT, _TAKEN)
-            ):
+            unfit = list(_unfit(rows))
+            differences = [] if unfit else list(_profile_differences(rows))
+            wide = [] if unfit else list(_undecided(rows))
+            faults += [*unfit, *wide]
+            shown = any(row.predicted[side] for row in rows for side in _SIDES)
+            if not (faults or differences or shown):
                 unmeasured.append("no attack in the trial shows what the profile says")
             if trial.lacks is None:
-                faults += found
-            elif found:
-                unmeasured += [f"{trial.lacks} ({fault})" for fault in found]
-            else:
+                faults += differences
+            elif differences:
+                unmeasured += [f"{trial.lacks} ({each})" for each in differences]
+            elif not (unfit or wide):
                 faults.append(
                     f"the trial says the profile lacks {trial.lacks!r}, and it is "
                     "within the tolerance; take `lacks` out"
@@ -576,25 +667,41 @@ def _expectation_faults(trial: Trial, rows: Sequence[_Row]) -> Iterator[str]:
             yield _too_few(repr(name), found.half_width, expected)
 
 
-def _profile_faults(rows: Sequence[_Row]) -> Iterator[str]:
+def _unfit(rows: Sequence[_Row]) -> Iterator[str]:
+    """What leaves a profile nothing to be compared with, whatever it lacks."""
     base = student_t([row.baseline for row in rows])
     if not base.holds(0):
         yield (
             "without the feature the trial's attacks are not the closed form's, "
             f"by {base.value:.3f} damage a fight: something `beside` it changes "
-            "them and declares no profile, or the weapon is fired from within 5 "
-            "feet"
+            "how often they hit and declares no profile, or the weapon is fired "
+            "from within 5 feet"
         )
-        return
-    yield from sorted({fault for row in rows for fault in row.faults})
-    if not any(row.in_play for row in rows):
+    elif not any(row.in_play for row in rows):
         yield "the feature was never in play as its profile says it would be"
-        return
+    else:
+        yield from sorted({fault for row in rows for fault in row.faults})
+
+
+def _compared(rows: Sequence[_Row], what: _What) -> tuple[float, Interval]:
+    """What the profile predicts of `what` a fight, and how far off it is."""
+    predicted = fmean(row.predicted[what] for row in rows)
+    return predicted, student_t([row.off[what] for row in rows])
+
+
+def _undecided(rows: Sequence[_Row]) -> Iterator[str]:
+    for what in (*_SIDES, _TURNS, _OTHERS):
+        predicted, off = _compared(rows, what)
+        if abs(predicted) > _NOTHING and off.half_width > PRECISION * abs(predicted):
+            yield _too_few(what, off.half_width, predicted)
+
+
+def _profile_differences(rows: Sequence[_Row]) -> Iterator[str]:
+    """Where the feature does something else than its profile predicts."""
     sides: set[str] = set()
-    for what in (_DEALT, _TAKEN, _TURNS, _OTHERS):
-        predicted = fmean(row.predicted[what] for row in rows)
-        off = student_t([row.off[what] for row in rows])
-        if abs(predicted) < 1e-9:
+    for what in (*_SIDES, _TURNS, _OTHERS):
+        predicted, off = _compared(rows, what)
+        if abs(predicted) <= _NOTHING:
             if not off.holds(0):
                 sides.add(what)
                 yield (
@@ -602,7 +709,7 @@ def _profile_faults(rows: Sequence[_Row]) -> Iterator[str]:
                     "predicts no change"
                 )
         elif off.half_width > PRECISION * abs(predicted):
-            yield _too_few(what, off.half_width, predicted)
+            continue
         elif abs(off.value) > TOLERANCE * abs(predicted):
             sides.add(what)
             yield (
@@ -612,12 +719,11 @@ def _profile_faults(rows: Sequence[_Row]) -> Iterator[str]:
             )
     # Two attacks of one side can be off by as much either way.
     for which in sorted({w for row in rows for w in row.off if isinstance(w, tuple)}):
-        predicted = fmean(row.predicted[which] for row in rows)
-        off = student_t([row.off[which] for row in rows])
+        predicted, off = _compared(rows, which)
         side = _TAKEN if which[1] in OURS else _DEALT
         if side in sides:
             continue
-        if abs(off.value) - off.half_width > TOLERANCE * abs(predicted) + 1e-9:
+        if abs(off.value) - off.half_width > TOLERANCE * abs(predicted) + _NOTHING:
             attacker, defender, index = which
             yield (
                 f"attack {index + 1} of the {attacker} on the {defender}: the "

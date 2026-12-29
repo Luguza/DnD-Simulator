@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from trial import ATTACK_OPEN, EFFECT_GIVEN, FOE, OURS, OWNER, TURN_OPEN
+from trial import ATTACK_OPEN, EFFECT_GIVEN, FOE, OURS, OWNER, SAVE_OPEN, TURN_OPEN
 
 from dndsim.core.log import CreditedRecord, EventLog
 from dndsim.creatures.effects import EFFECT_APPLIED, EFFECT_ENDED
@@ -63,8 +63,9 @@ class Span:
 
 
 class Fight:
-    """A fight's log, read. `known` are the effects that are not the
-    feature's, and `feature_id` is what its handlers are credited as."""
+    """A fight's log, read. `known` are the effects, and what saves are
+    against, that are not the feature's, and `feature_id` is what its handlers
+    are credited as."""
 
     def __init__(
         self, log: EventLog, feature_id: str, known: frozenset[str], *, routine: bool
@@ -72,7 +73,7 @@ class Fight:
         self.turns: list[Turn] = []
         self.sums: Counter[str] = Counter()
         self.spans: list[Span] = []
-        self.effects: set[str] = set()
+        self.names: set[str] = set()
         self.saves: list[tuple[str, Any, Any, bool]] = []
         self._id = feature_id
         self._known = known
@@ -80,6 +81,7 @@ class Fight:
         self._held: Counter[str] = Counter()
         self._given: Counter[tuple[str, str]] = Counter()
         self._latest: dict[str, Span] = {}
+        self._against: str | None = None
         self._rolled: Slot | None = None
         self._thrown = False
         readers: dict[object, Callable[..., None]] = {
@@ -92,6 +94,7 @@ class Fight:
             EFFECT_ENDED: self._effect_ended,
             HEAL: self._heal,
             SAVE: self._save,
+            SAVE_OPEN: self._save_open,
             TURN_OPEN: self._turn_open,
             TURN_START: self._turn_start,
         }
@@ -123,7 +126,7 @@ class Fight:
                 self._latest[each].others += 1
 
     def _effect_applied(self, name: str, effect: str, *, by: Any) -> None:
-        self.effects.add(effect)
+        self.names.add(effect)
         if effect in self._known:
             return
         if not self._held[name]:
@@ -196,6 +199,11 @@ class Fight:
         active = self.turns[-1].creature
         return active != OWNER and (active == FOE) is not (saver == FOE)
 
+    def _save_open(self, against: str | None, *, by: Any) -> None:
+        self._against = against
+        if against is not None:
+            self.names.add(against)
+
     def _save(
         self, name: str, ability: Any, dc: Any, total: int, outcome: Any, by: Any
     ) -> None:
@@ -204,6 +212,8 @@ class Fight:
             active = self.turns[-1].creature
             slot = Slot(self._now(), landed=failed, credited=self._id in by)
             self._slot((active, name), slot)
+            return
+        if self._against in self._known:
             return
         self.saves.append((name, ability, dc, failed))
         if not self._held[name]:

@@ -10247,7 +10247,19 @@ casts before `w5a`.
 **`lacks` is the profile's `APPROXIMATED`.** § w3f lists what the vocabulary cannot say, a
 paralysis among it, and an author whose correct feature meets one could otherwise neither
 pass nor change the harness. The trial is then reported as skipped with the clause, and
-fails if the profile turns out to be within the tolerance after all.
+fails if the profile turns out to be within the tolerance after all. It excuses a number
+that is off and nothing else: a wrong save, a feature never in play and too few attacks
+are faults with it as without.
+
+### What is beside the feature
+
+A feature that needs another is measured with that one on in both fights, and what the
+other does is not charged to it. Its effects and the ids its saves are against are learned
+from the fights without the feature, all of them, since one fight can miss a rare one.
+Most riders declare no profile, so the closed form cannot price them; what they deal on a
+miss, a hit and a Critical Hit is measured in those same fights and added to it. That is
+exact for one attack a turn, and a rider once a turn beside a second attack is somewhat
+overpriced on it. One that changes how often attacks hit still has to declare it.
 
 ### Rage in three modules
 

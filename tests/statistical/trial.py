@@ -36,6 +36,7 @@ from dndsim.hooks.contexts import (
     AttackDeclaredContext,
     EffectContext,
     ForcedSaveContext,
+    SavingThrowContext,
     TurnContext,
 )
 from dndsim.hooks.decorator import R, hook
@@ -58,6 +59,7 @@ __all__ = [
     "OWNER",
     "ROUTINE_DC",
     "ROUTINE_SAVE",
+    "SAVE_OPEN",
     "TURN_OPEN",
     "Inputs",
     "Stage",
@@ -206,9 +208,13 @@ ATTACK_OPEN: Final = "trial_attack_open"
 EFFECT_GIVEN: Final = "trial_effect_given"
 """`(EFFECT_GIVEN, creature, effect)`, before it is applied or renewed."""
 
+SAVE_OPEN: Final = "trial_save_open"
+"""`(SAVE_OPEN, against)`, before a save is rolled: the id of what it is
+against, or `None`."""
+
 
 class _Marks(HookSource):
-    """Writes the three records above and starts the dice over."""
+    """Writes the four records above and starts the dice over."""
 
     __slots__ = ("dice", "log")
 
@@ -234,6 +240,11 @@ class _Marks(HookSource):
     @hook("on_effect_applied", phase=Phase.EARLY)
     def effect(self, ctx: EffectContext) -> R:
         self.log.write((EFFECT_GIVEN, self.owner.name, ctx.effect.name))
+        return R.SKIPPED
+
+    @hook("on_saving_throw", phase=Phase.EARLY)
+    def saves(self, ctx: SavingThrowContext) -> R:
+        self.log.write((SAVE_OPEN, ctx.against.effect))
         return R.SKIPPED
 
 

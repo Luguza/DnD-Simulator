@@ -27,6 +27,7 @@ from dndsim.engine.saves import force_save
 from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Expectation, Feature, Tables
 from dndsim.features.classes.barbarian.rage import Rage
+from dndsim.features.classes.rogue.sneak_attack import SneakAttack
 from dndsim.features.perturbation import (
     Halved,
     Minus,
@@ -36,12 +37,14 @@ from dndsim.features.perturbation import (
     Save,
 )
 from dndsim.hooks.contexts import (
+    Against,
     Amount,
     AttackDeclaredContext,
     AttackRollContext,
     DamageTakenContext,
     DealDamage,
     EncounterContext,
+    ForceSave,
     HitContext,
     IncomingDamageContext,
     SavingThrowContext,
@@ -49,7 +52,7 @@ from dndsim.hooks.contexts import (
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import Ability, ActionCost, DamageType, SaveOutcome, SaveRepeat
 from interaction_fixtures import TABLES
-from weapon_fixtures import LONGBOW
+from weapon_fixtures import LONGBOW, RAPIER
 
 STRONG: Final = {Ability.STRENGTH: 18}
 MINUTE: Final = Duration.minutes(1)
@@ -232,7 +235,7 @@ class Blessed(Local):
     __slots__ = ()
 
     ID = "test.stat_blessed"
-    BUFF_PROFILE = Perturbation(to_hit=Amount("4d8"))
+    BUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(to_hit=Amount("4d8"))
 
     @hook("on_declare_attack")
     def bless(self, ctx: AttackDeclaredContext) -> R:
@@ -1427,6 +1430,36 @@ class SmitesUnprofiled(Smites):
     BUFF_PROFILE = None
 
 
+class BlessedUntold(Blessed):
+    """+4d8 to every attack roll, and no profile that says so."""
+
+    __slots__ = ()
+
+    ID = "test.stat_blessed_untold"
+    BUFF_PROFILE = None
+
+
+class SavesForNothing(Local):
+    """Each hit asks the foe for a save that decides nothing."""
+
+    __slots__ = ()
+
+    ID = "test.stat_saves_for_nothing"
+
+    @hook("on_hit")
+    def ask(self, ctx: HitContext) -> R:
+        ctx.follow_up(
+            ForceSave(
+                (ctx.defender,),
+                Ability.CONSTITUTION,
+                12,
+                self.owner,
+                against=Against(self.ID),
+            )
+        )
+        return R.APPLIED
+
+
 # --- a right declaration passes ---------------------------------------------------
 
 
@@ -1586,9 +1619,57 @@ def test_a_feature_its_policy_never_uses_is_a_fault() -> None:
     assert_wrong(report(ArmorClass, 20_000, entries=()), "never in play")
 
 
-def test_a_profile_is_not_measured_beside_what_declares_none() -> None:
-    found = report(ToHit, 10_000, beside=(SmitesUnprofiled,))
-    assert_wrong(found, "something `beside` it changes them and declares no profile")
+def test_a_profile_passes_beside_a_rider_that_declares_none() -> None:
+    """What the rider deals on a hit, the added hits deal too."""
+    assert_right(report(ToHit, 40_000, beside=(SmitesUnprofiled,), **FAIR))
+
+
+def test_a_debuff_passes_beside_sneak_attack() -> None:
+    assert_right(
+        report(
+            FoeExposed,
+            120_000,
+            beside=(SneakAttack,),
+            tables=TABLES,
+            weapon=RAPIER,
+            target_ac=22,
+        )
+    )
+
+
+def test_a_profile_off_by_far_fails_beside_a_rider() -> None:
+    found = report(FoeExposedToOwner, 9_000, beside=(SmitesUnprofiled,))
+    assert_wrong(found, "Ally on the Foe")
+
+
+def test_what_is_beside_needs_a_hit_to_be_priced_on() -> None:
+    with pytest.raises(ValueError, match="give the trial a lower `target_ac`"):
+        report(ToHit, 1_500, beside=(SmitesUnprofiled,), **HARD)
+
+
+def test_a_profile_is_not_measured_beside_what_changes_the_hits_untold() -> None:
+    found = report(ToHit, 10_000, beside=(BlessedUntold,))
+    assert_wrong(found, "changes how often they hit and declares no profile")
+
+
+def test_a_save_of_what_is_beside_it_is_not_the_feature_s() -> None:
+    """Whether or not the feature asks for one of its own."""
+    assert_right(report(FoeExposed, 60_000, beside=(SavesForNothing,), target_ac=22))
+    assert_right(report(HoldsEnd, 60_000, beside=(SavesForNothing,), **AFAR))
+
+
+@pytest.mark.parametrize(
+    ("feature", "attacks", "setup", "pattern"),
+    cases(
+        (HoldsWrongDc, 1_500, QUICK, "INTELLIGENCE save at DC 15, and an? INTELL"),
+        (NeverFires, 1_500, QUICK, "never in play"),
+        (SelfBlurred, 1_500, QUICK, "too wide to decide"),
+    ),
+)
+def test_lacks_excuses_only_what_the_profile_predicts_otherwise(
+    feature: type[Feature], attacks: int, setup: Mapping[str, Any], pattern: str
+) -> None:
+    assert_wrong(report(feature, attacks, lacks="a clause", **setup), pattern)
 
 
 def test_a_few_attacks_decide_nothing_and_say_so() -> None:
@@ -1630,7 +1711,7 @@ def test_lacks_reports_a_profile_that_is_off_and_does_not_fail_it() -> None:
 
 
 def test_lacks_excuses_no_expectation() -> None:
-    found = report(ArmorClassLess, 10_000, lacks="three points of Armor Class")
+    found = report(ArmorClassLess, 16_000, lacks="three points of Armor Class")
     assert found.unmeasured
     assert [fault.split()[0] for fault in found.faults] == ["'taken'"]
 

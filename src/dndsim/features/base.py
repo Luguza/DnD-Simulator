@@ -41,8 +41,9 @@ Tables: TypeAlias = Mapping[tuple[str, str | None], ClassTable]
 table, by `(class, subclass)`."""
 
 Expectation: TypeAlias = Mapping[str, float | Callable[[Any], float]]
-"""What a feature is worth by each measure of `tests/statistical/trial.py`: a
-number, or a closed form of the trial's inputs."""
+"""What a feature is worth by each of `MEANS` and `RATES` in
+`tests/statistical/measure.py`: a number, or a closed form of the `Inputs` in
+`trial.py` beside it."""
 
 NO_TABLES: Final[Tables] = MappingProxyType({})
 
