@@ -1,0 +1,188 @@
+"""A trial's fight read back off its log: every attack with what the feature
+had in play as it was rolled, and how long each use of it lasted."""
+
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from trial import FOE, OURS, OWNER, TURN_OPEN
+
+from dndsim.core.log import CreditedRecord, EventLog
+from dndsim.creatures.effects import EFFECT_APPLIED, EFFECT_ENDED
+from dndsim.engine.attack import ATTACK, ATTACK_ROLL
+from dndsim.engine.damage import DAMAGE
+from dndsim.engine.healing import HEAL
+from dndsim.engine.saves import SAVE
+from dndsim.engine.turn import TURN_START
+from dndsim.rules.enums import Outcome, SaveOutcome
+
+__all__ = ["Fight", "Slot", "Span", "Turn"]
+
+
+@dataclass(slots=True)
+class Slot:
+    """One attack, or one save the routine forced: its damage, whether it hit
+    or the save failed, who held one of the feature's effects as it was rolled,
+    and whether the feature had a hand in it."""
+
+    held: frozenset[str]
+    damage: int = 0
+    landed: bool = False
+    critical: bool = False
+    credited: bool = False
+
+
+@dataclass(slots=True)
+class Turn:
+    """One turn: whose, who held an effect once it was open, and its attacks by
+    attacker and defender, in order."""
+
+    round: int
+    creature: str
+    held: frozenset[str] = frozenset()
+    slots: dict[tuple[str, str], list[Slot]] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class Span:
+    """One use on `creature`, on turn `turn`: how many attacks against it that
+    turn still had, and how many of its own turns it was then held for."""
+
+    creature: str
+    turn: int
+    saved: bool
+    held: bool = False
+    rest: int = 0
+    turns: int = 0
+
+
+class Fight:
+    """A fight's log, read. `known` are the effects that are not the
+    feature's, and `feature_id` is what its handlers are credited as."""
+
+    def __init__(
+        self, log: EventLog, feature_id: str, known: frozenset[str], *, routine: bool
+    ) -> None:
+        self.turns: list[Turn] = []
+        self.sums: Counter[str] = Counter()
+        self.spans: list[Span] = []
+        self.effects: set[str] = set()
+        self.saves: list[tuple[str, Any, Any, bool]] = []
+        self._id = feature_id
+        self._known = known
+        self._routine = routine
+        self._held: Counter[str] = Counter()
+        self._latest: dict[str, Span] = {}
+        self._rolled: Slot | None = None
+        readers: dict[object, Callable[..., None]] = {
+            ATTACK: self._attack,
+            ATTACK_ROLL: self._attack_roll,
+            DAMAGE: self._damage,
+            EFFECT_APPLIED: self._effect_applied,
+            EFFECT_ENDED: self._effect_ended,
+            HEAL: self._heal,
+            SAVE: self._save,
+            TURN_OPEN: self._turn_open,
+            TURN_START: self._turn_start,
+        }
+        for record in log:
+            reader = readers.get(record[0])
+            if reader is not None:
+                assert isinstance(record, CreditedRecord)
+                reader(*record[1:], by=record.by)
+
+    def _now(self) -> frozenset[str]:
+        return frozenset(name for name, count in self._held.items() if count)
+
+    def _slot(self, pair: tuple[str, str], slot: Slot) -> Slot:
+        self.turns[-1].slots.setdefault(pair, []).append(slot)
+        span = self._latest.get(pair[1])
+        if span is not None and span.turn == len(self.turns) - 1:
+            span.rest += 1
+        return slot
+
+    def _turn_start(self, number: int, name: str, *, by: Any) -> None:
+        self.turns.append(Turn(number, name))
+
+    def _turn_open(self, name: str, *, by: Any) -> None:
+        held = self.turns[-1].held = self._now()
+        if name in held:
+            self._latest[name].turns += 1
+
+    def _effect_applied(self, name: str, effect: str, *, by: Any) -> None:
+        self.effects.add(effect)
+        if effect in self._known:
+            return
+        if not self._held[name] and self.turns:
+            span = self._latest.get(name)
+            here = len(self.turns) - 1
+            if span is None or span.held or not span.saved or span.turn != here:
+                span = self._begin(name, saved=False)
+            span.held = True
+        self._held[name] += 1
+
+    def _effect_ended(self, name: str, effect: str, *, by: Any) -> None:
+        if effect not in self._known:
+            self._held[name] -= 1
+
+    def _begin(self, name: str, *, saved: bool) -> Span:
+        span = self._latest[name] = Span(name, len(self.turns) - 1, saved)
+        self.spans.append(span)
+        return span
+
+    def _attack_roll(self, *_: Any, by: Any) -> None:
+        if self._rolled is None:
+            self._rolled = Slot(self._now())
+
+    def _attack(
+        self, a: str, d: str, weapon: str, outcome: Outcome | None, dealt: int, by: Any
+    ) -> None:
+        slot = self._rolled or Slot(self._now())
+        self._rolled = None
+        slot.damage = dealt
+        slot.landed = outcome is not None and outcome.is_hit
+        slot.critical = outcome is not None and outcome.is_critical
+        slot.credited = self._id in by
+        self._slot((a, d), slot)
+        self._dealt(a, d, dealt)
+        if (a, d) == (OWNER, FOE):
+            self.sums["attacks"] += 1
+            self.sums["hits"] += slot.landed
+            self.sums["crits"] += slot.critical
+        elif (a, d) == (FOE, OWNER):
+            self.sums["foe_attacks"] += 1
+            self.sums["foe_hits"] += slot.landed
+
+    def _dealt(self, attacker: str | None, defender: str, dealt: int) -> None:
+        if defender in OURS:
+            self.sums["taken"] += dealt
+        elif attacker in OURS:
+            self.sums["dealt"] += dealt
+
+    def _damage(self, a: str | None, d: str, dealt: int, *, by: Any) -> None:
+        self._dealt(a, d, dealt)
+        if a is not None and self._routine and self._forced(d):
+            self.turns[-1].slots[a, d][-1].damage += dealt
+
+    def _forced(self, saver: str) -> bool:
+        """Whether a save `saver` rolls now is one the routine forces."""
+        active = self.turns[-1].creature
+        return active != OWNER and (active == FOE) is not (saver == FOE)
+
+    def _save(
+        self, name: str, ability: Any, dc: Any, total: int, outcome: Any, by: Any
+    ) -> None:
+        failed = outcome is SaveOutcome.FAILURE
+        if self._routine and self._forced(name):
+            active = self.turns[-1].creature
+            slot = Slot(self._now(), landed=failed, credited=self._id in by)
+            self._slot((active, name), slot)
+            return
+        self.saves.append((name, ability, dc, failed))
+        if not self._held[name]:
+            self._begin(name, saved=True)
+
+    def _heal(self, healer: str | None, name: str, n: int, *, by: Any) -> None:
+        if name in OURS:
+            self.sums["healed"] += n

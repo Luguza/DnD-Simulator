@@ -23,6 +23,16 @@ class UncannyDodge(Feature):
         "take a Reaction to halve the attack's damage against you (round down).",
     )
     BUFF_PROFILE = Perturbation(damage_taken=Halved())
+    EXPECTATION = {
+        # One Reaction a round, and at most two hits to spend it on; of d6s,
+        # rounding down keeps off 1/4 more than half.
+        "taken": lambda at: (
+            -(
+                (1 - (1 - (hits := (21 - at.own_ac + at.foe_to_hit) / 20)) ** 2)
+                * ((3.5 * at.foe_dice * (1 + 1 / 20 / hits) + at.foe_flat) / 2 + 1 / 4)
+            )
+        ),
+    }
 
     @hook("on_incoming_damage", costs=ActionCost.REACTION, gate=ID)
     def dodge(self, ctx: IncomingDamageContext) -> R:

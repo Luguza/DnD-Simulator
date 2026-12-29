@@ -7,7 +7,7 @@ A subclass is checked and registered as its class is created
 
 import importlib
 import pkgutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, TypeAlias
 
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 __all__ = [
     "FEATURE_REGISTRY",
     "NO_TABLES",
+    "Expectation",
     "Feature",
     "SourceRef",
     "Tables",
@@ -38,6 +39,10 @@ SourceRef: TypeAlias = tuple[str, str]
 Tables: TypeAlias = Mapping[tuple[str, str | None], ClassTable]
 """What `content.tables.class_tables()` returns: each class's and subclass's
 table, by `(class, subclass)`."""
+
+Expectation: TypeAlias = Mapping[str, float | Callable[[Any], float]]
+"""What a feature is worth by each measure of `tests/statistical/trial.py`: a
+number, or a closed form of the trial's inputs."""
 
 NO_TABLES: Final[Tables] = MappingProxyType({})
 
@@ -88,6 +93,11 @@ class Feature(Rider):
 
     DEBUFF_PROFILE: ClassVar[Perturbation | None] = None
     """What the feature does to enemies; `None` as for `BUFF_PROFILE`."""
+
+    EXPECTATION: ClassVar[Expectation | str | None] = None
+    """What the feature is worth, worked out from `SOURCE_REF` and never
+    computed from `dndsim`; or, as text, why no measure shows it. `None` is a
+    feature that has yet to say."""
 
     COMMANDS: ClassVar[tuple[str, ...]] = ()
     """The action ids of the Commands `commands()` offers."""
