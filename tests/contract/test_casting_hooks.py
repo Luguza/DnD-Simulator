@@ -196,6 +196,25 @@ def test_a_charmed_creatures_breath_spares_its_charmer() -> None:
     assert (burned.targeted, burned.damage_share) == (True, DamageShare.ALL)
 
 
+@pytest.mark.parametrize("second", ["foe", "far"])
+def test_two_charms_take_each_charmer_out_once(second: str) -> None:
+    """Two by the foe, or one by the foe and one by the far. Whoever is not a
+    charmer rolls a 9 against DC 15."""
+    fight = Fight(*(9, 9) if second == "foe" else (9,))
+    charmers = (fight.foe, getattr(fight, second))
+    for charmer in charmers:
+        fight.hero.effects.apply(Charmed(fight.hero, caster=charmer))
+    targets = (fight.foe, fight.near, fight.far)
+    others = tuple(each for each in targets if each not in charmers)
+
+    assert cast_at(fight, *targets).targets == others
+    results = force_save(
+        fight.hero, targets, ability=DEX, dc=15, rng=fight.rng, damaging=True
+    )
+    assert [each.targeted for each in results] == [each in others for each in targets]
+    assert fight.rng.exhausted
+
+
 def test_a_charmed_creature_may_still_shove_its_charmer() -> None:
     fight = Fight(9)
     fight.hero.effects.apply(Charmed(fight.hero, caster=fight.foe))

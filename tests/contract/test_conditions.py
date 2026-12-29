@@ -70,12 +70,13 @@ from dndsim.hooks.source import HookSource
 from dndsim.rules import enums
 from dndsim.rules.enums import (
     Ability,
+    ActionCost,
     DamageType,
     Outcome,
     SaveOutcome,
     SaveRepeat,
 )
-from weapon_fixtures import GREATSWORD
+from weapon_fixtures import GREATSWORD, LONGBOW
 
 SCORES: Final = MappingProxyType(
     {
@@ -695,9 +696,8 @@ def test_a_player_character_dropped_to_zero_drops_its_weapon() -> None:
 
 def test_unconscious_is_gained_and_lost_by_name_across_two_sources() -> None:
     """A spell's Unconscious, then the drop's `Downed`: one gain. The spell
-    ending leaves Prone and the drop's Unconscious, so Prone is gained and
-    Unconscious is not lost. Healing ends the last one: Unconscious is lost,
-    and Prone, already held, is not gained again."""
+    ending leaves the drop's Unconscious and changes nothing. Healing ends that
+    one: Prone is gained and Unconscious is lost."""
     hero = player_character("hero")
     watcher = ConditionWatcher(hero)
     hero.attach(watcher)
@@ -707,7 +707,7 @@ def test_unconscious_is_gained_and_lost_by_name_across_two_sources() -> None:
     assert watcher.seen == ["gained:unconscious"]
 
     hero.effects.remove(spell)
-    assert watcher.seen == ["gained:unconscious", "gained:prone"]
+    assert watcher.seen == ["gained:unconscious"]
 
     heal(hero, rng=no_dice(), flat=5)
     assert watcher.seen == ["gained:unconscious", "gained:prone", "lost:unconscious"]
@@ -779,33 +779,178 @@ def test_a_condition_written_about_its_imposer_takes_a_repeat_save(
     assert worn.repeat_save == save
 
 
-@pytest.mark.parametrize(
-    "condition",
-    [
-        Blinded,
-        Deafened,
-        Incapacitated,
-        Invisible,
-        Paralyzed,
-        Petrified,
-        Poisoned,
-        Prone,
-        Restrained,
-        Stunned,
-        Unconscious,
-    ],
-)
-def test_a_second_application_of_a_condition_does_not_stack(
-    condition: type[Condition],
-) -> None:
-    """ "A condition doesn't stack with itself; a recipient either has a
-    condition or doesn't" — so the second application is absorbed by the first
-    and the creature holds one."""
-    victim = combatant("victim")
-    first = impose(victim, condition(victim))
+# --- A condition applied while it is held (`docs/decisions.md` § w4i) ---------
 
-    assert victim.effects.apply(condition(victim)) is first
-    assert list(victim.effects) == [first]
+HELD_ONCE_AN_APPLICATION: Final = [
+    condition
+    for condition in CONDITIONS.values()
+    if condition not in (Exhaustion, Grappled)
+]
+
+
+def times(victim: Creature, condition: type[Condition], count: int) -> list[Effect]:
+    """`count` applications of `condition`, all by one imposer standing east."""
+    imposer = combatant("imposer", cell=EAST)
+    return [impose(victim, condition(victim, caster=imposer)) for _ in range(count)]
+
+
+@pytest.mark.parametrize("last", [0, 1], ids=["first-outlasts", "second-outlasts"])
+@pytest.mark.parametrize("condition", HELD_ONCE_AN_APPLICATION)
+def test_a_condition_is_held_until_its_last_application_ends(
+    condition: type[Condition], last: int
+) -> None:
+    victim = combatant("victim")
+    watcher = ConditionWatcher(victim)
+    victim.attach(watcher)
+    name = condition.CONDITION.value
+
+    held = times(victim, condition, 2)
+    assert held[0] is not held[1]
+    assert list(victim.effects) == held
+
+    victim.effects.remove(held[1 - last])
+    assert victim.has_condition(condition.CONDITION)
+    assert watcher.seen == [f"gained:{name}"]
+
+    victim.effects.remove(held[last])
+    assert not victim.has_condition(condition.CONDITION)
+    assert [seen for seen in watcher.seen if seen.endswith(name)] == [
+        f"gained:{name}",
+        f"lost:{name}",
+    ]
+
+
+def test_each_application_keeps_its_own_caster_and_repeat_save() -> None:
+    victim = combatant("victim")
+    casters = combatant("one", cell=EAST), combatant("two", cell=NORTH)
+    saves = (
+        RepeatSave(Ability.WISDOM, 13, SaveRepeat.TURN_END),
+        RepeatSave(Ability.CONSTITUTION, 17, SaveRepeat.TURN_START),
+    )
+    for caster, save in zip(casters, saves, strict=True):
+        impose(victim, Poisoned(victim, caster=caster, repeat_save=save))
+
+    first, second = victim.effects
+    assert (first.caster, second.caster) == casters
+    assert (first.repeat_save, second.repeat_save) == saves
+
+
+def rolls_under(condition: type[Condition], count: int) -> dict[str, object]:
+    """What a creature holding `count` applications of `condition` rolls, and
+    is dealt, each on a fresh creature. A roll is given with the dice it left."""
+    seen: dict[str, object] = {}
+
+    def fresh() -> tuple[Creature, ScriptedRng]:
+        victim = combatant("victim")
+        times(victim, condition, count)
+        return victim, ScriptedRng([LOW, HIGH, *(5, 4) * 4])
+
+    victim, rng = fresh()
+    seen["own attack"] = (
+        *resolve_attack(
+            victim, combatant("target", cell=EAST), rng=rng, weapon=GREATSWORD
+        ),
+        rng.remaining,
+    )
+    for label, cell, weapon in (
+        ("near", EAST, GREATSWORD),
+        ("far", Cell(6, 0), LONGBOW),
+    ):
+        victim, rng = fresh()
+        swinger = combatant("swinger", cell=cell)
+        world = World(rng=rng)
+        world.seat(swinger, "monsters")
+        world.seat(victim, "heroes")
+        result = resolve_attack(swinger, victim, rng=rng, weapon=weapon, world=world)
+        seen[f"{label} attack"] = (*result, victim.hp, rng.remaining)
+    for ability in Ability:
+        victim, rng = fresh()
+        save = saving_throw(victim, ability=ability, dc=15, rng=rng)
+        seen[f"{ability} save"] = (save.outcome, save.total, rng.remaining)
+        check = make_check(victim, ability)
+        seen[f"{ability} check"] = (check.had_advantage, check.had_disadvantage)
+    victim, rng = fresh()
+    initiative = roll_initiative(victim)
+    seen["initiative"] = (initiative.had_advantage, initiative.had_disadvantage)
+    seen["can do"] = (victim.speed_ft, victim.incapacitated, victim.dead)
+    victim.economy.turn_started(victim.speed_ft)
+    seen["can spend"] = [victim.economy.can_spend(cost) for cost in ActionCost]
+    resolve_damage(victim, {DamageType.SLASHING: 13}, rng=rng)
+    seen["damaged to"] = victim.hp
+    return seen
+
+
+@pytest.mark.parametrize("condition", HELD_ONCE_AN_APPLICATION)
+def test_two_applications_do_what_one_does(condition: type[Condition]) -> None:
+    """ "A condition doesn't stack with itself"."""
+    assert rolls_under(condition, 2) == rolls_under(condition, 1)
+
+
+def test_two_petrified_halve_damage_once() -> None:
+    """13 halved is 6, not 3: 40 - 6 = 34."""
+    statue = combatant("statue")
+    times(statue, Petrified, 2)
+    resolve_damage(statue, {DamageType.SLASHING: 13}, rng=no_dice())
+    assert statue.hp == 34
+
+
+def test_a_creature_charmed_by_two_may_attack_neither() -> None:
+    """The first charm over, its charmer is attacked on one d20, 10 + 7 against
+    AC 15, and the other still is not."""
+    victim = combatant("victim")
+    one, two = combatant("one", cell=EAST), combatant("two", cell=NORTH)
+    charm = impose(victim, Charmed(victim, caster=one))
+    impose(victim, Charmed(victim, caster=two))
+    for charmer in (one, two):
+        assert resolve_attack(victim, charmer, rng=no_dice()) is PREVENTED
+
+    victim.effects.remove(charm)
+
+    rng = ScriptedRng([HIT, 5, 4])
+    assert resolve_attack(victim, one, rng=rng) == (Outcome.HIT, DAMAGE)
+    assert resolve_attack(victim, two, rng=no_dice()) is PREVENTED
+
+
+@pytest.mark.parametrize(
+    ("hidden", "afraid"),
+    [((), True), ((0,), True), ((1,), True), ((0, 1), False)],
+    ids=["both-seen", "second-seen", "first-seen", "neither-seen"],
+)
+def test_a_creature_frightened_by_two_has_disadvantage_while_it_sees_either(
+    hidden: tuple[int, ...], afraid: bool
+) -> None:
+    victim = combatant("victim")
+    sources = combatant("one", cell=EAST), combatant("two", cell=NORTH)
+    fears = [impose(victim, Frightened(victim, caster=each)) for each in sources]
+    for index in hidden:
+        impose(sources[index], Invisible(sources[index]))
+    assert make_check(victim).had_disadvantage is afraid
+
+    victim.effects.remove(fears[0])
+    assert make_check(victim).had_disadvantage is (1 not in hidden)
+
+
+def test_grappled_is_held_once_per_grappler() -> None:
+    victim = combatant("victim")
+    one, two = combatant("one", cell=EAST), combatant("two", cell=NORTH)
+    first = impose(victim, Grappled(victim, caster=one))
+
+    assert victim.effects.apply(Grappled(victim, caster=one)) is first
+    second = impose(victim, Grappled(victim, caster=two))
+
+    assert list(victim.effects) == [first, second]
+
+
+@pytest.mark.parametrize("last", [0, 1], ids=["first-outlasts", "second-outlasts"])
+def test_two_unconscious_leave_one_prone_when_the_last_ends(last: int) -> None:
+    sleeper = combatant("sleeper")
+    held = times(sleeper, Unconscious, 2)
+
+    sleeper.effects.remove(held[1 - last])
+    assert list(sleeper.effects) == [held[last]]
+
+    sleeper.effects.remove(held[last])
+    assert attached(sleeper) == ["prone"]
 
 
 def test_a_composed_condition_inherits_its_bases_handlers() -> None:

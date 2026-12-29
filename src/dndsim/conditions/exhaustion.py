@@ -4,6 +4,7 @@ from typing import Final
 
 from dndsim.conditions.base import Condition
 from dndsim.core.errors import EngineAssemblyError
+from dndsim.creatures.effects import Stacking
 from dndsim.hooks.contexts import (
     AbilityCheckContext,
     AttackDeclaredContext,
@@ -47,6 +48,7 @@ class Exhaustion(Condition):
     __slots__ = ()
 
     CONDITION = enums.Condition.EXHAUSTION
+    STACKING = Stacking.REFRESH
 
     def __init__(self, owner: Combatant, *, caster: Combatant | None = None) -> None:
         """One level per application, and no deadline: levels are removed by

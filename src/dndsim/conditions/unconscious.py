@@ -47,8 +47,9 @@ class Unconscious(Helpless, Prone):
     @hook("on_effect_expired")
     def remain_prone(self, ctx: EffectContext) -> R:
         """Applies the Prone condition this one was standing in for, which is
-        "When this condition ends, you remain Prone"."""
-        if ctx.effect is not self:
+        "When this condition ends, you remain Prone"; it has not ended while
+        another application of it is held."""
+        if ctx.effect is not self or self.owner.has_condition(self.CONDITION):
             return R.SKIPPED
         ctx.apply_effect(self.owner, Prone(self.owner))
         return R.APPLIED

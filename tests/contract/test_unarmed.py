@@ -409,9 +409,11 @@ def test_a_second_creature_grapples_alongside_the_first() -> None:
 # --- standing up --------------------------------------------------------------
 
 
-def test_standing_up_costs_half_the_speed_and_ends_prone() -> None:
+@pytest.mark.parametrize("applications", [1, 2])
+def test_standing_up_costs_half_the_speed_and_ends_prone(applications: int) -> None:
     hero = creature("hero")
-    hero.effects.apply(Prone(hero))
+    for _ in range(applications):
+        hero.effects.apply(Prone(hero))
     ready(hero)
 
     StandUp(hero).execute(rng=ScriptedRng([]))

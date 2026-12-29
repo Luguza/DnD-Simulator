@@ -17,6 +17,8 @@ import pytest
 
 from dndsim.actions.base import Action
 from dndsim.conditions.poisoned import Poisoned
+from dndsim.conditions.prone import Prone
+from dndsim.conditions.unconscious import Unconscious
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
 from dndsim.core.timeline import Duration, InitiativeKey
@@ -275,6 +277,85 @@ def test_a_minute_offers_ten_saves(victim: str, at_end: bool) -> None:
         fight.run(13, {(1, "mid"): cast}, rng=rng)
     assert rng.exhausted
     assert not list(fight.victim.effects)
+
+
+# --- A condition applied while it is held (`docs/decisions.md` § w4i) ---------
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (Duration.minutes(1), Duration.rounds(1)),
+        (Duration.rounds(1), Duration.minutes(1)),
+    ],
+)
+def test_a_condition_lasts_as_long_as_its_longest_application(
+    first: Duration, second: Duration
+) -> None:
+    """Both by mid in round 1: a minute is gone before its eleventh turn after."""
+    fight = Fight(kind=Poisoned)
+    victim = fight.victim
+
+    def cast() -> None:
+        for duration in (first, second):
+            victim.effects.apply(Poisoned(victim, duration=duration))
+
+    fight.run(13, {(1, "mid"): cast})
+    assert fight.seen == moments((1, "mid", END), (11, "high", END))
+
+
+@pytest.mark.parametrize(
+    ("dcs", "faces", "left"),
+    [
+        ((10, 15), (12, 12, 15), [15]),
+        ((15, 10), (12, 12, 15), [15]),
+        ((10, 15), (9, 14, 10, 15), [10, 15]),
+        ((10, 15), (9, 15, 10), [10]),
+        ((10, 15), (10, 15), []),
+    ],
+    ids=["first-saved", "second-saved", "neither", "harder-saved", "both"],
+)
+def test_each_application_is_saved_against_on_its_own(
+    dcs: tuple[int, int], faces: tuple[int, ...], left: list[int]
+) -> None:
+    """`left` holds the DCs still held in round 2, whose saves end the rest."""
+    fight = Fight(kind=Poisoned)
+    victim = fight.victim
+    held: list[int] = []
+
+    def cast() -> None:
+        for dc in dcs:
+            save = RepeatSave(Ability.CONSTITUTION, dc, SaveRepeat.TURN_END)
+            victim.effects.apply(
+                Poisoned(victim, duration=Duration.minutes(1), repeat_save=save)
+            )
+
+    def look() -> None:
+        held.extend(each.repeat_save.dc for each in victim.effects if each.repeat_save)
+
+    rng = ScriptedRng(faces)
+    fight.run(3, {(1, "mid"): cast, (2, "high"): look}, rng=rng)
+    assert held == left
+    assert rng.exhausted
+    assert not list(victim.effects)
+
+
+@pytest.mark.parametrize(("rounds", "ends"), [((1, 1), 2), ((1, 2), 3), ((2, 1), 3)])
+def test_prone_is_gained_once_as_the_last_unconscious_expires(
+    rounds: tuple[int, int], ends: int
+) -> None:
+    """Both by mid in round 1, so the last is gone before mid's turn starts in
+    round `ends`."""
+    fight = Fight(kind=Prone)
+    victim = fight.victim
+
+    def cast() -> None:
+        for count in rounds:
+            victim.effects.apply(Unconscious(victim, duration=Duration.rounds(count)))
+
+    fight.run(4, {(1, "mid"): cast})
+    assert fight.seen == moments((ends, "mid", START), (4, "low", END))
+    assert [type(effect) for effect in victim.effects] == [Prone]
 
 
 # --- Rage ---------------------------------------------------------------------

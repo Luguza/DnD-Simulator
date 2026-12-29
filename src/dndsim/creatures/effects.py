@@ -74,8 +74,8 @@ class Stacking(Enum):
 
     REFRESH = "refresh"
     """The incumbent's deadline is recomputed and nothing new attaches — Rage
-    re-entered, a Frightened re-applied by the same dragon. It keeps the
-    first `caster`, whoever applied the second (`docs/decisions.md` § w3e)."""
+    re-entered. It keeps the first `caster`, whoever applied the second
+    (`docs/decisions.md` § w3e)."""
 
     STACK = "stack"
     """Both are held, independently, each with its own deadline and charges."""

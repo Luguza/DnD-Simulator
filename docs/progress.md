@@ -89,8 +89,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 52 | w3l — statistical harness | done | #140 |
 | 53 | w3j — the canary batch 🚀 | done | #141 |
 | — | ⏸ **M2 / W3 milestone review** | done | #142 |
-| 54 | w4i — conditions that keep their own ends, and the swaps 🔒 | next | |
-| 55 | w4k — a move granted in the middle of a turn 🔒 | queued | |
+| 54 | w4i — conditions that keep their own ends, and the swaps 🔒 | done | #143 |
+| 55 | w4k — a move granted in the middle of a turn 🔒 | next | |
 | 56 | w4j — which trials a run measures | queued | |
 | 57 | w4a — weapon masteries 🚀 | queued | |
 | — | ⏸ plan review — the first batch of the grind | queued | |

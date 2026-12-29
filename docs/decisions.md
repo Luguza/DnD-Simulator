@@ -3502,6 +3502,8 @@ source of fear" (declared — nothing refuses a route).
 
 ### A second source of a sourced condition is lost
 
+No longer: each application keeps its own caster since § w4i.
+
 Charmed, Frightened and Grappled are written about the creature that imposed
 them, which is `Effect.caster`; `SourcedCondition` requires it, because a
 `None` there makes the clause skip silently rather than fail. Under `REFRESH` a
@@ -3928,8 +3930,10 @@ a condition is behaviour the engine dispatches to and never a flag it branches
 on. Subclassing one is neither, so the test exempts exactly that identifier in
 exactly `engine/healing.py` and stays as strict everywhere else.
 
-**`Downed` subclasses `Unconscious` rather than applying it**, because
-`Unconscious` stacks `REFRESH`: applied to a creature that already holds one
+**`Downed` subclasses `Unconscious` rather than applying it.** Since § w4i the
+reason is `_wake()`, which ends the drop's Unconscious and not a spell's and tells
+them apart by the class. When this was written it was also that
+`Unconscious` stacked `REFRESH`: applied to a creature that already holds one
 — from a spell, say — the dying condition merged into the spell's effect, so
 the spell ending left a dying creature conscious and a heal stripped the
 spell's condition. A different class is a different stacking key
@@ -8433,7 +8437,7 @@ rows; none is copied here.
   `on_effect_applied` is there to refuse an effect, which is what firing first
   buys; none asks what was already held.
 - **#43: accept the loss.** No feature turns on the second source of a
-  condition.
+  condition. (Since § w4i nothing is lost.)
 - **#16 moves from `w5a` to `w3f`.** Barbarian, Fighter, Monk and
   Rogue all have features that last one minute or ten (the map's `DUR` rows),
   so W4 needs it before W5 starts.
@@ -10060,7 +10064,7 @@ quote tells the two apart, so the author asks.
 
 ### Found on the way
 
-**A condition applied again can be cut short.** `REFRESH` gives the first one the second's
+**A condition applied again can be cut short** (retired by § w4i). `REFRESH` gives the first one the second's
 duration even when that ends sooner, and keeps its own repeat save: a 1-round Poisoned over
 a 1-minute one leaves the round. It is as old as `Effect`, is the engine's, and is debt #105;
 the skill tells authors not to declare it one by one.
@@ -10789,3 +10793,69 @@ Sources: `ROADMAP.md` `w4a`–`w4k`, `w5g`, § Task packet template, § The W0 d
 `docs/feature-hook-map.md` § Gaps, § Declared gaps; `docs/questions.md` #8, #12, #46, #55; XPHB
 "Hide"; PRs #112, #138–#141; § w1j, § w2i2, § w3d, § w3g, § w3j, § w3k, § w3l, § w3r, § w3s, § The
 plan review after w3f.
+
+## w4i — conditions that keep their own ends, and the swaps
+
+### A condition's `Stacking` is `STACK`
+
+The store already had the policy the owner's ruling asks for (`docs/questions.md` #8): `STACK`
+holds each application with its own deadline, charges, repeat save and caster, and the
+store has announced a condition's gain and its loss by name, and so once, since § w2b.
+`creatures/effects.py` keeps its code, and the hot path with it.
+
+What `STACK` does not promise is that the condition *acts* once. That is kept by the clauses:
+each of them grants, imposes, fails, vetoes or resists, and doing one of those twice is doing it once.
+`Downed` beside `Unconscious` has rested on the same thing since § w1j. A contract test holds
+two applications against one, and a clause that adds a number would fail it.
+
+Rejected:
+
+- **Attaching only one application and promoting the next when it ends.** It makes
+  acting once structural, and it is wrong for a condition written about its imposer: of two
+  dragons, only one would be feared until its fear ended. It also gives every handler a state,
+  held and not attached, that nothing else has.
+- **`UNIQUE_PER_SOURCE`.** It asks for a caster most conditions have not got, and one
+  caster's second application would still shorten its first.
+- **A new `Stacking` member** that does what `STACK` does.
+
+Exhaustion declares `REFRESH`, since its own handler counts the second arrival and vetoes it (§ w1h).
+Grappled stays `UNIQUE_PER_SOURCE` (§ w2j).
+
+### What followed from it
+
+- **An Unconscious that ends while another is held leaves nobody Prone yet.** "When this
+  condition ends, you remain Prone", and it has not ended. It used to give Prone at
+  the first of a spell's and `Downed`, which was harmless, and would now have given one for
+  each.
+- **Poison's `EXPECTATION` counts every poisoning.** Its closed form had a new hit absorbed by the poison
+  already there, and one save clear both. Each is now saved against alone. In its trial the
+  foe is Poisoned on 36.2% of its turns where the old form said 35.4%, which the trial's precision
+  does not tell apart. So the trial passed with either, and the form was corrected from the
+  rule and not from a failure.
+- **`Downed` stays a class of its own**, though two Unconscious no longer merge: healing ends
+  the drop's and leaves a spell's, and the class is how `_wake()` tells them apart.
+- **Prone is ended by one standing up**, however often it was given: `StandUp` already removed
+  every one held.
+- **`features/TEMPLATE.py` is not edited**, though the row named it: it does not describe
+  stacking. `poison.py` joins the row.
+
+### The swaps
+
+`ActionEconomy.swaps` is read-only, with `grant_swap()` and `take_swaps()`. An attack
+grants its own before it takes what its plan spends, since the plan was priced with it.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `87fdee0`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,040 to 2,118,122 (−0.1%) | 0.995 (0.957–1.036) |
+| Default | 4,040,391 to 4,046,091 (+0.1%) | 1.055 (1.006–1.210) |
+
+Both differences in calls are within the two values one run can report (§ w1g). What is
+new on the attack's path is the two calls that move the swaps.
+
+Sources: `ROADMAP.md` `w4i`; `docs/questions.md` #8; `CODING_STANDARDS.md` § Structural
+correctness; XPHB Rules Glossary "Condition", "Unconscious", "Prone"; § w1c, § w1h, § w1j, § w2b, § w2j,
+§ w3g, § The M2 / W3 milestone review.

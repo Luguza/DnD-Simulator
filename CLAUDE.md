@@ -282,7 +282,7 @@ there is local to a module.
 | `ctx.follow_up()`, `ctx.roll_dice()`, `World.aftermath`, `one_event()`, a push or teleport, `restore()` | § w3t |
 | `ctx.choices`, `Param`, `Rider`, `take_riders()`, `fold()`, attacks of the Attack action, an Action barred from a kind | § w3u |
 | the rolled d20 (`ctx.roll`), a reroll, a hit or miss turned, Advantage forbidden or ignored, `on_check_resolved`, a save's `damage_share` | § w3r |
-| `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
+| `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c; one applied while it is held, § w4i |
 | `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |
 | `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |
 | what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
