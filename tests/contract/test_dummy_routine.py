@@ -9,6 +9,8 @@ import pytest
 from dndsim.actions.move import Walk
 from dndsim.actions.routine import Routine
 from dndsim.apl.dummy import arm_dummy, dummy_apl
+from dndsim.conditions.grappled import Grappled
+from dndsim.conditions.prone import Prone
 from dndsim.core.dice import Dice
 from dndsim.core.geometry import Cell
 from dndsim.core.log import EventLog, Record
@@ -27,7 +29,7 @@ from dndsim.engine.attack import ATTACK, ATTACK_ROLL
 from dndsim.engine.damage import DAMAGE, resolve_damage
 from dndsim.engine.healing import HEAL
 from dndsim.engine.saves import SAVE
-from dndsim.engine.turn import offers
+from dndsim.engine.turn import offers, take_turn
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import HitContext, TurnContext
 from dndsim.hooks.decorator import R, hook
@@ -290,6 +292,60 @@ def test_the_dummy_closes_then_takes_its_routine() -> None:
 
     assert isinstance(chosen, Routine)
     assert dummy_apl(dummy.spec).entries[2].action == Routine.ID
+
+
+MOVEMENTS: Final = pytest.mark.parametrize(
+    "movement",
+    [
+        MovementProfile.static(),
+        MovementProfile.closes_to_melee(),
+        MovementProfile.kites_at(5),
+    ],
+    ids=lambda movement: movement.kind.value,
+)
+"""Each profile, none of which has anywhere to go from five feet."""
+
+
+@MOVEMENTS
+def test_a_prone_dummy_stands_up_and_then_takes_its_routine(
+    movement: MovementProfile,
+) -> None:
+    """Half of its 30 feet to stand, and one d20: no Disadvantage is left."""
+    target = hero("hero", Cell(1, 0))
+    dummy, world = ready_dummy(
+        DummySpec(damage_per_round=(CLAW,), movement_profile=movement), target
+    )
+    dummy.effects.apply(Prone(dummy))
+    rng = ScriptedRng([11, 3, 5])
+    policy = arm_dummy(dummy, world, rng=rng)
+
+    take_turn(world, dummy, 1, policy=policy, rng=rng)
+
+    assert not any(isinstance(effect, Prone) for effect in dummy.effects)
+    assert dummy.economy.movement_ft == 30 - 15
+    assert target.hp == HP - (3 + 5 + 4)
+    assert rng.exhausted
+
+
+@MOVEMENTS
+def test_a_prone_dummy_with_no_speed_stays_down_and_still_acts(
+    movement: MovementProfile,
+) -> None:
+    """Grappled by its target, so the second d20 is Prone's Disadvantage."""
+    target = hero("hero", Cell(1, 0))
+    dummy, world = ready_dummy(
+        DummySpec(damage_per_round=(CLAW,), movement_profile=movement), target
+    )
+    dummy.effects.apply(Prone(dummy))
+    dummy.effects.apply(Grappled(dummy, caster=target))
+    rng = ScriptedRng([19, 11, 3, 5])
+    policy = arm_dummy(dummy, world, rng=rng)
+
+    take_turn(world, dummy, 1, policy=policy, rng=rng)
+
+    assert any(isinstance(effect, Prone) for effect in dummy.effects)
+    assert target.hp == HP - (3 + 5 + 4)
+    assert rng.exhausted
 
 
 # --- refused at load -----------------------------------------------------------

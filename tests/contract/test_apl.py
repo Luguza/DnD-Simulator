@@ -63,7 +63,7 @@ from dndsim.creatures.dummy import (
 )
 from dndsim.creatures.stats import StatBlock, Weapon
 from dndsim.engine.attack import ATTACK, resolve_attack
-from dndsim.engine.turn import Policy, take_turn
+from dndsim.engine.turn import Policy, offers, take_turn
 from dndsim.engine.world import World
 from dndsim.features.params import Param
 from dndsim.hooks.contexts import (
@@ -1425,6 +1425,25 @@ def test_with_round_trips_through_serialisation() -> None:
     assert again == parsed
     assert again.entries[0].with_ == parsed.entries[0].with_
     assert again.canonical_hash == parsed.canonical_hash
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_a_bare_truth_value_in_with_is_itself_and_round_trips(value: bool) -> None:
+    params = {"attack": (Param("trip", "whether to trip"),)}
+    parsed = Apl.from_yaml(
+        f"- {{action: attack, with: {{trip: {str(value).lower()}}}}}", params=params
+    )
+    again = Apl.from_yaml(parsed.to_yaml(), params=params)
+    assert again == parsed
+    assert again.canonical_hash == parsed.canonical_hash
+
+    for apl in (parsed, again):
+        one, enemy = creature("one", Cell(0, 0)), creature("enemy", Cell(1, 0))
+        world = seated((one, "heroes"), (enemy, "monsters"))
+        one.economy.turn_started(one.speed_ft)
+        chosen = apl.bind(one, world).choose(one, offers(world, one))
+        assert isinstance(chosen, Attack)
+        assert chosen.choices["trip"] is value
 
 
 def test_the_canonical_hash_moves_with_a_with_value() -> None:

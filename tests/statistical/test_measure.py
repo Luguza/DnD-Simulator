@@ -13,9 +13,11 @@ from typing import Any, ClassVar, Final
 
 import pytest
 from measure import Report, measure
-from trial import ALLY, FOE, ORDER, OWNER, Trial
+from trial import ALLY, FOE, ORDER, OWNER, Trial, set_stage
 
 from dndsim.actions.base import Action
+from dndsim.apl.apl import Entry
+from dndsim.apl.expr import AplLoadError
 from dndsim.core.rng import Rng
 from dndsim.core.timeline import Duration
 from dndsim.creatures.creature import Creature
@@ -29,6 +31,7 @@ from dndsim.features.base import NO_TABLES, Expectation, Feature, Tables
 from dndsim.features.classes.barbarian.rage import Rage
 from dndsim.features.classes.rogue.sneak_attack import SneakAttack
 from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
+from dndsim.features.params import Param
 from dndsim.features.perturbation import (
     Halved,
     Minus,
@@ -1299,6 +1302,31 @@ class HoldsAgainForLess(HoldsAgain):
     EXPECTATION = "not asked here"
 
 
+class HoldsUntilSaved(HoldsEnd):
+    """For a minute, and not used again until the save has ended it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_until_saved"
+    LASTS = MINUTE
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=MINUTE,
+        save=Save(Ability.INTELLIGENCE, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+
+
+class HoldsAnew(HoldsUntilSaved):
+    """The same, used every turn, held or not."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_anew"
+    AGAIN = True
+
+
 class ShieldsBoth(Gives):
     """+17 to the Armor Class of the owner and of the ally."""
 
@@ -1621,6 +1649,31 @@ class Pins(Hobbles):
     )
 
 
+RIDDEN: Final = "test.stat_ridden"
+
+
+class Rides(Local):
+    """Takes a parameter under a gate it shares, and changes nothing."""
+
+    __slots__ = ()
+
+    ID = "test.stat_rides"
+    PARAMS = (Param("smite", "whether to add it", default="0"),)
+
+    @hook("on_hit", gate=RIDDEN)
+    def add(self, ctx: HitContext) -> R:
+        return R.APPLIED
+
+
+class RidesToo(Rides):
+    """Another under the same gate, with a parameter of its own."""
+
+    __slots__ = ()
+
+    ID = "test.stat_rides_too"
+    PARAMS = (Param("burn", "whether to add it", default="0"),)
+
+
 class Heals(Used):
     """4 hit points a round."""
 
@@ -1793,6 +1846,9 @@ UNWISE: Final = {"abilities": {Ability.WISDOM: 1}}
         (HoldsStart, 32_000, AFAR),
         (HoldsAgain, 32_000, AFAR),
         (HoldsAgainRepeated, 40_000, AFAR),
+        # In two rounds many a fight sees no use renewed.
+        (HoldsAnew, 30_000, {**AFAR, "rounds": 2}),
+        (HoldsUntilSaved, 45_000, {**AFAR, **QUICK}),
         (ShieldsBoth, 28_000, {}),
         (Parries, 60_000, {}),
         (Corrects, 60_000, {**AFAR, "target_ac": 18}),
@@ -2054,6 +2110,48 @@ def test_lacks_excuses_no_expectation() -> None:
 
 def test_lacks_on_a_profile_that_is_right_is_a_fault() -> None:
     assert_wrong(report(Resists, 25_000, lacks={"taken": "nothing"}), "out of `lacks`")
+
+
+def test_lacks_excuses_one_comparison_and_not_another() -> None:
+    """The damage it takes is off, whatever is said of the damage it deals."""
+    found = report(ResistsAll, 9_000, lacks={"dealt": "a clause"})
+    assert not [why for why in found.unmeasured if "a clause" in why]
+    assert_wrong(found, f"{TAKEN}: the profile")
+
+
+def test_lacks_excuses_the_turns_a_use_lasts() -> None:
+    found = report(HoldsNeverSaved, 12_000, lacks={"turns": "a clause"}, **QUICK)
+    assert not found.faults
+    assert any(why.startswith(f"a clause ({TURNS}") for why in found.unmeasured)
+
+
+def test_a_comparison_within_the_tolerance_is_a_fault_beside_one_that_is_off() -> None:
+    found = report(ResistsAll, 9_000, lacks={"taken": "only Fire", "turns": "no end"})
+    (fault,) = found.faults
+    assert "'no end', and 'turns' is within the tolerance" in fault
+    assert found.unmeasured
+
+
+def test_lacks_by_anything_else_is_refused() -> None:
+    with pytest.raises(ValueError, match="dealt, taken or turns, not .*healed"):
+        Trial(Smites, lacks={"healed": "a clause"})
+
+
+# --- features under one gate ------------------------------------------------------
+
+
+@pytest.mark.parametrize(("feature", "beside"), [(Rides, RidesToo), (RidesToo, Rides)])
+def test_an_entry_takes_the_parameters_of_each_feature_under_its_gate(
+    feature: type[Feature], beside: type[Feature]
+) -> None:
+    def stage(*names: str) -> None:
+        row = Entry(RIDDEN, with_=tuple((name, "1") for name in names))
+        trial = Trial(feature, beside=(beside,), entries=(row,))
+        set_stage(trial, 0, attached=True)
+
+    stage("smite", "burn")
+    with pytest.raises(AplLoadError, match="smoulder"):
+        stage("smoulder")
 
 
 # --- and the same each time -------------------------------------------------------
