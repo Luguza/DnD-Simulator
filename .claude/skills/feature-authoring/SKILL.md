@@ -65,7 +65,7 @@ something, `R.SKIPPED` if its conditions were not met.
 `effects`, `economy` and `stats`. An `Effect` has only `owner`; if it needs more, keep the
 `Creature` you were given, as `raging.py` does.
 
-Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`:
+Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 
 - **`once_per=`** is a frequency limit. `Reset.TURN` is "once per turn", *any* creature's
   turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` comes back as your turn
@@ -204,7 +204,7 @@ DEBUFF_PROFILE = Perturbation(
 
 ## 6. When it does not fit
 
-Both are successes, tuples with one entry per clause, and a batch without any is audited:
+Both are successes, and tuples with one entry per clause:
 
 - `NEEDS_HOOK = ("on_X: <what is missing and the clause it stops>",)`: cannot be
   expressed. The rest of the feature is still written.
@@ -218,7 +218,7 @@ Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`. Never ed
 
 `tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
 or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
-running the code**, as arithmetic in a comment, and assert exact integers:
+running the code**, in a comment, and assert exact integers:
 
 - `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
   is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in
@@ -241,12 +241,10 @@ running the code**, as arithmetic in a comment, and assert exact integers:
   with `.of(feature)`.
 - `data/` is not in CI: type the table column in by hand.
 
-You write the golden; a reviewer blind to your arithmetic works each number out again from
-your quote.
+A reviewer blind to your arithmetic works each number out again from your quote.
 
 ## 8. Before you hand it over
 
 `uv run pytest tests/golden tests/contract/test_features.py` as you work; at the end `uv
-run pre-commit run --all-files` (mypy cannot check one golden alone), `uv run pytest`, and
-one row per feature id: `implemented | needs_hook | approximated`, with the reason for the
-last two.
+run pre-commit run --all-files`, `uv run pytest`, and one row per feature id:
+`implemented | needs_hook | approximated`, with the reason for the last two.
