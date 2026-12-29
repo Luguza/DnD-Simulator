@@ -5,11 +5,11 @@ description: Write a class, subclass, feat or species feature for the D&D simula
 
 # Authoring a feature
 
-**Read, in this order, and nothing else of the documentation:** this page; your
-features' rows in `docs/feature-hook-map.md` and, for each code in their `gap` column,
-its row in § Gaps (`grep`, the file is long); in `docs/hooks.md`, `### Context` and the
-section of each context you handle; `src/dndsim/features/TEMPLATE.py`, which you copy;
-and the exemplar nearest your feature under `src/dndsim/features/classes/`:
+**Read, in this order, and nothing else of the documentation:** this page; your features'
+rows in `docs/feature-hook-map.md` and, for each code in their `gap` column, its row in §
+Gaps (`grep`, the file is long); for a handler, in `docs/hooks.md`, `### Context` and the
+section of each context you handle; `src/dndsim/features/TEMPLATE.py`, which you copy; and
+the exemplar nearest your feature under `src/dndsim/features/classes/`:
 
 | Yours is | Copy |
 |---|---|
@@ -17,9 +17,9 @@ and the exemplar nearest your feature under `src/dndsim/features/classes/`:
 | a Reaction, or anything the player chooses to use mid-event | `rogue/uncanny_dodge.py` |
 | an action the player takes, with uses, that leaves a state behind | `barbarian/rage.py` with `barbarian/raging.py` |
 
-A docstring's pointer to `docs/decisions.md` is for maintainers. You need none of
-`DESIGN.md`, `ROADMAP.md` or `docs/decisions.md`; if you think you do, that is a gap in
-this page: report it.
+Read any source under `src/`, but neither follow nor copy its pointers to
+`docs/decisions.md`. If you think you need that file, `DESIGN.md` or `ROADMAP.md`, that is
+a gap in this page: report it.
 
 ## 1. Quote the rule
 
@@ -32,17 +32,22 @@ for f in subclass_features(Dataset(), 'Barbarian', 'Berserker'): print(f.name, f
 
 `class_features(data, class)` and `optional_feature(data, name)` are its siblings; the
 page number is the entry's `page` in the JSON under `data/5etools/`. Copy the governing
-sentences whole into `SOURCE_REF`, then **split them into clauses. Every clause ends up
-in a handler, in `NEEDS_HOOK` or in `APPROXIMATED`; none is dropped.** That includes a
-clause that a condition you apply already implements: read the condition's class under
-`src/dndsim/conditions/` and check that it does.
+sentences whole into `SOURCE_REF`, then **split them into clauses. Every clause ends up in
+a handler, in `NEEDS_HOOK` or in `APPROXIMATED`; none is dropped.** If a condition you
+apply is to carry one, check in its class under `src/dndsim/conditions/` that it does. A
+number or a term your sentence leans on but another feature defines (a save DC, "Monk
+weapon") is quoted too, after its heading, with both pages in the citation: `"XPHB 103,
+101"`.
+
+Set `CLASS`, `SUBCLASS` (the short name, `"Berserker"`) and `LEVEL` whether or not you
+read a table: a build is checked against them.
 
 ## 2. Pick the hook, not the `if`
 
-The hook's **scope** in `docs/hooks.md` decides who `self.owner` is, so a feature never
-compares `ctx.attacker` with its owner. `on_hit` and `on_hit_taken` are the same hit
-from its two sides. A handler is `(self, ctx: <the hook's context>) -> R`: `R.APPLIED`
-if it changed something, `R.SKIPPED` if its conditions were not met.
+The hook's **scope** decides who `self.owner` is, so a feature never compares
+`ctx.attacker` with its owner: `on_hit` and `on_hit_taken` are one hit from its two sides.
+A handler is `(self, ctx: <the hook's context>) -> R`: `R.APPLIED` if it changed
+something, `R.SKIPPED` if its conditions were not met.
 
 | You want to | Write |
 |---|---|
@@ -54,15 +59,15 @@ if it changed something, `R.SKIPPED` if its conditions were not met.
 | start something else (damage, a save, a push, an attack) | `ctx.follow_up(...)`, after the event |
 | spend a use | `self.creature.resources.can_spend(key)`, then `.spend(key)` |
 
-`self.owner` answers questions about a creature; `self.creature` is the same creature
-with its `resources`, `effects`, `economy` and `stats`. On an `Effect` there is only
-`owner`; keep the `Creature` you were given, as `raging.py` does, if you need more.
+`self.owner` answers questions about a creature; `self.creature` is the same creature with
+its `resources`, `effects`, `economy` and `stats`. On an `Effect` there is only `owner`;
+keep the `Creature` you were given, as `raging.py` does, if you need more.
 
 Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`:
 
 - **`once_per=`** is a frequency limit. `Reset.TURN` is "once per turn", *any* creature's
-  turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` is "once on each of
-  your turns". Match it to the words you quoted.
+  turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` is "once on each of your
+  turns". Match it to the words you quoted.
 - **`costs=`** is a Reaction or Bonus Action.
 - **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
   benefit that is never refused is not. What the policy also chooses (which option, whom,
@@ -75,13 +80,17 @@ Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`
   class table's (`SUBCLASS` set reads the subclass's; its class's is then
   `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`). A
   number the prose prints outright ("8 plus", "30-foot") is written.
+- **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
+  is a Melee weapon making a ranged attack. Match the words. For what `ctx.weapon` does
+  not list (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
 - **An effect applied in a hook does not act on that same event.** Reckless Attack both
   applies its effect and grants Advantage on the attack at hand.
 - **A context is dead when the handler returns.** Store values, never `ctx` or its bags.
-- `ctx.veto()` only in `phase=Phase.EARLY` or `FINAL`; `LATE` and `FINAL` need a
-  `# PHASE: <why>` comment. Default to neither.
+- `ctx.veto()` only in `phase=Phase.EARLY` or `FINAL`; `LATE` and `FINAL` need a `# PHASE:
+  <why>` comment. Default to neither.
 - No `try`, `hasattr`, `getattr`, private access or `isinstance` chain; under 60 lines of
-  code a file, not counting imports, docstrings, comments and the quote.
+  code a file, not counting imports, docstrings, comments and the quote. A feature that is
+  more puts its state or its Command in a module of its own, as Rage does.
 
 ## 4. States, saves and actions
 
@@ -90,41 +99,69 @@ condition from `src/dndsim/conditions/`. It ends by itself:
 
 - `duration=`: `Duration.minutes(1)`, or, for "until the start of your next turn",
   `Duration.until_start_of_next_turn_of(self.owner.initiative)` — **your** initiative,
-  also when the effect sits on the enemy. `charges=1` and `self.consume()` end one after
-  a use.
+  also when the effect sits on the enemy. `charges=1` and `self.consume()` end one after a
+  use; "the next attack roll against it" is consumed at `on_incoming_attack_declared`,
+  since a miss uses it up too.
 - `caster=` is who made it, `repeat_save=RepeatSave(ability, dc, SaveRepeat.TURN_END)`
   rolls "repeats the save at the end of each of its turns" and ends it.
-- "Once" across a second application is `STACKING`: `REFRESH` unless you say otherwise.
+- `STACKING` is what a second application does: `REFRESH` (the default) restarts the
+  first, `UNIQUE_PER_SOURCE` holds one for each `caster`, `STACK` holds both, `REJECT`
+  ignores the second. Refreshing keeps the *first* object and its fields, so for "until
+  you use this feature again" on another creature, remove the old one and apply the new. A
+  condition refreshes, which keeps the first one's caster and repeat save; that is the
+  engine's and debt #105, not a clause for you to declare.
 
-A DC is `save_dc(self.creature, Ability.STRENGTH)` (`engine/saves.py`), 8 + proficiency
-+ the modifier of the ability named. A save asked for by a **handler** is a follow-up:
+A DC is `save_dc(self.creature, Ability.STRENGTH)` (`engine/saves.py`), 8 + proficiency +
+the modifier of the ability named. A save asked for by a **handler** is a follow-up:
 
 ```python
 ctx.follow_up(ForceSave(
     (ctx.defender,), Ability.WISDOM, dc, self.owner,
     against=Against(self.ID, Frightened.CONDITIONS),
     on_failure=lambda target: (GiveEffect(target, Frightened(target, ...)),),
-))
+))  # and on_success=, for what a success leaves; damaging=True if either deals damage
 ```
 
-Something the player does on their turn is a **Command**: an `Action` subclass whose
-`ID` is in the feature's `COMMANDS` and which `commands(world)` returns, one for each
-target or a single one when a `Param(..., selects=True)` picks them. `_permits()` says
-whether it can be done and changes nothing; `_perform(rng)` does it, the `COST` already
-paid. It is handed the `rng` and can keep `world`, so it calls the engine directly, in
-`with one_event(actor):` (`creatures/effects.py`): `force_save()`, `save_for_half()`,
-`resolve_damage()`, `heal()`, `target.effects.apply(...)`. `world.holder(chosen)` turns a
-chosen creature into its `Creature`; `log=world.log` goes to each.
+Something the player does on their turn is a **Command**: an `Action` subclass whose `ID`
+is in the feature's `COMMANDS` and which `commands(world)` returns, **once and not once
+per target**: whom it is for is a `Param(..., selects=True)`, one creature or several.
+`_permits()` says whether it can be done and changes nothing; `self.choices` is still
+empty there. `_perform(rng)` does it, the `COST` already paid, and calls the engine:
+
+```python
+def _perform(self, rng: Rng) -> None:
+    actor, dc = self.actor, save_dc(self.actor, Ability.STRENGTH)
+    actor.resources.spend(self.ID)
+    near = actor.within(30)  # never the actor; the policy may have picked too far
+    targets = [one for one in self.choices["targets"] if one in near]
+    with one_event(actor):  # creatures/effects.py
+        saves = force_save(actor, targets, ability=Ability.WISDOM, dc=dc, rng=rng,
+                           against=..., log=self.world.log)
+        for one, save in zip(targets, saves, strict=True):
+            if save.outcome is SaveOutcome.FAILURE:
+                one.effects.apply(...)
+```
+
+`save_for_half()`, `resolve_damage()` and `heal()` are called the same way. "No action
+required" is `COST = None`, and then `_permits()` must be false once it is done, or the
+policy takes it until the turn raises. No policy can read that your state is already up,
+so refuse to pay for it twice. A second thing the player may do, such as pay a Rage to
+have the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
+
+**"When you take the Attack action, you can ..." is not a Command** but a gated handler at
+`on_action` that asks `ctx.kind`: a free Command could be taken with no attack after it.
 
 A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, with each
-rest that refills it written out:
-`ResourceSpec(self.ID, "Label", 1, (Recovery(RecoveryTrigger.LONG_REST, ALL),))`.
+rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
+(Recovery(RecoveryTrigger.LONG_REST, ALL),))`. Another feature's pool is keyed by *its*
+`ID`. A key nobody added raises nothing: `can_spend()` says no and your feature silently
+never fires, so have the golden see it spend.
 
 ## 5. The profile
 
-**A feature that changes how a creature attacks, is attacked, or may act for a while
-declares what it changes**, or the policy cannot value it. `BUFF_PROFILE` is for you and
-your allies, `DEBUFF_PROFILE` for enemies, both on the `Feature` and not on its `Effect`:
+**A feature that changes how a creature attacks, is attacked, or may act declares it**, or
+the policy cannot value it. `BUFF_PROFILE` is for you and your allies, `DEBUFF_PROFILE`
+for enemies, both on the `Feature` and not on its `Effect`:
 
 ```python
 DEBUFF_PROFILE = Perturbation(
@@ -137,14 +174,18 @@ DEBUFF_PROFILE = Perturbation(
 ```
 
 - Every key is read **from the creature the effect sits on**; `features/perturbation.py`
-  says what each means. The keys are closed: a clause no key fits is left out of the
-  profile and named in a comment beside it, never bent into a near one. An effect with no
-  key that fits has no profile. Extra damage on your own hit is a rider and has none.
-- A number that scales, or that depends on the owner, is a function of the feature.
+  says what each means. The keys are closed: a clause none fits is named in a comment
+  beside the profile, never bent into a near one. With no key that fits, or for a rider on
+  a single hit (Sneak Attack), there is no profile. Advantage for you alone against one
+  creature is `advantage=True` on you, with "against one creature" in the comment.
+- What scales or depends on the owner is a function of the feature, a `duration=` until
+  your next turn included.
 - **If the text has a saving throw, `save=` is set**, and `repeat=` when it is repeated,
-  at the end of the turn the text names. `ends_on_damage=True` for "until it takes
-  damage"; `max_targets=` for "one creature"; no `duration=` when it is over with the
-  event it answers. `targets=` is a path of `docs/apl.md` § Namespace.
+  `TURN_START` or `TURN_END` as the text names it. `ends_on_damage=True` for "until it
+  takes damage"; `max_targets=` for "one creature"; no `duration=` when it is over with
+  the event it answers. `targets=` is a group of `docs/apl.md` § Namespace, or `"target"`
+  for the creature you hit or chose.
+- The profile is what a *failed* save does; what a success leaves goes in the comment.
 
 ## 6. When it does not fit
 
@@ -153,26 +194,45 @@ Both are successes, tuples with one entry per clause, and a batch without any is
 - `NEEDS_HOOK = ("on_X: <what is missing and the clause it stops>",)`: cannot be
   expressed. The rest of the feature is still written; a handler that can do nothing
   returns `R.SKIPPED`.
-- `APPROXIMATED = ("<what is lost, and why>",)`: expressed lossily.
+- `APPROXIMATED = ("<what is lost, and why>",)`: expressed lossily. Choose this one when
+  the lossy version is nearer the rule than leaving the clause out.
+
+Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`.
 
 Never edit `hooks/`, `engine/` or `core/` to make it fit.
 
 ## 7. The golden
 
-`tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a
-handler) or `test_rage.py` (a Command and a state). Work each number out **from the quote,
-before running the code**, as arithmetic in a comment, and assert exact integers:
+`tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
+or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
+running the code**, as arithmetic in a comment, and assert exact integers:
 
 - `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
-  is left over; `struck.parts_by_source` is damage by source `ID`.
-- Anything about sides, distance, follow-ups or time needs a `World`: seat both creatures
-  on it, and give it `rng=scripted_rng([...])`, which the follow-ups roll on.
+  is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in
+  `weapon_fixtures.py`; a Heavy one has Disadvantage under Strength 13.
+- Sides, distance, follow-ups and time need a `World` with both creatures seated. There
+  are two scripts of dice: what a **follow-up** rolls comes from
+  `World(rng=scripted_rng([...]))`, what an attack or a **Command** rolls from the one
+  given to `strike` or `execute(rng=)`.
+- A gated handler needs a policy: `creature.dispatcher.bind(gate=Policy())`, with `Policy`
+  from `interaction_fixtures.py`. That one chooses nothing: with a `Param`, bind a real
+  `Apl`, as `tests/contract/test_choices_and_riders.py` does. `strike` is no action;
+  `on_action` needs `Attack(...).execute(rng=...)`.
+- Time: give each creature its own `InitiativeKey`, set the clock to the caster's turn
+  before the effect is applied, then `world.clock.expire_before(TimeKey(...))`, as
+  `test_rage.py`. A repeat save is rolled by `take_turn()` (`engine/turn.py`). A new
+  turn's budgets are `creature.dispatcher.resets.turn_started(own=...)`.
 - Cover: it applies; it does not when its condition fails; a Critical Hit, if it deals
   damage; the budget or use runs out; the state ends when the text says; the profile, read
   with `.of(feature)`.
 - `data/` is not in CI: type the table column in by hand.
 
+You write the golden; a reviewer who has not seen your arithmetic works each number out
+again from your quote (`.claude/skills/feature-review/SKILL.md`).
+
 ## 8. Before you hand it over
 
-`uv run pre-commit run --all-files`, `uv run pytest`, and one row per feature id:
-`implemented | needs_hook | approximated`, with the reason for the last two.
+`uv run pytest tests/golden tests/contract/test_features.py` as you work; at the end `uv
+run pre-commit run --all-files` (mypy cannot check one golden alone), `uv run pytest`, and
+one row per feature id: `implemented | needs_hook | approximated`, with the reason for the
+last two.

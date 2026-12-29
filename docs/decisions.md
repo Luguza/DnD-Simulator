@@ -9970,3 +9970,74 @@ Sources: `ROADMAP.md` `w3g`, `w3b`, `w3l`, `w3j`, `w5a`, `w6a`, `w8a`, `w8a2`,
 § Task packet template, § Standing rules, § The W0 debt register #77, #104;
 DESIGN.md § Buffs and debuffs; `docs/feature-hook-map.md` § Gaps; PRs #99,
 #124–#136; § w2i2, § w3t, § w3w, § w3x, § w3f, § The plan review after w3r.
+
+## w3g — the feature-authoring skill
+
+The row is the contract; this is why the skill says what it says, and what trying it
+found.
+
+### The call goes in the map, not in the skill
+
+An author meets a gap code on their feature's row, so the answer is one `grep` away
+from where the question is asked, and an author whose features name three codes reads
+three rows. A table of 38 calls in the skill would be read by everyone and be a third
+of it. `test_feature_hook_map.py` holds every closed code to a call and every name in it to
+something `src/` defines, so a rename cannot leave the map behind. It cannot tell
+whether the call is the *right* one; the trials below and the canary are what do.
+
+**The notes on the feature rows were left as the paper pass wrote them.** They say why
+a code is there, which stays true. The section says that the call beats a note.
+
+### `repeat_save` on the conditions that name their imposer
+
+`SourcedCondition` took every argument `Effect` does but `repeat_save`, so a save-ends
+Frightened, which the map lists many times over, could not be built. The row's Produces
+cell omitted `conditions/base.py`; it is corrected in the same diff, since nothing about
+the task changes with it. Documenting an assignment after construction instead was
+rejected: the skill is not where a gap in the API is hidden (DESIGN.md § The
+feature-authoring skill).
+
+### Tried on held-out features
+
+Three fresh agents each wrote one feature with its golden, in a checkout with
+`DESIGN.md`, `ROADMAP.md`, `CLAUDE.md` and this file deleted. None is in the diff: W4 owns
+those rows.
+
+| Held-out feature | Came out |
+|---|---|
+| Stunning Strike (Monk) | right, profile included: a hit, a Focus Point, a save, and what each result leaves; the halved Speed declared |
+| Intimidating Presence (Berserker) | right, profile included; 77 lines of code against the 60 |
+| Vow of Enmity (Vengeance), on the revised skill | right, profile included; two approximations declared |
+
+"Right" is the loop's reading of each against the quoted text and each agent's own
+golden; no third party re-derived the numbers, since nothing was to be accepted. The
+skill's profile example is close to Intimidating Presence's, so the other two are the
+evidence that an author can derive one. Each agent also reported where the skill had
+misled it. The last trial's changes have not been tried on a fourth; the canary (`w3j`)
+is the next reader.
+
+What the reports changed, beyond wording:
+
+- **A feature's Command is offered once and takes its targets as a `Param`.** The first
+  cut allowed one for each target, as the engine's own are. `_target_of()` in
+  `apl/apl.py` knows only the engine's Commands, so an entry with a `target:` never took such a
+  Command and one without took the first offered, both silently. Teaching it a
+  feature's was rejected: `Param` already says whom, and one way is easier to learn.
+- **"When you take the Attack action, you can" is a gated handler at `on_action`.** The map
+  has Vow of Enmity as a free Command, written before `w3w` made the hook; a free Command
+  can be paid for with no attack to follow.
+- **Advantage against one creature is `advantage=True` on its holder.** No key says "against
+  whom". `advantage_against` on the enemy would hand it to every ally too; on the holder
+  it is exact against a lone enemy and too much against several.
+- **A free Command makes itself illegal**, or `take_turn()` raises at its limit.
+
+### Found on the way
+
+**A condition applied again can be cut short.** `REFRESH` gives the first one the second's
+duration even when that ends sooner, and keeps its own repeat save: a 1-round Poisoned over
+a 1-minute one leaves the round. It is as old as `Effect`, is the engine's, and is debt #105;
+the skill tells authors not to declare it one by one.
+
+Sources: `ROADMAP.md` `w3g`, `w3j`, § The W0 debt register #105; DESIGN.md § The
+feature-authoring skill, § Buffs and debuffs; `docs/feature-hook-map.md` § Gaps; XPHB 54,
+103, 117; § w1c, § w3d, § w3f, § w3u, § w3w, § The plan review after w3f.
