@@ -808,6 +808,23 @@ def test_a_repeat_save_is_rolled_by_its_holder_and_on_nobody_elses_turn() -> Non
     assert goblin.incapacitated
 
 
+def test_a_creature_knows_whose_turn_it_is() -> None:
+    seated, fighter, goblin = duel()
+    asked: list[tuple[bool, bool]] = []
+
+    def ask(actor: Creature, offered: Sequence[Action[Any]]) -> None:
+        asked.append((fighter.on_own_turn, goblin.on_own_turn))
+
+    take_turn(seated, fighter, 1, policy=Recorder(ask), rng=no_dice())
+    take_turn(seated, goblin, 1, policy=Recorder(ask), rng=no_dice())
+    take_turn(seated, fighter, 2, policy=Recorder(ask), rng=no_dice())
+    assert asked == [(True, False), (False, True), (True, False)]
+
+
+def test_a_creature_in_no_encounter_is_on_its_own_turn() -> None:
+    assert creature("fighter", initiative=FIRST).on_own_turn
+
+
 def test_an_effect_without_a_repeat_save_rolls_nothing() -> None:
     seated, fighter, _ = duel()
     fighter.effects.apply(Stunned(fighter))

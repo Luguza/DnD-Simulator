@@ -16,7 +16,8 @@ the 536 need nothing that is missing; 349 have at least one gap.
 - `hook` is a name from `hooks.md`, or `command` (a Command the feature offers),
   `build` (settled when the character is built) or `none` (no hook exists).
 - `resource` is the pool or the action cost spent; `once_per` is a
-  `core.timeline.Reset`: `turn` is any turn, `own_turn` the owner's.
+  `core.timeline.Reset`: `turn` is any turn, `own_turn` the owner's, which a handler
+  that can run on another creature's turn also asks (`self.creature.on_own_turn`).
 - `gap_kind` is **additive** (a new hook) or **structural** (a missing context
   field or mutator, or a hook at the wrong point), or both; `gap` names the
   codes defined in § Gaps. A code written `#n` is `ROADMAP.md` § The W0 debt
@@ -528,7 +529,7 @@ The shape the pass was asked to confirm:
 | paladin.ancients.elder_champion | on_forced_save | self | normal | - | - | medium | structural | ADV #90 SAVEWHY | Needs Disadvantage per target, enemies in aura only, from own spells or Channel Divinity only; the context offers only dc_bonus |
 | paladin.ancients.elder_champion | none | - | - | - | - | high | structural | ACTION | Action spells castable as a Bonus Action |
 | paladin.devotion.oath_of_devotion_spells | build | - | - | - | - | high | - | - | - |
-| paladin.devotion.sacred_weapon | command | - | - | channel_divinity | - | medium | structural | DUR | a free option just before the Attack action |
+| paladin.devotion.sacred_weapon | on_action | self | normal | channel_divinity | - | medium | structural | DUR | gated, when `ctx.kind` is the Attack action |
 | paladin.devotion.sacred_weapon | on_declare_attack | self | normal | - | - | high | - | - | - |
 | paladin.devotion.sacred_weapon | on_hit | self | late | - | - | medium | structural | BAG #92 | Weapon damage type changed to Radiant by choice per hit |
 | paladin.devotion.aura_of_devotion | on_effect_applied | self | early | - | - | high | - | - | an early veto on the arriving condition, as `conditions/petrified.py` writes it |
@@ -554,7 +555,7 @@ The shape the pass was asked to confirm:
 | paladin.glory.living_legend | on_save_resolved | target | late | reaction | - | high | structural | D20 | Reroll a failed save; succeed() is not a reroll |
 | paladin.glory.living_legend | on_ability_check | self | normal | - | - | high | - | - | - |
 | paladin.vengeance.oath_of_vengeance_spells | build | - | - | - | - | high | - | - | - |
-| paladin.vengeance.vow_of_enmity | command | - | - | channel_divinity | - | medium | structural | DUR | 1 minute. Free option just before the Attack action; transfer is another free Command |
+| paladin.vengeance.vow_of_enmity | on_action | self | normal | channel_divinity | - | medium | structural | DUR | 1 minute. Gated, when `ctx.kind` is the Attack action; the transfer is a free Command |
 | paladin.vengeance.vow_of_enmity | on_declare_attack | self | normal | - | - | high | - | - | Effect sits on the paladin and names the vowed creature |
 | paladin.vengeance.relentless_avenger | on_hit | self | normal | - | - | high | structural | WEAPON FOLLOW | Context does not say the attack is an Opportunity Attack; half-Speed move without provoking cannot be started |
 | paladin.vengeance.soul_of_vengeance | none | - | - | reaction | - | medium | additive+structural | OBS-ATTACK FOLLOW #40 | Vowed creature's attack on anyone, hit or miss, ends; make a melee attack if in range |

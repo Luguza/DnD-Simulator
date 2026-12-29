@@ -69,7 +69,8 @@ Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`
 
 - **`once_per=`** is a frequency limit. `Reset.TURN` is "once per turn", *any* creature's
   turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` is "once on each of your
-  turns". Match it to the words you quoted.
+  turns"; it only counts, so the handler also asks `self.creature.on_own_turn`, or an
+  Opportunity Attack gets it.
 - **`costs=`** is a Reaction or Bonus Action.
 - **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
   benefit that is never refused is not. What the policy also chooses (which option, whom,
@@ -160,8 +161,9 @@ policy takes it until the turn raises. No policy can read that your state is alr
 so refuse to pay for it twice. A second thing the player may do, such as pay a Rage for
 the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
 
-**"When you take the Attack action, you can ..." is not a Command** but a gated handler at
-`on_action` that asks `ctx.kind`: a free Command could be taken with no attack after it.
+**"When you take the Attack action, you can expend ..." is not a Command** but a gated
+handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
+after it. "You can replace one of your attacks" is one, with `ATTACKS = 1`.
 
 A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, with each
 rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,

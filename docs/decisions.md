@@ -10008,7 +10008,7 @@ shape. `w3l`'s Produces cell names the skill, and it lands before the canary rea
 
 `SourcedCondition` took every argument `Effect` does but `repeat_save`, so a save-ends
 Frightened, which the map lists many times over, could not be built. The row's Produces
-cell omitted `conditions/base.py`; it is corrected in the same diff, since nothing about
+cell omitted `conditions/base.py`, and `creatures/creature.py` for § Whose turn it is below; it is corrected in the same diff, since nothing about
 the task changes with it. Documenting an assignment after construction instead was
 rejected: the skill is not where a gap in the API is hidden (DESIGN.md § The
 feature-authoring skill).
@@ -10039,13 +10039,25 @@ What the reports changed, beyond wording:
   `apl/apl.py` knows only the engine's Commands, so an entry with a `target:` never took such a
   Command and one without took the first offered, both silently. Teaching it a
   feature's was rejected: `Param` already says whom, and one way is easier to learn.
-- **"When you take the Attack action, you can" is a gated handler at `on_action`.** The map
-  has Vow of Enmity as a free Command, written before `w3w` made the hook; a free Command
-  can be paid for with no attack to follow.
+- **"When you take the Attack action, you can expend ..." is a gated handler at
+  `on_action`.** The map had Vow of Enmity and Sacred Weapon as free Commands, written before
+  `w3w` made the hook; a free Command can be paid for with no attack to follow. Both rows
+  are corrected, and are the only two of that wording in the imported text. "You can
+  replace one of your attacks" is still a Command (§ w3u).
 - **Advantage against one creature is `advantage=True` on its holder.** No key says "against
   whom". `advantage_against` on the enemy would hand it to every ally too; on the holder
   it is exact against a lone enemy and too much against several.
 - **A free Command makes itself illegal**, or `take_turn()` raises at its limit.
+
+### Whose turn it is
+
+`Reset.OWN_TURN` says when a budget comes back and not when it may be spent: a Divine
+Strike unspent on its owner's turn would land on an Opportunity Attack. Twelve `on_hit`
+rows of the map have that budget, and nothing public said whose turn it is in one word, so
+`Creature.on_own_turn` does. Having the dispatcher refuse an `OWN_TURN` handler on another's
+turn is the alternative, and one change instead of one line an author; it is a change to
+`hooks/` after the freeze, for the M2 / W3 milestone review to weigh if the canary forgets the
+line.
 
 ### Found on the way
 
