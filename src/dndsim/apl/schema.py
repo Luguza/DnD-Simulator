@@ -38,6 +38,8 @@ class Kind(Enum):
     """A square; compared with another square for equality only."""
     OPTION = "option"
     """One of a `Param`'s names; no path evaluates to it."""
+    MOVE = "move"
+    """A `move:` clause a `Param` gives; no path evaluates to it."""
     NODE = "node"
     """A proxy with members of its own, read only through one of them."""
 

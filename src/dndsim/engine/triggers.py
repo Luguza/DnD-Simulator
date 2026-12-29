@@ -26,7 +26,46 @@ from dndsim.hooks.contexts import LeaveReachContext
 from dndsim.hooks.definitions import ON_ENTER_RADIUS, ON_LEAVE_REACH
 from dndsim.rules.constants import CELL_SIZE_FT
 
-__all__ = ["MovementWatch", "walk_provoking", "watch_movement"]
+__all__ = ["Allowance", "MovementWatch", "walk_provoking", "watch_movement"]
+
+
+class Allowance:
+    """The feet of one walk `mover` was granted, beside its turn's movement;
+    none of them while its Speed is 0.
+
+    `spared` are the creatures the walk does not provoke, `None` for everyone.
+    """
+
+    __slots__ = ("_left", "_mover", "spared")
+
+    def __init__(
+        self,
+        mover: Creature,
+        distance_ft: int,
+        *,
+        spared: tuple[Creature, ...] | None = None,
+    ) -> None:
+        self._mover = mover
+        self._left = distance_ft
+        self.spared = spared
+
+    @property
+    def movement_ft(self) -> int:
+        """Feet of it left."""
+        return self._left if self._mover.pace_ft else 0
+
+    def can_move(self, distance_ft: int) -> bool:
+        """Whether that many feet of it are left."""
+        return distance_ft <= self.movement_ft
+
+    def move(self, distance_ft: int) -> None:
+        """Spend feet of it, or raise if they are not there."""
+        if not self.can_move(distance_ft):
+            raise EconomyError(
+                f"moving {distance_ft} ft costs more than the {self.movement_ft} "
+                f"ft left of what {self._mover.name} was granted"
+            )
+        self._left -= distance_ft
 
 
 class _Watcher:
@@ -51,14 +90,21 @@ class MovementWatch:
     Built by `watch_movement()` and driven by `walk_provoking()`, one call to
     `leaving()` per five-foot step. Valid for one move only. With `halts`, a
     mover at Speed 0 after an offer is offered to nobody else on that step.
+    `allowance` pays for the walk in place of the mover's own movement.
     """
 
-    __slots__ = ("_context", "_halts", "_mover", "_watchers")
+    __slots__ = ("_context", "_halts", "_mover", "_purse", "_watchers")
 
     def __init__(
-        self, mover: Creature, watchers: list[_Watcher], *, halts: bool = True
+        self,
+        mover: Creature,
+        watchers: list[_Watcher],
+        *,
+        halts: bool = True,
+        allowance: Allowance | None = None,
     ) -> None:
         self._mover = mover
+        self._purse = mover.economy if allowance is None else allowance
         self._watchers = watchers
         self._halts = halts
         # Allocated on the first offer and rebound after: most moves make none.
@@ -110,7 +156,7 @@ class MovementWatch:
                     or (
                         self._halts
                         and (
-                            not mover.economy.can_move(cost)
+                            not self._purse.can_move(cost)
                             if cost
                             else mover.pace_ft == 0
                         )
@@ -162,6 +208,7 @@ def watch_movement(
     squares: int,
     provokes: bool = True,
     halts: bool = True,
+    allowance: Allowance | None = None,
 ) -> MovementWatch | None:
     """The audience for `mover`'s next `squares` steps, or `None` for nobody.
 
@@ -219,7 +266,7 @@ def watch_movement(
     if not watchers:
         return None
     watchers.sort(key=_seat)
-    return MovementWatch(mover, watchers, halts=halts)
+    return MovementWatch(mover, watchers, halts=halts, allowance=allowance)
 
 
 def walk_provoking(
@@ -232,6 +279,7 @@ def walk_provoking(
     costs: Sequence[int] | None = None,
     towing: Sequence[Creature] = (),
     holding: Callable[[Creature], bool] | None = None,
+    allowance: Allowance | None = None,
 ) -> tuple[Cell, ...]:
     """Walk `mover` along `route` square by square, provoking on the way out.
 
@@ -248,14 +296,15 @@ def walk_provoking(
     `costs[i]` for the `i`th, else `CELL_SIZE_FT` — and it raises `EconomyError`
     before anything moves when the route costs more than the mover has left,
     or when it is at Speed 0. Without it nothing is spent and Speed is not
-    asked (`docs/decisions.md` § w2c2).
+    asked (`docs/decisions.md` § w2c2). With an `allowance` that pays, and the
+    mover's own movement is left alone (§ w4k).
 
     Each of `towing` moves as the mover does, step by step, provoking nothing,
     though it enters a radius as the mover does; the walk stops before a step
     once `holding` says the mover no longer holds one of them
     (`docs/decisions.md` § w2j2).
     """
-    economy = mover.economy
+    economy = mover.economy if allowance is None else allowance
     if costs is None:
         total = CELL_SIZE_FT * len(route)
     elif len(costs) != len(route):
@@ -276,7 +325,12 @@ def walk_provoking(
         # What the mover drags moves with it and is never left behind.
         bystanders = [one for one in bystanders if one not in towing]
     watch = watch_movement(
-        mover, bystanders, squares=len(route), provokes=provokes, halts=charge
+        mover,
+        bystanders,
+        squares=len(route),
+        provokes=provokes,
+        halts=charge,
+        allowance=allowance,
     )
     if watch is None and not observed(mover, ON_ENTER_RADIUS):
         # Nobody can react, so nothing can stop the walk: one assignment and one

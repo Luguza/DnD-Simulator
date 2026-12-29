@@ -13,8 +13,9 @@ from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import Combatant
 from dndsim.rules.constants import CELL_SIZE_FT, SIZE_WIDTH_CELLS
+from dndsim.rules.enums import Size
 
-__all__ = ["pull", "push", "square_beyond", "teleport"]
+__all__ = ["compass_step", "pull", "push", "square_beyond", "teleport"]
 
 _TAN_22_5: Final = math.sqrt(2) - 1
 """Where the nearest compass direction turns from straight to diagonal."""
@@ -82,13 +83,22 @@ def _gap(square: Cell, target: Creature, origin: Combatant) -> int:
 
 
 def _direction(origin: Combatant, target: Creature) -> tuple[int, int]:
+    position = origin.position
+    return compass_step(
+        Cell(position.x, position.y), origin.size, target.position, target.size
+    )
+
+
+def compass_step(
+    origin: Cell, origin_size: Size, target: Cell, target_size: Size
+) -> tuple[int, int]:
     """The step along the compass direction, of the eight, nearest the line
-    from `origin`'s centre to `target`'s."""
-    width = SIZE_WIDTH_CELLS[origin.size]
-    target_width = SIZE_WIDTH_CELLS[target.size]
+    from the centre of one footprint, anchored at `origin`, to the other's."""
+    width = SIZE_WIDTH_CELLS[origin_size]
+    target_width = SIZE_WIDTH_CELLS[target_size]
     # Twice each centre, so a footprint of even width stays on integers.
-    dx = (2 * target.position.x + target_width) - (2 * origin.position.x + width)
-    dy = (2 * target.position.y + target_width) - (2 * origin.position.y + width)
+    dx = (2 * target.x + target_width) - (2 * origin.x + width)
+    dy = (2 * target.y + target_width) - (2 * origin.y + width)
     return _step(dx, dy), _step(dy, dx)
 
 

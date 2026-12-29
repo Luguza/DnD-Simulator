@@ -28,7 +28,7 @@ from dndsim.rules.enums import Ability, ActionCost, SaveOutcome
 if TYPE_CHECKING:
     from dndsim.engine.world import World
 
-__all__ = ["HANDLER_ROLL", "MAX_FOLLOW_UPS", "Aftermath"]
+__all__ = ["HANDLER_ROLL", "MAX_FOLLOW_UPS", "MAX_WALKS", "Aftermath"]
 
 HANDLER_ROLL: Final = "handler_roll"
 """`(HANDLER_ROLL, source, dice, total)`, at `FULL`: a die a handler asked for
@@ -40,6 +40,10 @@ MAX_FOLLOW_UPS: Final = 100
 """How many follow-ups one event may lead to before the engine calls it a
 cycle."""
 
+MAX_WALKS: Final = 10
+"""How many granted walks may be under way inside one another before the engine
+calls it a cycle."""
+
 
 class Aftermath:
     """One encounter's queue of follow-ups, and the dice its handlers read.
@@ -48,7 +52,7 @@ class Aftermath:
     context manager: `with aftermath:` is one event.
     """
 
-    __slots__ = ("_asked", "_depth", "_world", "observed", "rng")
+    __slots__ = ("_asked", "_depth", "_walks", "_world", "observed", "rng")
 
     observed: dict[HookSpec, int]
     """How many seated creatures listen to each observed hook, by hook; one
@@ -59,6 +63,7 @@ class Aftermath:
         self.rng = rng
         self._asked: deque[tuple[str, FollowUp]] = deque()
         self._depth = 0
+        self._walks = 0
         self.observed = {}
 
     def begin(self) -> None:
@@ -163,6 +168,27 @@ class Aftermath:
             yield
         finally:
             self._depth -= 1
+
+    @contextmanager
+    def walking(self, source: str) -> Iterator[None]:
+        """Hold what is asked for already while a walk `source` granted goes
+        on, and resolve what each event on the way starts as that event ends
+        (`docs/decisions.md` § w4k)."""
+        if self._walks == MAX_WALKS:
+            raise FeatureContractError(
+                f"{source} granted a walk inside {MAX_WALKS} others. Walks that "
+                "start one another without end are a cycle; a feature that answers "
+                "its own kind of event declares a once_per or a cost."
+            )
+        asked, depth = self._asked, self._depth
+        self._asked, self._depth = deque(), 0
+        self._walks += 1
+        try:
+            yield
+            self.settle()
+        finally:
+            self._asked, self._depth = asked, depth
+            self._walks -= 1
 
     def observers(self, spec: HookSpec) -> list[Creature]:
         """The seated creatures above 0 hit points that could answer `spec`

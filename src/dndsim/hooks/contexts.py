@@ -91,6 +91,7 @@ __all__ = [
     "ForcedSaveContext",
     "GiveEffect",
     "GiveTempHp",
+    "Heading",
     "Heal",
     "HealContext",
     "HealingBag",
@@ -107,6 +108,7 @@ __all__ = [
     "Modifier",
     "ModifierBag",
     "MoveContext",
+    "MoveUpTo",
     "OverrideLedger",
     "Pull",
     "Push",
@@ -122,6 +124,7 @@ __all__ = [
     "SpellDamageRollContext",
     "SpellDamageRolledContext",
     "StabilizeContext",
+    "StraightToward",
     "Teleport",
     "TempHpContext",
     "TurnContext",
@@ -492,6 +495,38 @@ class MakeAttack:
     weapon: Weapon | None = None
 
 
+class Heading(Protocol):
+    """Where the policy sends a granted walk: what a `with:` parameter that
+    `moves` comes to, for a handler to hand on."""
+
+    @property
+    def source(self) -> str:
+        """The `move:` clause it was written as."""
+
+
+@dataclass(frozen=True, slots=True)
+class StraightToward:
+    """A granted walk directly toward `target`, until it is in reach."""
+
+    target: Combatant
+
+
+@dataclass(frozen=True, slots=True)
+class MoveUpTo:
+    """`mover` walks up to `distance_ft` at once, on anybody's turn, out of
+    none of its turn's movement. `to` is the way it takes, `None` to stay.
+
+    It provokes nobody, or, with `spared`, everybody but those. With
+    `reaction` it costs `mover` its Reaction, and does nothing without one.
+    """
+
+    mover: Combatant
+    distance_ft: int
+    to: Heading | StraightToward | None
+    spared: tuple[Combatant, ...] | None = None
+    reaction: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class Kill:
     """`target` dies, whatever its hit points."""
@@ -529,6 +564,7 @@ FollowUp: TypeAlias = (
     | Pull
     | Teleport
     | MakeAttack
+    | MoveUpTo
     | Kill
     | ForceSave
 )
