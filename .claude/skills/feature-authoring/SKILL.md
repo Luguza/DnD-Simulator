@@ -164,9 +164,9 @@ def _perform(self, rng: Rng) -> None:
 `save_for_half()`, `resolve_damage()` and `heal()` are called the same way. "No action
 required" is `COST = None`, and then `_permits()` must be false once it is done, or the
 policy takes it until the turn raises. No policy can read that your state is already up,
-so refuse to pay for it twice (an engine Command
-you only reprice, such as a Bonus Action Dash, keeps the rules it has). A second thing the player may do, such as pay a Rage for
-the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
+so refuse to pay for it twice; an engine Command you only reprice, such as a Bonus
+Action Dash, keeps the rules it has. A second thing the player may do, such as pay a Rage
+for the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
 
 **"When you take the Attack action, you can expend ..." is not a Command** but a gated
 handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
