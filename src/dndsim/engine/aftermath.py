@@ -4,9 +4,11 @@ they asked it in is over.
 An event is whatever runs between `begin()` and `end()`. Events nest, and what
 is asked in any of them waits for the outermost to end; then every follow-up is
 resolved once, in the order asked, and one asked while they resolve joins the
-end of the queue. It also answers what a handler or an event asks of the whole
-encounter: a saving throw rolled now, whether an action is allowed, and who
-observes. `docs/decisions.md` § w3t, § w3w.
+end of the queue, except on a granted walk, where what an event on the way
+starts is resolved as that event ends (`walking()`). It also answers what a
+handler or an event asks of the whole encounter: a saving throw rolled now,
+whether an action is allowed, and who observes. `docs/decisions.md` § w3t,
+§ w3w, § w4k.
 """
 
 from collections import deque
@@ -52,7 +54,7 @@ class Aftermath:
     context manager: `with aftermath:` is one event.
     """
 
-    __slots__ = ("_asked", "_depth", "_walks", "_world", "observed", "rng")
+    __slots__ = ("_asked", "_depth", "_walks", "_world", "moves", "observed", "rng")
 
     observed: dict[HookSpec, int]
     """How many seated creatures listen to each observed hook, by hook; one
@@ -64,6 +66,7 @@ class Aftermath:
         self._asked: deque[tuple[str, FollowUp]] = deque()
         self._depth = 0
         self._walks = 0
+        self.moves = 0
         self.observed = {}
 
     def begin(self) -> None:

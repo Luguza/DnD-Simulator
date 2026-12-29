@@ -16,7 +16,7 @@ import pytest
 
 from dndsim.actions.base import Action
 from dndsim.actions.disengage import Disengaged
-from dndsim.actions.move import Move
+from dndsim.actions.move import Move, Retreat
 from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.actions.unarmed import Grapple, grips
 from dndsim.apl.apl import Apl, Entry
@@ -51,6 +51,7 @@ from dndsim.hooks.contexts import (
     MoveUpTo,
     Push,
     StraightToward,
+    Teleport,
 )
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
@@ -610,6 +611,228 @@ def test_a_move_counts_among_what_a_policy_reads(go: str, reads: set[str]) -> No
 def test_a_parameter_is_of_one_kind(kinds: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         Param("go", "where to", **kinds)
+
+
+# --- Somebody moved into the way ----------------------------------------------
+
+
+def reacts(
+    one: Creature, *requests: FollowUp, event: str = "on_leave_reach", radius: int = 5
+) -> None:
+    """`one` asks for `requests` at the first `event` it is offered."""
+    left = [ask(*requests)]
+
+    def once(ctx: Any) -> R:
+        if not left:
+            return R.SKIPPED
+        left.pop()(ctx)
+        return R.APPLIED
+
+    listen(one, event, once, radius_ft=radius if event == "on_enter_radius" else None)
+
+
+def apart(world: World) -> bool:
+    """Whether no two living creatures share a square."""
+    squares = [one.position for one in world if not one.dead]
+    return len(set(squares)) == len(squares)
+
+
+def told(mover: Creature) -> list[tuple[Any, int]]:
+    routes: list[tuple[Any, int]] = []
+    listen(mover, "on_move", lambda ctx: routes.append((ctx.route, ctx.distance_ft)))
+    return routes
+
+
+def test_a_rogue_that_withdraws_onto_the_way_is_not_walked_into() -> None:
+    """The case of the review: it lands on the last square of the route."""
+
+    def run(*, answers: bool) -> tuple[World, Creature, Creature, Any]:
+        rogue, walker = at("rogue", 0), at("walker", 1)
+        enemy, ally = at("enemy", -1, hp=59), at("ally", 4, -4)
+        world = line(ScriptedRng([]), rogue, walker, enemy, ally)
+        namespace = policy().bind(rogue, world).namespace
+        to = heading("away_from lowest_hp of enemies to 60 ft", namespace)
+        if answers:
+            reacts(rogue, MoveUpTo(rogue, 15, to))
+        ready(walker)
+        walked = Move(walker, ally, world=world).execute(rng=ScriptedRng([]))
+        assert walked[-1] == walker.position
+        assert walker.distance_to(ally) == 5
+        assert walker.economy.movement_ft == 30 - 5 * len(walked)
+        return world, rogue, walker, walked
+
+    _, _, _, planned = run(answers=False)
+    world, rogue, walker, _ = run(answers=True)
+    assert rogue.position == planned[-1] == Cell(3, -3)
+    assert walker.position != rogue.position
+    assert apart(world)
+
+
+def crossing(
+    kind: str, event: str, square: Cell | None
+) -> tuple[World, Creature, Creature, Any]:
+    """The hero walks 30 feet, and on the way somebody reacts by putting an
+    enemy on `square`, or, with `None`, nobody does."""
+    goal = Cell(-1, 0) if kind == "retreat" else Cell(7, 0)
+    leaving = event == "on_leave_reach"
+    one = at("reactor", 0, 1) if leaving else at("reactor", 10, 0)
+    late = at("late", 0, 20)
+    world, hero, foe = field(goal=goal, others=(one, late))
+    if square is not None:
+        reacts(one, Teleport(late, square), event=event, radius=40)
+    routes = told(hero)
+    ready(hero)
+    if kind == "granted":
+        to = heading("toward first of enemies until in_reach", policy_of(hero, world))
+        grant(world, MoveUpTo(hero, 30, to, spared=()))
+        assert hero.economy.movement_ft == 30
+    else:
+        walk = (Retreat if kind == "retreat" else Move)(hero, foe, world=world)
+        assert walk.execute(rng=ScriptedRng([])) == routes[0][0]
+        assert hero.economy.movement_ft == 0
+    # Told once, of every square, each beside the one before.
+    ((walked, feet),) = routes
+    assert (len(walked), feet) == (6, 30)
+    assert walked[-1] == hero.position
+    path = (Cell(0, 0), *walked)
+    pairs = zip(path, path[1:], strict=False)
+    assert all(max(abs(a.x - b.x), abs(a.y - b.y)) == 1 for a, b in pairs)
+    return world, hero, foe, walked
+
+
+def policy_of(one: Creature, world: World) -> Namespace:
+    return policy().bind(one, world).namespace
+
+
+@pytest.mark.parametrize("index", [3, -1], ids=["mid-route", "last"])
+@pytest.mark.parametrize("event", ["on_leave_reach", "on_enter_radius"])
+@pytest.mark.parametrize("kind", ["move", "retreat", "granted"])
+def test_a_walk_goes_round_whom_a_reaction_put_in_its_way(
+    kind: str, event: str, index: int
+) -> None:
+    """It arrives as it would have, at no more than the 30 feet it has."""
+    planned = crossing(kind, event, None)[-1]
+    world, hero, foe, walked = crossing(kind, event, planned[index])
+    assert planned[index] not in walked
+    assert apart(world)
+    assert hero.distance_to(foe) == (35 if kind == "retreat" else 5)
+
+
+@pytest.mark.parametrize("event", ["on_leave_reach", "on_enter_radius"])
+@pytest.mark.parametrize("kind", ["move", "retreat", "granted"])
+def test_a_reaction_that_blocks_nothing_leaves_the_route(kind: str, event: str) -> None:
+    planned = crossing(kind, event, None)[-1]
+    assert crossing(kind, event, Cell(0, 15))[-1] == planned
+
+
+@pytest.mark.parametrize(
+    ("who", "feet", "x"),
+    [
+        ("ally", 15, 2),
+        ("ally", 20, 4),
+        ("ally", 30, 6),
+        ("enemy", 30, 2),
+        # Difficult Terrain: 5, 5, 10, 5, 5.
+        ("incapacitated", 20, 2),
+        ("incapacitated", 25, 4),
+        ("incapacitated", 30, 5),
+    ],
+)
+def test_whom_a_straight_walk_may_pass_when_they_land_on_it(
+    who: str, feet: int, x: int
+) -> None:
+    """On (3, 0), as the hero leaves the reach of (0, 1)."""
+    one, late = at("reactor", 0, 1), at("late", 0, 20)
+    world, hero, foe = field(others=(one,))
+    world.seat(late, "heroes" if who == "ally" else "monsters")
+    if who == "incapacitated":
+        give(late, Incapacitated)
+    reacts(one, Teleport(late, Cell(3, 0)))
+    routes = told(hero)
+    grant(world, toward(hero, foe, feet, spared=()))
+    assert late.position == Cell(3, 0)
+    assert hero.position == Cell(x, 0)
+    assert routes == [(cells(*range(1, x + 1)), 5 * x)]
+
+
+@pytest.mark.parametrize(
+    ("reactor", "plug", "x"),
+    [(Cell(-1, 0), Cell(1, 0), 0), (Cell(0, 1), Cell(2, 0), 1)],
+)
+def test_a_walk_with_no_way_left_ends_where_it_stands(
+    reactor: Cell, plug: Cell, x: int
+) -> None:
+    """Enemies all round (0, 0) and (1, 0) but at (2, 0), the only way out."""
+    walls = {
+        Cell(column, row): at(f"wall {column},{row}", column, row)
+        for column in range(-1, 3)
+        for row in (-1, 0, 1)
+        if (column, row) not in {(0, 0), (1, 0), (2, 0)}
+    }
+    late = at("late", 0, 20)
+    world, hero, foe = field(others=(*walls.values(), late))
+    reacts(walls[reactor], Teleport(late, plug))
+    ready(hero)
+    walked = Move(hero, foe, world=world).execute(rng=ScriptedRng([]))
+    assert late.position == plug
+    assert walked == cells(*range(1, x + 1))
+    assert hero.position == Cell(x, 0)
+    assert hero.economy.movement_ft == 30 - 5 * x
+
+
+def test_a_reaction_that_always_blocks_ends_the_walk() -> None:
+    """Free, and at every offer: the hero is planned round it once."""
+    one, late = at("reactor", -1), at("late", 0, 20)
+    world, hero, foe = field(others=(one, late))
+    offers: list[Cell] = []
+
+    def block(ctx: Any) -> None:
+        offers.append(ctx.destination)
+        ctx.follow_up(Teleport(late, ctx.destination))
+
+    listen(one, "on_leave_reach", block)
+    ready(hero)
+    walked = Move(hero, foe, world=world).execute(rng=ScriptedRng([]))
+    assert walked == ()
+    assert hero.position == Cell(0, 0)
+    assert hero.economy.movement_ft == 30
+    assert len(set(offers)) == len(offers) == 2
+
+
+@pytest.mark.parametrize(
+    ("side", "beside", "squares"),
+    # The walker may pass its ally, so there it stops a square short.
+    [("heroes", 0, 2), ("heroes", 1, 3), ("monsters", 0, 3), ("monsters", 1, 3)],
+)
+def test_a_grappler_is_planned_again_with_its_captive(
+    side: str, beside: int, squares: int
+) -> None:
+    """Somebody lands where the walker, or, `beside` it, what it drags, would
+    have ended."""
+
+    def run(square: Cell | None) -> tuple[World, Any]:
+        captive, one = at("captive", 1), at("reactor", 0, 1)
+        world, hero, foe = field(goal=Cell(-10, 0), others=(captive, one))
+        late = at("late", 0, 20)
+        world.seat(late, side)
+        hero.weapon = None
+        ready(hero)
+        Grapple(hero, captive, world=world).execute(rng=ScriptedRng([9]))
+        if square is not None:
+            reacts(one, Teleport(late, square))
+        walked = Move(hero, foe, world=world).execute(rng=ScriptedRng([]))
+        assert square is None or late.position == square
+        assert hero.position == walked[-1]
+        assert captive.position == Cell(hero.position.x + 1, hero.position.y)
+        assert [grip.target for grip in grips(hero)] == [captive]
+        assert hero.economy.movement_ft == 30 - 10 * len(walked)
+        return world, walked
+
+    _, planned = run(None)
+    last = planned[-1]
+    world, walked = run(Cell(last.x + beside, last.y))
+    assert apart(world)
+    assert (len(planned), len(walked)) == (3, squares)
 
 
 # --- What it tells, and what it refuses ---------------------------------------

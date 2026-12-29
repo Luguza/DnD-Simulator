@@ -160,7 +160,7 @@ class Walk(Action[tuple[Cell, ...]]):
     provokes nobody the allowance spares.
     """
 
-    __slots__ = ("_planned", "allowance", "purse", "target", "world")
+    __slots__ = ("_blocked", "_planned", "allowance", "purse", "target", "world")
 
     ID: ClassVar[str] = "move"
     COST: ClassVar[ActionCost | None] = None
@@ -178,6 +178,7 @@ class Walk(Action[tuple[Cell, ...]]):
         self.world = world
         self.allowance = allowance
         self.purse = actor.economy if allowance is None else allowance
+        self._blocked = False
         self._planned: _Plan | None = None
 
     def is_legal(self) -> bool:
@@ -197,28 +198,16 @@ class Walk(Action[tuple[Cell, ...]]):
         return bool(self._walkable()[0])
 
     def _perform(self, rng: Rng) -> tuple[Cell, ...]:
-        actor = self.actor
-        squares, costs = self._walkable()
-        towed = self._towed()
-        allowance = self.allowance
-        bystanders: Iterable[Creature] = self.world
-        provokes = not disengaged(actor)
-        if allowance is not None:
-            spared = allowance.spared
-            if spared is None:
-                provokes = False
-            else:
-                bystanders = [one for one in self.world if one not in spared]
-        walked = walk_provoking(
-            actor,
-            squares,
-            bystanders,
-            provokes=provokes,
-            costs=costs,
-            towing=towed,
-            holding=lambda creature: _holds(actor, creature),
-            allowance=allowance,
-        )
+        actor, towed = self.actor, self._towed()
+        walked = part = self._leg()
+        # Somebody moved into the way: the rest is planned again, once for each
+        # leg that got anywhere.
+        while self._blocked and self.is_legal():
+            stalled = not part
+            part = self._leg()
+            walked += part
+            if stalled and not part:
+                break
         if walked:
             with one_event(actor):
                 loosen_grapples(self.world, actor)
@@ -236,6 +225,59 @@ class Walk(Action[tuple[Cell, ...]]):
                 )
                 moved.close()
         return walked
+
+    def _leg(self) -> tuple[Cell, ...]:
+        """Walk the route planned from here, and return the squares walked;
+        `_blocked` is then whether it stopped because the rest of it could no
+        longer be walked."""
+        actor = self.actor
+        squares, costs = self._walkable()
+        towed = self._towed()
+        allowance = self.allowance
+        bystanders: Iterable[Creature] = self.world
+        provokes = not disengaged(actor)
+        if allowance is not None:
+            spared = allowance.spared
+            if spared is None:
+                provokes = False
+            else:
+                bystanders = [one for one in self.world if one not in spared]
+        self._blocked = False
+
+        def passable(index: int) -> bool:
+            rest, size = squares[index:], actor.size
+            if not rest:
+                return True
+            terrain = _Terrain(self.world, actor, towed)
+            clear = clearance(size, terrain.blocked, terrain.towing, terrain.crowded)
+            if (
+                all(map(clear, rest))
+                and terrain.stands(rest[-1])
+                and costs[index:]
+                == step_costs(
+                    rest,
+                    size=size,
+                    difficult=terrain.difficult,
+                    step_ft=_step_ft(actor, towed),
+                )
+            ):
+                return True
+            self._blocked = True
+            # Its key does not name where the others stand.
+            self._planned = None
+            return False
+
+        return walk_provoking(
+            actor,
+            squares,
+            bystanders,
+            provokes=provokes,
+            costs=costs,
+            towing=towed,
+            holding=lambda creature: _holds(actor, creature),
+            allowance=allowance,
+            passable=passable,
+        )
 
     def _walkable(self) -> tuple[tuple[Cell, ...], tuple[int, ...]]:
         """The route as far as this turn's movement pays for it, fear allows,

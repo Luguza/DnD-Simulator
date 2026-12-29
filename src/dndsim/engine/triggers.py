@@ -280,6 +280,7 @@ def walk_provoking(
     towing: Sequence[Creature] = (),
     holding: Callable[[Creature], bool] | None = None,
     allowance: Allowance | None = None,
+    passable: Callable[[int], bool] | None = None,
 ) -> tuple[Cell, ...]:
     """Walk `mover` along `route` square by square, provoking on the way out.
 
@@ -298,6 +299,10 @@ def walk_provoking(
     or when it is at Speed 0. Without it nothing is spent and Speed is not
     asked (`docs/decisions.md` § w2c2). With an `allowance` that pays, and the
     mover's own movement is left alone (§ w4k).
+
+    Once a reaction has moved somebody else, `passable` is asked whether the
+    route from the index it is given can still be walked, and the walk stops
+    where it stands when it cannot.
 
     Each of `towing` moves as the mover does, step by step, provoking nothing,
     though it enters a radius as the mover does; the walk stops before a step
@@ -332,6 +337,7 @@ def walk_provoking(
         halts=charge,
         allowance=allowance,
     )
+    audience = mover.effects.follow_ups
     if watch is None and not observed(mover, ON_ENTER_RADIUS):
         # Nobody can react, so nothing can stop the walk: one assignment and one
         # charge for the whole route (`docs/decisions.md` § w2c2).
@@ -342,10 +348,13 @@ def walk_provoking(
         if towing:
             _tow(mover, route[-1], towing)
         mover.position = route[-1]
+        if audience is not None:
+            audience.moves += 1
         return tuple(route)
     walked = []
     origins: list[Cell] = []
     left = economy.movement_ft
+    moves = 0 if audience is None else audience.moves
     for index, square in enumerate(route):
         cost = CELL_SIZE_FT if costs is None else costs[index]
         if charge and left < cost:
@@ -354,6 +363,10 @@ def walk_provoking(
             watch.leaving(square, cost=cost if charge else 0) or mover.is_down
         ):
             break
+        if audience is not None and audience.moves != moves:
+            moves = audience.moves
+            if passable is not None and not passable(index):
+                break
         if charge:
             # Read again: an offer may have changed its Speed.
             left = economy.movement_ft - cost
@@ -379,7 +392,13 @@ def walk_provoking(
                 or (not crawling and _crawls(mover))
             ):
                 break
+            if audience is not None and audience.moves != moves:
+                moves = audience.moves
+                if passable is not None and not passable(index + 1):
+                    break
             left = economy.movement_ft
+    if walked and audience is not None:
+        audience.moves += 1
     return tuple(walked)
 
 

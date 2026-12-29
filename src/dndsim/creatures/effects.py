@@ -137,6 +137,9 @@ class FollowUps(AbstractContextManager[None], Protocol):
     an event is open: between `begin()` and `end()`, or in a `with` block; and
     who in that encounter observes what."""
 
+    moves: int
+    """How many walks, pushes, pulls and teleports have moved somebody."""
+
     @property
     def observed(self) -> Mapping[HookSpec, int]:
         """How many seated creatures listen to each observed hook, by hook;
