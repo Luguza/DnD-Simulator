@@ -9927,7 +9927,8 @@ nothing and the feature work starts with the budget whole. `dndsim bench
 - **`w3b`'s allowlist check cannot run in CI**, whose test job checks out one commit
   and has no packet to read. The packet and § Standing rules said CI rejects a write
   outside it; both now name `dndsim check`, which is given the packet and the base.
-  What reads only the tree is a test, so it needs no workflow edit.
+  What reads only the tree is a test, so it needs no workflow edit. Nor is a
+  profile's unknown key the linter's: `w3f` made it a constructor error.
 - **`w3j` did not depend on `w3b` or `w3l`**, both "wired to every batch PR", and it
   is the first batch. The W4 rows depend on it, so the edge is theirs too, and both
   rows are now on ROADMAP.md § The critical path.

@@ -1188,8 +1188,8 @@ A profile has two halves, and only the first is the closed vocabulary.
 `damage_per_hit`, `extra_attacks`, `crit_range`) and defensive (`target_ac`,
 `target_save`, `advantage_against`, `their_disadvantage`, `damage_taken`,
 `action_denied`, `speed`). **This is the closed list**, appended to deliberately
-and never improvised, and it is the one `w3b`'s linter checks a profile's keys
-against. What each key means, and what it may be set to, is
+and never improvised, and `Perturbation` refuses any other key as it is
+constructed. What each key means, and what it may be set to, is
 `features/perturbation.py`'s to say.
 
 **The structural fields — *who*, *how long*, *at what cost*, *how it ends*.** A
