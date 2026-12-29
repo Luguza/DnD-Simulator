@@ -308,7 +308,8 @@ there is local to a module.
 | `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
-| `.claude/skills/feature-authoring/`, writing a feature | § w3g |
+| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l |
+| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l |
 | `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b |
 
 Add a section there when a task lands, rather than growing this file.

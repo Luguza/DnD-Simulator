@@ -86,8 +86,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | — | ⏸ plan review | done | #137 |
 | 50 | w3g — the feature-authoring skill 🔒 | done | #138 |
 | 51 | w3b — feature linter, no-op detector, `check` | done | #139 |
-| 52 | w3l — statistical harness | next | |
-| 53 | w3j — the canary batch 🚀 | queued | |
+| 52 | w3l — statistical harness | done | #140 |
+| 53 | w3j — the canary batch 🚀 | next | |
 | — | ⏸ **M2 / W3 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks

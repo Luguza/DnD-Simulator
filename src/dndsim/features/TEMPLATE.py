@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from dndsim.core.timeline import Reset
 from dndsim.creatures.creature import Creature
-from dndsim.features.base import NO_TABLES, Feature, Tables
+from dndsim.features.base import NO_TABLES, Expectation, Feature, Tables
 from dndsim.features.perturbation import Perturbation
 from dndsim.hooks.contexts import HitContext
 from dndsim.hooks.decorator import R, hook
@@ -33,6 +33,8 @@ class Template(Feature):
     # What a buff does to your side, and a debuff (DEBUFF_PROFILE) to theirs;
     # delete for a rider like this one, or an effect no key fits.
     BUFF_PROFILE: ClassVar[Perturbation | None] = None
+    # By measure, a number or `lambda at: <closed form>`; or why none shows it.
+    EXPECTATION: ClassVar[Expectation | str | None] = None
 
     def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
         super().__init__(owner, tables=tables)

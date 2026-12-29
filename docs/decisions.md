@@ -10170,3 +10170,82 @@ finds a missing one, and whether the reason is good stays with the reviewer.
 Sources: `ROADMAP.md` `w3b`, `w3l`, § Task packet template, § Standing rules, § The W0
 debt register #83, #91, #99; DESIGN.md § Failing loudly — layered, § CLI surface; XPHB 51;
 § w0i, § w2e, § w3d, § w3f, § The plan review after w3f.
+
+## w3l — the statistical harness
+
+The row is the contract; this is why a trial and its comparisons have the shape they do.
+
+### `EXPECTATION` is data on the class
+
+A mapping from a measure to a number or a closed form of the trial's inputs, spelled in
+capitals like every other declaration. A feature no measure shows says why, as text; one
+that says nothing fails a test. The inputs are the raw numbers (AC, modifiers, proficiency
+bonus, level) and no hit chance: a chance the harness worked out would be shared by every
+expectation, and one mistake in it by all of them.
+
+**It is held to the interval and not to 10%.** The row's 10% is what has to be caught, and
+an exact closed form has nothing to be off by. The interval has to be narrower than 5% of
+the number, or the trial says it cannot tell. At 99.99% one in ten thousand correct
+declarations fails, and the seeds are fixed, so one that passes goes on passing.
+
+**What the feature adds, not what the owner deals.** A Sneak Attack 10% short moves the
+owner's damage by far less than 10%.
+
+### One small fight for every feature
+
+The owner, an ally and a foe, side by side, nobody moving or falling. The ally is there
+because Advantage against the foe and Advantage on the owner are one number without it. The
+foe attacks once in Slashing and once in Fire, so a Resistance to the wrong types shows.
+Its six saves differ, so the wrong ability shows.
+
+A `Creature` is seated directly and not through a build file, although § w3o made the
+list of features the build's for this row. A build needs its class, background and feats
+typed in by hand, since CI's default suite has no content, and the harness needs nothing of
+them; what is attached and detached is still the list.
+
+**The dice start over at each turn.** With and without the feature, the fights then share
+every roll up to where the feature adds one, and the difference between them has a small
+fraction of the variance of either. 200,000 attacks, half in each fight, decide a +2 on a
+longsword this way, and would not on independent dice.
+
+### A profile is compared attack by attack
+
+For each attack rolled while one of the feature's effects is in play, the difference from
+the same attack without it is held against the closed form's difference, summed by side. An
+attack the feature kept from being made counts with the damage it would have done. The two
+arms' whole damage was the alternative, and it prices the turns before the effect lands.
+
+- **In play is read off the log.** Any effect the fight without the feature does not have
+  is the feature's. One on the owner alone stands for an aura.
+- **With no `duration`** the attacks compared are those the log credits to the feature
+  (§ w3w), and hits alone when the profile only changes damage.
+- **How long it lasts is a third comparison**: the turns a use holds its creature against
+  those the save, the repeat, the deadline and `ends_on_damage` predict. That is where a
+  missing `repeat=` shows. The save's ability and DC are compared exactly, since the log has
+  them: a DC one off is within 10%.
+- **A side no key touches has to be unchanged**, or a buff that also hurts would pass.
+
+`closed_form.py` keeps whole distributions and not means, because a halving rounds down.
+It shares no code with `engine/damage.py`, and debt #104 has `w8a2` replace it.
+
+### What it cannot see
+
+`speed` is the one key that is not predicted. `concentration`, `max_targets` and the
+distance in `targets` are not checked: there is one foe, everyone is adjacent, and nothing
+casts before `w5a`.
+
+**`lacks` is the profile's `APPROXIMATED`.** § w3f lists what the vocabulary cannot say, a
+paralysis among it, and an author whose correct feature meets one could otherwise neither
+pass nor change the harness. The trial is then reported as skipped with the clause, and
+fails if the profile turns out to be within the tolerance after all.
+
+### Rage in three modules
+
+With an `EXPECTATION` `rage.py` was over the sixty lines, so `EnterRage` has a module of
+its own, as the skill tells an author to do. Leaving `EXPECTATION` out of the count was
+rejected here: that rule is debt #91's.
+
+### What it costs
+
+About 8 seconds a trial on four cores, which three features do not notice and several
+hundred would. Debt #106.
