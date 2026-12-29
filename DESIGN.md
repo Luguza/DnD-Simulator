@@ -268,10 +268,10 @@ rolled, as does the Alert origin feat. Without the hook they are three
 `NEEDS_HOOK` rows in W4 against a registry frozen in W3 — the exact failure the
 freeze is supposed to prevent, arriving through the freeze itself.
 
-The registry is **frozen** to feature-batch authors; CI fails any batch PR
+The registry is **frozen** to feature-batch authors; `dndsim check` fails any batch
 touching `hooks/`, `engine/` or `core/`. A closed, frozen extension point is the
 **Open/Closed Principle** applied literally: features extend behaviour without
-modifying the engine, and the CI rule makes that structural rather than
+modifying the engine, and the check makes that structural rather than
 aspirational.
 
 An unregistered hook returns an empty handler list rather than raising — the

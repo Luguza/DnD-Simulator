@@ -9882,8 +9882,9 @@ Sources: `ROADMAP.md` `w3f`, `w3b`, `w8a2`, § Standing rules, § The W0 debt re
 
 ## The plan review after w3f
 
-Over `w3s`, `w3t`, `w3u`, `w3v`, `w3w`, `w3x` and `w3f`, with one spec correction
-and two changes to the loop itself (PRs #124–#127, #129–#136). The five questions,
+Over `w3s`, `w3t`, `w3u`, `w3v`, `w3w`, `w3x` and `w3f`, with one spec correction,
+two fixes outside the queue (#125, #126) and two changes to the loop itself (PRs
+#124–#127, #129–#136). The five questions,
 then the retro.
 
 ### No number moved
@@ -9928,7 +9929,8 @@ nothing and the feature work starts with the budget whole. `dndsim bench
   outside it; both now name `dndsim check`, which is given the packet and the base.
   What reads only the tree is a test, so it needs no workflow edit.
 - **`w3j` did not depend on `w3b` or `w3l`**, both "wired to every batch PR", and it
-  is the first batch. The W4 rows depend on it, so the edge is theirs too.
+  is the first batch. The W4 rows depend on it, so the edge is theirs too, and both
+  rows are now on ROADMAP.md § The critical path.
 - **Who settles the two spellcasting subclasses.** ROADMAP.md said the canary does,
   because Arcane Trickster "sits inside" it; the row is "Rogue core + Thief only"
   and `w4e` has Arcane Trickster. The M2 / W3 milestone review settles it, since it
