@@ -10362,7 +10362,8 @@ Poison is at exactly 60 and dropped a measure to fit.
   build's feature order; a Trip refused for size takes no place. The order written in `with:` is lost when an entry is compiled, no
   rule speaks to it, and an `if:` says it properly. `forgo()` states it.
 - **Trip on a target too large** is not bought, so the die is kept. The text has the cost
-  paid to "add the effect", and there is none to add.
+  paid to "add the effect", and there is none to add. Read the other way it would cost the die for
+  nothing: `docs/questions.md` #54.
 
 ### Reviewer pass — the canary
 
@@ -10370,7 +10371,7 @@ Poison is at exactly 60 and dropped a measure to fit.
 
 | Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
 |---|---|---|---|---|---|
-| `test_cunning_strike.py` (Cunning Strike, Poison, Trip, Withdraw) | 42 | 40 | 0 | 0 | 2 |
+| `test_cunning_strike.py` (Cunning Strike, Poison, Trip, Withdraw) | 46 | 43 | 0 | 0 | 3 |
 | `test_improved_cunning_strike.py` | 9 | 8 | 0 | 0 | 1 |
 | `test_steady_aim.py` | 16 | 16 | 0 | 0 | 0 |
 | `test_cunning_action.py` | 11 | 10 | 1 | 0 | 0 |
@@ -10383,7 +10384,8 @@ feature was wrong with its golden: nothing quoted bars it, and the feature did n
 the restriction. The author had followed the skill's "refuse to pay for it twice", which is
 about a state of the feature's own. The override and the refusal are gone.
 
-**Unsettled**: which of too many effects is taken (twice), ruled above; and Trip's profile, whose
+**Unsettled**: which of too many effects is taken (twice), ruled above; whether a Trip too large to land
+is bought, #54; and Trip's profile, whose
 `duration` stands for "until it stands up", now in the skill, and whose missing
 `their_disadvantage` the comment beside it explains.
 
@@ -10475,6 +10477,14 @@ CUNNING STRIKE: derived values. No test, feature file or forbidden file was open
 - "The effect occurs immediately after the attack's damage is dealt" is touched only by the dead-target case.
 - The save DC is tested only at Dex +3 / PB +3.
 - Cunning Strike on a crit is tested with Poison only.
+
+**Cunning Strike, the two tests the review of #141 added** (a deriver of their own)
+
+43: {WEAPON: 8, SNEAK: 9} (12 + 6 = 18 hits; 5 + 3; "add one of the following", so one die: 4 + 5)
+44: False (Huge; no save is scripted)
+45: 45, unsettled by the quote alone (30 + half of 30, if a Trip that cannot be added is passed over;
+30 if it is bought for nothing)
+46: {WEAPON: 8, SNEAK: 9} on both turns (Sneak Attack is "once per turn", and each buys its own effect)
 
 **Improved Cunning Strike**
 
