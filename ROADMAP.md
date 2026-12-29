@@ -194,9 +194,8 @@ pass → hook gaps → authoring skill → feature linter → statistical harnes
 canary batch → the grind → spell engine`
 
 Everything on it is a decision that is expensive to revisit later; everything off
-it can slip without blocking anyone. Three entries were added to the chain
-after review. Two are the points at which a milestone stops being
-self-certified; the third is what makes the first of them measurable at all:
+it can slip without blocking anyone. These entries were added to the chain after
+review:
 
 - **The walking skeleton** (inside `w0h`) puts a featureless creature through the
   real dispatch path and real damage pipeline before resources, effects or
@@ -204,7 +203,9 @@ self-certified; the third is what makes the first of them measurable at all:
   end, and integration bugs surface at the most expensive possible moment.
 - **The canary batch** (`w3j`) is the outsider that turns M2 from an assertion
   into a measurement.
-- **The spike substrate** (`w0g2`) is the price of the first: a walking skeleton
+- **The feature linter** (`w3b`) and **the statistical harness** (`w3l`) are what
+  the canary is measured with, so it cannot start before either.
+- **The spike substrate** (`w0g2`) is the price of the walking skeleton: it
   needs a creature and a damage pipeline, and a hostile spike needs a grid. First
   cuts of `creatures/`, `engine/damage.py` and `core/geometry.py` therefore move
   into W0, and `w1a` / `w1d` / `w1e` complete those files rather than creating
