@@ -81,9 +81,10 @@ def test_the_same_retreat_without_it_provokes() -> None:
     assert watch.offers == 1
 
 
-def test_a_disengage_is_not_paid_for_twice() -> None:
+def test_a_second_bonus_action_takes_either_again() -> None:
+    # Neither the quote nor Disengage bars a second one, wasted as it is.
     _, rogue, _, _, commands = on_its_turn()
     commands[CunningDisengage.ID].execute(rng=ScriptedRng([]))
     rogue.economy.grant(ActionCost.BONUS_ACTION)
-    assert not commands[CunningDisengage.ID].is_legal()
+    assert commands[CunningDisengage.ID].is_legal()
     assert commands[CunningDash.ID].is_legal()

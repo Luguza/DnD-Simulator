@@ -1990,7 +1990,12 @@ def test_a_save_for_half_ends_what_damage_ends() -> None:
 def test_lacks_excuses_only_what_the_profile_predicts_otherwise(
     feature: type[Feature], attacks: int, setup: Mapping[str, Any], pattern: str
 ) -> None:
-    assert_wrong(report(feature, attacks, lacks="a clause", **setup), pattern)
+    assert_wrong(
+        report(
+            feature, attacks, lacks={"dealt": "a clause", "taken": "a clause"}, **setup
+        ),
+        pattern,
+    )
 
 
 def test_a_few_attacks_decide_nothing_and_say_so() -> None:
@@ -2033,20 +2038,22 @@ def test_a_key_nothing_shows_is_reported_beside_one_that_shows() -> None:
 
 
 def test_lacks_reports_a_profile_that_is_off_and_does_not_fail_it() -> None:
-    found = report(ResistsAll, 9_000, lacks="only Fire")
+    found = report(ResistsAll, 9_000, lacks={"taken": "only Fire"})
     assert not found.faults
     (why,) = found.unmeasured
     assert why.startswith(f"only Fire ({TAKEN}: the profile")
 
 
 def test_lacks_excuses_no_expectation() -> None:
-    found = report(ArmorClassLess, 16_000, lacks="three points of Armor Class")
+    found = report(
+        ArmorClassLess, 16_000, lacks={"taken": "three points of Armor Class"}
+    )
     assert found.unmeasured
     assert [fault.split()[0] for fault in found.faults] == ["'taken'"]
 
 
 def test_lacks_on_a_profile_that_is_right_is_a_fault() -> None:
-    assert_wrong(report(Resists, 25_000, lacks="nothing"), "take `lacks` out")
+    assert_wrong(report(Resists, 25_000, lacks={"taken": "nothing"}), "out of `lacks`")
 
 
 # --- and the same each time -------------------------------------------------------

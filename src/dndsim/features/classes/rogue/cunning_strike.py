@@ -47,8 +47,9 @@ def forgo(ctx: HitContext, rogue: Creature, effect: str, *, dice: int) -> bool:
     name of its parameter, and return whether it was paid for.
 
     Not when the policy did not choose it, or chose more effects than `rogue` may
-    add and named this one after them, or when the hit has no Sneak Attack. For
-    a handler that runs after Sneak Attack's: `order=1`.
+    add, of which it gets the first in the order the build has their features; nor
+    when the hit has no Sneak Attack. For a handler that runs after Sneak
+    Attack's: `order=1`.
     """
     held = rogue.dispatcher.sources()
     allowed = max((f.EFFECTS for f in held if isinstance(f, CunningStrike)), default=0)

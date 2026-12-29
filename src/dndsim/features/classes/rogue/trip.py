@@ -33,8 +33,8 @@ class Trip(Feature):
         "Cunning Strike effect requires a saving throw, the DC equals 8 plus your "
         "Dexterity modifier and Proficiency Bonus.",
     )
-    # Prone lasts until the target stands up, which no key says: at most until
-    # your next turn, for one that can. `advantage_against` is for attackers
+    # Prone lasts until the target stands up, which no key says: until your next
+    # turn, for one that stands on its own. `advantage_against` is for attackers
     # within 5 feet; those farther off have Disadvantage, which no key says
     # either, nor the die it costs. Its own attacks have Disadvantage only
     # while it does not stand, so that is not claimed.
@@ -47,14 +47,17 @@ class Trip(Feature):
 
     EXPECTATION = {
         "foe_save_failed": lambda at: _fail(at),
-        # Nobody stands up in a trial, so a foe once Prone stays so, and the hits
-        # on it have Advantage: the owner's from the next turn on, the ally's
-        # (1d20 + 7 for 2d6 + 3, as the foe's) from this one. 1d6 less throughout.
+        # 1d6 less, two on a Critical Hit. The foe stands up on its own turn, so
+        # only the ally's one attack, with the foe's bonus and dice, has Advantage.
         "dealt": lambda at: (
             -3.5 * (_hit(at) + 1 / 20)
-            + _prone(at, 0) * _gain(_hit(at), _dice(at), at.dexterity)
-            + _prone(at, 1)
-            * _gain((21 - at.target_ac + at.foe_to_hit) / 20, 7, at.foe_flat)
+            + _hit(at)
+            * _fail(at)
+            * _gain(
+                (21 - at.target_ac + at.foe_to_hit) / 20,
+                3.5 * at.foe_dice,
+                at.foe_flat,
+            )
         ),
     }
 
@@ -85,18 +88,6 @@ def _hit(at: Any) -> float:
 
 def _fail(at: Any) -> float:
     return float(7 + at.dexterity + at.proficiency - at.foe_saves["dexterity"]) / 20
-
-
-def _dice(at: Any) -> float:
-    """A Rapier's 1d8, and the Sneak Attack dice but the one forgone."""
-    return float(4.5 + 3.5 * ((at.level + 1) // 2 - 1))
-
-
-def _prone(at: Any, after: int) -> float:
-    """How often the foe is Prone before the owner's attack, or `after` it, over
-    all the rounds."""
-    up = 1 - _hit(at) * _fail(at)
-    return float(1 - up**after * (1 - up**at.rounds) / (1 - up) / at.rounds)
 
 
 def _gain(hit: float, dice: float, flat: float) -> float:

@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 
 from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
-from dndsim.actions.disengage import Disengage, disengaged
+from dndsim.actions.disengage import Disengage
 from dndsim.engine.world import World
 from dndsim.features.base import Feature
 from dndsim.rules.enums import ActionCost
@@ -23,16 +23,12 @@ class CunningDash(Dash):
 
 
 class CunningDisengage(Disengage):
-    """The Disengage action, as a Bonus Action, and not while a Disengage
-    already holds."""
+    """The Disengage action, as a Bonus Action."""
 
     __slots__ = ()
 
     ID: ClassVar[str] = "rogue.cunning_action_disengage"
     COST: ClassVar[ActionCost | None] = ActionCost.BONUS_ACTION
-
-    def _permits(self) -> bool:
-        return not disengaged(self.actor)
 
 
 class CunningAction(Feature):

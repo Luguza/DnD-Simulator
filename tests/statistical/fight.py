@@ -70,9 +70,8 @@ class Span:
 
     A use while the last one still holds is `sure` to hold as it begins, and
     its time runs from turn `since`, which is the last one's if the creature
-    saved against it. `until` is the turn the next use began on, when uses do
-    not wait for one another. `beside` is who held an effect of what is beside
-    the feature as it began."""
+    saved against it. `until` is the turn the next use began on. `beside`
+    is who held an effect of what is beside the feature as it began."""
 
     creature: str
     turn: int
@@ -140,11 +139,12 @@ class Fight:
             if reader is not None:
                 assert isinstance(record, CreditedRecord)
                 reader(*record[1:], by=record.by)
-        if any(span.sure for span in self.spans):
-            for name in {span.creature for span in self.spans}:
-                uses = [span for span in self.spans if span.creature == name]
-                for span, following in pairwise(uses):
-                    span.until = following.turn
+        for name in {span.creature for span in self.spans}:
+            uses = [span for span in self.spans if span.creature == name]
+            for span, following in pairwise(uses):
+                span.until = following.turn
+        self.renewed = any(span.sure for span in self.spans)
+        """Whether a use was made while the last one still held."""
 
     def _others(self, name: str) -> bool:
         return self._known is None or name in self._known

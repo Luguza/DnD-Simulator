@@ -4,7 +4,9 @@ ally against one foe, on dice that no die the feature adds can shift
 
 The owner acts first, then the ally, then the foe. The foe attacks each of the
 two twice a turn, for the same dice once in Slashing and once in `foe_type`; the ally
-attacks once a turn, and nobody moves or falls.
+attacks once a turn, with the foe's bonus and dice in Piercing, and has the foe's
+Armor Class. Nobody walks or falls, and the ally and the foe stand up from Prone as
+their turns start.
 """
 
 from collections import Counter
@@ -104,8 +106,9 @@ class Trial:
     `distance_ft` is how far the owner stands from the foe, which beyond 5 is
     out of its reach, and `foe_type` the damage of its second attack. `attacks`
     is how many attacks are rolled in all, over fights of `rounds` rounds.
-    `lacks` says what the profile cannot say, for
-    one that is off because of it: it is then reported and not failed.
+    `lacks` says what the profile cannot say, by which comparison is off because
+    of it: `dealt`, `taken` or `turns`. That one is then reported and not failed,
+    and the others still are.
     """
 
     feature: type[Feature]
@@ -121,12 +124,15 @@ class Trial:
     foe_type: DamageType = DamageType.FIRE
     rounds: int = 10
     attacks: int = 200_000
-    lacks: str | None = None
+    lacks: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Neither a proxy nor its like can be sent to a worker.
         object.__setattr__(self, "tables", dict(self.tables))
         object.__setattr__(self, "abilities", dict(self.abilities))
+        object.__setattr__(self, "lacks", dict(self.lacks))
+        if unknown := self.lacks.keys() - {"dealt", "taken", "turns"}:
+            raise ValueError(f"`lacks` is by dealt, taken or turns, not {unknown}")
 
 
 class Inputs(NamedTuple):
@@ -266,7 +272,10 @@ def _entries(features: Iterable[type[Feature]]) -> tuple[Entry, ...]:
 @cache
 def _policy(features: tuple[type[Feature], ...], entries: tuple[Entry, ...]) -> Apl:
     provided = frozenset().union(*(f.provides() for f in features))
-    params = {name: f.PARAMS for f in features for name in f.provides()}
+    params = {
+        name: tuple(p for f in features if name in f.provides() for p in f.PARAMS)
+        for name in provided
+    }
     attack = Entry("attack", target="first of enemies", move="hold")
     return Apl((*entries, attack), actions=provided, params=params)
 

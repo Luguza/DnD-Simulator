@@ -1,5 +1,8 @@
 """The trials of the Rogue's features."""
 
+from collections.abc import Mapping
+from types import MappingProxyType
+
 from trial import Trial
 
 from dndsim.apl.apl import Entry
@@ -20,9 +23,8 @@ def _strike(
     effect: type[Feature],
     option: str,
     *,
-    rounds: int = 10,
     attacks: int = 200_000,
-    lacks: str | None = None,
+    lacks: Mapping[str, str] = MappingProxyType({}),
 ) -> Trial:
     """An effect of Cunning Strike, added to every Sneak Attack."""
     return Trial(
@@ -32,7 +34,6 @@ def _strike(
         weapon=RAPIER,
         entries=(Entry(CunningStrike.ID, with_=((option, "1"),)),),
         beside=(SneakAttack, CunningStrike),
-        rounds=rounds,
         attacks=attacks,
         lacks=lacks,
     )
@@ -53,15 +54,12 @@ TRIALS = (
         weapon=RAPIER,
         attacks=400_000,
     ),
-    _strike(Poison, "poison", lacks="the Sneak Attack die it costs"),
+    _strike(Poison, "poison", lacks={"dealt": "the Sneak Attack die it costs"}),
     _strike(
         Trip,
         "trip",
-        # The foe never stands, so the longer the fight the less it varies.
-        rounds=40,
-        attacks=500_000,
-        lacks="the Sneak Attack die it costs, and that Prone lasts until its "
-        "target stands up, which nobody in a trial does",
+        # The die it costs and the ally's Advantage nearly cancel.
+        attacks=600_000,
     ),
     _strike(Withdraw, "withdraw"),
 )

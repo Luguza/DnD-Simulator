@@ -289,7 +289,7 @@ def test_the_dummy_closes_then_takes_its_routine() -> None:
     chosen = policy.choose(dummy, offers(world, dummy))
 
     assert isinstance(chosen, Routine)
-    assert dummy_apl(dummy.spec).entries[1].action == Routine.ID
+    assert dummy_apl(dummy.spec).entries[2].action == Routine.ID
 
 
 # --- refused at load -----------------------------------------------------------
