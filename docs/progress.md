@@ -87,8 +87,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 50 | w3g — the feature-authoring skill 🔒 | done | #138 |
 | 51 | w3b — feature linter, no-op detector, `check` | done | #139 |
 | 52 | w3l — statistical harness | done | #140 |
-| 53 | w3j — the canary batch 🚀 | next | |
-| — | ⏸ **M2 / W3 milestone review** | queued | |
+| 53 | w3j — the canary batch 🚀 | done | #141 |
+| — | ⏸ **M2 / W3 milestone review** | next | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
 everything downstream trusts), then the three files W0 left as first cuts, then

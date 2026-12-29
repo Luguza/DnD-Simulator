@@ -163,13 +163,14 @@ class Entry:
 
 
 def _params(written: Any) -> tuple[tuple[str, str], ...]:
-    """A `with:` mapping as `(name, expression)` pairs; a number written bare
-    is the expression of itself. Raises `AplLoadError` for anything else."""
+    """A `with:` mapping as `(name, expression)` pairs; a number or a truth
+    value written bare is the expression of itself. Raises `AplLoadError` for
+    anything else."""
     if not isinstance(written, Mapping):
         raise AplLoadError(f"APL entry with: is a mapping, got {written!r}")
     pairs: list[tuple[str, str]] = []
     for name, value in written.items():
-        if not isinstance(name, str) or isinstance(value, bool):
+        if not isinstance(name, str):
             raise AplLoadError(f"APL entry with: {name!r}: {value!r} is not a param")
         if not isinstance(value, str | int | float):
             raise AplLoadError(f"APL entry with: {name} is text, got {value!r}")

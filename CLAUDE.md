@@ -296,6 +296,7 @@ there is local to a module.
 | `tests/interaction/`, the interaction matrix, `tests/conftest.py` | § w3a, § w3h |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
 | `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
+| `features/classes/rogue/`, an option of another feature | § w3j |
 | `features/perturbation.py`, a `BUFF_PROFILE` or `DEBUFF_PROFILE`, `tests/contract/test_freeze.py` | § w3f |
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n, § w3x |
@@ -308,8 +309,8 @@ there is local to a module.
 | `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
-| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l |
-| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l |
+| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j |
+| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j |
 | `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b |
 
 Add a section there when a task lands, rather than growing this file.

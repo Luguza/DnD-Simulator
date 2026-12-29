@@ -16,6 +16,7 @@ the exemplar nearest your feature under `src/dndsim/features/classes/`:
 | a rider on a hit | `rogue/sneak_attack.py` |
 | a Reaction, or anything the player chooses to use mid-event | `rogue/uncanny_dodge.py` |
 | an action the player takes, with uses, that leaves a state behind | `barbarian/rage.py` with `enter_rage.py` and `raging.py` |
+| one of several options of another feature, each with an id of its own | `rogue/trip.py` with `cunning_strike.py` |
 
 Read any source under `src/`, but neither follow nor copy its pointers to
 `docs/decisions.md`. Needing that file, `DESIGN.md` or `ROADMAP.md` is a gap in this page:
@@ -75,7 +76,11 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 - **`costs=`** is a Reaction or Bonus Action.
 - **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
   benefit that is never refused is not. What the policy also chooses (which option, whom,
-  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`.
+  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`. An option that is
+  a feature of its own is gated by the id of the feature it belongs to and declares its
+  own `Param`.
+- **`order=1`** runs a handler after another feature's on the same hook, to change what
+  that one added (`ctx.damage.replace()`).
 
 ## 3. The traps
 
@@ -159,8 +164,9 @@ def _perform(self, rng: Rng) -> None:
 `save_for_half()`, `resolve_damage()` and `heal()` are called the same way. "No action
 required" is `COST = None`, and then `_permits()` must be false once it is done, or the
 policy takes it until the turn raises. No policy can read that your state is already up,
-so refuse to pay for it twice. A second thing the player may do, such as pay a Rage for
-the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
+so refuse to pay for it twice; an engine Command you only reprice, such as a Bonus
+Action Dash, keeps the rules it has. A second thing the player may do, such as pay a Rage
+for the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
 
 **"When you take the Attack action, you can expend ..." is not a Command** but a gated
 handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
@@ -200,7 +206,8 @@ DEBUFF_PROFILE = Perturbation(
   takes damage"; `max_targets=` for "one creature"; no `duration=` when it is over with
   the event it answers. `targets=` is a group of `docs/apl.md` § Namespace (`allies` for "you and your allies"
   too), or `"target"`
-  for the creature you hit or chose.
+  for the creature you hit or chose. Prone, which its target ends by standing up, lasts
+  until the start of your next turn.
 - The profile is what a *failed* save does; what a success leaves goes in the comment.
 
 ## 6. The expectation
@@ -231,7 +238,9 @@ weapon and `tables=`. `entries=` are its APL rows if its bare ids will not do, `
 what it needs to work (a Berserker's feature needs `Rage`), `foe_type=` the damage its
 Resistance is to. The same trial measures the
 profile while it holds, and fails one more than 10% off. If that is because no key can say
-a clause, `lacks="<the clause>"` reports it instead. Add trials, never harness code.
+a clause, such as a die of yours the effect costs,
+`lacks={"dealt": "<the clause>"}` (or `taken`, `turns`) reports that comparison instead.
+"Too wide to decide" is answered by more `attacks=`. Add trials, never harness code.
 
 ## 7. When it does not fit
 
@@ -242,7 +251,11 @@ Both are successes, and tuples with one entry per clause:
 - `APPROXIMATED = ("<what is lost, and why>",)`: expressed lossily. Choose this one when
   the lossy version is nearer the rule than leaving the clause out.
 
-Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`. Never edit
+A feature that is nothing but `NEEDS_HOOK` has no golden.
+
+Name the gap where `TEMPLATE.py` writes `(#n)`: by the `(#n)` the map gives, or by its code
+if the map still has it to `declare`. One neither covers is `(#new)`, and goes in your
+report. Never edit
 `hooks/`, `engine/` or `core/` to make it fit.
 
 ## 8. The golden
