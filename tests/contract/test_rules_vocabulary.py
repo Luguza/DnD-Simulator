@@ -10,6 +10,7 @@ from dndsim.rules.enums import (
     Ability,
     CasterProgression,
     Condition,
+    CreatureType,
     DamageType,
     Mastery,
     Outcome,
@@ -24,6 +25,7 @@ ALL_ENUMS = (
     Ability,
     CasterProgression,
     Condition,
+    CreatureType,
     DamageType,
     Mastery,
     Outcome,
@@ -70,6 +72,25 @@ def test_every_2024_condition_is_present() -> None:
         "restrained",
         "stunned",
         "unconscious",
+    }
+
+
+def test_the_fourteen_creature_types_are_present() -> None:
+    assert {t.value for t in CreatureType} == {
+        "aberration",
+        "beast",
+        "celestial",
+        "construct",
+        "dragon",
+        "elemental",
+        "fey",
+        "fiend",
+        "giant",
+        "humanoid",
+        "monstrosity",
+        "ooze",
+        "plant",
+        "undead",
     }
 
 

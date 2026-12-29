@@ -30,12 +30,12 @@ import pickle
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 from statistics import median
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 from dndsim.actions.move import Move
 from dndsim.actions.opportunity_attack import OpportunityAttacks
@@ -55,7 +55,7 @@ from dndsim.creatures.stats import Armour, StatBlock, Weapon
 from dndsim.engine.attack import FRESH, AttackContexts, PooledContexts, resolve_attack
 from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import Context, MoveContext, TurnContext
+from dndsim.hooks.contexts import NO_CHOICES, Context, MoveContext, TurnContext
 from dndsim.hooks.definitions import ON_MOVE, ON_TURN_START
 from dndsim.hooks.source import HookSource
 from dndsim.rules.constants import CELL_SIZE_FT
@@ -111,7 +111,11 @@ _HERO_SCORES: Final = MappingProxyType(
         Ability.CHARISMA: 10,
     }
 )
-_ENEMY_SCORES: Final = MappingProxyType(dict.fromkeys(Ability, 12))
+_ENEMY_SCORES: Final = MappingProxyType(
+    dict.fromkeys(Ability, 12) | {Ability.STRENGTH: 13}
+)
+"""Trap: Strength 13 is what the enemies' Heavy maul asks, or every one of their
+swings has Disadvantage."""
 
 _HERO_HP: Final = 70
 """Trap: large enough that the hero never drops, small enough that Uncanny
@@ -223,8 +227,10 @@ class _Swing:
 
     __slots__ = ()
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
-        return True
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
+        return NO_CHOICES
 
 
 def build_spike(

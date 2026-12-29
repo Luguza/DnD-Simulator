@@ -33,9 +33,10 @@ lands. `/retro` applies that split.
 - **Content never touches the engine.** A change under `features/`, `spells/`,
   `conditions/` or `content/` that also edits `hooks/`, `engine/` or `core/` is
   wrong by construction — the feature declares
-  `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED` instead.
+  `NEEDS_HOOK = ("on_X: <description>",)`, one entry per clause
+  (`docs/decisions.md` § w3d), and returns `SKIPPED` instead.
 - **The hook registry is frozen.** A new `define_hook()` belongs to a batched
-  core change (`w3f`), never to a feature PR.
+  core change (`w3r`, `w3s`, `w3w`), never to a feature PR.
 - **Damage resolution order lives only in `engine/damage.py`.** A resistance
   check, halving or temp-HP subtraction anywhere else is a second ordering that
   will disagree with the canonical one.
@@ -76,14 +77,12 @@ lands. `/retro` applies that split.
   spend path had — the finding the round cap held `w1b` on. A field with a floor,
   a ceiling or a ledger behind it is a read-only property, and the methods
   allowed to move it are listed where it is defined.
-- **`LATE`/`FINAL` handlers need a `# PHASE:` justification comment.**
-  Unjustified late phases are how ordering becomes load-bearing by accident;
+- **A `# PHASE:` comment has to justify the phase.** `dndsim check` finds a
+  missing one; whether what it says needs `LATE` or `FINAL` is yours to judge.
   `rg "PHASE:"` should stay under ~30 hits repo-wide.
 
 ## Determinism
 
-- **`import random` outside `core/rng.py`** is banned (the linter enforces it —
-  check anyway when the linter is touched).
 - Output must not depend on worker count, dict iteration order or wall-clock
   time: a run must reproduce byte-for-byte **at any `--jobs` value**, or
   `trace`, the goldens and every regression diff break at once.
@@ -134,15 +133,24 @@ lands. `/retro` applies that split.
 
 ## Evidence a feature PR must carry
 
-- An **XPHB `source_ref` with the quoted rules sentence** — not just a page
+- An **XPHB `SOURCE_REF` with the quoted rules sentence** — not just a page
   reference. The quote is what the code is checked against.
+- **Every clause the quote holds is implemented or declared.** A sentence in
+  `SOURCE_REF` that no handler implements and no `NEEDS_HOOK` or
+  `APPROXIMATED` entry names is a silent gap, found by reading the quote clause
+  by clause against the handlers (PR #107: two of its four rounds).
 - **One golden test with exact-integer assertions**, its arithmetic written out
   in a comment. Distributions prove nothing; a hand-computed number does.
-- **The author did not write the tests.** One agent producing both the feature
-  and its golden only proves the feature does what the author thought — say so
-  and ask for an independent test.
-- Feature files stay **under 60 lines**; no `try`/`except`, no `hasattr`, no
-  private access in `features/`.
+- **An expected value is numbers written out** (`40 - 5 - 11`), or a name bound
+  to them, and never computed from a name the test also uses as an input
+  (`6 * n` where `n` sets up the case): `blind.py` cannot tell the
+  input from the author's working, and may show the deriver both
+  (`docs/decisions.md` § The M2 / W3 milestone review).
+- **The author is not the only one who worked the number out.** The author
+  writes the golden, and the reviewer pass (`.claude/skills/feature-review/`)
+  derives it again; a batch without the pass's table in its decision record is a
+  finding. Any other test, of a harness or of the engine, is written by another
+  agent than the code's.
 
 ## Repo hygiene
 
@@ -183,5 +191,6 @@ Feature Envy, and a pooled context's many fields are not a Data Clump.
 Sections referencing `features/`, `spells/` and the golden harness describe
 rules that only start biting once that code exists (W3–W4). Until then they are
 the standard a new file is held to, not a claim that the tree contains one. The
-dedicated feature-review harness is `w3k`; this checklist is its seed and should
-be folded into it rather than maintained twice.
+feature-review harness, `.claude/skills/feature-review/`, holds a batch to
+§ Evidence a feature PR must carry by pointing here, so the checklist is kept
+once, in this file.

@@ -9,7 +9,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.hooks.contexts import AttackDeclaredContext, SavingThrowContext
 from dndsim.hooks.decorator import R, hook
-from dndsim.rules.enums import Ability, ActionCost
+from dndsim.rules.enums import Ability, ActionCost, ActionKind
 
 __all__ = ["Dodge", "Dodging"]
 
@@ -18,17 +18,9 @@ class Dodging(Effect):
     """ "any attack roll made against you has Disadvantage if you can see the
     attacker, and you make Dexterity saving throws with Advantage. You lose
     these benefits if you have the Incapacitated condition or if your Speed
-    is 0."
-
-    """
+    is 0." """
 
     __slots__ = ("_creature",)
-
-    APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "the Disadvantage is imposed against every attacker, where the rule "
-        'says "if you can see the attacker" — so a Blinded dodger still '
-        "imposes it (ROADMAP.md § The W0 debt register #39)",
-    )
 
     def __init__(self, owner: Creature, *, duration: Duration) -> None:
         super().__init__(owner, duration=duration)
@@ -40,8 +32,9 @@ class Dodging(Effect):
 
     @hook("on_incoming_attack_declared")
     def attacks_against(self, ctx: AttackDeclaredContext) -> R:
-        """Imposes the Disadvantage on an attack roll against the owner."""
-        if self._lapsed():
+        """Imposes the Disadvantage on an attack roll against the owner by an
+        attacker it can see."""
+        if self._lapsed() or not self._creature.can_see(ctx.attacker):
             return R.SKIPPED
         ctx.impose_disadvantage(self.name)
         return R.APPLIED
@@ -62,6 +55,7 @@ class Dodge(Action[None]):
 
     ID: ClassVar[str] = "dodge"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.DODGE
 
     def _permits(self) -> bool:
         return True

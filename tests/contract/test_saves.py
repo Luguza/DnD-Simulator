@@ -44,6 +44,7 @@ from dndsim.hooks.registry import Phase
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import (
     Ability,
+    DamageShare,
     DamageType,
     RecoveryTrigger,
     SaveOutcome,
@@ -343,9 +344,7 @@ def test_the_saving_throw_sequence_knows_nothing_about_legendary_resistance() ->
 
 def test_a_failed_save_takes_all_of_it() -> None:
     target = creature(hp=40)
-    dealt = save_for_half(
-        target, {FIRE: 28}, rng=no_dice(), outcome=SaveOutcome.FAILURE
-    )
+    dealt = save_for_half(target, {FIRE: 28}, rng=no_dice(), share=DamageShare.ALL)
     assert dealt == 28
     assert target.hp == 12
 
@@ -353,7 +352,7 @@ def test_a_failed_save_takes_all_of_it() -> None:
 def test_a_successful_save_takes_half_rounded_down() -> None:
     """7 halved is 3 (XPHB, "Round Down"), not 3.5 and not 4."""
     target = creature(hp=40)
-    dealt = save_for_half(target, {FIRE: 7}, rng=no_dice(), outcome=SaveOutcome.SUCCESS)
+    dealt = save_for_half(target, {FIRE: 7}, rng=no_dice(), share=DamageShare.HALF)
     assert dealt == 3
     assert target.hp == 37
 
@@ -366,9 +365,7 @@ def test_the_halving_follows_a_flat_reduction() -> None:
     """
     target = creature(hp=40)
     target.attach(HeavyArmour(target))
-    dealt = save_for_half(
-        target, {FIRE: 28}, rng=no_dice(), outcome=SaveOutcome.SUCCESS
-    )
+    dealt = save_for_half(target, {FIRE: 28}, rng=no_dice(), share=DamageShare.HALF)
     assert dealt == 9
 
 
@@ -376,9 +373,7 @@ def test_the_halving_cannot_resurrect_an_immunity() -> None:
     """Immunity comes first, so there is nothing left to halve."""
     target = creature(hp=40)
     target.attach(FireImmune(target))
-    dealt = save_for_half(
-        target, {FIRE: 28}, rng=no_dice(), outcome=SaveOutcome.SUCCESS
-    )
+    dealt = save_for_half(target, {FIRE: 28}, rng=no_dice(), share=DamageShare.HALF)
     assert dealt == 0
     assert target.hp == 40
 
@@ -387,9 +382,7 @@ def test_the_halving_and_a_resistance_are_two_steps() -> None:
     """28 halved to 14, then resisted to 7 — not one halving of 28."""
     target = creature(hp=40)
     target.attach(FireResistant(target))
-    dealt = save_for_half(
-        target, {FIRE: 28}, rng=no_dice(), outcome=SaveOutcome.SUCCESS
-    )
+    dealt = save_for_half(target, {FIRE: 28}, rng=no_dice(), share=DamageShare.HALF)
     assert dealt == 7
 
 
@@ -398,9 +391,7 @@ def test_two_halvings_stack() -> None:
     (`docs/decisions.md` § w1e)."""
     target = creature(hp=40)
     target.attach(UncannyDodge(target))
-    dealt = save_for_half(
-        target, {FIRE: 28}, rng=no_dice(), outcome=SaveOutcome.SUCCESS
-    )
+    dealt = save_for_half(target, {FIRE: 28}, rng=no_dice(), share=DamageShare.HALF)
     assert dealt == 7
 
 
@@ -410,7 +401,7 @@ def test_the_halving_is_spent_across_a_mixed_type_hit_in_proportion() -> None:
     target = creature(hp=40)
     target.attach(FireResistant(target))
     dealt = save_for_half(
-        target, {FIRE: 20, COLD: 10}, rng=no_dice(), outcome=SaveOutcome.SUCCESS
+        target, {FIRE: 20, COLD: 10}, rng=no_dice(), share=DamageShare.HALF
     )
     assert dealt == 10
 
@@ -420,7 +411,7 @@ def test_the_halving_precedes_a_vulnerability() -> None:
     would be 14 // 2 = 7."""
     target = creature(hp=40)
     target.attach(FireVulnerable(target))
-    dealt = save_for_half(target, {FIRE: 7}, rng=no_dice(), outcome=SaveOutcome.SUCCESS)
+    dealt = save_for_half(target, {FIRE: 7}, rng=no_dice(), share=DamageShare.HALF)
     assert dealt == 6
 
 
@@ -433,7 +424,7 @@ def test_an_odd_mixed_hit_halves_the_total_and_not_each_part() -> None:
     target = creature(hp=40)
     target.attach(FireResistant(target))
     dealt = save_for_half(
-        target, {FIRE: 7, COLD: 7}, rng=no_dice(), outcome=SaveOutcome.SUCCESS
+        target, {FIRE: 7, COLD: 7}, rng=no_dice(), share=DamageShare.HALF
     )
     assert dealt == 5
 
@@ -447,7 +438,7 @@ def test_the_reason_reaches_the_ledger_before_the_victims_handlers_run() -> None
         target,
         {FIRE: 28},
         rng=no_dice(),
-        outcome=SaveOutcome.SUCCESS,
+        share=DamageShare.HALF,
         attacker=creature("caster"),
     )
     assert watcher.halvings == [(f"engine.damage: {HALVED_BY_SAVE}",)]

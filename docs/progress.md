@@ -1,11 +1,12 @@
 # Task queue
 
-Milestone branch: `milestone/m2-w3`
+Milestone branch: `milestone/m3-w4`
 
 The serial work queue. **Exactly one row is `next`.** A task's own pull request
 flips its row to `done` and the first row below it that is not `done` to
-`next`; a row already `done` because it ran ahead of its place, as `w2a` and
-`w2d` did, is skipped. Merging is what advances the queue, so the ledger cannot
+`next`, and a run that takes two small rows flips both
+(`docs/workflow.md` § Two small rows in one run). A row already `done` because
+it ran ahead of its place, as `w2a` and `w2d` did, is skipped. Merging is what advances the queue, so the ledger cannot
 desync from git: advancing it *is* a merged diff. Task PRs merge into the milestone branch named above, so the live
 queue is the copy on that branch; the one on `main` is the queue as of the last
 milestone (`docs/workflow.md` § The milestone branch).
@@ -60,23 +61,52 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 28 | w2g2 — the dummy's turn routine | done | |
 | 29 | w2h — the CLI | done | |
 | — | ⏸ **M1 / W2 milestone review** | done | |
-| 30 | w3n — the runner's levers 🔒 | next | |
-| 31 | w3m — options under one gate id | queued | |
-| 32 | w3a — golden harness, `scripted_rng`, the content pin | queued | |
-| 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | queued | |
-| 34 | w3d — reference exemplars 🔒 | queued | |
+| 30 | w3n — the runner's levers 🔒 | done | |
+| 31 | w3m — options under one gate id | done | |
+| 32 | w3a — golden harness, `scripted_rng`, the content pin | done | |
+| 33 | w3c — generated `docs/hooks.md` and `docs/apl.md` | done | #106 |
+| 34 | w3d — reference exemplars 🔒 | done | |
+| — | ⏸ plan review | done | |
+| 35 | w3o — a build's features reach the fight | done | |
+| 36 | w3h — interaction matrix v1 🔒 | done | |
+| 37 | w3i — CI benchmark gate | done | |
+| 38 | w3k — reviewer-pass harness | done | #116 |
+| 39 | w3e — paper pass 🚀 → 🔒 | done | |
+| 40 | w3p — who is where, and who sees whom 🔒 | done | |
+| 41 | w3q — what an attack, a save or a check is 🔒 | done | |
+| 42 | w3r — a d20 already rolled 🔒 | done | |
+| — | ⏸ plan review | done | |
+| 43 | w3s — the damage already in the bag 🔒 | done | |
+| 44 | w3t — a handler starts something 🔒 | done | |
+| 45 | w3u — what the policy chose, Commands that change 🔒 | done | |
+| 46 | w3v — how long an effect lasts, and movement 🔒 | done | |
+| 47 | w3w — the new hooks 🔒 | done | |
+| 48 | w3x — the levers of the hook rows 🔒 | done | #135 |
+| 49 | w3f — the freeze, the `Perturbation` vocabulary 🔒 | done | #136 |
+| — | ⏸ plan review | done | #137 |
+| 50 | w3g — the feature-authoring skill 🔒 | done | #138 |
+| 51 | w3b — feature linter, no-op detector, `check` | done | #139 |
+| 52 | w3l — statistical harness | done | #140 |
+| 53 | w3j — the canary batch 🚀 | done | #141 |
+| — | ⏸ **M2 / W3 milestone review** | done | #142 |
+| 54 | w4i — conditions that keep their own ends, and the swaps 🔒 | next | |
+| 55 | w4k — a move granted in the middle of a turn 🔒 | queued | |
+| 56 | w4j — which trials a run measures | queued | |
+| 57 | w4a — weapon masteries 🚀 | queued | |
+| — | ⏸ plan review — the first batch of the grind | queued | |
+| 58 | w4b — fighting styles and martial feats 🚀 | queued | |
+| 59 | w4c — Barbarian 🚀 | queued | |
+| 60 | w4d — Fighter, Champion, Psi Warrior 🚀 | queued | |
 | — | ⏸ plan review | queued | |
-| 35 | w3h — interaction matrix v1 🔒 | queued | |
-| 36 | w3i — CI benchmark gate | queued | |
-| 37 | w3k — reviewer-pass harness | queued | |
-| 38 | w3e — paper pass 🚀 → 🔒 | queued | |
-| 39 | w3f — hook gap resolution, the `Perturbation` vocabulary 🔒 | queued | |
+| 61 | w4d2 — Battle Master 🚀 | queued | |
+| 62 | w4e — Assassin, Soulknife 🚀 | queued | |
+| 63 | w4f — Monk 🚀 | queued | |
 | — | ⏸ plan review | queued | |
-| 40 | w3g — the feature-authoring skill 🔒 | queued | |
-| 41 | w3b — feature linter, no-op detector, `check` | queued | |
-| 42 | w3l — statistical harness | queued | |
-| 43 | w3j — the canary batch 🚀 | queued | |
-| — | ⏸ **M2 / W3 milestone review** | queued | |
+| 64 | w4f2 — Monk subclasses 🚀 | queued | |
+| 65 | w4h — species traits 🚀 | queued | |
+| 66 | w4b2 — general combat feats 🚀 | queued | |
+| 67 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
+| — | ⏸ **M3 / W4 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
 everything downstream trusts), then the three files W0 left as first cuts, then
@@ -104,4 +134,19 @@ exist before any build file outside `builds/` does, then the leaves `w3a`,
 `w3c` and `w3d`, then the paper pass and the registry freeze it feeds (`w3e →
 w3f`), with a gate between the exemplars and the paper pass and another before
 the skill, then `w3g`, `w3b`, `w3l` and the canary `w3j`, which measures M2
-(`docs/decisions.md` § The M1 / W2 milestone review).
+(`docs/decisions.md` § The M1 / W2 milestone review). The plan review after `w3d` put
+`w3o` first after it: the build that attaches a feature, which `w3l` and
+`w3g` are written against (`docs/decisions.md` § The plan review after w3d).
+`w3f`'s spec correction split the gaps the paper pass found off it as
+`w3p`–`w3w`, ahead of it
+(`docs/decisions.md` § The `w3f` spec correction); the gate after `w3u` was
+dropped (`docs/decisions.md` § Fewer runs for small rows). The plan review after `w3r`
+put `w3x` between them and the freeze: what they add to the hot path is taken
+back once, on the finished shape (`docs/decisions.md` § The plan review after w3r).
+
+Order within W4 is the three rows the canary left first, `w4i` and `w4k` because
+a batch written before them is approximated and then rewritten, `w4j` because
+every batch adds trials. Then the masteries, which the martial classes and feats
+lean on, alone before the first gate; then the classes, with the species and the
+general feats last, since nothing waits for them (`docs/decisions.md` § The M2 / W3
+milestone review).

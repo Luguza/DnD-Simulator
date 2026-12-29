@@ -7,6 +7,7 @@ Without the data, `Dataset()` raises rather than the test passing on nothing.
 import re
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,8 +15,9 @@ from dndsim.builds.loader import Catalogue, load_party
 from dndsim.content.backgrounds import Background, backgrounds
 from dndsim.content.classes import CharacterClass, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
-from dndsim.content.loader import Dataset
-from dndsim.content.refs import class_features, subclass_features
+from dndsim.content.fetch import PINNED
+from dndsim.content.loader import SOURCE, Dataset, plain
+from dndsim.content.refs import class_features, class_files, subclass_features
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables, table_value
 from dndsim.content.weapons import NOT_IMPORTED, armour, masteries, weapons
@@ -25,6 +27,8 @@ from dndsim.creatures.stats import Armour, Weapon
 from dndsim.rules.enums import Mastery
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    BARBARIAN,
+    BARBARIAN_TABLE,
     BLESSED_WARRIOR,
     FIGHTER,
     GOLIATH,
@@ -61,6 +65,8 @@ from weapon_fixtures import (
 
 pytestmark = pytest.mark.content
 
+ROOT = Path(__file__).resolve().parents[2]
+
 SOURCE_CODE = re.compile(r"\b(?:X?PHB|EFA|XMM|XDMG)\b")
 """A source abbreviation, which a tag read at the wrong segment prints."""
 
@@ -85,9 +91,8 @@ def data() -> Dataset:
     return Dataset()
 
 
-def test_the_dataset_is_pinned_to_a_commit(data: Dataset) -> None:
-    assert len(data.version) == 40
-    int(data.version, 16)
+def test_the_dataset_is_the_pinned_commit(data: Dataset) -> None:
+    assert data.version == PINNED
 
 
 def test_all_38_xphb_weapons_are_imported_or_declared(data: Dataset) -> None:
@@ -158,6 +163,10 @@ def test_heavy_armour_carries_the_printed_strength(data: Dataset) -> None:
 
 def test_the_eight_masteries_match(data: Dataset) -> None:
     assert masteries(data) == frozenset(Mastery)
+
+
+def test_the_barbarian_table_fixture_is_its_imported_table(data: Dataset) -> None:
+    assert class_tables(data)[("Barbarian", None)] == BARBARIAN_TABLE
 
 
 def test_every_class_table_imports_and_its_slots_agree(data: Dataset) -> None:
@@ -239,6 +248,7 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
 @pytest.mark.parametrize(
     "fixture",
     [
+        BARBARIAN,
         FIGHTER,
         ROGUE,
         SOLDIER,
@@ -281,3 +291,37 @@ def test_the_example_builds_load_against_the_import(data: Dataset) -> None:
     fighter, rogue = (build.character(Cell(0, 0)) for build in party.members)
     assert (fighter.armour_class, fighter.max_hp, fighter.speed_ft) == (16, 44, 30)
     assert (rogue.armour_class, rogue.max_hp) == (14, 24)
+
+
+def _feature_ids(data: Dataset) -> set[str]:
+    """The id `docs/feature-hook-map.md` gives each XPHB entry it covers."""
+
+    def slug(name: str) -> str:
+        name = re.sub(r"\s*\(Cost: .*\)$", "", plain(name))
+        return re.sub(r"[^a-z0-9]+", "_", re.sub("['’]", "", name.lower())).strip("_")
+
+    def xphb(file: Any, key: str) -> list[Any]:
+        return [entry for entry in file.get(key, []) if entry.get("source") == SOURCE]
+
+    ids: set[str] = set()
+    for file in class_files(data):
+        for f in xphb(file, "classFeature"):
+            ids.add(f"{slug(f['className'])}.{slug(f['name'])}")
+        for f in xphb(file, "subclassFeature"):
+            subclass = slug(f["subclassShortName"])
+            ids.add(f"{slug(f['className'])}.{subclass}.{slug(f['name'])}")
+    kinds = {"EI": "invocation", "MV:B": "maneuver", "MM": "metamagic"}
+    for f in xphb(data.read("optionalfeatures.json"), "optionalfeature"):
+        ids.add(f"{kinds[f['featureType'][0]]}.{slug(f['name'])}")
+    ids.update(f"feat.{slug(name)}" for name in feats(data))
+    ids.update(f"mastery.{mastery.value}" for mastery in masteries(data))
+    for one in species(data).values():
+        ids.update(f"species.{slug(one.name)}.{slug(t.name)}" for t in one.traits)
+    return ids
+
+
+def test_every_feature_has_a_row_in_the_hook_map(data: Dataset) -> None:
+    text = (ROOT / "docs" / "feature-hook-map.md").read_text("utf-8")
+    features = text.split("\n## Features\n", 1)[1]
+    mapped = set(re.findall(r"^\| ([a-z0-9_.]+) \|", features, re.MULTILINE))
+    assert mapped - {"feature_id"} == _feature_ids(data)

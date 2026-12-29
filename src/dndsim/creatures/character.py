@@ -25,7 +25,7 @@ from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import UNARMOURED, Armour, StatBlock, Weapon
 from dndsim.rules.constants import ability_modifier
-from dndsim.rules.enums import Ability, Size, WeaponProperty
+from dndsim.rules.enums import Ability, CreatureType, Size, WeaponProperty
 
 __all__ = ["ABILITY_SCORE_IMPROVEMENT", "BuildError", "Character", "CharacterBuilder"]
 
@@ -459,6 +459,8 @@ class CharacterBuilder:
             level=self._level,
             speed_ft=speed,
             size=size,
+            # XPHB "Species Descriptions" -> Creature Type; `docs/decisions.md` § w3p.
+            creature_type=CreatureType.HUMANOID,
             saving_throws=cls.saving_throws,
             skills=background.skills | self._skills,
             trained_weapons=frozenset(

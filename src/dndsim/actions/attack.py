@@ -7,6 +7,7 @@ from dndsim.actions.base import Action
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import HANDS, Creature, hands_for
+from dndsim.creatures.effects import one_event
 from dndsim.creatures.stats import UNARMED_STRIKE, Weapon
 from dndsim.engine.attack import (
     FRESH,
@@ -19,48 +20,69 @@ from dndsim.engine.attack import (
     within_reach,
 )
 from dndsim.engine.world import World
-from dndsim.rules.enums import ActionCost, WeaponProperty
+from dndsim.rules.enums import ActionCost, ActionKind, WeaponProperty
 
 __all__ = ["Attack", "LightAttack"]
 
 _THROWN = WeaponProperty.THROWN
 _LIGHT = WeaponProperty.LIGHT
+_LOADING = WeaponProperty.LOADING
 _LEFT_THE_HAND = -1
 
 
 class _Plan(NamedTuple):
     """How the weapon comes to hand for one attack: the hand it is held in,
-    `None` to draw it; the hand to stow first with the turn's object
-    interaction, `None` for none; and whether it is thrown."""
+    `None` to draw it; whether it is thrown; the hands to stow first; how many
+    of the Attack action's equips and unequips that takes; and whether it takes
+    the turn's object interaction too."""
 
     hand: int | None
-    stow: int | None
     thrown: bool
+    stow: tuple[int, ...] = ()
+    swaps: int = 0
+    interacts: bool = False
 
 
-_UNARMED = _Plan(None, None, False)
+_UNARMED = _Plan(None, False)
+
+_STOWS = ((1,), (0,), (1, 0))
+"""Which hands may be emptied for a weapon, the first that will do."""
 
 
 class Attack(Action[AttackResult]):
     """`actor` attacks `target` with `weapon`, or with what it holds in its
     main hand.
 
-    One attack per action; Extra Attack is not modelled. The weapon is held,
-    or carried and drawn as the attack's one equip, stowing a held one first
-    with the turn's object interaction when the hands are full; a Thrown
-    weapon thrown leaves the hand and the next carried of its name is drawn;
+    One attack of the Attack action. The weapon is held, or carried and drawn,
+    stowing what is held first when the hands are full. Each attack of the
+    action equips or unequips one weapon, before or after it, and the turn's
+    object interaction stows one more (`docs/decisions.md` § w3v). A Thrown
+    weapon is drawn as part of its throw, leaves the hand, and the next carried
+    of its name is drawn;
     an Ammunition weapon spends a piece and needs a hand free to load when it
     is one-handed (`docs/decisions.md` § w2k). `contexts`, `trigger`, `log`
     and `world` are handed to `resolve_attack()`, which a ranged attack cannot
     be resolved without a `world` for (`docs/decisions.md` § w2f2).
     """
 
-    __slots__ = ("contexts", "log", "target", "trigger", "weapon", "world")
+    __slots__ = (
+        "contexts",
+        "log",
+        "target",
+        "trigger",
+        "weapon",
+        "world",
+    )
 
     ID: ClassVar[str] = "attack"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
-    EQUIPS: ClassVar[bool] = True
-    """Whether the attack may draw a weapon that is not thrown."""
+    KIND: ClassVar[ActionKind | None] = ActionKind.ATTACK
+    ATTACKS: ClassVar[int] = 1
+    REFUSED: ClassVar[AttackResult] = PREVENTED
+    OPPORTUNITY: ClassVar[bool] = False
+    """Whether it is an Opportunity Attack."""
+    LIGHT: ClassVar[bool] = False
+    """Whether it is the Light property's extra attack."""
 
     def __init__(
         self,
@@ -95,6 +117,14 @@ class Attack(Action[AttackResult]):
             and self._plan(weapon) is not None
         )
 
+    def _once(self) -> tuple[str, ...]:
+        """With the Loading weapon it fires, one piece of whose ammunition is
+        all an action fires (XPHB "Loading")."""
+        weapon = self._wielding()
+        if weapon is None or _LOADING not in weapon.properties:
+            return super()._once()
+        return (*super()._once(), weapon.name)
+
     def _reaches(self, weapon: Weapon) -> bool:
         return within_range(self.actor, self.target, weapon)
 
@@ -120,20 +150,40 @@ class Attack(Action[AttackResult]):
             holding = held[hand]
             if holding is weapon or holding == weapon:
                 if loads and actor.hands_held + loads > HANDS:
-                    return None
-                return _Plan(hand, None, thrown)
-        if actor.stowed.get(weapon, 0) < 1 or not (thrown or self.EQUIPS):
+                    other = 1 - hand
+                    if held[other] is None:
+                        return None
+                    return self._priced(hand, thrown, (other,))
+                return _Plan(hand, thrown)
+        if actor.stowed.get(weapon, 0) < 1:
             return None
         free = HANDS - actor.hands_held
         need = hands_for(weapon) + loads
         if free >= need:
-            return _Plan(None, None, thrown)
-        if not actor.economy.can_interact():
-            return None
-        for hand in (1, 0):
-            if free + hands_for(held[hand]) >= need and held[hand] is not None:
-                return _Plan(None, hand, thrown)
+            return self._priced(None, thrown, ())
+        for stow in _STOWS:
+            freed = free + sum(hands_for(held[hand]) for hand in stow)
+            if freed >= need and all(held[hand] is not None for hand in stow):
+                return self._priced(None, thrown, stow)
         return None
+
+    def _priced(
+        self, hand: int | None, thrown: bool, stow: tuple[int, ...]
+    ) -> _Plan | None:
+        """The plan with what it takes to draw the weapon, unless it is held or
+        thrown, and to stow `stow`; `None` when that is more than is left."""
+        economy = self.actor.economy
+        draws = 0 if thrown or hand is not None else 1
+        needed = draws + len(stow)
+        left = economy.swaps + (1 if self.attack_action else 0)
+        if needed <= left:
+            return _Plan(hand, thrown, stow, needed)
+        # The interaction stows one weapon and draws none. It may be one an
+        # earlier attack's swap stowed, which leaves that swap to draw with.
+        stows = stow or economy.swap_stowed
+        if not stows or needed > left + 1 or not economy.can_interact():
+            return None
+        return _Plan(hand, thrown, stow, left, True)
 
     def _perform(self, rng: Rng) -> AttackResult:
         actor = self.actor
@@ -144,30 +194,63 @@ class Attack(Action[AttackResult]):
         if plan is None:
             raise ValueError(f"{actor.name} cannot bring {weapon.name} to hand")
         if plan is _UNARMED:
-            return self._resolve(rng, weapon)
+            # What follows from it finds the swap it left.
+            with one_event(actor):
+                result = self._resolve(rng, weapon)
+                if self.attack_action and result is not PREVENTED:
+                    actor.economy.swaps += 1
+            return result
+        # What the attack costs, the piece shot and the weapon thrown, is gone
+        # before anything that follows from it starts.
+        with one_event(actor):
+            return self._attack_with(rng, weapon, plan)
+
+    def _attack_with(self, rng: Rng, weapon: Weapon, plan: _Plan) -> AttackResult:
+        """Bring `weapon` to hand as `plan` says, attack, and pay for it."""
+        actor = self.actor
         # In hand before the attack is declared; nothing is spent until it is
         # not vetoed, and a vetoed attack puts the hands back as they were.
         hand = plan.hand
-        stowed = None
-        if plan.stow is not None:
-            stowed = actor.weapon if plan.stow == 0 else actor.off_hand
-            actor.stow(plan.stow)
+        another = self._another(weapon, plan)
+        held = (actor.weapon, actor.off_hand)
+        for each in plan.stow:
+            actor.stow(each)
         drawn = hand is None
         if hand is None:
             hand = actor.draw(weapon)
         result = self._resolve(rng, weapon)
         if result is PREVENTED:
+            if self._done is not None:
+                # No piece was fired, so the action may still fire one.
+                self._done.discard(weapon.name)
             if drawn:
                 actor.stow(hand)
-            if stowed is not None:
-                actor.draw(stowed)
+            for each in plan.stow:
+                stowed = held[each]
+                if stowed is not None:
+                    actor.draw(stowed, each)
             return result
-        if stowed is not None:
-            actor.economy.interact()
+        economy = actor.economy
+        economy.swaps += (1 if self.attack_action else 0) - plan.swaps
+        if plan.interacts:
+            economy.interact()
+        elif plan.stow:
+            economy.swap_stowed = True
         if weapon.ammunition is not None:
             actor.spend_ammunition(weapon.ammunition)
-        if self.COST is ActionCost.ACTION and weapon.has(_LIGHT):
-            actor.economy.light_attack = _LEFT_THE_HAND if plan.thrown else hand
+        if self.LIGHT:
+            economy.light_attack_made = True
+        elif self.attack_action and weapon.has(_LIGHT):
+            first = economy.light_attack is None
+            one = (first or not another) and not plan.thrown
+            economy.light_attack = hand if one else _LEFT_THE_HAND
+            economy.light_stowed = None
+        elif not another:
+            # Made by an attack that earns nothing, it is still the one.
+            economy.light_attack = _LEFT_THE_HAND if plan.thrown else hand
+            economy.light_stowed = None
+        elif economy.light_stowed is None and economy.light_attack in plan.stow:
+            economy.light_stowed = held[economy.light_attack]
         if plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
             actor.let_go(hand)
             # By name: a Versatile weapon held in two hands is not equal to
@@ -184,6 +267,19 @@ class Attack(Action[AttackResult]):
                 actor.draw(spare)
         return result
 
+    def _another(self, weapon: Weapon, plan: _Plan) -> bool:
+        """Whether `weapon`, brought to hand by `plan`, is another than the one
+        Light weapon this turn's Attack action attacked with."""
+        economy = self.actor.economy
+        away = economy.light_stowed
+        if plan.hand is not None:
+            return away is not None or plan.hand != economy.light_attack
+        if away is None or away.name != weapon.name:
+            return True
+        # By name, as a thrown weapon's spare is found.
+        carried = self.actor.stowed.items()
+        return sum(count for each, count in carried if each.name == away.name) > 1
+
     def _resolve(self, rng: Rng, weapon: Weapon) -> AttackResult:
         return resolve_attack(
             self.actor,
@@ -194,21 +290,24 @@ class Attack(Action[AttackResult]):
             trigger=self.trigger,
             log=self.log,
             world=self.world,
-            light=self.COST is ActionCost.BONUS_ACTION,
+            attack_action=self.attack_action,
+            opportunity=self.OPPORTUNITY,
+            light=self.LIGHT,
         )
 
 
 class LightAttack(Attack):
     """The Light property's extra attack: `actor` attacks `target` with
     `weapon`, a Light weapon other than the one this turn's Attack action
-    attacked with, held or drawn to be thrown. Its damage takes the ability
+    attacked with, held, thrown, or drawn as an equip one of that action's
+    attacks left. Its damage takes the ability
     modifier only when negative (`docs/decisions.md` § w2k)."""
 
     __slots__ = ()
 
     ID: ClassVar[str] = "light_attack"
     COST: ClassVar[ActionCost | None] = ActionCost.BONUS_ACTION
-    EQUIPS: ClassVar[bool] = False
+    LIGHT: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -237,9 +336,18 @@ class LightAttack(Attack):
             weapon is not None
             and weapon.has(_LIGHT)
             and self.actor.economy.light_attack is not None
+            and not self.actor.economy.light_attack_made
             and super()._permits()
+            and self._draws_another(weapon)
         )
 
     def _hands(self) -> tuple[int, ...]:
-        used = self.actor.economy.light_attack
+        economy = self.actor.economy
+        if economy.light_stowed is not None:
+            return super()._hands()
+        used = economy.light_attack
         return tuple(hand for hand in (0, 1) if hand != used)
+
+    def _draws_another(self, weapon: Weapon) -> bool:
+        plan = self._plan(weapon)
+        return plan is not None and self._another(weapon, plan)

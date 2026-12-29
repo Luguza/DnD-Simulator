@@ -1,10 +1,10 @@
-"""The 39 hooks: the closed list every feature plugs into.
+"""The 60 hooks: the closed list every feature plugs into.
 
 Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)`);
 feature authors write the name (`@hook("on_hit")`). A reaction with no hook here
 is a `NEEDS_HOOK` (ROADMAP § Standing rules). The scope of each hook, and the
-four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; the list itself is
-DESIGN.md § The closed hook list.
+four `SELF`/`TARGET` pairs, are `docs/decisions.md` § w0e; who an `on_observed_*`
+hook reaches is § w3w; the list itself is DESIGN.md § The closed hook list.
 """
 
 from typing import Final
@@ -13,14 +13,18 @@ from dndsim.hooks.registry import HookGroup, HookSpec, Scope, define_hook
 
 __all__ = [
     "ON_ABILITY_CHECK",
+    "ON_ACTION",
+    "ON_ACTION_TAKEN",
     "ON_ATTACK_RESOLVED",
     "ON_ATTACK_ROLLED",
     "ON_CAST_SPELL",
+    "ON_CHECK_RESOLVED",
     "ON_CONCENTRATION_CHECK",
     "ON_CONCENTRATION_START",
     "ON_CONDITION_GAINED",
     "ON_CONDITION_LOST",
     "ON_DAMAGE_ROLL",
+    "ON_DAMAGE_ROLLED",
     "ON_DAMAGE_TAKEN",
     "ON_DEATH_SAVE",
     "ON_DECLARE_ATTACK",
@@ -28,8 +32,10 @@ __all__ = [
     "ON_EFFECT_EXPIRED",
     "ON_ENCOUNTER_END",
     "ON_ENCOUNTER_START",
+    "ON_ENTER_RADIUS",
     "ON_FORCED_SAVE",
     "ON_HEAL",
+    "ON_HEALING_GIVEN",
     "ON_HIT",
     "ON_HIT_TAKEN",
     "ON_INCOMING_ATTACK_DECLARED",
@@ -40,6 +46,19 @@ __all__ = [
     "ON_LONG_REST",
     "ON_MISS",
     "ON_MOVE",
+    "ON_OBSERVED_ACTION",
+    "ON_OBSERVED_ATTACK_DECLARED",
+    "ON_OBSERVED_ATTACK_RESOLVED",
+    "ON_OBSERVED_ATTACK_ROLLED",
+    "ON_OBSERVED_CAST",
+    "ON_OBSERVED_DAMAGE",
+    "ON_OBSERVED_DROP",
+    "ON_OBSERVED_HIT",
+    "ON_OBSERVED_MISS",
+    "ON_OBSERVED_TEST",
+    "ON_OBSERVED_TEST_RESOLVED",
+    "ON_OBSERVED_TURN_END",
+    "ON_OBSERVED_TURN_START",
     "ON_REDUCED_TO_ZERO",
     "ON_RESOURCE_SPENT",
     "ON_ROUND_END",
@@ -47,13 +66,15 @@ __all__ = [
     "ON_SAVE_RESOLVED",
     "ON_SAVING_THROW",
     "ON_SHORT_REST",
+    "ON_SPELL_DAMAGE_ROLL",
+    "ON_SPELL_DAMAGE_ROLLED",
     "ON_STABILIZE",
     "ON_TEMP_HP_GAINED",
     "ON_TURN_END",
     "ON_TURN_START",
 ]
 
-# --- Timeline (9) -----------------------------------------------------------
+# --- Timeline (11) -----------------------------------------------------------
 
 ON_ENCOUNTER_START: Final[HookSpec] = define_hook(
     "on_encounter_start",
@@ -118,8 +139,22 @@ ON_LONG_REST: Final[HookSpec] = define_hook(
     context="RestContext",
     summary="The owner takes a long rest.",
 )
+ON_OBSERVED_TURN_START: Final[HookSpec] = define_hook(
+    "on_observed_turn_start",
+    scope=Scope.OBSERVER,
+    group=HookGroup.TIMELINE,
+    context="TurnContext",
+    summary="Another creature's turn begins (Branches of the Tree).",
+)
+ON_OBSERVED_TURN_END: Final[HookSpec] = define_hook(
+    "on_observed_turn_end",
+    scope=Scope.OBSERVER,
+    group=HookGroup.TIMELINE,
+    context="TurnContext",
+    summary="Another creature's turn ends (Inspiring Movement).",
+)
 
-# --- Attack (7) -------------------------------------------------------------
+# --- Attack (12) -------------------------------------------------------------
 
 ON_DECLARE_ATTACK: Final[HookSpec] = define_hook(
     "on_declare_attack",
@@ -140,7 +175,8 @@ ON_ATTACK_ROLLED: Final[HookSpec] = define_hook(
     scope=Scope.SELF,
     group=HookGroup.ATTACK,
     context="AttackRollContext",
-    summary="The owner's attack roll is made but not yet compared to AC.",
+    summary="The owner's attack roll is made but not yet compared to AC "
+    "(a rerolled natural 1).",
 )
 ON_HIT: Final[HookSpec] = define_hook(
     "on_hit",
@@ -154,14 +190,16 @@ ON_HIT_TAKEN: Final[HookSpec] = define_hook(
     scope=Scope.TARGET,
     group=HookGroup.ATTACK,
     context="HitContext",
-    summary="The owner is hit, before damage is rolled (Heavy Armor Master).",
+    summary="The owner is hit, before the attacker's on_hit, and may turn it "
+    "into a miss (Defensive Duelist).",
 )
 ON_MISS: Final[HookSpec] = define_hook(
     "on_miss",
     scope=Scope.SELF,
     group=HookGroup.ATTACK,
     context="MissContext",
-    summary="The owner's attack misses (Graze, Great Weapon Fighting rerolls).",
+    summary="The owner's attack misses, and may be turned into a hit (Graze, "
+    "Precision Attack).",
 )
 ON_ATTACK_RESOLVED: Final[HookSpec] = define_hook(
     "on_attack_resolved",
@@ -170,15 +208,63 @@ ON_ATTACK_RESOLVED: Final[HookSpec] = define_hook(
     context="AttackResolvedContext",
     summary="The owner's attack is over, hit or miss; the place to spend or count.",
 )
+ON_OBSERVED_ATTACK_DECLARED: Final[HookSpec] = define_hook(
+    "on_observed_attack_declared",
+    scope=Scope.OBSERVER,
+    group=HookGroup.ATTACK,
+    context="AttackDeclaredContext",
+    summary="An attack between two other creatures is declared, before the roll"
+    " (Protection).",
+)
+ON_OBSERVED_ATTACK_ROLLED: Final[HookSpec] = define_hook(
+    "on_observed_attack_rolled",
+    scope=Scope.OBSERVER,
+    group=HookGroup.ATTACK,
+    context="AttackRollContext",
+    summary="Another creature's attack roll is made, the owner's attacker's "
+    "too, and not yet compared to AC (Bend Luck).",
+)
+ON_OBSERVED_HIT: Final[HookSpec] = define_hook(
+    "on_observed_hit",
+    scope=Scope.OBSERVER,
+    group=HookGroup.ATTACK,
+    context="HitContext",
+    summary="Another creature is hit by a third, and the hit may be turned into"
+    " a miss (Glorious Defense).",
+)
+ON_OBSERVED_MISS: Final[HookSpec] = define_hook(
+    "on_observed_miss",
+    scope=Scope.OBSERVER,
+    group=HookGroup.ATTACK,
+    context="MissContext",
+    summary="Another creature's attack misses, the owner or a third, and may be"
+    " turned into a hit (Guided Strike).",
+)
+ON_OBSERVED_ATTACK_RESOLVED: Final[HookSpec] = define_hook(
+    "on_observed_attack_resolved",
+    scope=Scope.OBSERVER,
+    group=HookGroup.ATTACK,
+    context="AttackResolvedContext",
+    summary="Another creature's attack is over, against the owner or a third "
+    "(Riposte, Sentinel).",
+)
 
-# --- Damage (5) -------------------------------------------------------------
+# --- Damage (10) -------------------------------------------------------------
 
 ON_DAMAGE_ROLL: Final[HookSpec] = define_hook(
     "on_damage_roll",
     scope=Scope.SELF,
     group=HookGroup.DAMAGE,
     context="DamageRollContext",
-    summary="The owner rolls damage (Rage damage, Savage Attacker, brutal dice).",
+    summary="The owner rolls damage (Rage damage, Great Weapon Fighting).",
+)
+ON_DAMAGE_ROLLED: Final[HookSpec] = define_hook(
+    "on_damage_rolled",
+    scope=Scope.SELF,
+    group=HookGroup.DAMAGE,
+    context="DamageRolledContext",
+    summary="The dice of the owner's hit are rolled, and can still be rerolled "
+    "(Piercer, Savage Attacker).",
 )
 ON_INCOMING_DAMAGE: Final[HookSpec] = define_hook(
     "on_incoming_damage",
@@ -208,9 +294,40 @@ ON_KILL: Final[HookSpec] = define_hook(
     context="KillContext",
     summary="The owner drops a creature to 0 (Great Weapon Master's extra attack).",
 )
+ON_SPELL_DAMAGE_ROLL: Final[HookSpec] = define_hook(
+    "on_spell_damage_roll",
+    scope=Scope.SELF,
+    group=HookGroup.DAMAGE,
+    context="SpellDamageRollContext",
+    summary="The owner rolls a spell's damage, before the dice (Elemental Affinity).",
+)
+ON_SPELL_DAMAGE_ROLLED: Final[HookSpec] = define_hook(
+    "on_spell_damage_rolled",
+    scope=Scope.SELF,
+    group=HookGroup.DAMAGE,
+    context="SpellDamageRolledContext",
+    summary="The dice of the owner's spell are rolled, and can still be "
+    "rerolled (Empowered Spell).",
+)
+ON_OBSERVED_DAMAGE: Final[HookSpec] = define_hook(
+    "on_observed_damage",
+    scope=Scope.OBSERVER,
+    group=HookGroup.DAMAGE,
+    context="IncomingDamageContext",
+    summary="Another creature is about to take damage, from the owner or anyone"
+    " else (Interception, Projected Ward).",
+)
+ON_OBSERVED_DROP: Final[HookSpec] = define_hook(
+    "on_observed_drop",
+    scope=Scope.OBSERVER,
+    group=HookGroup.DAMAGE,
+    context="ReducedToZeroContext",
+    summary="Another creature drops to 0 hit points (Dark One's Blessing).",
+)
 
-# --- Healing & dying (4) ----------------------------------------------------
-# `on_heal` is the recipient's hook (`docs/decisions.md` § w0e, debt #17).
+# --- Healing & dying (5) ----------------------------------------------------
+# `on_heal` is the recipient's hook and `on_healing_given` the healer's
+# (`docs/decisions.md` § w0e, § w3w).
 
 ON_HEAL: Final[HookSpec] = define_hook(
     "on_heal",
@@ -241,8 +358,16 @@ ON_STABILIZE: Final[HookSpec] = define_hook(
     context="StabilizeContext",
     summary="The owner stops dying without regaining hit points.",
 )
+ON_HEALING_GIVEN: Final[HookSpec] = define_hook(
+    "on_healing_given",
+    scope=Scope.SELF,
+    group=HookGroup.HEALING_AND_DYING,
+    context="HealContext",
+    summary="The owner restores hit points to a creature, itself included "
+    "(Disciple of Life, Supreme Healing).",
+)
 
-# --- Checks & saves (4) -----------------------------------------------------
+# --- Checks & saves (7) -----------------------------------------------------
 
 ON_ABILITY_CHECK: Final[HookSpec] = define_hook(
     "on_ability_check",
@@ -250,6 +375,14 @@ ON_ABILITY_CHECK: Final[HookSpec] = define_hook(
     group=HookGroup.CHECKS_AND_SAVES,
     context="AbilityCheckContext",
     summary="The owner makes an ability check (Reliable Talent, Jack of All Trades).",
+)
+ON_CHECK_RESOLVED: Final[HookSpec] = define_hook(
+    "on_check_resolved",
+    scope=Scope.SELF,
+    group=HookGroup.CHECKS_AND_SAVES,
+    context="CheckResolvedContext",
+    summary="The owner's ability check or Initiative is rolled, and can still "
+    "change (Tactical Mind, Stroke of Luck).",
 )
 ON_FORCED_SAVE: Final[HookSpec] = define_hook(
     "on_forced_save",
@@ -270,10 +403,27 @@ ON_SAVE_RESOLVED: Final[HookSpec] = define_hook(
     scope=Scope.TARGET,
     group=HookGroup.CHECKS_AND_SAVES,
     context="SaveResolvedContext",
-    summary="The owner's save has succeeded or failed (Legendary Resistance, Evasion).",
+    summary="The owner's save, a death save included, is rolled, and can still "
+    "change (Indomitable, Legendary Resistance, Evasion).",
+)
+ON_OBSERVED_TEST: Final[HookSpec] = define_hook(
+    "on_observed_test",
+    scope=Scope.OBSERVER,
+    group=HookGroup.CHECKS_AND_SAVES,
+    context="CreatureTestContext",
+    summary="Another creature is about to make a D20 Test other than an attack "
+    "roll (Restore Balance, Cosmic Omen).",
+)
+ON_OBSERVED_TEST_RESOLVED: Final[HookSpec] = define_hook(
+    "on_observed_test_resolved",
+    scope=Scope.OBSERVER,
+    group=HookGroup.CHECKS_AND_SAVES,
+    context="D20ResolvedContext",
+    summary="Another creature's D20 Test other than an attack roll is rolled, "
+    "and can still change (Bend Luck, Boon of Fate).",
 )
 
-# --- Casting (3) ------------------------------------------------------------
+# --- Casting (4) ------------------------------------------------------------
 
 ON_CAST_SPELL: Final[HookSpec] = define_hook(
     "on_cast_spell",
@@ -295,6 +445,13 @@ ON_CONCENTRATION_CHECK: Final[HookSpec] = define_hook(
     group=HookGroup.CASTING,
     context="ConcentrationCheckContext",
     summary="The owner rolls to maintain concentration (War Caster).",
+)
+ON_OBSERVED_CAST: Final[HookSpec] = define_hook(
+    "on_observed_cast",
+    scope=Scope.OBSERVER,
+    group=HookGroup.CASTING,
+    context="CastSpellContext",
+    summary="Another creature casts a spell (Spell Thief).",
 )
 
 # --- Effects (4) ------------------------------------------------------------
@@ -328,7 +485,7 @@ ON_EFFECT_EXPIRED: Final[HookSpec] = define_hook(
     summary="An effect on the owner reaches its expiry or runs out of charges.",
 )
 
-# --- Movement & resources (3) -----------------------------------------------
+# --- Movement & resources (7) -----------------------------------------------
 
 
 ON_MOVE: Final[HookSpec] = define_hook(
@@ -351,4 +508,36 @@ ON_RESOURCE_SPENT: Final[HookSpec] = define_hook(
     group=HookGroup.MOVEMENT_AND_RESOURCES,
     context="ResourceSpentContext",
     summary="The owner spends a resource (a slot, a rage, a superiority die).",
+)
+ON_ACTION: Final[HookSpec] = define_hook(
+    "on_action",
+    scope=Scope.SELF,
+    group=HookGroup.MOVEMENT_AND_RESOURCES,
+    context="ActionContext",
+    summary="The owner is about to take an action, Bonus Action or Reaction, "
+    "which a veto refuses (Daze, Charger).",
+)
+ON_ACTION_TAKEN: Final[HookSpec] = define_hook(
+    "on_action_taken",
+    scope=Scope.SELF,
+    group=HookGroup.MOVEMENT_AND_RESOURCES,
+    context="ActionContext",
+    summary="The owner has taken an action, Bonus Action or Reaction (Boon of "
+    "the Night Spirit).",
+)
+ON_OBSERVED_ACTION: Final[HookSpec] = define_hook(
+    "on_observed_action",
+    scope=Scope.OBSERVER,
+    group=HookGroup.MOVEMENT_AND_RESOURCES,
+    context="ActionContext",
+    summary="Another creature has taken an action, Bonus Action or Reaction "
+    "(Sentinel).",
+)
+ON_ENTER_RADIUS: Final[HookSpec] = define_hook(
+    "on_enter_radius",
+    scope=Scope.OBSERVER,
+    group=HookGroup.MOVEMENT_AND_RESOURCES,
+    context="EnterRadiusContext",
+    summary="A creature has come within a radius the source sets (Polearm "
+    "Master, Aura of Alacrity).",
 )

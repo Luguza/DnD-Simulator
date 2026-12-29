@@ -11,19 +11,23 @@ gain and loss are announced as well, and stores can share one `Clock`
 DESIGN.md § Durations.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from enum import Enum, unique
-from typing import ClassVar, Final, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, Final, NamedTuple, Protocol
 
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.log import EventLog
 from dndsim.core.timeline import Duration, Expiry, TimeKey
+from dndsim.creatures.stats import Weapon
 from dndsim.hooks.contexts import (
     Combatant,
     ConditionContext,
     Context,
     EffectContext,
+    Spell,
 )
+from dndsim.hooks.contexts import Effect as AnyEffect
 from dndsim.hooks.definitions import (
     ON_CONDITION_GAINED,
     ON_CONDITION_LOST,
@@ -32,7 +36,10 @@ from dndsim.hooks.definitions import (
 )
 from dndsim.hooks.registry import HookSpec
 from dndsim.hooks.source import HookSource
-from dndsim.rules.enums import Ability, Condition, SaveRepeat
+from dndsim.rules.enums import Ability, Condition, MovementRule, SaveRepeat
+
+if TYPE_CHECKING:
+    from dndsim.creatures.creature import Creature
 
 __all__ = [
     "EFFECT_APPLIED",
@@ -40,11 +47,13 @@ __all__ = [
     "Clock",
     "Effect",
     "EffectStore",
+    "FollowUps",
     "Holder",
     "RepeatSave",
     "Roster",
     "Stacking",
     "apply_pending",
+    "one_event",
 ]
 
 EFFECT_APPLIED: Final = "effect_applied"
@@ -65,7 +74,8 @@ class Stacking(Enum):
 
     REFRESH = "refresh"
     """The incumbent's deadline is recomputed and nothing new attaches — Rage
-    re-entered, a Frightened re-applied by the same dragon."""
+    re-entered, a Frightened re-applied by the same dragon. It keeps the
+    first `caster`, whoever applied the second (`docs/decisions.md` § w3e)."""
 
     STACK = "stack"
     """Both are held, independently, each with its own deadline and charges."""
@@ -95,23 +105,67 @@ class Holder(Combatant, Protocol):
 
     def dispatch(self, spec: HookSpec, ctx: Context) -> None: ...
 
+    def listens_to(self, spec: HookSpec) -> bool: ...
+
     def drop_held(self) -> None: ...
+
+    def mute(self, muted: Callable[[HookSource], bool] | None) -> None: ...
 
 
 class Roster(Protocol):
-    """Whoever can find the store of a creature an event does not carry
-    (`docs/decisions.md` § w2c)."""
+    """The encounter a creature is seated in, as the creature asks it: who
+    else is there, on which side, and what stands between
+    (`docs/decisions.md` § w2c, § w3p)."""
 
     def holder(self, combatant: Combatant) -> Holder | None: ...
+
+    def allied(self, one: Combatant, other: Combatant) -> bool | None:
+        """Whether the two are on one side; `None` unless both are seated."""
+        ...
+
+    def near(self, combatant: Combatant, distance_ft: int) -> tuple[Combatant, ...]:
+        """Every other living creature seated within `distance_ft`."""
+        ...
+
+    def in_line_of_sight(self, one: Combatant, other: Combatant) -> bool: ...
+
+    def has_taken_turn(self, combatant: Combatant) -> bool: ...
+
+
+class FollowUps(AbstractContextManager[None], Protocol):
+    """An encounter's queue of what its handlers asked for, which waits while
+    an event is open: between `begin()` and `end()`, or in a `with` block; and
+    who in that encounter observes what."""
+
+    @property
+    def observed(self) -> Mapping[HookSpec, int]:
+        """How many seated creatures listen to each observed hook, by hook;
+        one nobody listens to is absent."""
+        ...
+
+    def observers(self, spec: HookSpec) -> "list[Creature]":
+        """The seated creatures that could answer `spec` now, in initiative
+        order."""
+        ...
+
+    def begin(self) -> None: ...
+
+    def end(self) -> None: ...
+
+    def settle(self) -> None:
+        """Resolve what was asked, unless an event is still open."""
+        ...
 
 
 class RepeatSave(NamedTuple):
     """A save-ends effect's saving throw: what is rolled against what, and at
-    which of the holder's turn boundaries (DESIGN.md § Buffs and debuffs)."""
+    which of the holder's turn boundaries (DESIGN.md § Buffs and debuffs).
+    `spell` is the spell whose save it is, when it is one's."""
 
     ability: Ability
     dc: int
     when: SaveRepeat
+    spell: Spell | None = None
 
 
 class Effect(HookSource):
@@ -143,6 +197,13 @@ class Effect(HookSource):
     """The condition this effect is the behaviour of, or `None` for an effect
     that is not one; `conditions/` declares it (`docs/decisions.md` § w2b)."""
 
+    CONDITIONS: ClassVar[frozenset[Condition]] = frozenset()
+    """`CONDITION` and that of every class this one extends, which is every
+    condition its holder has. Derived per class; never declared."""
+
+    REQUIRES_SIGHT: ClassVar[bool] = False
+    """Whether its rules text requires its `caster` to see its target."""
+
     INCAPACITATES: ClassVar[bool] = False
     """Whether holding it denies every Action, Bonus Action and Reaction."""
 
@@ -154,6 +215,32 @@ class Effect(HookSource):
 
     NO_APPROACH: ClassVar[bool] = False
     """Whether holding it forbids moving willingly closer to its `caster`."""
+
+    MOVEMENT_RULES: ClassVar[frozenset[MovementRule]] = frozenset()
+    """The rules of movement holding it excepts its holder from."""
+
+    SUPPRESSES: ClassVar[bool] = False
+    """Whether it overrides `suppresses()`. Derived per class; never declared."""
+
+    LENGTHENS_REACH: ClassVar[bool] = False
+    """Whether it overrides `reach_bonus_ft()`. Derived like `SUPPRESSES`."""
+
+    CHANGES_PACE: ClassVar[bool] = False
+    """Whether it bears on how far its holder moves in a turn. Derived like
+    `SUPPRESSES`."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.SUPPRESSES = cls.suppresses is not Effect.suppresses
+        cls.LENGTHENS_REACH = cls.reach_bonus_ft is not Effect.reach_bonus_ft
+        cls.CHANGES_PACE = (
+            cls.SPEED_ZERO
+            or cls.CRAWLS
+            or cls.speed_change_ft is not Effect.speed_change_ft
+            or cls.fly_speed_ft is not Effect.fly_speed_ft
+        )
+        named = (vars(klass).get("CONDITION") for klass in cls.__mro__)
+        cls.CONDITIONS = frozenset(one for one in named if one is not None)
 
     def __init__(
         self,
@@ -203,9 +290,51 @@ class Effect(HookSource):
         return type(self)
 
     @property
-    def speed_reduction_ft(self) -> int:
-        """How many feet holding it takes off Speed; 0 unless overridden."""
+    def speed_change_ft(self) -> int:
+        """How many feet holding it adds to Speed and to every special speed,
+        negative to take them off; 0 unless overridden."""
         return 0
+
+    @property
+    def fly_speed_ft(self) -> int:
+        """The Fly Speed holding it gives, before any `speed_change_ft`, so
+        one equal to its holder's Speed is the stat block's; 0 unless
+        overridden."""
+        return 0
+
+    @property
+    def swim_speed_ft(self) -> int:
+        """The Swim Speed holding it gives, as `fly_speed_ft` is given."""
+        return 0
+
+    def reach_bonus_ft(self, weapon: Weapon) -> int:
+        """How many feet holding it adds to the reach of a melee attack with
+        `weapon`; 0 unless overridden."""
+        return 0
+
+    def suppresses(self, other: AnyEffect) -> bool:
+        """Whether `other`, held by the same creature, does nothing now.
+
+        Asked again each time it matters, so the answer may follow who stands
+        where. False unless overridden (`docs/decisions.md` § w3v).
+        """
+        return False
+
+    @property
+    def blindsight_ft(self) -> int:
+        """The range of the Blindsight holding it gives; 0 unless overridden."""
+        return 0
+
+    @property
+    def sees_invisible_ft(self) -> int:
+        """How far holding it lets its holder see Invisible creatures, as
+        Truesight does; 0 unless overridden."""
+        return 0
+
+    def holder_fell(self) -> None:
+        """Called once a drop to 0 hit points has left its holder dead or
+        Unconscious, which nothing can prevent any more. Does nothing unless
+        overridden."""
 
     def refresh(self) -> None:
         """Recompute the deadline against the store's clock as it reads now.
@@ -295,18 +424,38 @@ class EffectStore:
 
     One per creature. Attaching and detaching go through the holder, so its
     ownership check applies to an effect too (`docs/decisions.md` § w1c).
-    `log` and `roster` are `None` unless set: what it writes to, and where it
-    finds a creature an event does not carry.
+    `log`, `roster` and `follow_ups` are `None` unless set: what it writes to,
+    where it finds a creature an event does not carry, and the queue its own
+    events hold open.
     """
 
-    __slots__ = ("_clock", "_held", "_holder", "log", "roster")
+    __slots__ = (
+        "_clock",
+        "_held",
+        "_holder",
+        "_judging",
+        "_lengthening",
+        "_pacing",
+        "_suppressors",
+        "follow_ups",
+        "log",
+        "roster",
+    )
 
     def __init__(self, holder: Holder, *, now: TimeKey) -> None:
         self._holder = holder
         self._held: list[Effect] = []
+        # Those of `_held` that `SUPPRESSES`, that `LENGTHENS_REACH` and that
+        # `CHANGES_PACE`, so that the hot path asks nothing of the rest.
+        self._suppressors: list[Effect] = []
+        self._lengthening: list[Effect] = []
+        self._pacing: list[Effect] = []
+        # The effects `suppressed()` is being asked about right now.
+        self._judging: list[Effect] = []
         self._clock = Clock(now)
         self.log: EventLog | None = None
         self.roster: Roster | None = None
+        self.follow_ups: FollowUps | None = None
 
     @property
     def now(self) -> TimeKey:
@@ -328,7 +477,50 @@ class EffectStore:
         self._clock = clock
 
     def __iter__(self) -> Iterator[Effect]:
+        """Every effect held, a suppressed one included."""
         return iter(self._held)
+
+    @property
+    def active(self) -> Sequence[Effect]:
+        """The effects held that nothing suppresses: those that do something."""
+        if not self._suppressors:
+            return self._held
+        return [held for held in self._held if not self.suppressed(held)]
+
+    @property
+    def pacing(self) -> Sequence[Effect]:
+        """Those of `active` that `CHANGES_PACE`."""
+        if not self._suppressors:
+            return self._pacing
+        return [held for held in self._pacing if not self.suppressed(held)]
+
+    def suppressed(self, source: HookSource) -> bool:
+        """Whether `source` is an effect that another one held, itself not
+        suppressed, suppresses now. It is still held: its deadline runs and its
+        repeat save is rolled."""
+        judging = self._judging
+        # An answer that turns on itself, as two creatures each hidden from the
+        # other's sight can give, takes the effect in question as active.
+        if not isinstance(source, Effect) or source in judging:
+            return False
+        judging.append(source)
+        try:
+            return any(
+                other is not source
+                and other.suppresses(source)
+                and not self.suppressed(other)
+                for other in self._suppressors
+            )
+        finally:
+            judging.pop()
+
+    def reach_bonus_ft(self, weapon: Weapon) -> int:
+        """How many feet the effects held add to the reach of `weapon`."""
+        return sum(
+            effect.reach_bonus_ft(weapon)
+            for effect in self._lengthening
+            if not self.suppressed(effect)
+        )
 
     def __len__(self) -> int:
         return len(self._held)
@@ -341,8 +533,14 @@ class EffectStore:
         `on_effect_applied` handler vetoing it.
 
         The incumbent is looked up again after the dispatch, which may have
-        removed or applied one (`docs/decisions.md` § w1c).
+        removed or applied one (`docs/decisions.md` § w1c). Until then nobody
+        knows it, so an `on_effect_applied` handler is handed the application
+        and never what is already held (`docs/decisions.md` § w3e).
         """
+        with one_event(self._holder):
+            return self._apply(effect)
+
+    def _apply(self, effect: Effect) -> Effect | None:
         if self._incumbent(effect) is not None and effect.STACKING is Stacking.REJECT:
             return None
         if not self._announce(ON_EFFECT_APPLIED, effect, vetoable=True):
@@ -356,6 +554,13 @@ class EffectStore:
             if not held:
                 self._clock._holding.append(self)
             held.append(effect)
+            if effect.LENGTHENS_REACH:
+                self._lengthening.append(effect)
+            if effect.CHANGES_PACE:
+                self._pacing.append(effect)
+            if effect.SUPPRESSES:
+                self._suppressors.append(effect)
+                self._holder.mute(self.suppressed)
             log = self.log
             if log is not None:
                 log.write((EFFECT_APPLIED, self._holder.name, effect.name))
@@ -385,10 +590,22 @@ class EffectStore:
                 "cannot be removed from it — it has expired already, or it "
                 "belongs to somebody else"
             )
+        with one_event(self._holder):
+            self._remove(effect)
+
+    def _remove(self, effect: Effect) -> None:
         held = self._held
         held.remove(effect)
         if not held:
             self._clock._holding.remove(self)
+        if effect.LENGTHENS_REACH:
+            self._lengthening.remove(effect)
+        if effect.CHANGES_PACE:
+            self._pacing.remove(effect)
+        if effect.SUPPRESSES:
+            self._suppressors.remove(effect)
+            if not self._suppressors:
+                self._holder.mute(None)
         effect._store = None
         log = self.log
         if log is not None:
@@ -410,13 +627,14 @@ class EffectStore:
         self._clock.expire_after(now)
 
     def _sweep(self, now: TimeKey, *, through: bool) -> None:
-        if not self._held:
-            return
-        expired = [
-            held
-            for held in self._held
-            if held.expiry is not None and _is_over(held.expiry, now, through)
-        ]
+        expired: list[Effect] = []
+        # A loop, not a comprehension, for the hot path (`docs/decisions.md` § w3x).
+        for held in self._held:
+            expiry = held.expiry
+            if expiry is not None and (
+                expiry.expires_after(now) if through else expiry.expires_before(now)
+            ):
+                expired.append(held)
         for effect in expired:
             # An earlier effect's `on_effect_expired` handler may have removed
             # this one already; removing it twice fires its hook twice.
@@ -486,12 +704,16 @@ class EffectStore:
         return next((held for held in self._held if held.key == key), None)
 
 
-def _is_over(expiry: Expiry, now: TimeKey, through: bool) -> bool:
-    return expiry.expires_after(now) if through else expiry.expires_before(now)
+def one_event(creature: Holder) -> AbstractContextManager[None]:
+    """A `with` block that is one event: what handlers ask for inside it
+    happens after it. Nothing in particular for a creature in no encounter."""
+    follow_ups = creature.effects.follow_ups
+    return nullcontext() if follow_ups is None else follow_ups
 
 
 def apply_pending(ctx: Context, *among: Holder | None) -> None:
-    """Apply everything `ctx`'s handlers queued, to the creature each named.
+    """Apply everything `ctx`'s handlers queued, to the creature each named,
+    then resolve the follow-ups they asked for unless an event is still open.
 
     `among` is the participants of the event the caller owns; each queued
     target is matched by identity against them, then looked up on the first
@@ -502,9 +724,23 @@ def apply_pending(ctx: Context, *among: Holder | None) -> None:
     # The private list: `ctx.pending_effects` builds a tuple per call, and most
     # calls find the queue empty.
     pending = ctx._pending
-    if not pending:
-        return
-    for target, queued in pending:
+    follow_ups: FollowUps | None = None
+    for one in among:
+        if one is not None:
+            follow_ups = one.effects.follow_ups
+            if follow_ups is not None:
+                break
+    if pending:
+        with nullcontext() if follow_ups is None else follow_ups:
+            _apply_queued(ctx, among)
+    if follow_ups is not None:
+        follow_ups.settle()
+
+
+def _apply_queued(ctx: Context, among: tuple[Holder | None, ...]) -> None:
+    """Apply `ctx`'s queued effects, as one event."""
+    pending = ctx._pending
+    for target, queued, source in pending:
         holder = next((one for one in among if one is target), None)
         if holder is None:
             holder = _on_roster(target, among)
@@ -522,7 +758,12 @@ def apply_pending(ctx: Context, *among: Holder | None) -> None:
                 "because that is all a context reads; what lands on a creature "
                 "is `creatures/effects.py`'s class."
             )
-        holder.effects.apply(queued)
+        log = holder.effects.log
+        if log is None or not log.full:
+            holder.effects.apply(queued)
+        else:
+            with log.attributed(source):
+                holder.effects.apply(queued)
     pending.clear()
 
 

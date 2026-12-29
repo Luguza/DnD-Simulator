@@ -63,8 +63,8 @@ settled decisions and not implementation detail.
 | Policy structure | Two layers: a **global fitted scorer** (`best_scored`) under a **per-build searched overlay** of departures. Score is in expected-damage points, gauged so a plain attack is 1 and doing nothing is 0 |
 | v1 output | Adventuring-day attrition |
 | Death & stop condition | Death saves rolled; healing is an APL action; day ends on TPK or a declared retreat threshold |
-| Content order | **Martials first, full vertical slice** (Barbarian/Fighter/Rogue/Monk, 16 subclasses, levels 1–12, masteries, martial feats) |
-| Species | **In scope** — the ~18 combat-relevant 2024 species traits |
+| Content order | **Martials first, full vertical slice** (Barbarian/Fighter/Rogue/Monk, 14 subclasses, levels 1–12, masteries, martial feats) |
+| Species | **In scope** — the 35 combat-relevant 2024 species traits |
 | Spells | **Engine built up front, individual spells added on demand** |
 | **Out of v1 scope** | **Multiclassing, magic items and attunement** — see below |
 
@@ -128,10 +128,10 @@ are used consistently throughout both documents:
 
 - **~400 combat-relevant features** — the non-spell grind, and the number the
   paper pass classifies.
-- **~18 species traits** — not part of the 735 (they live in 5etools' `races.json`),
+- **35 species traits** — not part of the 735 (they live in 5etools' `races.json`),
   small enough to ride along with the martial batches.
 - **212 combat spells** — a separate grind, pulled on demand.
-- **~630 implementations** at full coverage.
+- **~650 implementations** at full coverage.
 
 This drives every architectural decision below: the feature API must be
 learnable from a short document, uniform across wildly different mechanics, and
@@ -158,7 +158,7 @@ decision is wrong.
 
 1. **The engine calls features; features never drive the engine.** Every
    extension point is a named hook the dispatcher invokes with one context
-   object. ~630 independently-authored units can coexist only because none of
+   object. ~650 independently-authored units can coexist only because none of
    them is in control.
 2. **Contexts are attribute-locked; features call mutators, never assign
    fields.** Two features cannot clobber each other because nobody writes a
@@ -241,18 +241,18 @@ one being hit), `OBSERVER` (owner merely perceives it), `GLOBAL`. In an
 `on_incoming_damage` handler `self.owner` is *the victim*, with no prose needed.
 No feature ever writes `if ctx.attacker is self.owner`.
 
-### The closed hook list — 39 points
+### The closed hook list — 60 points
 
 | Group | Hooks | Count |
 |---|---|---|
-| Timeline | `on_encounter_start` / `_end`, `on_initiative_roll`, `on_round_start` / `_end`, `on_turn_start` / `_end`, `on_short_rest`, `on_long_rest` | 9 |
-| Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved` | 7 |
-| Damage | `on_damage_roll`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill` | 5 |
-| Healing & dying | `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 4 |
-| Checks & saves | `on_ability_check`, `on_saving_throw`, `on_save_resolved`, `on_forced_save` | 4 |
-| Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check` | 3 |
+| Timeline | `on_encounter_start` / `_end`, `on_initiative_roll`, `on_round_start` / `_end`, `on_turn_start` / `_end`, `on_observed_turn_start` / `_end`, `on_short_rest`, `on_long_rest` | 11 |
+| Attack | `on_declare_attack`, `on_incoming_attack_declared`, `on_attack_rolled`, `on_hit`, `on_hit_taken`, `on_miss`, `on_attack_resolved`, `on_observed_attack_declared`, `on_observed_attack_rolled`, `on_observed_hit`, `on_observed_miss`, `on_observed_attack_resolved` | 12 |
+| Damage | `on_damage_roll`, `on_damage_rolled`, `on_incoming_damage`, `on_damage_taken`, `on_reduced_to_zero`, `on_kill`, `on_spell_damage_roll`, `on_spell_damage_rolled`, `on_observed_damage`, `on_observed_drop` | 10 |
+| Healing & dying | `on_healing_given`, `on_heal`, `on_temp_hp_gained`, `on_death_save`, `on_stabilize` | 5 |
+| Checks & saves | `on_ability_check`, `on_check_resolved`, `on_saving_throw`, `on_save_resolved`, `on_forced_save`, `on_observed_test`, `on_observed_test_resolved` | 7 |
+| Casting | `on_cast_spell`, `on_concentration_start`, `on_concentration_check`, `on_observed_cast` | 4 |
 | Effects | `on_condition_gained` / `_lost`, `on_effect_applied` / `_expired` | 4 |
-| Movement & resources | `on_move`, `on_leave_reach`, `on_resource_spent` | 3 |
+| Movement & resources | `on_move`, `on_leave_reach`, `on_enter_radius`, `on_action`, `on_action_taken`, `on_observed_action`, `on_resource_spent` | 7 |
 
 The **Healing & dying** group exists because the v1 metric is attrition, and
 attrition is HP in versus HP out. Without it Second Wind, hit dice on a short
@@ -268,10 +268,10 @@ rolled, as does the Alert origin feat. Without the hook they are three
 `NEEDS_HOOK` rows in W4 against a registry frozen in W3 — the exact failure the
 freeze is supposed to prevent, arriving through the freeze itself.
 
-The registry is **frozen** to feature-batch authors; CI fails any batch PR
+The registry is **frozen** to feature-batch authors; `dndsim check` fails any batch
 touching `hooks/`, `engine/` or `core/`. A closed, frozen extension point is the
 **Open/Closed Principle** applied literally: features extend behaviour without
-modifying the engine, and the CI rule makes that structural rather than
+modifying the engine, and the check makes that structural rather than
 aspirational.
 
 An unregistered hook returns an empty handler list rather than raising — the
@@ -321,8 +321,8 @@ work that would otherwise be procedural code an author could misplace:
 - **Resistance.** `_resist` is a `set`, so a type can't be resisted twice.
 - **Damage resolution order** lives in exactly one file, `engine/damage.py` — a
   **Policy object owned by the engine, not by features**: immunity → flat
-  reductions → halvings (Uncanny Dodge) → resistance → vulnerability → temp HP →
-  HP. Documented verbatim in the skill doc. The middle of that sequence is a
+  reductions → halvings (Uncanny Dodge) → resistance → vulnerability → wards
+  (Arcane Ward) → temp HP → HP. Documented verbatim in the skill doc. The middle of that sequence is a
   **quotation, not a ruling**: *"Modifiers to damage are applied in the following
   order: adjustments such as bonuses, penalties, or multipliers are applied
   first; Resistance is applied second; and Vulnerability is applied third"*
@@ -353,7 +353,7 @@ work that would otherwise be procedural code an author could misplace:
 
 This is *"make illegal states unrepresentable"* rather than *"test for illegal
 states"*. Every rule made structural is one that never needs a test — the
-highest-leverage move available when ~630 units are written by different hands.
+highest-leverage move available when ~650 units are written by different hands.
 
 **The failure mode this creates, named by M0 so it is recognised next time: an
 optimisation that skips a step it believed was the identity.** Two of the three
@@ -374,7 +374,7 @@ A totally ordered clock, `TimeKey(round, initiative, phase)` where phase is
 `START`(0) or `END`(1) — a **Value Object** whose natural ordering *is* the
 timeline, so expiry is a comparison rather than bespoke arithmetic. `Duration` is
 a declarative **Value Object** too, with named constructors
-(`until_end_of_next_turn_of(c)`) acting as **Factory Methods** that keep D&D's
+(`until_end_of_next_turn_of(c)`, `rounds(n)`, `minutes(n)`) acting as **Factory Methods** that keep D&D's
 timing vocabulary out of feature code. It resolves to an absolute `TimeKey` at
 application time. The load-bearing field is `through_phase`:
 
@@ -574,7 +574,7 @@ apl:
 
 What differs from a turn entry is only *when* the question is asked. A turn
 entry is filtered against the ids the turn loop is currently offering; a
-reaction entry is answered through `Apl.allows()` at the moment
+reaction entry is answered through `Apl.answer()` at the moment
 `engine/triggers.py` makes the offer — inside somebody else's move, or inside
 the attack that is landing on you. Four consequences are worth stating because
 each one is a rule somewhere else in this document paying off here:
@@ -740,7 +740,7 @@ score(a, T) =   w[a]     · Ê_eff(a, T)                       # damage now
 ```
 
 `pool_r` is the resource's own capacity, and it is the one place in this document
-where `pool` does not mean a target's temporary plus current hit points.
+where `pool` does not mean a target's wards, temporary and current hit points.
 
 Both `ΔÊ` terms carry the horizon and the landing probability **inside** their
 per-target sums, because an area effect rolls a separate save against a separate
@@ -834,9 +834,10 @@ absorb it, so the estimator computes both:
 Ê_eff(a, t)  =  E[min(X, pool(t))]   expected pool removed
 ```
 
-where `pool(t)` is the target's temporary hit points plus its remaining HP, in
-that order because that is the order `engine/damage.py` spends them: temporary
-hit points absorb what they can and hit points take the rest. **The score's
+where `pool(t)` is what the target's wards hold (`ward_hp`), plus its temporary
+hit points, plus its remaining HP, in that order because that is the order
+`engine/damage.py` spends them: a ward absorbs what it can, then temporary hit
+points, and hit points take the rest. **The score's
 damage term uses `Ê_eff`**; `Ê_raw` exists because it is what the resolver's
 damage roll produces and therefore what the property test can bind.
 
@@ -846,7 +847,7 @@ with 5 temporary hit points and 10 hit points, a 12-damage hit leaves
 `min(X, pool) = 12`, of which the resolver puts 5 into temporary hit points and 7
 into hit points. The quantity the scorer wants is the 12 — that is what the
 target no longer has to spend — so the empirical side of the binding measures
-temporary hit points depleted **plus** hit points lost. Binding `Ê_eff` to hit
+wards and temporary hit points depleted **plus** hit points lost. Binding `Ê_eff` to hit
 points alone would fail by construction on every target carrying temporary hit
 points.
 
@@ -1156,7 +1157,8 @@ exactly like the hook registry and for the same reason:
 
 ```python
 BUFF_PROFILE = Perturbation(
-    to_hit=+Dice("1d4"),               # Bless
+    to_hit=Amount("1d4"),              # Bless
+    target_save=Amount("1d4"),
     targets="allies.within(30)",
     max_targets=3,
     duration=Duration.rounds(10),
@@ -1186,8 +1188,9 @@ A profile has two halves, and only the first is the closed vocabulary.
 `damage_per_hit`, `extra_attacks`, `crit_range`) and defensive (`target_ac`,
 `target_save`, `advantage_against`, `their_disadvantage`, `damage_taken`,
 `action_denied`, `speed`). **This is the closed list**, appended to deliberately
-and never improvised, and it is the one `w3b`'s linter checks a profile's keys
-against.
+and never improvised, and `Perturbation` refuses any other key as it is
+constructed. What each key means, and what it may be set to, is
+`features/perturbation.py`'s to say.
 
 **The structural fields — *who*, *how long*, *at what cost*, *how it ends*.** A
 fixed set every profile may set, and not perturbations at all: `targets=` and
@@ -1212,7 +1215,7 @@ above — four structural fields on the first, five on the second — or force
 approximated and wrong.
 
 Only buff, debuff and control features need this — on the order of 30–50
-implementations across the whole project, not 630. But **it is authoring surface,
+implementations across the whole project, not 650. But **it is authoring surface,
 so it is a W3 decision, not a W8 one.** The declaration must be in the authoring
 skill and the linter before the grind writes 400 features, or it is a retrofit
 across every one of them. That is the one place the seam rule lands outside W2,
@@ -1224,7 +1227,9 @@ spell calls for CON, is a silent systematic scoring error of exactly the kind th
 estimator/resolver property test exists to prevent — so the same statistical
 harness that already validates a feature's `expectation` validates its profile,
 by measuring the real DPR difference on both sides with and without the feature
-attached and comparing it to the perturbation's prediction. A profile more than
+attached and comparing it to the perturbation's prediction. Until the estimator
+exists the harness makes that prediction itself (`ROADMAP.md` § The W0 debt
+register #104). A profile more than
 10% off its own implementation fails the batch, on the same terms and in the same
 run as everything else `w3l` checks.
 
@@ -1584,8 +1589,9 @@ design:
   **That competence arrives with `w8b`, not with W2.** `w2e` reserves the id and
   `w2f` makes `apl:` optional with this as the default, so the shape is in place
   before the scorer exists and the two layers compose with no migration when it
-  does; in between, `best_scored` offers nothing and such a build falls through
-  to the Null Object with `APL_FALLTHROUGH` ticking. One consequence binds W2:
+  does; in between, `best_scored` offers nothing, so such a build loads and
+  `sim/scenario.py` refuses to simulate it (`ROADMAP.md` § The W0 debt register
+  #99). One consequence binds W2:
   the load-time check *APL action id no attached feature provides* (§ Failing
   loudly) **exempts the reserved id**, or the loader would refuse the default
   policy it was just given.
@@ -1599,10 +1605,9 @@ design:
 - **`APL_FALLTHROUGH` sharpens** — once the scorer exists. With `best_scored`
   implemented and present, falling through is nearly impossible; a build that
   still does is one where the *search chose to exclude the scorer*, which is a
-  far more informative signal than the old counter. Between `w2f` and `w8b` the
-  same counter reads the other way, high for every build authored without an
-  `apl:` block, and that is the honest reading: no policy has been written and
-  none has been derived yet.
+  far more informative signal than the old counter. Until `w8b` a build
+  authored without an `apl:` block never reaches the counter: it is refused
+  before its first turn (`ROADMAP.md` § The W0 debt register #99).
 - **The grammar does not change.** `best_scored` is an action id, so the AST
   whitelist, the three clauses and the loader are all untouched — but the action
   vocabulary is closed, which is why `w2e` must reserve the id now. Adding it
@@ -1982,7 +1987,7 @@ information exists to check it. `FeatureContractError` is named for exactly that
 stops rather than absorbing it.
 
 **Import time:** unknown hook name; bad handler signature or context annotation;
-missing return annotation; duplicate/malformed feature id; missing `source_ref`
+missing return annotation; duplicate/malformed feature id; missing `SOURCE_REF`
 rulebook citation.
 
 **Load time:** unknown feature id (with suggestions); APL action id no attached
@@ -2030,7 +2035,7 @@ into a real check, and all three are enforced rather than encouraged:
    from the rules text and not from the implementation — as above. An author who
    cannot produce that line does not understand the feature, and the comment is
    what makes review a five-second read instead of a re-derivation.
-2. **`source_ref` carries the quoted rules sentence**, not just a citation (see
+2. **`SOURCE_REF` carries the quoted rules sentence**, not just a citation (see
    § The feature-authoring skill). A reviewer compares the quote to the
    assertion with no book open.
 3. **A read-only reviewer pass per batch** — an agent that sees the quoted rules
@@ -2063,7 +2068,8 @@ That property has to be defended: an expectation computed by calling the engine
 passes forever and means nothing. So an expectation **must be a literal number
 or a closed-form expression of declared inputs** (AC, ability modifier,
 proficiency bonus, level) — any import from `dndsim` inside an expectation is a
-linter error, not a review comment.
+linter error, not a review comment. A feature none of the measures shows says so, with
+the reason, in its place (`docs/decisions.md` § w3l).
 
 **Linter** (`dndsim check`), enforcing the rules above plus the rules that keep
 agent-authored content from drifting:
@@ -2073,11 +2079,12 @@ agent-authored content from drifting:
 | `LATE`/`FINAL` without a `# PHASE:` comment | Keeps the order-sensitive set enumerable by `rg` |
 | Access to `_`-prefixed attributes | The attribute lock is worthless if features reach around it |
 | `import random` outside `core/rng.py` | Determinism is structural |
-| Missing `source_ref`, or one without a quoted rules sentence | Makes review mechanical |
+| Missing `SOURCE_REF`, or one without a quoted rules sentence | Makes review mechanical |
 | `dndsim` imports inside an analytic expectation | Stops the oracle from becoming a tautology |
 | `try`/`except` anywhere in `features/` or `spells/` | Defensive blocks swallow the fail-loud design |
 | `hasattr` / `getattr` / `isinstance` chains on domain objects | The same routing-around, differently spelled |
-| A feature file over **60 lines** | A feature needing more is a design smell; it goes back to the architect |
+| A `DEBUFF_PROFILE` that disagrees with its quote about the save or its repeat | The scorer reads the profile, never the text |
+| A feature file over **60 lines of code** (counted as code: imports, docstrings, comments, the quoted `SOURCE_REF` text and the `EXPECTATION` excluded — `docs/decisions.md` § w3d, § The M2 / W3 milestone review) | A feature needing more is a design smell; it goes back to the architect |
 | A batch PR touching `hooks/`, `engine/`, `core/`, or any file outside its packet's allowlist | The freeze is structural or it is nothing |
 | A new third-party dependency in a content batch | — |
 
@@ -2105,7 +2112,7 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > calculation put 50k at the theoretical limit of this object model in CPython —
 > reachable only by giving up the Parameter Object per hook, the automatic
 > provenance per contribution, or the frozen value per damage part, which are
-> the things that make ~630 agent-written features safe. The full argument, the
+> the things that make ~650 agent-written features safe. The full argument, the
 > per-step measurements and the two levers taken (a compiled `reopen()`, and
 > MT19937 words in place of PCG32) are in `docs/decisions.md` § w0i.
 >
@@ -2130,9 +2137,10 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > fifth of the spike's rate per attack in the same container, so the minutes
 > above are the spike's and a comparison through the runner costs several
 > times more. The spike is pessimistic about an attack and optimistic about
-> the turn around it. `w3n` takes the runner's levers and gives `bench` the
-> runner's own measurement (`docs/decisions.md` § The M1 / W2 milestone review,
-> debt #85).
+> the turn around it. `w3n` took the levers that keep every fight identical,
+> about a tenth, and `dndsim bench` reports the runner's rate beside the
+> spike's; it is still about a fifth (`docs/decisions.md` § w3n), and whether it
+> gets a floor of its own is `docs/questions.md` #41.
 
 ### The spike must be pessimistic, or M0 proves nothing
 
@@ -2261,12 +2269,13 @@ its variance is known, then turn on the failure.
 
 **When it does fire, the levers are ordered and the order is a decision, not a
 preference.** M0 spent the cheap ones already (see `docs/decisions.md` § w0i);
-what is left in reserve is the *shape* of `DamagePart` and `Modifier` — a
+`w3s` spent half of the next one, the *shape* of `DamagePart`, which is now a
+`NamedTuple` (§ w3s there), and what is left in reserve is `Modifier`'s — a
 `NamedTuple` constructs in ~0.38 µs and a plain slotted class in ~0.28 µs
-against a frozen dataclass's ~0.9 µs, and there are six of them per hit. What is
+against a frozen dataclass's ~0.9 µs. What is
 **not** in reserve is the object model: collapsing an attack's contexts into one
 or dropping per-part provenance buys real time and costs `parts_by_source`, the
-no-op detector and the trace, which are what make ~630 agent-written features
+no-op detector and the trace, which are what make ~650 agent-written features
 safe to accept. M0 declined that trade with the numbers in front of it; a later
 agent under CI pressure should not re-open it without them.
 
@@ -2384,7 +2393,7 @@ src/dndsim/
   actions/    base.py attack.py opportunity_attack.py dash.py dodge.py
               disengage.py stabilize.py pick_up.py move.py cast_spell.py
   spells/     base.py concentration.py templates.py level0..level6/
-  apl/        expr.py schema.py namespace.py apl.py dummy.py
+  apl/        expr.py schema.py namespace.py apl.py dummy.py reachability.py
               score/  registry.py context.py horizon.py coefficients.py
                       terms/ damage.py offensive.py defensive.py
                              lethality.py restoration.py resources.py
@@ -2476,7 +2485,7 @@ and a drifted doc is how you get 40 wrong features in one batch.
 
 The user's explicit direction — *"we design skills for subagents to use in
 crawling 5e.tools and parsing the prose into code"* — and the leverage that makes
-~630 implementations tractable. It is a first-class deliverable, and if it needs
+~650 implementations tractable. It is a first-class deliverable, and if it needs
 more than ~3 pages the API is too complicated and gets simplified rather than
 documented harder.
 
@@ -2505,9 +2514,11 @@ documented harder.
 8. How to resolve `refSubclassFeature` / `refOptionalfeature` indirection in the
    source data.
 9. **The two escape valves.** A feature that cannot be expressed at all
-   declares `NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED`. A
+   declares `NEEDS_HOOK = ("on_X: <description>",)` and returns `SKIPPED`. A
    feature that *can* be expressed but only approximately declares
-   `APPROXIMATED = "<what is lost, and why>"` and implements the approximation.
+   `APPROXIMATED = ("<what is lost, and why>",)` and implements the
+   approximation. Both are tuples, one entry per clause (`docs/decisions.md`
+   § w3d).
    A collection test fails listing both sets. Hook additions are batched into a
    deliberate core change.
 
@@ -2518,18 +2529,18 @@ documented harder.
    lands as "implemented", passes its golden, and is quietly wrong. Neither
    marker is a failure: **blocked-and-visible beats improvised-and-wrong, and
    lossy-and-declared beats lossy-and-silent.**
-10. **`source_ref` carries the quoted rules sentence**, not just a page
-    citation. `source_ref = ("XPHB 51", "If you're able to make an Attack roll
+10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
+    citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
-    review a side-by-side read rather than 630 trips to the book, and it is what
+    review a side-by-side read rather than 650 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
     linter error.
-11. **The analytic expectation.** Every feature declares `expectation` as a
+11. **The analytic expectation.** Every feature declares `EXPECTATION` as a
     literal or a closed-form expression of declared inputs (AC, ability modifier,
-    proficiency bonus, level). It is the one oracle in the project an author
+    proficiency bonus, level), or as the reason no measure shows it. It is the one oracle in the project an author
     cannot fake, and it stays that way only because importing `dndsim` inside one
     is a linter error rather than a review comment.
-12. Checklist: quoted `source_ref`, declared `expectation`, golden test with the
+12. Checklist: quoted `SOURCE_REF`, declared `expectation`, golden test with the
     arithmetic written out, `dndsim check`, disposition row.
 
 The skill deliberately teaches **the five shapes, not the pattern names** — an
@@ -2551,7 +2562,7 @@ closed tag vocabulary.
 ## The target dummy
 
 The only "monster" until W7, fully configurable in YAML: `ac`, `hp`, `count`,
-size, speed, grid placement; per-ability save bonuses and its own `save_dc`; a
+size, creature type, speed, grid placement; per-ability save bonuses and its own `save_dc`; a
 scripted `damage_per_round` routine (each entry an attack at its to-hit or a
 save at `save_dc`, with dice, targets and type) so the party actually takes
 attrition damage; resistances / immunities / vulnerabilities;
@@ -2580,7 +2591,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-89 tasks, their dependency edges, delegation modes and the task-packet template.
+104 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
@@ -2590,8 +2601,8 @@ retire, and which task retires each.
 | **W1** | `Creature` and AC derivation, resources, effects, grid, damage + attack resolution, saves, conditions, death saves, event log | interfaces importable |
 | **W2** | Content importers, actions, turn/encounter loop, target dummy, APL, build loader, runner, API + CLI | **M1:** a level-5 Fighter kills a dummy, golden-verified |
 | **W3** | Golden harness, linter, doc generators, reference exemplars, **the paper pass**, hook gap resolution, authoring skill, interaction matrix, statistical harness, **the canary batch** | **M2:** API frozen — *by a real batch, not by inspection* |
-| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 16 subclasses, 8 masteries, martial feats, 20 maneuvers, ~18 species traits | **M3:** martial slice complete |
-| **W5** | Spell engine, then Paladin/Ranger, then full casters; spells on demand | casters playable |
+| **W4** | The martial grind — Barbarian/Fighter/Rogue/Monk 1–12, 14 subclasses, 8 masteries, martial feats, 20 maneuvers, 35 species traits | **M3:** martial slice complete |
+| **W5** | Spell engine, then Paladin/Ranger, the two martial subclasses that cast, then full casters; spells on demand | casters playable |
 | **W6** | Rests, encounter chaining, attrition metrics, compare + sweep | **M4:** attrition v1 — the project's stated goal |
 | **W7** | Stat-block parser, bestiary import | real monsters |
 | **W8** | **Policy derivation** — the expected-damage estimator, buff evaluation by counterfactual, the global scorer and its corpus fit, candidate generation, paired evaluation, racing search, ablation, coordinate ascent, `dndsim derive` | **M5:** attrition under a *derived* policy — the number that is about the build |
@@ -2687,7 +2698,7 @@ more dangerous failure than a check that fails.
    unattributed shortfall is the argument that lowers it.
 2. **Goldens grade their own homework.** The agent that writes the feature writes
    its test; a green suite is evidence of self-consistency, not of correctness.
-   *Mitigated by:* hand-computed arithmetic in the golden, quoted `source_ref`, a
+   *Mitigated by:* hand-computed arithmetic in the golden, quoted `SOURCE_REF`, a
    read-only reviewer pass per batch, and — the only oracle an author cannot fake
    — the statistical harness, with expectations the linter forbids computing from
    engine code.
@@ -2746,7 +2757,7 @@ more dangerous failure than a check that fails.
    with a confidence column, human triage of the low-confidence and gap rows
    only, and the additive-vs-structural split that makes the hook-gap budget
    honest.
-6. **Review capacity, not agent throughput, is the constraint.** Roughly 182
+6. **Review capacity, not agent throughput, is the constraint.** Roughly 197
    nominal agent-days funnel through one person; every parallelism gain lands on
    the same desk. *Mitigated by:* designing artefacts to be reviewable in minutes
    — disposition tables, quoted citations, arithmetic in goldens, the file-size

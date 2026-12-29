@@ -212,8 +212,9 @@ def test_each_shot_spends_a_piece_until_the_quiver_runs_out() -> None:
     archer = creature(weapon=LONGBOW, ammunition={"Arrow": 2})
     world, archer, goblin = duel(archer, FAR)
     archer.economy.grant(ActionCost.ACTION, 2)
+    # Two d20s a shot: the longbow is Heavy and Dexterity is 10.
     for left in (1, 0):
-        Attack(archer, goblin, world=world).execute(rng=ScriptedRng([1]))
+        Attack(archer, goblin, world=world).execute(rng=ScriptedRng([1, 1]))
         assert archer.ammunition("Arrow") == left
     assert archer.economy.can_spend(ActionCost.ACTION)
     assert armed(offers(world, archer)) == []
@@ -230,22 +231,22 @@ def test_a_weapon_fires_only_its_own_ammunition() -> None:
     [
         ({}, True),
         ({"shield": True}, False),
-        ({"off_hand": DAGGER}, False),
+        ({"off_hand": DAGGER}, True),
     ],
 )
-def test_a_one_handed_weapon_loads_only_with_a_hand_free(
+def test_a_one_handed_weapon_loads_only_with_a_hand_it_can_free(
     kit: dict[str, Any], legal: bool
 ) -> None:
+    """The attack may unequip a weapon, and never a Shield."""
     shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, **kit)
     world, shooter, goblin = duel(shooter, FAR)
     assert Attack(shooter, goblin, world=world).is_legal() is legal
 
 
-def test_loading_limits_nothing_while_every_action_makes_one_attack() -> None:
+def test_a_hand_crossbow_fires_one_bolt_when_the_action_is_one_attack() -> None:
     """One bolt with the Attack action and no second shot from the Hand
-    Crossbow that turn: the Light attack needs a different Light weapon.
-    The row that lands Extra Attack meets this test (`docs/decisions.md`
-    § The `w2k` spec correction)."""
+    Crossbow that turn: the Light attack needs a different Light weapon
+    (`docs/decisions.md` § The `w2k` spec correction)."""
     shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20})
     world, shooter, goblin = duel(shooter, FAR)
     Attack(shooter, goblin, world=world).execute(rng=ScriptedRng([1]))

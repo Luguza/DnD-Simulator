@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from dndsim import api, cli
@@ -21,6 +22,7 @@ from dndsim.engine.attack import ATTACK
 from dndsim.reporting.render_trace import render_trace
 from dndsim.reporting.result import SeedResult
 from dndsim.rules.enums import Ability, DamageType, Outcome, SaveOutcome
+from dndsim.tools.check_features import CheckReport, Finding
 from m1_fixtures import BUILDS, CATALOGUE, fighter
 
 FIGHTER: Final = str(BUILDS / "fighter_gwm_l5.yaml")
@@ -182,6 +184,8 @@ def test_render_trace_lines() -> None:
         ("attack", "A", "B", "Greatsword", Outcome.CRITICAL_HIT, 14),
         ("save", "B", Ability.DEXTERITY, 15, 9, SaveOutcome.FAILURE),
         ("dropped", "A", "B", False),
+        ("handler_roll", "test.feature", "1d6", 4),
+        ("resource_restored", "A", "slot:3", 1),
         ("mystery", 3, Outcome.MISS),
     ]
     result = SeedResult(
@@ -202,6 +206,8 @@ def test_render_trace_lines() -> None:
         "    A attacks B with Greatsword: critical hit, 14 damage",
         "    B makes a dexterity save against DC 15: 9, failure",
         "    B drops to 0 hit points (A)",
+        "    test.feature rolls 1d6: 4",
+        "    A regains 1 slot:3",
         "mystery: 3, miss",
         "1 rounds, 14 damage, no side won",
     ]
@@ -236,6 +242,69 @@ def test_inspect_prints_the_report() -> None:
     assert "armour_class: 16\n" in out
 
 
+def test_inspect_reports_an_entry_that_can_never_fire(tmp_path: Path) -> None:
+    written = yaml.safe_load(Path(FIGHTER).read_text())
+    written["apl"] = [
+        {"action": "attack", "target": "lowest_hp of enemies.in_reach"},
+        {"action": "dodge", "if": "self.hp_pct > 1"},
+        {"action": "dash", "if": "enemies"},
+    ]
+    build = tmp_path / "build.yaml"
+    build.write_text(yaml.safe_dump(written))
+    code, out, _ = invoke("inspect", str(build))
+    assert code == 0
+    (dead,) = yaml.safe_load(out)["apl"]["unreachable"]
+    assert dead["entry"] == 2
+    assert dead["reason"]
+
+
+def test_inspect_reports_nothing_unreachable_in_the_m1_build() -> None:
+    assert api.inspect_build(fighter(), CATALOGUE)["apl"]["unreachable"] == []
+
+
+# --- check --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "findings", [(), (Finding("src/a.py", 3, "is wrong"),)], ids=["clean", "found"]
+)
+def test_check_exits_non_zero_on_a_finding(
+    monkeypatch: pytest.MonkeyPatch, findings: tuple[Finding, ...]
+) -> None:
+    def checked(*args: object, **kwargs: object) -> CheckReport:
+        return CheckReport(findings, ("a.b NEEDS_HOOK: on_x: y",))
+
+    monkeypatch.setattr(api, "run_check", checked)
+    code, out, err = invoke("check")
+    assert code == len(findings)
+    assert "a.b NEEDS_HOOK: on_x: y\n" in out
+    assert ("src/a.py:3: is wrong" in err) is bool(findings)
+
+
+def test_check_hands_on_the_packet_and_the_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[object] = []
+
+    def checked(*args: object, **kwargs: object) -> CheckReport:
+        asked.extend([*args, *kwargs.values()])
+        return CheckReport((), ())
+
+    monkeypatch.setattr(api, "run_check", checked)
+    code, _, _ = invoke("check", "--packet", "packet.md", "--base", "main")
+    assert code == 0
+    assert asked == [Path("packet.md"), "main"]
+
+
+def test_check_refuses_a_packet_without_a_base(tmp_path: Path) -> None:
+    packet = tmp_path / "packet.md"
+    packet.write_text("Files you may write: src/a.py\n")
+    for arguments in (("--packet", str(packet)), ("--base", "main")):
+        code, _, err = invoke("check", *arguments)
+        assert code == 1
+        assert "base" in err
+
+
 # --- bench and content fetch --------------------------------------------------
 
 
@@ -244,6 +313,17 @@ def test_run_bench_measures_against_the_budget() -> None:
     assert bench.resolutions > 0
     assert bench.budget == 22_000
     assert bench.passed is (bench.rate >= bench.budget)
+    assert bench.runner is None
+
+
+def test_run_bench_measures_the_runner_on_a_build() -> None:
+    bench = api.run_bench(
+        CATALOGUE, encounters=2, repeats=1, build=api.read_build(Path(FIGHTER))
+    )
+    assert bench.runner is not None
+    assert bench.runner.resolutions > 0
+    assert bench.runner.rate > 0
+    assert bench.runner.encounters > 0
 
 
 @pytest.mark.parametrize(("rate", "code"), [(30_000.0, 0), (10_000.0, 1)])
@@ -254,9 +334,27 @@ def test_bench_exits_non_zero_on_a_missed_budget(
         return api.Bench(rate, 100, 22_000)
 
     monkeypatch.setattr(api, "run_bench", measured)
-    exit_code, out, _ = invoke("bench")
+    exit_code, out, _ = invoke("bench", "--no-runner")
     assert exit_code == code
     assert out.endswith("PASS\n" if code == 0 else "MISS\n")
+
+
+def test_bench_reports_the_runner_beside_the_spike(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[object] = []
+
+    def measured(*args: object, **kwargs: object) -> api.Bench:
+        asked.append(args[-1])
+        return api.Bench(30_000.0, 100, 22_000, api.RunnerBench(6_000.0, 700.0, 50))
+
+    monkeypatch.setattr(api, "run_bench", measured)
+    exit_code, out, _ = invoke("bench", "--build", FIGHTER)
+    assert exit_code == 0
+    assert out.startswith(
+        "runner: 6,000 attack resolutions/sec/core, 700 encounters/sec/core\n"
+    )
+    assert asked == [api.read_build(Path(FIGHTER))]
 
 
 def test_content_fetch_refuses_what_is_not_a_commit() -> None:

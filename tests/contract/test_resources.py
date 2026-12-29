@@ -14,10 +14,12 @@ import pytest
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EconomyError, FeatureContractError
 from dndsim.core.geometry import Cell
+from dndsim.core.log import EventLog, LogLevel, Record
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.creatures.resources import (
     ALL,
+    RESOURCE_RESTORED,
     Recovery,
     ResourcePool,
     Resources,
@@ -191,6 +193,24 @@ def test_what_is_left_cannot_be_assigned() -> None:
     hero.resources.add(RAGE)
     with pytest.raises(AttributeError):
         hero.resources["rage"].current = 99  # type: ignore[misc]
+
+
+def test_the_maximum_cannot_be_assigned() -> None:
+    """Three Rages at level 5, and a Long Rest gives back no more."""
+    hero = creature(level=5)
+    hero.resources.add(RAGE)
+    rage = hero.resources["rage"]
+    with pytest.raises(AttributeError):
+        rage.maximum = 99  # type: ignore[misc]
+    hero.resources.spend("rage")
+    hero.resources.recover(LONG_REST)
+    assert rage.current == rage.maximum == 3
+
+
+def test_a_pool_with_a_negative_maximum_is_refused() -> None:
+    debt = ResourceSpec(key="debt", label="Debt", maximum=lambda stats: -1)
+    with pytest.raises(ValueError, match="Debt has a maximum of -1"):
+        ResourcePool(debt, creature().stats)
 
 
 # --- Recovery ---------------------------------------------------------------
@@ -493,6 +513,105 @@ def test_a_rolled_back_transaction_leaves_the_ledger_open() -> None:
     with hero.resources.transaction() as txn:
         txn.spend("rage")
     assert hero.resources["rage"].current == RAGE.maximum_for(hero.stats) - 1
+
+
+# --- Giving one back outside a rest (`docs/decisions.md` § w3t) -------------
+
+WARD: Final = ResourceSpec(key="ward", label="Ward", maximum=10, absorbs=True)
+
+
+def restored(hero: Creature) -> list[Record]:
+    log = hero.resources.log
+    assert log is not None
+    return [record for record in log if record[0] == RESOURCE_RESTORED]
+
+
+def logged(*specs: ResourceSpec) -> Creature:
+    """A level-5 creature with `specs`, writing to a log of its own."""
+    hero = creature()
+    hero.resources.add(*specs)
+    hero.resources.log = EventLog(LogLevel.SUMMARY)
+    return hero
+
+
+@pytest.mark.parametrize(
+    ("amount", "back", "left"),
+    [(1, 1, 3), (2, 2, 4), (3, 3, 5), (4, 3, 5), (ALL, 3, 5)],
+)
+def test_restoring_gives_back_what_was_expended_and_no_more(
+    amount: int, back: int, left: int
+) -> None:
+    """3 of a maximum of 5 spent, so 2 are left."""
+    hero = logged(KI)
+    hero.resources.spend("ki", 3)
+    assert hero.resources.restore("ki", amount) == back
+    assert hero.resources["ki"].current == left
+    assert restored(hero) == [(RESOURCE_RESTORED, "hero", "ki", back)]
+
+
+def test_restoring_a_full_pool_does_nothing_and_writes_nothing() -> None:
+    hero = logged(KI)
+    assert hero.resources.restore("ki") == 0
+    assert hero.resources["ki"].current == 5
+    assert restored(hero) == []
+
+
+@pytest.mark.parametrize("amount", [0, -1])
+def test_restoring_less_than_one_is_refused(amount: int) -> None:
+    hero = logged(KI)
+    hero.resources.spend("ki", 2)
+    with pytest.raises(EconomyError):
+        hero.resources.restore("ki", amount)
+    assert hero.resources["ki"].current == 3
+
+
+def test_restoring_a_resource_the_build_never_granted_is_refused() -> None:
+    with pytest.raises(EconomyError, match="ki"):
+        logged().resources.restore("ki")
+
+
+def test_a_damaged_ward_is_restored() -> None:
+    """10 - 7 = 3, and 3 + 4 = 7."""
+    hero = logged(WARD)
+    hero.resources["ward"].absorb(7)
+    assert hero.resources.restore("ward", 4) == 4
+    assert hero.resources["ward"].current == 7
+
+
+def test_a_slot_is_restored_at_exactly_its_level() -> None:
+    """Level 5: four level-1 slots, three level-2, two level-3."""
+    hero = logged(*spell_slot_specs(FULL))
+    slots = hero.resources.spells
+    slots.spend(1)
+    slots.spend(3)
+
+    assert slots.restore(3)
+    assert (slots.count(1), slots.count(2), slots.count(3)) == (3, 3, 2)
+    assert restored(hero) == [(RESOURCE_RESTORED, "hero", slot_key(FULL, 3), 1)]
+
+
+@pytest.mark.parametrize("level", [2, 9])
+def test_a_level_with_no_slot_expended_restores_nothing(level: int) -> None:
+    """Level 2 is full and level 9 is one a level-5 caster never has."""
+    hero = logged(*spell_slot_specs(FULL))
+    hero.resources.spells.spend(1)
+    assert not hero.resources.spells.restore(level)
+    assert hero.resources.spells.count(1) == 3
+    assert restored(hero) == []
+
+
+def test_restoring_finds_the_expended_slot_of_two_progressions() -> None:
+    """The level-3 slots at level 5 are two of each; the Pact one is spent."""
+    hero = logged(*spell_slot_specs(FULL), *spell_slot_specs(PACT))
+    hero.resources.spend(slot_key(PACT, 3))
+    assert hero.resources.spells.restore(3)
+    assert hero.resources[slot_key(PACT, 3)].current == 2
+
+
+@pytest.mark.parametrize("level", [0, 10])
+def test_restoring_a_level_outside_the_table_is_refused(level: int) -> None:
+    with pytest.raises(EconomyError):
+        logged(*spell_slot_specs(FULL)).resources.spells.restore(level)
 
 
 # --- `on_resource_spent` ----------------------------------------------------

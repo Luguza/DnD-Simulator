@@ -18,7 +18,7 @@ from typing import Final
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EconomyError, FeatureContractError
 from dndsim.core.log import EventLog
-from dndsim.creatures.effects import Holder, apply_pending
+from dndsim.creatures.effects import Holder, apply_pending, one_event
 from dndsim.creatures.stats import StatBlock
 from dndsim.hooks.contexts import ResourceSpentContext
 from dndsim.hooks.definitions import ON_RESOURCE_SPENT
@@ -27,6 +27,7 @@ from dndsim.rules.enums import CasterProgression, RecoveryTrigger
 
 __all__ = [
     "ALL",
+    "RESOURCE_RESTORED",
     "RESOURCE_SPENT",
     "MAX_SLOT_LEVEL",
     "Recovery",
@@ -48,6 +49,10 @@ MAX_SLOT_LEVEL: Final = 9
 RESOURCE_SPENT: Final = "resource_spent"
 """`(RESOURCE_SPENT, creature, resource, amount)`, at every level: one spend
 committed, written before `on_resource_spent` fires."""
+
+RESOURCE_RESTORED: Final = "resource_restored"
+"""`(RESOURCE_RESTORED, creature, resource, amount)`, at every level: that much
+of an expended resource given back outside a rest."""
 
 _SHORT_REST: Final = RecoveryTrigger.SHORT_REST
 _LONG_REST: Final = RecoveryTrigger.LONG_REST
@@ -72,7 +77,8 @@ class Recovery:
 class ResourceSpec:
     """What a resource *is*: shared by every creature that has it.
 
-    `maximum` is a literal or a function of the stat block.
+    `maximum` is a literal or a function of the stat block. `absorbs` is
+    whether it is a pool damage is spent against, as an Arcane Ward's is.
     """
 
     key: str
@@ -81,6 +87,7 @@ class ResourceSpec:
     recovery: tuple[Recovery, ...] = ()
     die: Dice | None = None
     slot_level: int | None = None
+    absorbs: bool = False
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -102,22 +109,44 @@ class ResourcePool:
     A counter only; it announces nothing (`Resources` does).
     """
 
-    __slots__ = ("_current", "maximum", "spec")
+    __slots__ = ("_current", "_maximum", "spec")
 
     def __init__(self, spec: ResourceSpec, stats: StatBlock) -> None:
+        maximum = spec.maximum_for(stats)
+        if maximum < 0:
+            raise ValueError(f"{spec.label} has a maximum of {maximum}, below 0")
         self.spec = spec
-        self.maximum = spec.maximum_for(stats)
-        self._current = self.maximum
+        self._maximum = maximum
+        self._current = maximum
 
     @property
     def key(self) -> str:
         return self.spec.key
 
     @property
+    def maximum(self) -> int:
+        """The most it can hold, settled when the pool is made."""
+        return self._maximum
+
+    @property
     def current(self) -> int:
-        """What is left. Read-only: `_take()`, `recover()` and a transaction's
-        rollback are the only writers, and each clamps to `0..maximum`."""
+        """What is left. Read-only: `_take()`, `absorb()`, `recover()`,
+        `restore()` and a transaction's rollback are the only writers, and each
+        clamps to `0..maximum`."""
         return self._current
+
+    @property
+    def absorbs(self) -> bool:
+        return self.spec.absorbs
+
+    def absorb(self, amount: int) -> int:
+        """Take up to `amount` of damage out of the pool, and return how much
+        it took. Nothing is announced: the pool is damaged, not spent."""
+        if amount < 0:
+            raise EconomyError(f"{self.spec.label} cannot absorb {amount} damage")
+        taken = min(amount, self._current)
+        self._current -= taken
+        return taken
 
     def can_spend(self, amount: int = 1) -> bool:
         """Whether that many are still there. Asking changes nothing."""
@@ -128,15 +157,24 @@ class ResourcePool:
         before = self._current
         for recovery in self.spec.recovery:
             if recovery.trigger is trigger:
-                self._current = min(self._current + recovery.amount, self.maximum)
+                self._current = min(self._current + recovery.amount, self._maximum)
+        return self._current - before
+
+    def restore(self, amount: int) -> int:
+        """Give back up to `amount` of what was expended; return what came
+        back."""
+        if amount < 1:
+            raise EconomyError(f"restoring {amount} {self.spec.label} restores nothing")
+        before = self._current
+        self._refund(amount)
         return self._current - before
 
     def _take(self, amount: int) -> None:
         if amount <= 0:
             raise EconomyError(
                 f"spending {amount} {self.spec.label} is not a spend: an amount "
-                "is at least 1, and a negative one would be a refund, which "
-                "there is none of (docs/decisions.md § w1b)."
+                "is at least 1, and giving one back is `restore()` "
+                "(docs/decisions.md § w1b, § w3t)."
             )
         if amount > self._current:
             raise EconomyError(
@@ -148,7 +186,7 @@ class ResourcePool:
         self._current -= amount
 
     def _refund(self, amount: int) -> None:
-        self._current = min(self._current + amount, self.maximum)
+        self._current = min(self._current + amount, self._maximum)
 
     def __repr__(self) -> str:
         return f"<{self.key} {self.current}/{self.maximum}>"
@@ -244,6 +282,15 @@ class Resources:
         for pool in self._pools.values():
             pool.recover(trigger)
 
+    def restore(self, key: str, amount: int = 1) -> int:
+        """Give back up to `amount` expended uses of one pool outside a rest,
+        `ALL` for every one, and return how many came back."""
+        restored = self[key].restore(amount)
+        log = self.log
+        if log is not None and restored:
+            log.write((RESOURCE_RESTORED, self._holder.name, key, restored))
+        return restored
+
     def transaction(self) -> "Transaction":
         """A multi-resource cost, paid whole or not at all: every spend in it
         is rolled back if the `with` block raises."""
@@ -259,6 +306,12 @@ class Resources:
         log = self.log
         if log is not None:
             log.write((RESOURCE_SPENT, holder.name, key, amount))
+        if not holder.listens_to(ON_RESOURCE_SPENT):
+            # Nobody to hand a context to; the event is over all the same.
+            follow_ups = holder.effects.follow_ups
+            if follow_ups is not None:
+                follow_ups.settle()
+            return
         ctx = ResourceSpentContext(creature=holder, resource=key, amount=amount)
         holder.dispatch(ON_RESOURCE_SPENT, ctx)
         apply_pending(ctx, holder)
@@ -270,8 +323,8 @@ class Resources:
                 "the resource is already gone by the time this hook fires. A "
                 "use that costs nothing is a `ResourceSpec` with one more in it "
                 "or one more `Recovery` on it, declared where the rest of the "
-                "resource is; there is no refund, and `pool.current` is not "
-                "one (docs/decisions.md § w1b)."
+                "resource is; a use given back later is `restore()` "
+                "(docs/decisions.md § w1b, § w3t)."
             )
 
     def __repr__(self) -> str:
@@ -330,8 +383,9 @@ class Transaction:
             for key, amount in taken.items():
                 resources[key]._refund(amount)
             return
-        for key, amount in taken.items():
-            resources._announce(key, amount)
+        with one_event(resources._holder):
+            for key, amount in taken.items():
+                resources._announce(key, amount)
 
 
 class SpellSlots:
@@ -385,6 +439,18 @@ class SpellSlots:
         pool, slot_level = self._select(level, allow_upcast=allow_upcast)
         self._resources.spend(pool.key)
         return slot_level
+
+    def restore(self, level: int) -> bool:
+        """Give back one expended slot of exactly `level`, and return whether
+        there was one."""
+        if not 1 <= level <= MAX_SLOT_LEVEL:
+            raise EconomyError(
+                f"there is no level-{level} spell slot to restore (1-{MAX_SLOT_LEVEL})"
+            )
+        for pool in self._by_level[level]:
+            if pool._current < pool.maximum:
+                return self._resources.restore(pool.key) == 1
+        return False
 
     def _select(self, level: int, *, allow_upcast: bool) -> tuple[ResourcePool, int]:
         if not 1 <= level <= MAX_SLOT_LEVEL:

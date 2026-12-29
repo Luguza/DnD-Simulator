@@ -8,6 +8,7 @@ the positions they are asked about, and walked square by square through
 """
 
 from abc import abstractmethod
+from collections.abc import Callable
 from typing import ClassVar
 
 from dndsim.actions.base import Action
@@ -15,6 +16,7 @@ from dndsim.actions.disengage import disengaged
 from dndsim.actions.unarmed import grips, loosen_grapples
 from dndsim.core.geometry import (
     Cell,
+    clearance,
     distance_ft,
     footprint,
     in_reach,
@@ -24,22 +26,23 @@ from dndsim.core.geometry import (
 )
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
+from dndsim.creatures.effects import one_event
 from dndsim.engine.d20 import settle
 from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import MoveContext
 from dndsim.hooks.definitions import ON_MOVE
 from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER, SIZE_WIDTH_CELLS
-from dndsim.rules.enums import ActionCost, Size
+from dndsim.rules.enums import ActionCost, MovementRule, Size
 
 __all__ = ["Move", "Retreat", "Walk"]
 
 
 class _Plan:
-    """One planned route, what each step costs, and the squares it may not
-    stop in."""
+    """One planned route, what each step costs, the squares it may not stop
+    in, and the movement left, which `key` holds too."""
 
-    __slots__ = ("costs", "crowded", "key", "step", "walked")
+    __slots__ = ("costs", "crowded", "key", "movement_ft", "step", "walked")
 
     def __init__(
         self,
@@ -47,8 +50,10 @@ class _Plan:
         walked: tuple[Cell, ...],
         costs: tuple[int, ...],
         crowded: frozenset[Cell],
+        movement_ft: int,
     ) -> None:
         self.key = key
+        self.movement_ft = movement_ft
         self.walked = walked
         self.costs = costs
         self.crowded = crowded
@@ -61,13 +66,25 @@ class _Terrain:
     Creatures", "Difficult Terrain"): the squares it may not enter, the
     squares it may pass but not stop in, and those that cost it extra."""
 
-    __slots__ = ("blocked", "crowded", "difficult", "passable", "towing")
+    __slots__ = (
+        "_size",
+        "_stands",
+        "blocked",
+        "crowded",
+        "difficult",
+        "passable",
+        "towing",
+    )
 
     def __init__(
         self, world: World, actor: Creature, towed: tuple[Creature, ...]
     ) -> None:
         side = world.side_of(actor) if actor in world else None
         own_size = actor.size
+        rank = SIZE_ORDER[own_size]
+        rules = actor.movement_rules
+        passes = MovementRule.PASSES_CREATURES in rules
+        passes_larger = MovementRule.PASSES_LARGER in rules
         blocked: list[Cell] = []
         difficult: list[Cell] = []
         crowded: list[Cell] = []
@@ -86,12 +103,17 @@ class _Terrain:
                 continue
             if (
                 size is not own_size
-                and abs(SIZE_ORDER[size] - SIZE_ORDER[own_size]) >= 2
-            ) or creature.incapacitated:
+                and (
+                    abs(SIZE_ORDER[size] - rank) >= 2
+                    or (passes_larger and SIZE_ORDER[size] > rank)
+                )
+            ) or (passes or creature.incapacitated):
                 difficult.extend(cells)
             else:
                 blocked.extend(cells)
         self.blocked = frozenset(blocked)
+        if MovementRule.IGNORES_DIFFICULT_TERRAIN in rules:
+            difficult.clear()
         self.difficult = frozenset(difficult)
         self.crowded = frozenset(crowded)
         self.passable = len(self.crowded) != len(self.blocked)
@@ -100,18 +122,18 @@ class _Terrain:
             (Cell(c.position.x - origin.x, c.position.y - origin.y), c.size)
             for c in towed
         )
+        self._size = own_size
+        self._stands: Callable[[Cell], bool] | None = None
 
-    def stands(self, anchor: Cell, size: Size) -> bool:
-        """Whether a walker of `size` at `anchor`, with what it tows, stands
-        in nobody's space."""
-        crowded = self.crowded
-        if any(cell in crowded for cell in footprint(anchor, size)):
-            return False
-        return not any(
-            cell in crowded
-            for offset, towed in self.towing
-            for cell in footprint(Cell(anchor.x + offset.x, anchor.y + offset.y), towed)
-        )
+    def stands(self, anchor: Cell) -> bool:
+        """Whether the walker at `anchor`, with what it tows, stands in
+        nobody's space."""
+        stands = self._stands
+        if stands is None:
+            stands = self._stands = clearance(
+                self._size, self.crowded, self.towing, self.crowded
+            )
+        return stands(anchor)
 
 
 class Walk(Action[tuple[Cell, ...]]):
@@ -124,7 +146,8 @@ class Walk(Action[tuple[Cell, ...]]):
     nor two or more sizes smaller, and a footprint entering the space of a
     creature it may pass that is neither Tiny nor its ally. It may pass an
     ally, a Tiny creature, an Incapacitated one, or one two or more sizes
-    larger or smaller, and no one else, and it ends in nobody's space. One
+    larger or smaller, and no one else, and it ends in nobody's space. Its
+    `movement_rules` change what it may pass and what costs it extra. One
     holding a `NO_APPROACH` effect walks no step that ends closer to its
     caster than the square it left. Every creature it grapples is dragged with
     it. `execute()` returns the squares walked (`docs/decisions.md` § w2j2).
@@ -151,7 +174,7 @@ class Walk(Action[tuple[Cell, ...]]):
 
     def _permits(self) -> bool:
         actor, target = self.actor, self.target
-        if target is actor or target.dead or actor.speed_ft == 0:
+        if target is actor or target.dead or actor.pace_ft == 0:
             return False
         if not actor.economy.can_move(CELL_SIZE_FT):
             return False
@@ -171,20 +194,21 @@ class Walk(Action[tuple[Cell, ...]]):
             holding=lambda creature: _holds(actor, creature),
         )
         if walked:
-            loosen_grapples(self.world, actor)
-            for creature in towed:
-                loosen_grapples(self.world, creature)
-            moved = MoveContext(
-                creature=actor, route=walked, distance_ft=len(walked) * CELL_SIZE_FT
-            )
-            actor.dispatch(ON_MOVE, moved)
-            settle(
-                moved,
-                "vetoed at on_move, which cannot be called off: the creature "
-                "has already moved.",
-                actor,
-            )
-            moved.close()
+            with one_event(actor):
+                loosen_grapples(self.world, actor)
+                for creature in towed:
+                    loosen_grapples(self.world, creature)
+                moved = MoveContext(
+                    creature=actor, route=walked, distance_ft=len(walked) * CELL_SIZE_FT
+                )
+                actor.dispatch(ON_MOVE, moved)
+                settle(
+                    moved,
+                    "vetoed at on_move, which cannot be called off: the creature "
+                    "has already moved.",
+                    actor,
+                )
+                moved.close()
         return walked
 
     def _walkable(self) -> tuple[tuple[Cell, ...], tuple[int, ...]]:
@@ -192,7 +216,7 @@ class Walk(Action[tuple[Cell, ...]]):
         and the actor can stop, with what each step costs."""
         actor = self.actor
         plan = self._route()
-        budget = actor.economy.movement_ft
+        budget = plan.movement_ft
         if plan.step:
             end = budget // plan.step
         else:
@@ -231,12 +255,13 @@ class Walk(Action[tuple[Cell, ...]]):
         was."""
         actor = self.actor
         towed = self._towed()
-        key = (actor.position, self.target.position, actor.economy.movement_ft, towed)
+        left = actor.economy.movement_ft
+        key = (actor.position, self.target.position, left, towed)
         planned = self._planned
         if planned is not None and planned.key == key:
             return planned
         if self._arrived(towed):
-            plan = self._planned = _Plan(key, (), (), frozenset())
+            plan = self._planned = _Plan(key, (), (), frozenset(), left)
             return plan
         terrain = _Terrain(self.world, actor, towed)
         step_ft = _step_ft(actor, towed)
@@ -247,7 +272,7 @@ class Walk(Action[tuple[Cell, ...]]):
         # With nobody passable on the field, no square of a route is in anyone's
         # space, and `_walkable()` has nothing to trim.
         crowded = terrain.crowded if terrain.passable else frozenset()
-        plan = self._planned = _Plan(key, walked, costs, crowded)
+        plan = self._planned = _Plan(key, walked, costs, crowded, left)
         return plan
 
     @abstractmethod
@@ -299,7 +324,7 @@ class Move(Walk):
             if best and steps * step_ft >= best_ft:
                 break
             destination = Cell(x, y)
-            if towing and not terrain.stands(destination, size):
+            if towing and not terrain.stands(destination):
                 continue
             walked = route(
                 origin,
@@ -397,9 +422,7 @@ class Retreat(Walk):
             crowded=terrain.crowded,
         )
         cost = reached.cost
-        stands = [
-            cell for cell in cost if cell != origin and terrain.stands(cell, size)
-        ]
+        stands = [cell for cell in cost if cell != origin and terrain.stands(cell)]
         far_enough = (
             [] if keep is None else [cell for cell in stands if away(cell) >= keep]
         )
@@ -418,18 +441,20 @@ def _step_ft(actor: Creature, towed: tuple[Creature, ...]) -> int:
     """What one square costs `actor` before terrain: five feet more while an
     effect it holds `CRAWLS`, and five more while it drags a creature that is
     neither Tiny nor two or more sizes smaller (XPHB Rules Glossary
-    "Grappled")."""
+    "Grappled"), nor, under `DRAGS_FREELY`, of its size or smaller."""
     step = CELL_SIZE_FT
-    for effect in actor.effects:
+    for effect in actor.effects.active:
         if effect.CRAWLS:
             step += CELL_SIZE_FT
             break
+    if not towed:
+        return step
     rank = SIZE_ORDER[actor.size]
-    if any(
-        creature.size is not Size.TINY and rank - SIZE_ORDER[creature.size] < 2
-        for creature in towed
-    ):
-        step += CELL_SIZE_FT
+    freely = MovementRule.DRAGS_FREELY in actor.movement_rules
+    for creature in towed:
+        smaller = rank - SIZE_ORDER[creature.size]
+        if creature.size is not Size.TINY and smaller < (0 if freely else 2):
+            return step + CELL_SIZE_FT
     return step
 
 
@@ -464,7 +489,7 @@ def _unafraid(
 def _sources_of_fear(world: World, actor: Creature) -> tuple[Creature, ...]:
     """The seated casters of the `NO_APPROACH` effects `actor` holds."""
     sources: list[Creature] = []
-    for effect in actor.effects:
+    for effect in actor.effects.active:
         if effect.NO_APPROACH and effect.caster is not None:
             source = world.holder(effect.caster)
             if source is not None:

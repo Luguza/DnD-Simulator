@@ -13,7 +13,7 @@ Disengage; ROADMAP `w2c2` and debts 18-20, 26 of § The W0 debt register;
 `docs/decisions.md` § w0g3, § w1f, § w2c.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from types import MappingProxyType
 from typing import Any, Final
@@ -41,7 +41,7 @@ from dndsim.engine.attack import (
 from dndsim.engine.triggers import walk_provoking
 from dndsim.engine.turn import take_turn
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import AttackDeclaredContext, Context, HitContext
+from dndsim.hooks.contexts import NO_CHOICES, AttackDeclaredContext, Context, HitContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost, Outcome
@@ -84,9 +84,11 @@ class Answers:
         self.takes = takes
         self.asked: list[str] = []
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         self.asked.append(gate_id)
-        return self.takes
+        return NO_CHOICES if self.takes else None
 
 
 def guard(

@@ -9,13 +9,16 @@ Sources: XPHB (2024) "Playing the Game" (abilities, damage types, sizes),
 properties), and "Spells" (schools of magic).
 """
 
-from enum import Enum, unique
+from enum import Enum as _Enum
+from enum import unique
 
 __all__ = [
     "Ability",
     "ActionCost",
+    "ActionKind",
     "CasterProgression",
     "Condition",
+    "DamageShare",
     "DamageType",
     "Mastery",
     "Outcome",
@@ -23,9 +26,18 @@ __all__ = [
     "SaveOutcome",
     "SaveRepeat",
     "School",
+    "Sense",
     "Size",
     "WeaponProperty",
 ]
+
+
+class Enum(_Enum):
+    """A standard `Enum` hashed by identity, which its members compare by: the
+    standard one hashes the name through a Python call, on every lookup in a
+    dict or set (`docs/decisions.md` § w3x)."""
+
+    __hash__ = object.__hash__
 
 
 @unique
@@ -128,6 +140,26 @@ class Size(Enum):
 
 
 @unique
+class CreatureType(Enum):
+    """The 14 creature types (XPHB Rules Glossary, "Creature Type")."""
+
+    ABERRATION = "aberration"
+    BEAST = "beast"
+    CELESTIAL = "celestial"
+    CONSTRUCT = "construct"
+    DRAGON = "dragon"
+    ELEMENTAL = "elemental"
+    FEY = "fey"
+    FIEND = "fiend"
+    GIANT = "giant"
+    HUMANOID = "humanoid"
+    MONSTROSITY = "monstrosity"
+    OOZE = "ooze"
+    PLANT = "plant"
+    UNDEAD = "undead"
+
+
+@unique
 class School(Enum):
     """The 8 schools of magic."""
 
@@ -177,6 +209,25 @@ class SaveOutcome(Enum):
 
 
 @unique
+class DamageShare(Enum):
+    """How much of an effect's damage a creature takes once it has saved
+    against it."""
+
+    NONE = "none"
+    HALF = "half"
+    ALL = "all"
+
+
+@unique
+class Sense(Enum):
+    """A sense an ability check can require (XPHB Rules Glossary "Blinded",
+    "Deafened")."""
+
+    SIGHT = "sight"
+    HEARING = "hearing"
+
+
+@unique
 class SaveRepeat(Enum):
     """When a save-ends effect offers its save again (`docs/decisions.md`
     § w1g, § w2c)."""
@@ -212,6 +263,40 @@ class ActionCost(Enum):
     ACTION = "action"
     BONUS_ACTION = "bonus_action"
     REACTION = "reaction"
+
+
+@unique
+class ActionKind(Enum):
+    """Which of the game's actions a Command is, for what may be barred from
+    one (XPHB "Actions")."""
+
+    ATTACK = "attack"
+    DASH = "dash"
+    DISENGAGE = "disengage"
+    DODGE = "dodge"
+    HELP = "help"
+    MAGIC = "magic"
+
+
+@unique
+class MovementRule(Enum):
+    """A rule of movement its holder is excepted from (`docs/decisions.md`
+    § w3v)."""
+
+    PASSES_CREATURES = "passes_creatures"
+    """It may move through anyone's space, which is Difficult Terrain."""
+
+    PASSES_LARGER = "passes_larger"
+    """It may move through the space of a creature larger than it."""
+
+    IGNORES_DIFFICULT_TERRAIN = "ignores_difficult_terrain"
+    """Difficult Terrain costs it nothing extra."""
+
+    DRAGS_FREELY = "drags_freely"
+    """Dragging a creature of its size or smaller costs it nothing extra."""
+
+    STANDS_FOR_FIVE = "stands_for_five"
+    """Standing up from Prone costs it 5 feet, not half its Speed."""
 
 
 @unique

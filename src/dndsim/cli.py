@@ -62,6 +62,9 @@ DummyOpt = Annotated[
     list[str] | None,
     typer.Option(help="Dummy knobs as key=value, e.g. ac=16,hp=60."),
 ]
+_BENCH_BUILD: Final = Path("builds/fighter_gwm_l5.yaml")
+"""The build `bench` measures the runner on unless told another."""
+
 SeedOpt = Annotated[
     int | None, typer.Option("--seed", help="Overrides the global --seed.")
 ]
@@ -204,21 +207,64 @@ def validate(build: BuildArg) -> None:
 
 
 @app.command()
+def check(
+    packet: Annotated[
+        Path | None,
+        typer.Option(help="A task packet, whose allowlist the diff is held to."),
+    ] = None,
+    base: Annotated[
+        str | None,
+        typer.Option(help="The branch the batch left, for --packet."),
+    ] = None,
+) -> None:
+    """Hold the authored content to the feature linter and the no-op detector,
+    and list what it declares it cannot express. Exits non-zero on a finding."""
+    with _refusals():
+        report = api.run_check(packet, base)
+    for gap in report.gaps:
+        typer.echo(gap)
+    for finding in report.findings:
+        typer.echo(str(finding), err=True)
+    typer.echo(f"{len(report.gaps)} declared gaps, {len(report.findings)} findings")
+    if report.findings:
+        raise typer.Exit(1)
+
+
+@app.command()
 def bench(
     ctx: typer.Context,
     encounters: Annotated[int, typer.Option(help="Encounters per repeat.")] = 1000,
     repeats: Annotated[int, typer.Option(help="Repeats; the median is kept.")] = 5,
     seed: SeedOpt = None,
+    build: Annotated[
+        Path | None,
+        typer.Option(
+            help="The build the runner is measured on, against the default "
+            "dummy; default builds/fighter_gwm_l5.yaml."
+        ),
+    ] = None,
+    runner: Annotated[
+        bool, typer.Option(help="Also measure the runner beside the spike.")
+    ] = True,
 ) -> None:
-    """Measure attack resolutions per second per core against the budget.
-    Exits non-zero when the budget is missed."""
+    """Measure attack resolutions per second per core against the budget, and
+    the runner's beside it. Exits non-zero when the budget is missed."""
     settings = _globals(ctx)
     with _refusals():
+        spec = (
+            api.read_build(_BENCH_BUILD if build is None else build) if runner else None
+        )
         result = api.run_bench(
             api.load_catalogue(),
             encounters,
             repeats,
             settings.seed if seed is None else seed,
+            spec,
+        )
+    if result.runner is not None:
+        typer.echo(
+            f"runner: {result.runner.rate:,.0f} attack resolutions/sec/core, "
+            f"{result.runner.encounters:,.0f} encounters/sec/core"
         )
     verdict = "PASS" if result.passed else "MISS"
     typer.echo(
@@ -233,7 +279,7 @@ def bench(
 def fetch(
     sha: Annotated[
         str | None,
-        typer.Argument(help="The upstream commit; default its HEAD."),
+        typer.Argument(help="The upstream commit; default the pinned one."),
     ] = None,
 ) -> None:
     """Download the 5etools data at one pinned commit into data/."""

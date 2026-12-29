@@ -1,7 +1,8 @@
 # The task loop
 
 One task, one session, one branch, one pull request, reviewed until clean — into
-the **milestone branch**, never into `main`. The only pull request into `main`
+the **milestone branch**, never into `main`. Two small rows may share all of them
+(§ Two small rows in one run). The only pull request into `main`
 is the milestone branch itself, and the loop merges that one too.
 `docs/progress.md` is the queue; this file is the procedure.
 
@@ -11,6 +12,14 @@ the loop waits for them: a decision that would have been put to them is taken by
 the loop and recorded in `docs/questions.md` (§ Questions for the human). Only
 two things still reach them: a `held` row, and a milestone PR the loop could not
 merge (§ Plan reviews).
+
+**The owner is asked only about D&D rules** (their ruling, 2026-12-20). The
+rules text is followed where it is clear, and a reading it leaves open is a
+`docs/questions.md` row. Every other choice — process, tooling, the code's
+shape, a review that will not converge — is the loop's to take and record in
+`docs/decisions.md`. It is never put to the owner. A row is `held` for them
+only on a D&D-rules question that no reading is safe to proceed on, a
+`.github/workflows/` edit, or a merge refused for a permission the loop lacks.
 
 ## The milestone branch
 
@@ -48,11 +57,13 @@ at the end, not a gate they pass on the way.
 
 ## The cycle
 
-1. A session starts with `/next-task`. It reads the queue, takes the `next` row,
-   and criticises the ROADMAP spec **before** implementing it.
-2. It branches `claude/task-<id>` off the milestone branch, implements, and proves it locally:
+1. A session starts with `/next-task`. It reads the queue, takes the `next` row
+   and claims it: it pushes `claude/task-<id>`, cut from the milestone branch,
+   and opens the PR **as a draft**. Then it criticises the ROADMAP spec
+   **before** implementing it.
+2. It implements the task and proves it locally:
    `uv run pre-commit run --all-files` and `uv run pytest`.
-3. It opens the PR **as a draft** against the milestone branch, body per `.claude/skills/pr/SKILL.md`, pushes everything, then marks it ready. That
+3. It pushes everything, writes the PR body per `.claude/skills/pr/SKILL.md`, then marks the PR ready. That
    is what makes `claude-code-review.yml` fire once against a complete diff
    instead of once per push — drafts are skipped and reviewed on
    `ready_for_review`.
@@ -64,6 +75,50 @@ at the end, not a gate they pass on the way.
    Red on a task PR means a wrong base or a workflow edit: a wrong base is
    retargeted to the milestone branch; a workflow edit comes out of the PR and
    becomes a proposal in `docs/questions.md` instead (§ Merge authority).
+
+## Two small rows in one run
+
+A run whose task turned out small takes the next row too, on the same branch and
+in the same pull request (`docs/decisions.md` § Fewer runs for small rows). It
+decides once the first task is finished and validated, before opening the PR,
+and only if all of these hold:
+
+- **The first task changed fewer than 300 lines under `src/`**, added and
+  removed together.
+- **The second is the very next row**, and it is not a `⏸` or `held` row.
+- **Neither row is 🔒**, and at most one of them is priced on the spike.
+- **Every dependency of the second is `done`**, or is the first.
+- **The second's Produces and done-when cells promise a change as small.** In
+  doubt, it is not small.
+
+The branch keeps the first task's id. Each task gets its own commits and its own
+`docs/decisions.md` section, the PR title and body name both ids, and both
+done-whens are its acceptance test. Never a third row.
+
+If the second meets a spec gap or outgrows the limit, its commits come off the
+branch, its row stays `next`, and the PR goes out with the first task alone. A
+gap still gets its spec PR (§ When the spec is wrong): the same run opens it once
+the first task's PR has merged, before it hands off.
+
+## A batch row
+
+A 🚀 row is run by one session, which writes no feature itself
+(`docs/decisions.md` § The M2 / W3 milestone review):
+
+1. It fills in `ROADMAP.md` § Task packet template: the ids, from the row and
+   `docs/feature-hook-map.md`; the level limit, 12; the allowlist. A row of
+   more than 25 features is two packets on disjoint files.
+2. One subagent per packet writes the features, with the packet and the
+   authoring skill, told to open neither `DESIGN.md`, `ROADMAP.md`,
+   `docs/decisions.md` nor `CODING_STANDARDS.md`.
+3. The session runs `dndsim check` with the packet, then the `feature-review`
+   skill, whose derivers are other agents, and puts the disposition table and the
+   pass's report in the decision record.
+4. A gap the author wrote as `(#new)` becomes a debt row with an owner, or a
+   `declare` code in the map. The batch never edits `hooks/`, `engine/` or
+   `core/` to close one.
+5. What the row asks for beside the features, such as a debt in `creatures/` or a
+   key of `builds/`, is the session's own work, in commits of its own.
 
 ## The review loop
 
@@ -87,8 +142,10 @@ every finding **CONFIRMED** or **PLAUSIBLE**. It reviews on two axes
   Otherwise, with a **CONFIRMED** finding still open, it pushes the fixes
   for the open **CONFIRMED** findings alone, once, and nothing after, and the next
   verdict is final: if every **CONFIRMED** finding is then fixed and CI is
-  green it merges as above, and if not it sets the row to `held` and notifies
-  the human. Both holds of the W2 mid-wave stretch (#62, #67) sat until the
+  green it merges as above. If not, it decides the open findings itself, as
+  the watchdog clears a hold (below), and does not notify the human unless what
+  is open is a D&D-rules question (§ the owner is asked only about D&D rules,
+  above). Both holds of the W2 mid-wave stretch (#62, #67) sat until the
   owner said to do exactly that (`docs/decisions.md` § The W2 mid-wave
   review). PR #19 took 27 pushes; the cap is what catches that.
 - **The cap counts the PR's verdicts, not the session's.** A session that
@@ -122,7 +179,7 @@ mode, not the loop's, and the loop does not start one itself
 - **Every row's Depends are `done`.**
 - **Produces cells disjoint from each other's and from any row in flight.** A
   file two of them need is given to one by a spec PR merged *before* the other
-  opens its PR; `w2a`'s correction (#69) landed mid-review and cost it two
+  starts implementing; `w2a`'s correction (#69) landed mid-review and cost it two
   rounds of findings against a row that was about to change.
 - **At most one priced row**, and its paired runs taken while nothing else
   runs on its container: § Sequencing principles, 10 asks for the spike paired
@@ -220,8 +277,10 @@ A session that finds a real gap in the task spec does not guess. It opens a
 **spec PR** on branch `claude/task-<id>-spec` — the watchdog sees only
 `claude/task-*` heads, and #95, on `claude/spec-w2h`, ran beside #94 for the
 same correction for five days — describing the gap and its resolution, leaves
-the queue row at `next`, and drives the PR through § The review loop like any other. On merge it
-starts a fresh `/next-task` session, which re-reads the corrected row. The W0 debt
+the queue row at `next`, and drives the PR through § The review loop like any other. On merge, if it
+closed the claim, a fresh `/next-task` session starts and re-reads the corrected
+row; if the claim's branch already held work, its draft PR stayed open, and the
+same session takes that up again (`/next-task` step 4). The W0 debt
 register is what this project gets when specs are read critically; an
 implementer that can only ever implement is worse than one that can stop.
 
@@ -229,6 +288,12 @@ A row that misstates what the rules text settles (a count, a name, a number)
 is not a gap. What the plan says is irrelevant if the features are correct: the
 implementing PR builds what the quoted rules say and corrects the row in the
 same diff (`docs/questions.md` #5, answered).
+
+Nor is a Produces cell that omits a file the done-when forces, as `w3o`'s,
+`w3p`'s and `w3q`'s did: the implementing PR adds the file to the row in the same
+diff and its decision record says which clause needs it. It is a gap, for a spec
+PR, once the done-when itself, the row's dependencies or another row in flight
+would have to change.
 
 ## Plan reviews
 
@@ -239,7 +304,7 @@ tasks — what in the environment (checks, `CODING_STANDARDS.md`, `CLAUDE.md`,
 the skills) made them cost what they did. The retro's edits ride the gate's PR;
 a `.github/workflows/` edit becomes a proposal in `docs/questions.md` (§ Merge
 authority). Gates sit every two or three tasks
-and at every milestone. Every gate's PR is merged into the milestone branch by
+and at every milestone, unless `docs/decisions.md` records why one was dropped. Every gate's PR is merged into the milestone branch by
 the loop. An ordinary gate then carries on; a **milestone review** goes on to
 close the milestone: its PR sets the `Milestone branch:` line to the next
 milestone's branch, and it marks the milestone PR ready *before* merging that
@@ -289,6 +354,8 @@ loop's own work:
   died or been archived. Adopt the PR: subscribe to it and take it through
   `/next-task` steps 5 and 6, counting the PR's verdicts, not your own
   (§ The review loop).
+- **A draft task PR nobody finished.** Its session died after the claim. Adopt
+  the PR and take it from `/next-task` step 4.
 - **A milestone PR left ready and unmerged.** The milestone review died. Fix
   its CI or conflict as § Plan reviews says and merge it, unless its diff
   touches `.github/workflows/` or the merge is refused, which are the human's.
@@ -317,10 +384,13 @@ worker, and both paths below drive the Routine rather than spawn around it.
   that conflicts with M is brought up to date instead, since nothing else
   would wake its session (§ The milestone branch). The checks are what
   stop it double-starting a task or starting the next milestone on a branch
-  whose merge is waiting (§ Plan reviews); firing no more often than the slowest
-  task reaches its PR is the other half of that guard. Two hours without
-  activity on an open PR means its session is gone, and the watchdog adopts
-  it rather than reporting it (§ When the loop is stuck).
+  whose merge is waiting (§ Plan reviews); claiming the task
+  or gate before any work is the other half of that guard, because GitHub
+  accepts only the first push of a branch. A live session pushes at least once
+  an hour, so two hours without activity on an open PR means its session is
+  gone (a draft parked behind its open `-spec` PR counts that PR's activity as
+  its own), and the watchdog adopts it rather than reporting it (§ When the loop is
+  stuck).
 - **Fast path.** On merging, the session fires the Routine (`fire_trigger`)
   instead of waiting for the schedule, so the next task starts in a fresh
   session with a clean context. The checks run again on that firing, which is
@@ -358,9 +428,10 @@ worker, and both paths below drive the Routine rather than spawn around it.
      else will wake its session. If you cannot resolve it, say so in one
      sentence naming the PR and the files. Otherwise stop silently.
      Exception: if its last activity is over two hours old, its session is
-     gone: adopt the PR and drive it to a merge into M with `/next-task`
-     steps 5 and 6 (docs/workflow.md § When the loop is stuck), notifying
-     the user in one sentence only for what that section reserves to them.
+     gone: adopt the PR and drive it to a merge into M from `/next-task`
+     step 5, or from step 4 if it is still a draft (docs/workflow.md § When
+     the loop is stuck), notifying the user in one sentence only for what
+     that section reserves to them.
 
   Only if all of these pass: run `/next-task` yourself, in this session, on M,
   and drive it to a PR merged into M. Never call `create_session` — a Routine

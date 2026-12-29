@@ -315,12 +315,13 @@ def test_a_critical_hit_at_zero_is_two_failures() -> None:
 
 def test_a_critical_hit_through_the_attack_pipeline_is_two_failures() -> None:
     """A natural 20 against the downed character, who is Unconscious and so
-    attacked with Advantage: d20s 20 and 1, kept 20. The greatsword's 2d6
-    doubles to 4d6, all 1s, + 0 Strength = 4, short of the maximum."""
+    attacked with Advantage, which a Heavy greatsword at Strength 10 cancels:
+    one d20. The greatsword's 2d6 doubles to 4d6, all 1s, + 0 Strength = 4,
+    short of the maximum."""
     victim = downed()
     swinger = monster("orc")
     swinger.weapon = GREATSWORD
-    rng = ScriptedRng([20, 1, 1, 1, 1, 1])
+    rng = ScriptedRng([20, 1, 1, 1, 1])
     outcome, dealt = resolve_attack(swinger, victim, rng=rng)
     assert outcome is Outcome.CRITICAL_HIT
     assert dealt == 4

@@ -44,12 +44,13 @@ from dndsim.conditions.unconscious import Unconscious
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import Effect
+from dndsim.creatures.effects import Effect, RepeatSave
 from dndsim.creatures.stats import Armour, StatBlock
 from dndsim.engine.attack import PREVENTED, resolve_attack
 from dndsim.engine.damage import resolve_damage
 from dndsim.engine.healing import heal
 from dndsim.engine.saves import saving_throw
+from dndsim.engine.world import World
 from dndsim.hooks import contexts
 from dndsim.hooks.contexts import (
     AbilityCheckContext,
@@ -64,10 +65,16 @@ from dndsim.hooks.definitions import (
     ON_INITIATIVE_ROLL,
     ON_LONG_REST,
 )
-from dndsim.hooks.registry import all_hooks
+from dndsim.hooks.registry import Scope, all_hooks
 from dndsim.hooks.source import HookSource
 from dndsim.rules import enums
-from dndsim.rules.enums import Ability, DamageType, Outcome, SaveOutcome
+from dndsim.rules.enums import (
+    Ability,
+    DamageType,
+    Outcome,
+    SaveOutcome,
+    SaveRepeat,
+)
 from weapon_fixtures import GREATSWORD
 
 SCORES: Final = MappingProxyType(
@@ -171,7 +178,7 @@ IS_ATTACKED_WITH_ADVANTAGE: Final = [
     Blinded,  # "Attack rolls against you have Advantage"
     Paralyzed,  # "Attack rolls against you have Advantage"
     Prone,  # "An attack roll against you has Advantage if the attacker is
-    # within 5 feet of you" — the arm Prone.APPROXIMATED gives everyone
+    # within 5 feet of you"
     Restrained,  # "Attack rolls against you have Advantage"
     Stunned,  # "Attack rolls against you have Advantage"
     Unconscious,  # "Attack rolls against you have Advantage"
@@ -207,16 +214,18 @@ def test_an_attack_on_the_afflicted_creature_has_advantage(
     condition: type[Condition],
 ) -> None:
     """Scripted 3 then 17 resolves on the 17: 17 + 7 = 24 against AC 15 hits,
-    where the 3 alone would total 10 and miss. 2d6 (5 + 4 = 9) + 4 = 13."""
+    where the 3 alone would total 10 and miss. 2d6 (5 + 4 = 9) + 4 = 13, and
+    from 5 feet Paralyzed and Unconscious make it a Critical Hit: 4d6 + 4 = 22."""
     swinger, target = combatant("swinger"), combatant("target", cell=EAST)
     impose(target, condition(target))
-    rng = ScriptedRng([LOW, HIGH, 5, 4])
+    critical = condition in (Paralyzed, Unconscious)
+    rng = ScriptedRng([LOW, HIGH, *(5, 4) * (2 if critical else 1)])
 
     outcome, damage = resolve_attack(swinger, target, rng=rng)
 
-    assert outcome is Outcome.HIT
-    assert damage == DAMAGE
-    assert target.hp == HP - DAMAGE
+    assert outcome is (Outcome.CRITICAL_HIT if critical else Outcome.HIT)
+    assert damage == (22 if critical else DAMAGE)
+    assert target.hp == HP - damage
     assert rng.exhausted
 
 
@@ -537,16 +546,19 @@ def test_exhaustion_reaches_every_d20_test_the_registry_defines() -> None:
     """The clause is about D20 Tests and not about a list of six rolls.
 
     Which hooks those are is the registry's answer: a hook that hands out a
-    `D20TestContext` is a D20 Test. The one such hook that is not the *owner's*
-    test is the defender's end of an attack declaration — the roll there is the
-    attacker's, and reducing it would exhaust the wrong creature.
+    `D20TestContext` is a D20 Test. Those that are not the *owner's* test are
+    the defender's end of an attack declaration and what an observer is told —
+    the roll there is another creature's, and reducing it would exhaust the
+    wrong one.
     """
     d20_tests = {
         spec.name
         for spec in all_hooks()
         if issubclass(getattr(contexts, spec.context), D20TestContext)
     }
-    somebody_elses = {"on_incoming_attack_declared"}
+    somebody_elses = {"on_incoming_attack_declared"} | {
+        spec.name for spec in all_hooks() if spec.scope is Scope.OBSERVER
+    }
     declared = {handler.spec.name for handler in Exhaustion.HANDLERS}
 
     assert d20_tests - somebody_elses <= declared
@@ -566,6 +578,27 @@ def test_a_long_rest_removes_one_exhaustion_level() -> None:
     assert attached(weary) == ["exhaustion"]
     result = saving_throw(weary, ability=DEX, dc=13, rng=ScriptedRng([13]))
     assert result.total == 13
+
+
+@pytest.mark.parametrize("player_character", [True, False])
+def test_a_creature_dies_at_its_sixth_exhaustion_level(player_character: bool) -> None:
+    """ "You die if your Exhaustion level is 6." """
+    weary = Creature(
+        name="weary",
+        stats=StatBlock(abilities=SCORES, max_hp=HP, level=5),
+        position=ORIGIN,
+        player_character=player_character,
+    )
+    world = World(rng=no_dice())
+    world.seat(weary, "heroes")
+    for _ in range(5):
+        weary.effects.apply(Exhaustion(weary))
+    assert not weary.dead
+    assert weary.hp == HP
+
+    weary.effects.apply(Exhaustion(weary))
+
+    assert weary.dead
 
 
 def test_the_condition_ends_when_its_last_level_is_removed() -> None:
@@ -699,17 +732,12 @@ def test_a_healed_character_picks_its_weapon_up_and_swings_it() -> None:
 
 def test_deafened_changes_nothing_a_combat_round_can_see() -> None:
     """Deafened's one clause is an ability check that requires hearing, and
-    nothing in a combat round is decided by hearing — so the condition carries
-    no handler and declares the gap instead.
+    nothing in a combat round is decided by hearing.
 
-    The attack is the behavioural half: one d20, natural 10 + 7 = 17 against
-    AC 15, and 2d6 (5 + 4) + 4 = 13.
+    One d20, natural 10 + 7 = 17 against AC 15, and 2d6 (5 + 4) + 4 = 13.
     """
     victim, target = combatant("victim"), combatant("target", cell=EAST)
     impose(victim, Deafened(victim))
-
-    assert Deafened.HANDLERS == ()
-    assert len(Deafened.NEEDS_HOOK) == 1
 
     rng = ScriptedRng([HIT, 5, 4])
     assert resolve_attack(victim, target, rng=rng) == (Outcome.HIT, DAMAGE)
@@ -739,6 +767,16 @@ def test_a_condition_written_about_its_imposer_refuses_to_arrive_without_one(
 
     with pytest.raises(ValueError, match="no caster"):
         condition(victim)
+
+
+@pytest.mark.parametrize("condition", [Charmed, Frightened, Grappled])
+def test_a_condition_written_about_its_imposer_takes_a_repeat_save(
+    condition: type[SourcedCondition],
+) -> None:
+    victim, imposer = combatant("victim"), combatant("imposer", cell=EAST)
+    save = RepeatSave(Ability.WISDOM, 13, SaveRepeat.TURN_END)
+    worn = condition(victim, caster=imposer, repeat_save=save)
+    assert worn.repeat_save == save
 
 
 @pytest.mark.parametrize(
@@ -789,9 +827,7 @@ def test_a_composed_condition_inherits_its_bases_declared_gaps() -> None:
         assert set(Incapacitated.NEEDS_HOOK) <= set(composed.NEEDS_HOOK)
     assert set(Prone.NEEDS_HOOK) <= set(Unconscious.NEEDS_HOOK)
     assert set(Prone.APPROXIMATED) <= set(Unconscious.APPROXIMATED)
-    assert Incapacitated.NEEDS_HOOK and Paralyzed.NEEDS_HOOK != (
-        Incapacitated.NEEDS_HOOK
-    )
+    assert Incapacitated.NEEDS_HOOK
 
 
 # --- No condition named in the engine ---------------------------------------
@@ -951,3 +987,9 @@ def test_the_speed_and_incapacitation_gaps_are_no_longer_declared() -> None:
     for condition in CONDITIONS.values():
         for entry in condition.NEEDS_HOOK + condition.APPROXIMATED:
             assert "#41" not in entry and "#47" not in entry, (condition, entry)
+
+
+def test_the_automatic_failures_are_no_longer_declared_gaps() -> None:
+    for condition in CONDITIONS.values():
+        for entry in condition.NEEDS_HOOK:
+            assert "#37" not in entry and "#38" not in entry, (condition, entry)

@@ -9,16 +9,22 @@ are plain attributes with no damage arithmetic here (`docs/decisions.md`
 § w0g2, § w1a).
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Final
 
-from dndsim.core.geometry import Cell, in_reach
+from dndsim.core.geometry import Cell, distance_ft, in_reach
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.economy import ActionEconomy
 from dndsim.creatures.effects import Effect, EffectStore
 from dndsim.creatures.resources import Resources
-from dndsim.creatures.stats import UNARMOURED, Armour, StatBlock, Weapon
-from dndsim.hooks.contexts import Context
+from dndsim.creatures.stats import (
+    UNARMED_STRIKE,
+    UNARMOURED,
+    Armour,
+    StatBlock,
+    Weapon,
+)
+from dndsim.hooks.contexts import Combatant, Context
 from dndsim.hooks.dispatch import Dispatcher
 from dndsim.hooks.registry import HookSpec
 from dndsim.hooks.source import HookSource
@@ -28,7 +34,13 @@ from dndsim.rules.constants import (
     DEATH_SAVE_SUCCESSES_TO_STABILIZE,
     SHIELD_AC_BONUS,
 )
-from dndsim.rules.enums import Ability, Condition, Size, WeaponProperty
+from dndsim.rules.enums import (
+    Ability,
+    Condition,
+    CreatureType,
+    MovementRule,
+    Size,
+)
 
 __all__ = ["HANDS", "UNSEATED", "Creature", "hands_for"]
 
@@ -37,6 +49,8 @@ HANDS: Final = 2
 
 _GRASP_FT: Final = 5
 
+_NO_CONDITIONS: Final[frozenset[Condition]] = frozenset()
+_NO_RULES: Final[frozenset[MovementRule]] = frozenset()
 
 UNSEATED: Final = InitiativeKey(
     initiative=0, dexterity=10, player_character=False, tiebreak=0.0
@@ -46,15 +60,10 @@ such creature."""
 
 
 def hands_for(weapon: Weapon | None) -> int:
-    """How many hands holding `weapon` fills: two for a Two-Handed weapon and
-    for a Versatile one whose damage is its two-handed die, else one; none for
-    nothing."""
+    """How many hands holding `weapon` fills; none for nothing."""
     if weapon is None:
         return 0
-    if weapon.has(WeaponProperty.TWO_HANDED):
-        return 2
-    versatile = weapon.versatile_damage
-    return 2 if versatile is not None and weapon.damage == versatile else 1
+    return 2 if weapon.two_handed else 1
 
 
 class Creature:
@@ -82,6 +91,7 @@ class Creature:
         "_death_save_successes",
         "_stable",
         "_unconscious",
+        "blindsight_ft",
         "dispatcher",
         "economy",
         "effects",
@@ -92,6 +102,7 @@ class Creature:
         "player_character",
         "position",
         "resources",
+        "sees_invisible_ft",
         "temp_hp",
         "weapon",
     )
@@ -147,11 +158,17 @@ class Creature:
         # Where this creature's attacks start critting; a feature that lowers
         # it sets it here (`docs/decisions.md` § w1a).
         self.crit_threshold = CRITICAL_HIT_THRESHOLD
+        # The senses it always has; a feature that grants one sets it here, and
+        # one that lasts a while is an effect's (`docs/decisions.md` § w3p).
+        self.blindsight_ft = 0
+        self.sees_invisible_ft = 0
         # How many Unconscious effects are attached, which the Shield's bonus
         # lapses under (`docs/decisions.md` § w2j).
         self._unconscious = 0
         self._armour_class = self._derive_armour_class()
-        self.economy = ActionEconomy(denied=self._is_incapacitated)
+        self.economy = ActionEconomy(
+            denied=self._is_incapacitated, speed=self._pace_now
+        )
         self.dispatcher = Dispatcher(economy=self.economy)
         # Trap: `UNSEATED` is a seat in the order, not a position ahead of it,
         # so until a sweep or a shared clock moves this store, a duration
@@ -184,32 +201,187 @@ class Creature:
         return self._stats.max_hp
 
     @property
+    def ward_hp(self) -> int:
+        """What is left in its pools that absorb damage."""
+        return sum(pool.current for pool in self.resources if pool.absorbs)
+
+    @property
     def speed_ft(self) -> int:
         """Speed now: 0 while an effect sets it so, otherwise the stat block's
-        less what effects take off it, never below 0 (`docs/decisions.md`
-        § w2c)."""
+        with what effects add to it and take off it, never below 0
+        (`docs/decisions.md` § w2c, § w3v)."""
         speed = self._stats.speed_ft
-        for effect in self.effects:
+        return self._changed(speed) if self.effects._pacing else speed
+
+    @property
+    def fly_speed_ft(self) -> int:
+        """The Fly Speed an effect gives, changed as Speed is; 0 for none."""
+        base = max((effect.fly_speed_ft for effect in self.effects.pacing), default=0)
+        return self._changed(base) if base else 0
+
+    @property
+    def swim_speed_ft(self) -> int:
+        """The Swim Speed an effect gives, changed as Speed is; 0 for none.
+        No field has water, so nothing moves by it."""
+        base = max((effect.swim_speed_ft for effect in self.effects.active), default=0)
+        return self._changed(base) if base else 0
+
+    @property
+    def pace_ft(self) -> int:
+        """How far a turn's movement, or a Dash, takes it: its Speed, or its
+        Fly Speed when that is more and it is not crawling (`docs/decisions.md`
+        § w3v)."""
+        return self._pace_now()
+
+    def _pace_now(self) -> int:
+        speed = self._stats.speed_ft
+        effects = self.effects
+        if not effects._pacing:
+            return speed
+        fly = change = 0
+        crawls = False
+        for effect in effects.pacing:
             if effect.SPEED_ZERO:
                 return 0
-            speed -= effect.speed_reduction_ft
+            change += effect.speed_change_ft
+            fly = max(fly, effect.fly_speed_ft)
+            crawls = crawls or effect.CRAWLS
+        return max((speed if crawls else max(speed, fly)) + change, 0)
+
+    def _changed(self, speed: int) -> int:
+        """`speed`, one of its speeds, as the effects held change it."""
+        effects = self.effects
+        if not effects._pacing:
+            return speed
+        for effect in effects.pacing:
+            if effect.SPEED_ZERO:
+                return 0
+            speed += effect.speed_change_ft
         return max(speed, 0)
+
+    @property
+    def movement_rules(self) -> frozenset[MovementRule]:
+        """The rules of movement an effect excepts it from now."""
+        effects = self.effects.active
+        if not effects:
+            return _NO_RULES
+        return _NO_RULES.union(*(effect.MOVEMENT_RULES for effect in effects))
 
     @property
     def incapacitated(self) -> bool:
         """Whether an effect denies every Action, Bonus Action and Reaction."""
-        return any(effect.INCAPACITATES for effect in self.effects)
+        return self._is_incapacitated()
 
     @property
     def size(self) -> Size:
         return self._stats.size
 
+    @property
+    def creature_type(self) -> CreatureType:
+        return self._stats.creature_type
+
+    @property
+    def level(self) -> int:
+        return self._stats.level
+
+    @property
+    def conditions(self) -> frozenset[Condition]:
+        """Every condition that affects this creature, including those another
+        condition brings with it and none that is suppressed."""
+        effects = self.effects.active
+        if not effects:
+            return _NO_CONDITIONS
+        return _NO_CONDITIONS.union(*(effect.CONDITIONS for effect in effects))
+
+    def has_condition(self, condition: Condition) -> bool:
+        """Whether `condition` is one of `conditions`."""
+        effects = self.effects
+        # Asked of the effects that carry it alone: a sight-bound effect's
+        # suppression asks `can_see()`, which asks this.
+        return any(
+            condition in effect.CONDITIONS and not effects.suppressed(effect)
+            for effect in effects
+        )
+
     def _is_incapacitated(self) -> bool:
-        return self.incapacitated
+        # A loop, not `any()`, for the hot path (`docs/decisions.md` § w3x).
+        for effect in self.effects.active:  # noqa: SIM110
+            if effect.INCAPACITATES:
+                return True
+        return False
 
     def modifier(self, ability: Ability) -> int:
         """The modifier for one ability score."""
         return self._modifiers[ability]
+
+    # -- where it stands to another creature ------------------------------------
+    # Asked of the encounter it is seated in, which a creature in none answers
+    # for itself (`docs/decisions.md` § w3p).
+
+    @property
+    def has_taken_turn(self) -> bool:
+        """Whether a turn of this creature's has begun in this encounter."""
+        roster = self.effects.roster
+        return roster is not None and roster.has_taken_turn(self)
+
+    @property
+    def on_own_turn(self) -> bool:
+        """Whether the turn in progress is this creature's; true of one in no
+        encounter."""
+        effects = self.effects
+        return effects.roster is None or effects.now.initiative == self.initiative
+
+    def distance_to(self, other: Combatant) -> int:
+        """Feet between the two creatures' footprints."""
+        return distance_ft(
+            self.position,
+            other.position,
+            origin_size=self.size,
+            destination_size=other.size,
+        )
+
+    def within(self, distance_ft: int) -> tuple[Combatant, ...]:
+        """Every other living creature in this encounter within `distance_ft`
+        of this one, on any side, in seating order."""
+        roster = self.effects.roster
+        return () if roster is None else roster.near(self, distance_ft)
+
+    def is_ally_of(self, other: Combatant) -> bool:
+        """Whether `other` is a different creature on this one's side."""
+        roster = self.effects.roster
+        return (
+            other is not self
+            and roster is not None
+            and roster.allied(self, other) is True
+        )
+
+    def is_enemy_of(self, other: Combatant) -> bool:
+        """Whether `other` is on another side of this creature's encounter."""
+        roster = self.effects.roster
+        return roster is not None and roster.allied(self, other) is False
+
+    def can_see(self, other: Combatant) -> bool:
+        """Whether this creature can see `other`: nothing opaque stands
+        between, and Blinded and Invisible do not hide it from the senses this
+        creature has. A creature can always see itself."""
+        if other is self:
+            return True
+        blinded = self.has_condition(Condition.BLINDED)
+        if blinded or other.has_condition(Condition.INVISIBLE):
+            effects = self.effects.active
+            sight = max([self.blindsight_ft, *(e.blindsight_ft for e in effects)])
+            if not blinded:
+                sight = max(
+                    [
+                        sight,
+                        self.sees_invisible_ft,
+                        *(e.sees_invisible_ft for e in effects),
+                    ]
+                )
+            if not sight or self.distance_to(other) > sight:
+                return False
+        roster = self.effects.roster
+        return roster is None or roster.in_line_of_sight(self, other)
 
     # -- what it is wearing, and the AC that follows ---------------------------
 
@@ -217,6 +389,13 @@ class Creature:
     def armour_class(self) -> int:
         """This creature's Armor Class, derived from armour, shield and
         Dexterity. No setter (`docs/decisions.md` § w1a)."""
+        if (
+            self._unconscious
+            and self._shield
+            and not self.has_condition(Condition.UNCONSCIOUS)
+        ):
+            # Held, and suppressed.
+            return self._armour_class + SHIELD_AC_BONUS
         return self._armour_class
 
     @property
@@ -252,16 +431,26 @@ class Creature:
     @property
     def reach_ft(self) -> int:
         """How far this creature threatens: the longest reach of a weapon it
-        holds, 5 feet unarmed.
+        holds or of its Unarmed Strike, as the effects it holds lengthen each.
 
         Size is not added: reach is measured between footprints
         (`docs/decisions.md` § w1d).
         """
-        reach = 5
+        lengthened = self.effects._lengthening
+        reach = self.reach_with(UNARMED_STRIKE) if lengthened else 5
         for weapon in (self.weapon, self.off_hand):
-            if weapon is not None and weapon.reach_ft > reach:
-                reach = weapon.reach_ft
+            if weapon is not None:
+                each = self.reach_with(weapon) if lengthened else weapon.reach_ft
+                if each > reach:
+                    reach = each
         return reach
+
+    def reach_with(self, weapon: Weapon) -> int:
+        """How far a melee attack with `weapon` reaches now."""
+        effects = self.effects
+        if effects._lengthening:
+            return weapon.reach_ft + effects.reach_bonus_ft(weapon)
+        return weapon.reach_ft
 
     @property
     def hands_held(self) -> int:
@@ -293,16 +482,17 @@ class Creature:
             raise ValueError(f"{self.name} has no {kind} left")
         self._ammunition[kind] = left - 1
 
-    def draw(self, weapon: Weapon) -> int:
-        """Take one `weapon` out of what is carried into a free hand, the main
-        hand first, and return which hand: 0 the main, 1 the other.
+    def draw(self, weapon: Weapon, hand: int | None = None) -> int:
+        """Take one `weapon` out of what is carried into `hand`, or a free one,
+        the main hand first, and return which hand: 0 the main, 1 the other.
 
         Raises `ValueError` when none is carried or the hands are full.
         """
         left = self._stowed.get(weapon, 0)
         if left < 1:
             raise ValueError(f"{self.name} carries no {weapon.name} to draw")
-        hand = self._free_hand(weapon)
+        free = self._free_hand(weapon)
+        hand = free if hand is None else hand
         if left == 1:
             del self._stowed[weapon]
         else:
@@ -478,10 +668,19 @@ class Creature:
             self._unconscious -= 1
             self._armour_class = self._derive_armour_class()
 
+    def mute(self, muted: Callable[[HookSource], bool] | None) -> None:
+        """Stop calling the handlers of each source `muted` says yes to, asked
+        at every dispatch; `None` to call them all."""
+        self.dispatcher.muted = muted
+
     def dispatch(self, spec: HookSpec, ctx: Context) -> None:
         """Run this creature's handlers for `spec` over `ctx`; a hook nothing
         listens to is a no-op."""
         self.dispatcher.dispatch(spec, ctx)
+
+    def listens_to(self, spec: HookSpec) -> bool:
+        """Whether anything attached has a handler for `spec`."""
+        return spec in self.dispatcher.listened
 
     def __repr__(self) -> str:
         return f"<{self.name} {self.hp}/{self.max_hp} hp at {self.position}>"

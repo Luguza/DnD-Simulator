@@ -18,12 +18,13 @@ Sources: ROADMAP w0i; DESIGN.md § Performance, § The spike must be pessimistic
 § The benchmark gate; `docs/decisions.md` § w0i.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
 
 import pytest
+from gate import MUST_APPLY, applied_counts
 
 from dndsim.actions.opportunity_attack import OpportunityAttack, OpportunityAttacks
 from dndsim.apl.apl import Apl
@@ -146,37 +147,16 @@ def test_the_riders_that_should_land_do_land() -> None:
     """The applies-versus-skips mix, checked through the no-op detector's own
     counter."""
     spike = _fought()
-    applied = {
-        f"{handler.source_id}.{handler.handler.name}": handler.applied
-        for source in spike.hero.dispatcher.sources()
-        for handler in spike.hero.dispatcher._bound[source]
-    }
+    applied = applied_counts(spike)
 
-    for name in (
-        "heavy_weapon_rider.rider",  # every hit
-        "elemental_weapon.burn",  # every hit
-        "brutal_strike.strike",  # once per turn — the ledger let it through
-        "poisoned_blade.poison",  # once per own turn
-        "divine_smite.smite",  # gated — the APL let it through
-        "reckless_attack.reckless",  # gated, on the declare side
-        "rage_damage.rage",  # state-dependent
-        "frenzy_dice.frenzy",  # state-dependent
-        "sneak_attack.sneak",  # once per turn and state-dependent
-        "bloodied_bonus.bloodied",  # conditional on the target being Bloodied
-        "vex_spender.spend",  # conditional on the roll
-        "uncanny_dodge.dodge",  # gated *and* costed — the victim's side
-    ):
+    for name in MUST_APPLY:
         assert applied[name] > 0, f"{name} never applied — the mix is flattered"
 
 
 def test_the_observational_riders_never_apply_and_that_is_the_point() -> None:
     """The observational handlers are dispatched and never apply."""
     spike = _fought()
-    applied = {
-        f"{handler.source_id}.{handler.handler.name}": handler.applied
-        for source in spike.hero.dispatcher.sources()
-        for handler in spike.hero.dispatcher._bound[source]
-    }
+    applied = applied_counts(spike)
 
     for name in (
         "graze_mastery.graze",
@@ -292,14 +272,16 @@ def test_the_victims_gate_is_asked_about_the_swing_that_is_landing() -> None:
     """
     spike, rng = build_spike(0, greatsword=GREATSWORD, maul=MAUL)
     offered: list[int] = []
-    asked = Apl.allows
+    asked = Apl.answer
 
-    def recording(self: Apl, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def recording(
+        self: Apl, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         if gate_id == "rogue.uncanny_dodge":
             offered.append(self.namespace.trigger.damage_estimate)
         return asked(self, gate_id, source, ctx)
 
-    with patch.object(Apl, "allows", recording):
+    with patch.object(Apl, "answer", recording):
         run_encounter(spike, rng)
 
     assert offered, "the reaction's gate was never asked"
@@ -315,8 +297,10 @@ def test_an_unmentioned_gate_is_off() -> None:
     spike, _ = build_spike(0, greatsword=GREATSWORD, maul=MAUL)
     source = spike.sources[0]
 
-    # `allows()` ignores the context it is handed.
-    assert not spike.apl.allows("nobody.asked.for.this", source, RoundContext(round=1))
+    # `answer()` ignores the context it is handed.
+    assert (
+        spike.apl.answer("nobody.asked.for.this", source, RoundContext(round=1)) is None
+    )
 
 
 def test_a_run_reproduces_exactly_from_its_seed() -> None:

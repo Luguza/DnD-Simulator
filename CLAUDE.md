@@ -9,7 +9,7 @@ A Monte Carlo D&D 5e (2024 / XPHB) combat simulator — "SimC for D&D". The repo
 holds the design (`DESIGN.md`), the dependency-ordered build plan
 (`ROADMAP.md`), the uv/pre-commit toolchain, CI, and the domain core W0 and W1
 built: `rules/` (the vocabulary), `core/` (randomness, dice, the clock, the
-grid, the event log, the error hierarchy), `hooks/` (the closed registry of 39
+grid, the event log, the error hierarchy), `hooks/` (the closed registry of 60
 extension points, their contexts, and the dispatcher), `creatures/`
 (`Creature`, `StatBlock`, `Armour`, the action economy, resources, effects,
 the target dummy and the `Character` Builder), `conditions/` (the 15
@@ -18,18 +18,22 @@ the encounter and its turn loop, and the opportunity attack). W2 added
 `actions/` (every Command a turn is made of), `content/` (the 5etools import),
 `apl/` (the compiled policy), `builds/` (the build schema and loader), `sim/`
 and `reporting/` (the Monte Carlo runner and `SimResult`), `api.py`, and
-`cli.py` over it. The table below says which record argues each.
+`cli.py` over it. W3 froze the registry and added `features/` (the base every
+feature is written on, and the first Barbarian and Rogue ones), `dndsim check` and
+the statistical harness. The table below says which record argues each.
 
-**W0–W2 and M1 are complete; work is at W3**, the freeze gate before M2. The M0 performance budget is **≥22k
+**W0–W3 and M2 are complete; work is at W4**, the martial grind. The M0 performance budget is **≥22k
 attack resolutions/sec/core** on `w0i`'s hostile configuration, which since
 `w2c2` is the spike's `--no-provoking`; its default adds the enemies'
 opportunity attacks and a skirmisher the hero chases, at about 0.56 of that
-rate. The budget was 50k until the
+rate. It is met as a ratio: `w3x` left the spike at about 0.98 of its reference
+commit, where the floor is 0.94 (§ w3x). The budget was 50k until the
 W0 spike (§ w0i), then 30k until the human accepted the rate `w2i` re-measured
 (`docs/questions.md` #10; § The W2 mid-wave review). Only ratios travel between
 containers: read § w2i and § w2c2 before pricing anything against it. The
 spike is not the runner: the runner resolves about a fifth of the spike's
-rate, unmeasured until § The M1 / W2 milestone review (debt #85, `w3n`).
+rate, and `dndsim bench` reports it beside the spike's (§ w3n); whether it
+gets a floor of its own is `docs/questions.md` #41.
 
 **`ROADMAP.md` § The W0 debt register** lists every first cut and deferred
 obligation still open, with the task that retires each. Check it for the file
@@ -46,7 +50,7 @@ here:
   a mixed-type hit in proportion (§ w1e).
 - A Critical Hit below 20 still has to hit; a veto is honoured at the
   declaration and raises after it; damage on a miss does not fire
-  `on_damage_roll`; `Weapon` has eight members (§ w1f, § w2f2).
+  `on_damage_roll`; `Weapon` has nine members (§ w1f, § w2f2, § w3q).
 - A queued effect lands only on the event's own participants, and an
   `EffectStore` keeps the clock it was last told (§ w1c).
 - A transaction announces only on the commit; an overdrawn pool raises
@@ -83,6 +87,8 @@ uv run pytest                        # tests (wall-clock benchmarks deselected)
 uv run pytest -m bench               # the M0 budget, asked deliberately
 uv run pytest tests/path/test_x.py::test_name   # single test
 uv run python -m dndsim.tools.spike --startup   # the spike, with worker cost
+uv run python tests/bench/pair.py <worktree>    # price a change against it
+uv run python -m dndsim.tools.gen_docs          # regenerate docs/hooks.md, docs/apl.md
 uv run pre-commit run --all-files    # every hook over the whole repo
 uv run --frozen ruff check --fix     # lint (same invocation the hook uses)
 uv run --frozen ruff format
@@ -94,7 +100,7 @@ exactly the lockfile-pinned versions. `uv lock --check` is a hook — a
 `pyproject.toml` dependency edit needs `uv lock` in the same commit.
 
 The `dndsim` CLI (`uv run dndsim --help`) has `sim`, `inspect`, `validate`,
-`trace`, `bench` and `content fetch` (`w2h`); `check` is `w3b`'s, `day`
+`trace`, `bench`, `content fetch` (`w2h`) and `check` (`w3b`); `day` is
 `w6a`'s, `compare` `w6b`'s, `fit` `w8f`'s and `derive` `w8k`'s.
 
 ## Architecture: the load-bearing decisions
@@ -102,17 +108,17 @@ The `dndsim` CLI (`uv run dndsim --help`) has `sim`, `inspect`, `validate`,
 Full rationale in `DESIGN.md`; what follows is what you cannot infer from any
 single file.
 
-**Everything hangs off the hook pipeline.** ~630 content implementations (~400
-class/subclass/feat features + ~18 species traits + 212 combat spells) plug into
-a closed registry of 39 hooks. Features never drive the engine; the engine
+**Everything hangs off the hook pipeline.** ~650 content implementations (~400
+class/subclass/feat features + 35 species traits + 212 combat spells) plug into
+a closed registry of 60 hooks. Features never drive the engine; the engine
 dispatches to them. `Effect`, `Condition`, `Feature` and magic items are all
 `HookSource` subclasses with one identical API shape, so learning one teaches
 all four.
 
 **The registry is frozen and CI-guarded.** Content work must never touch
 `hooks/`, `engine/` or `core/`. A feature that cannot be expressed declares
-`NEEDS_HOOK = "on_X: <description>"` and returns `SKIPPED`; a collection test
-lists them, and hook additions are batched into a deliberate core change.
+`NEEDS_HOOK = ("on_X: <description>",)` — a tuple, one entry per clause
+(`docs/decisions.md` § w3d) — and returns `SKIPPED`; a collection test lists them, and hook additions are batched into a deliberate core change.
 Blocked-and-visible beats improvised-and-wrong.
 
 **Correctness is structural, not tested-for.** The data model is shaped so
@@ -123,8 +129,8 @@ authors cannot make the common mistakes:
 - Advantage is a collection of sources appended via `grant_advantage()`, never a
   boolean — so it is idempotent and order-independent.
 - Damage resolution order lives in exactly one file, `engine/damage.py`:
-  immunity → flat reductions → halvings → resistance → vulnerability → temp HP →
-  HP. The adjustments-then-resistance-then-vulnerability run is quoted from the
+  immunity → flat reductions → halvings → resistance → vulnerability → wards →
+  temp HP → HP. The adjustments-then-resistance-then-vulnerability run is quoted from the
   XPHB, not a house ruling; resistance and vulnerability therefore do **not**
   cancel exactly on odd damage.
 - Contexts are attribute-locked Parameter Objects. Features call mutators
@@ -216,7 +222,7 @@ save DC vs save bonus, summed over targets); `engine/damage.py` resolves it. If
 they disagree about the crit dice/flat split or the defence order, the scorer's
 fit absorbs the discrepancy into a coefficient and hides it, and nothing goes
 red. It computes **two** quantities: `Ê_raw = E[X]`, the damage dealt, and
-`Ê_eff = E[min(X, pool)]`, the *pool* removed (temp HP, then hit points, in the
+`Ê_eff = E[min(X, pool)]`, the *pool* removed (wards, temp HP, then hit points, in the
 order `engine/damage.py` spends them) — the score's damage term uses `Ê_eff`,
 which is what stops a 40-damage nova being scored as 40 against a 5-hp enemy.
 The property test binds **both** to 10⁵ real resolutions, and that split is why:
@@ -239,7 +245,9 @@ harness, and a change to `hooks/dispatch.py`, `hooks/contexts.py`,
 is the authority on what that costs and who records it. Three
 of those files carry optimisations whose reasons are only in the decision
 record: `reopen()` is generated per context class, `Dice.parse` is memoised, and
-the dispatch loop reaches into the context's frame on purpose.
+the dispatch loop reaches into the context's frame on purpose. Since `w3x` an
+attack builds no context for a hook nobody listens to, and `reopen()` empties
+only a bag that was touched (§ w3x).
 
 ## Per-module decision records
 
@@ -252,47 +260,67 @@ there is local to a module.
 | Touching | Read |
 |---|---|
 | `pyproject.toml`, CI, tooling | § w0a |
-| `rules/` | § w0b |
-| `core/rng.py`, `core/dice.py` | § w0c |
+| `rules/` | § w0b, § w3x (the enums' hash) |
+| `core/rng.py`, `core/dice.py` | § w0c, § w3x |
 | `core/timeline.py` | § w0d, § w2i |
 | `hooks/registry.py`, `hooks/definitions.py` | § w0e |
-| `hooks/contexts.py`, `core/errors.py` | § w0f |
+| `hooks/contexts.py`, `core/errors.py` | § w0f, § w3x (a bag's `_touched`) |
 | `hooks/decorator.py`, `hooks/source.py`, `hooks/dispatch.py` | § w0g, § w2i |
 | `creatures/`, `core/geometry.py` | § w0g2 |
 | `core/geometry.py`, size, line of sight, templates | § w1d |
 | `engine/damage.py`, the resolution order | § w0g2, § w1e |
-| `engine/attack.py`, the attack sequence | § w1f, § w2f2, § w2f, § w2k |
+| `engine/attack.py`, the attack sequence | § w1f, § w2f2, § w2f, § w2k, § w3x |
 | `Weapon`, the ranged branch, `tests/weapon_fixtures.py` | § w2f2, § w2k |
 | `engine/saves.py`, saving throws, save-for-half | § w1g |
 | `creatures/creature.py`, `stats.py`, `economy.py`, AC, the action economy | § w1a |
 | `creatures/effects.py`, effects, stacking, expiry, the drain | § w1c, § w2i, § w2b, § w2c |
+| a duration in rounds, a suppressed effect (`suppresses()`, `active`), Speed, a Fly Speed, `MovementRule` and reach changed by an effect, `swaps` | § w3v |
+| an `on_observed_*` hook, `on_action`, `on_enter_radius`, `ctx.roll_save()`, whom a trace line credits | § w3w |
+| `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
+| what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
+| damage changed in the bag (`ctx.damage`), rolled dice (`ctx.thrown`), `on_damage_rolled`, a defence ignored, a reduction by type, a ward, `prevent()`'s hit points | § w3s |
+| `ctx.follow_up()`, `ctx.roll_dice()`, `World.aftermath`, `one_event()`, a push or teleport, `restore()` | § w3t |
+| `ctx.choices`, `Param`, `Rider`, `take_riders()`, `fold()`, attacks of the Attack action, an Action barred from a kind | § w3u |
+| the rolled d20 (`ctx.roll`), a reroll, a hit or miss turned, Advantage forbidden or ignored, `on_check_resolved`, a save's `damage_share` | § w3r |
 | `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
-| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k |
+| `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |
 | `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |
 | what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
-| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g |
+| `sim/`, `reporting/`, `api.py`, a policy per creature, surprise | § w2g, § w3n |
 | `actions/move.py`, the walk, the retreat, a `move:` destination, passing creatures, the drag | § w2c2, § w2e, § w2j2 |
-| `apl/`, a clause, the namespace, the policy, the dummy's policy | § w2e, § w2i2 |
+| `apl/`, a clause, the namespace, the policy, the dummy's policy, `with: option:` | § w2e, § w2i2, § w3m |
 | `creatures/dummy.py`, the target dummy, its routine, `actions/routine.py` | § w2d, § w2g2 |
-| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy) |
+| `engine/turn.py`, `encounter.py`, `world.py`, `query.py`, the shared `Clock`, Speed, incapacitation | § w2c, § w2c2 (the walk), § w2e (the policy), § w3o (a feature's Commands) |
 | `content/`, the 5etools import, `table_value()` | § w2a, § w2a2 |
+| `tests/golden/`, `tests/golden_harness.py`, the golden harness, `content fetch`'s pin | § w3a |
 | `creatures/resources.py`, pools, slots, `transaction()` | § w1b, § w2i |
 | `tools/skeleton.py`, `tests/bench/test_skeleton.py` | § w0h, § w1f |
+| `tests/interaction/`, the interaction matrix, `tests/conftest.py` | § w3a, § w3h |
 | `cli.py`, `api.py`'s CLI surface, `reporting/render_trace.py` | § w2h |
-| `tools/spike*.py`, `tests/bench/test_spike.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
-| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review |
-| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2 |
+| `features/`, `Feature`, `SOURCE_REF`, `Param`, `TEMPLATE.py`, Rage, Sneak Attack, Uncanny Dodge | § w3d, § w3o |
+| `features/classes/rogue/`, an option of another feature | § w3j |
+| `features/perturbation.py`, a `BUFF_PROFILE` or `DEBUFF_PROFILE`, `tests/contract/test_freeze.py` | § w3f |
+| `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
+| `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n, § w3x |
+| `docs/feature-hook-map.md`, which hook a feature needs, a gap code | § w3e |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f, § The M2 / W3 milestone review |
+| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r, § The M2 / W3 milestone review |
+| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
-| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f |
+| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
+| `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
+| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review |
+| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review |
+| `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b, § The M2 / W3 milestone review |
 
 Add a section there when a task lands, rather than growing this file.
 
 ## How work is scheduled
 
-Tasks are taken one at a time off [`docs/progress.md`](docs/progress.md), the
+Tasks are taken one at a time, or two small ones together (`docs/workflow.md`
+§ Two small rows in one run), off [`docs/progress.md`](docs/progress.md), the
 serial queue, and driven to a merged pull request by the loop in
 [`docs/workflow.md`](docs/workflow.md): `/next-task` implements, the
 `claude-code-review.yml` reviewer answers, and the queue advances only by a
@@ -316,7 +344,7 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 89 tasks across waves W0–W8 with explicit dependency edges;
+`ROADMAP.md` has 104 tasks across waves W0–W8 with explicit dependency edges;
 `tests/contract/test_roadmap.py` checks each names a task and each cross-wave
 edge is drawn in its wave graph.
 Three constraints dominate:
@@ -350,7 +378,7 @@ end of `ROADMAP.md` is what a delegated agent receives.
 - mypy strict across the whole tree.
 - `LATE`/`FINAL` phase handlers require a `# PHASE:` justification comment
   (linter-enforced); `rg "PHASE:"` should stay under ~30 hits.
-- Every feature needs an XPHB `source_ref` carrying the quoted rules sentence,
+- Every feature needs an XPHB `SOURCE_REF` carrying the quoted rules sentence,
   one golden test with exact-integer assertions, and a declared analytic
   `expectation` that never imports `dndsim`. The citation rule in § Working
   rules governs what may be written around that sentence.
@@ -364,8 +392,10 @@ end of `ROADMAP.md` is what a delegated agent receives.
   specifically apply.
 - The agent that writes a feature writes its golden, but is never the only party
   that has computed the number: a separate read-only agent re-derives it from
-  the quoted `source_ref` alone before the batch is accepted (`w3k`).
-- Never let the agent that writes the feature write the tests.
+  the quoted `SOURCE_REF` alone before the batch is accepted (`w3k`).
+- Never let the agent that writes the feature write its tests, the golden and the
+  trial excepted: the one is derived again, and the other is measured against
+  the declared `EXPECTATION`.
 - Critically review every task specification before implementing it — the task
   packets in `ROADMAP.md`, the contracts in `DESIGN.md`, and any task given in
   chat. Check them against the rest of the design for gaps, contradictions and

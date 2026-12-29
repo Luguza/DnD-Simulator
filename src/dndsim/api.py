@@ -1,18 +1,21 @@
 """The public surface: running, tracing, inspecting and validating a build, the
-benchmark and the content fetch (DESIGN.md § Interfaces: library, CLI, and
-files; `docs/decisions.md` § w2g, § w2h)."""
+benchmark, the feature linter and the content fetch (DESIGN.md § Interfaces:
+library, CLI, and files; `docs/decisions.md` § w2g, § w2h, § w3b)."""
 
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 from typing import Any, NamedTuple
 
 from dndsim import __version__
 from dndsim.apl.apl import Apl
+from dndsim.apl.reachability import unreachable
 from dndsim.builds.loader import Catalogue, load_build, parse_build
 from dndsim.builds.schema import BuildSpec
 from dndsim.content.fetch import fetch
-from dndsim.content.loader import DEFAULT_DATA_DIR, Dataset
+from dndsim.content.loader import DEFAULT_DATA_DIR, ContentError, Dataset
 from dndsim.core.geometry import Cell
 from dndsim.core.log import LogLevel, Record
 from dndsim.creatures.dummy import DummySpec
@@ -26,11 +29,14 @@ from dndsim.reporting.result import (
 )
 from dndsim.sim.runner import iteration_seeds, run
 from dndsim.sim.scenario import PARTY, Scenario, build_hash, load
+from dndsim.tools.check_features import CheckReport, check
 from dndsim.tools.spike import BUDGET_PER_SECOND, measure
 
 __all__ = [
     "Bench",
+    "CheckReport",
     "DummySpec",
+    "RunnerBench",
     "LogLevel",
     "SeedResult",
     "SimConfig",
@@ -41,6 +47,7 @@ __all__ = [
     "load_catalogue",
     "read_build",
     "run_bench",
+    "run_check",
     "run_sim",
     "run_trace",
     "validate_build",
@@ -146,7 +153,7 @@ def load_catalogue(data: Path = DEFAULT_DATA_DIR) -> Catalogue:
 
 
 def fetch_content(sha: str | None = None, data: Path = DEFAULT_DATA_DIR) -> str:
-    """Fetch the content at commit `sha` (default: upstream HEAD) into `data`
+    """Fetch the content at commit `sha` (default: the pinned one) into `data`
     and return the SHA. Raises `ContentError` for a SHA that is not one."""
     return fetch(data, sha)
 
@@ -165,8 +172,8 @@ def validate_build(spec: BuildSpec, catalogue: Catalogue) -> None:
 def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
     """The character `spec` builds against `catalogue`, as JSON values: what it
     is built from, its numbers, what it carries, every source attached and
-    every resource with its recovery, and its policy as parsed. Raises what
-    `validate_build` raises."""
+    every resource with its recovery, and its policy as parsed, with the
+    entries that can never fire. Raises what `validate_build` raises."""
     build = load_build(spec, catalogue)
     character = build.character(Cell(0, 0))
     stats = character.stats
@@ -212,17 +219,32 @@ def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
         "apl": {
             "hash": build.apl.canonical_hash,
             "entries": [entry.to_mapping() for entry in build.apl.entries],
+            "unreachable": [
+                {"entry": dead.entry, "reason": dead.reason}
+                for dead in unreachable(build.apl)
+            ],
         },
     }
 
 
+class RunnerBench(NamedTuple):
+    """The runner's side of a benchmark: the party's attack resolutions a
+    second, the encounters a second, and the resolutions in one repeat."""
+
+    rate: float
+    encounters: float
+    resolutions: int
+
+
 class Bench(NamedTuple):
-    """One benchmark: the measured rate, the resolutions in one repeat, and
-    the budget it is checked against."""
+    """One benchmark: the spike's measured rate, its resolutions in one
+    repeat, the budget it is checked against, and the runner's measurement
+    when one was asked for."""
 
     rate: float
     resolutions: int
     budget: int
+    runner: RunnerBench | None = None
 
     @property
     def passed(self) -> bool:
@@ -230,11 +252,18 @@ class Bench(NamedTuple):
 
 
 def run_bench(
-    catalogue: Catalogue, encounters: int = 1000, repeats: int = 5, seed: int = 0
+    catalogue: Catalogue,
+    encounters: int = 1000,
+    repeats: int = 5,
+    seed: int = 0,
+    build: BuildSpec | None = None,
 ) -> Bench:
     """`measure()` with `provoking=False` and `catalogue`'s Greatsword and
     Maul, checked against `BUDGET_PER_SECOND` (`docs/decisions.md` § w2h).
-    Raises `KeyError` when the catalogue holds neither."""
+    With `build`, also `run_sim()` of `build` against the default dummy on
+    seeds `seed` to `seed + encounters - 1`, one process, median of `repeats`
+    after a warm-up (`docs/decisions.md` § w3n). Raises `KeyError` when the
+    catalogue holds neither weapon, and what `run_sim()` raises."""
     rate, resolutions = measure(
         encounters,
         repeats,
@@ -243,4 +272,48 @@ def run_bench(
         maul=catalogue.weapons["Maul"],
         provoking=False,
     )
-    return Bench(rate, resolutions, BUDGET_PER_SECOND)
+    runner = (
+        None
+        if build is None
+        else _bench_runner(catalogue, build, encounters, repeats, seed)
+    )
+    return Bench(rate, resolutions, BUDGET_PER_SECOND, runner)
+
+
+def _bench_runner(
+    catalogue: Catalogue, build: BuildSpec, encounters: int, repeats: int, seed: int
+) -> RunnerBench:
+    def config(count: int) -> SimConfig:
+        return SimConfig(
+            builds=(build,),
+            catalogue=catalogue,
+            seeds=range(seed, seed + count),
+        )
+
+    run_sim(config(max(encounters // 10, 1)))
+    timed = config(encounters)
+    rates: list[float] = []
+    per_encounter: list[float] = []
+    resolutions = 0
+    for _ in range(repeats):
+        started = time.perf_counter()
+        result = run_sim(timed)
+        elapsed = time.perf_counter() - started
+        resolutions = sum(
+            sum(seed_result.attacks_per_round) for seed_result in result.per_seed
+        )
+        rates.append(resolutions / elapsed)
+        per_encounter.append(encounters / elapsed)
+    return RunnerBench(median(rates), median(per_encounter), resolutions)
+
+
+def run_check(packet: Path | None = None, base: str | None = None) -> CheckReport:
+    """`check()` of the checkout this package runs from. Raises `ContentError`
+    outside one, and `PacketError` for a `packet` and `base` it refuses."""
+    root = Path(__file__).resolve().parents[2]
+    if not (root / "tests" / "golden").is_dir():
+        raise ContentError(
+            f"{root} is no checkout of this repository, and `check` reads its "
+            "sources and its goldens; run it from one, with `uv run`"
+        )
+    return check(root, packet=packet, base=base)

@@ -8,9 +8,9 @@ Sources: XPHB (2024) "Combat" — Opportunity Attacks; DESIGN.md § Module layou
 w2c, w2e.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 import pytest
 
@@ -23,8 +23,8 @@ from dndsim.creatures.effects import Effect
 from dndsim.creatures.stats import StatBlock
 from dndsim.engine.triggers import walk_provoking, watch_movement
 from dndsim.engine.world import World
+from dndsim.hooks.contexts import NO_CHOICES, Context, LeaveReachContext
 from dndsim.hooks.contexts import Cell as CellRef
-from dndsim.hooks.contexts import Context, LeaveReachContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost, Size
@@ -51,9 +51,11 @@ class Policy:
         self.claims = claims
         self.asked: list[str] = []
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         self.asked.append(gate_id)
-        return self.takes and gate_id == self.claims
+        return NO_CHOICES if self.takes and gate_id == self.claims else None
 
 
 class OpportunityAttack(HookSource):
@@ -517,7 +519,8 @@ def test_an_effect_queued_onto_a_creature_nobody_seated_still_raises() -> None:
 def test_a_reaction_that_sets_speed_to_zero_stops_the_walk() -> None:
     """Debt #19: the mover stays on the square it was leaving, and the step
     it never took is not charged. Adjacent at (0, 0), the first step leaves
-    the guard's reach, so nothing is walked and 30 feet are left."""
+    the guard's reach, so nothing is walked: no feet at a Speed of 0, and all
+    30 once it is back."""
     mover = _creature("Runner", Cell(0, 0))
     guard, _, _, _ = _threatener("Guard", Cell(-1, 0))
     _rearm(guard, Queues(guard, onto=lambda ctx: mover, make=Halted))
@@ -527,6 +530,8 @@ def test_a_reaction_that_sets_speed_to_zero_stops_the_walk() -> None:
     assert walked == ()
     assert mover.position == Cell(0, 0)
     assert mover.speed_ft == 0
+    assert mover.economy.movement_ft == 0
+    mover.effects.remove(next(iter(mover.effects)))
     assert mover.economy.movement_ft == 30
 
 
@@ -541,7 +546,52 @@ def test_a_mover_halted_partway_keeps_the_steps_it_took() -> None:
 
     assert walked == (Cell(1, 0),)
     assert mover.position == Cell(1, 0)
+    assert mover.economy.movement_ft == 0
+    mover.effects.remove(next(iter(mover.effects)))
     assert mover.economy.movement_ft == 25
+
+
+class Slowed(Effect):
+    __slots__ = ()
+
+    ID = "test.slowed"
+
+    @property
+    def speed_change_ft(self) -> int:
+        return -10
+
+
+def test_a_mover_slowed_partway_walks_what_its_speed_still_pays_for() -> None:
+    """Slowed by 10 feet as it takes its first step: 30 - 10 = 20 feet, four
+    squares of the six. The watcher it would leave on the fifth, at 5 feet
+    from (4, 0), is offered nothing."""
+    mover = _creature("Runner", Cell(0, 0))
+    guard, _, _, _ = _threatener("Guard", Cell(-1, 0))
+    last, swing, _, _ = _threatener("Last", Cell(3, 1))
+    _rearm(guard, Queues(guard, onto=lambda ctx: mover, make=Slowed))
+
+    walked = walk_provoking(mover, _east(Cell(0, 0), 6), [guard, last])
+
+    assert walked == _east(Cell(0, 0), 4)
+    assert mover.position == Cell(4, 0)
+    assert mover.economy.movement_ft == 0
+    assert swing.swings == []
+
+
+def test_a_mover_slowed_too_far_is_not_offered_to_the_watchers_after() -> None:
+    """25 feet walked, the sixth step leaves both watchers' reach, and the first
+    slows it by 10: 30 - 10 - 25 pays for no step, so the second keeps its
+    Reaction."""
+    mover = _creature("Runner", Cell(0, 0))
+    first, _, _, _ = _threatener("First", Cell(4, -1), initiative=20)
+    second, swing, economy, _ = _threatener("Second", Cell(4, 1), initiative=2)
+    _rearm(first, Queues(first, onto=lambda ctx: mover, make=Slowed))
+
+    walked = walk_provoking(mover, _east(Cell(0, 0), 6), [first, second])
+
+    assert walked == _east(Cell(0, 0), 5)
+    assert swing.swings == []
+    assert economy.can_spend(ActionCost.REACTION)
 
 
 def test_a_halted_mover_is_not_offered_to_the_watchers_after_the_halt() -> None:
@@ -667,6 +717,8 @@ def test_a_mover_at_speed_zero_raises_before_anything_moves(watched: bool) -> No
         walk_provoking(mover, _east(Cell(0, 0), 1), [guard] if watched else [])
 
     assert mover.position == Cell(0, 0)
+    assert mover.economy.movement_ft == 0
+    mover.effects.remove(next(iter(mover.effects)))
     assert mover.economy.movement_ft == 30
     assert reaction.swings == []
 
@@ -748,7 +800,7 @@ def test_a_ten_foot_step_charges_ten_feet_a_square(watched: bool) -> None:
         watcher.attach(Ledger(watcher))
         bystanders.append(watcher)
 
-    walked = walk_provoking(mover, _east(Cell(0, 0), 3), bystanders, step_ft=10)
+    walked = walk_provoking(mover, _east(Cell(0, 0), 3), bystanders, costs=(10,) * 3)
 
     assert walked == _east(Cell(0, 0), 3)
     assert mover.economy.movement_ft == 0
@@ -761,7 +813,7 @@ def test_a_ten_foot_step_is_charged_as_it_is_taken() -> None:
     ledger = Ledger(watcher)
     watcher.attach(ledger)
 
-    walk_provoking(mover, _east(Cell(0, 0), 3), [watcher], step_ft=10)
+    walk_provoking(mover, _east(Cell(0, 0), 3), [watcher], costs=(10,) * 3)
 
     assert ledger.seen == [20]
 
@@ -774,7 +826,10 @@ def test_a_route_of_ten_foot_steps_costing_too_much_raises(watched: bool) -> Non
 
     with pytest.raises(EconomyError):
         walk_provoking(
-            mover, _east(Cell(0, 0), 4), [guard] if watched else [], step_ft=10
+            mover,
+            _east(Cell(0, 0), 4),
+            [guard] if watched else [],
+            costs=(10,) * 4,
         )
 
     assert mover.position == Cell(0, 0)
@@ -802,6 +857,8 @@ def test_an_unpaid_walk_moves_a_speed_zero_mover_the_whole_route(
 
     assert walked == _east(Cell(0, 0), 3)
     assert mover.position == Cell(3, 0)
+    assert mover.economy.movement_ft == 0
+    mover.effects.remove(next(iter(mover.effects)))
     assert mover.economy.movement_ft == 30
 
 
@@ -866,6 +923,8 @@ def test_a_paid_walk_halted_by_a_reaction_still_stops_and_offers_no_one_else() -
 
     assert walked == (Cell(1, 0),)
     assert mover.position == Cell(1, 0)
+    assert mover.economy.movement_ft == 0
+    mover.effects.remove(next(iter(mover.effects)))
     assert mover.economy.movement_ft == 25
     assert second_swing.swings == []
     assert second_economy.can_spend(ActionCost.REACTION)

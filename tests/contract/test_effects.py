@@ -1114,7 +1114,7 @@ def test_an_effect_carries_its_repeat_save_and_defaults_to_none() -> None:
 
 def test_a_plain_effect_neither_incapacitates_nor_touches_speed() -> None:
     rage = Rage(creature())
-    assert (rage.INCAPACITATES, rage.SPEED_ZERO, rage.speed_reduction_ft) == (
+    assert (rage.INCAPACITATES, rage.SPEED_ZERO, rage.speed_change_ft) == (
         False,
         False,
         0,

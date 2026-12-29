@@ -11,8 +11,8 @@ from typing import Any, Final
 
 import pytest
 
-from dndsim.api import SimConfig, run_sim
-from dndsim.apl.apl import Apl, Entry
+from dndsim.api import SimConfig, run_sim, run_trace
+from dndsim.apl.apl import BEST_SCORED, Apl, Entry
 from dndsim.apl.expr import AplLoadError
 from dndsim.core.log import LogLevel
 from dndsim.creatures.dummy import DummySpec, MovementProfile, ThreatProfile
@@ -131,6 +131,27 @@ def test_an_override_attacking_with_a_weapon_not_carried_fails_at_load() -> None
     entries = (Entry("attack", with_=(("weapon", "'Maul'"),)),)
     with pytest.raises(AplLoadError, match="'Maul'"):
         run(scenario(apl=(("Fighter (GWM)", entries),)), (1,))
+
+
+def test_a_build_with_no_apl_is_refused_rather_than_run_idle() -> None:
+    idle = fighter().model_copy(update={"apl": None})
+    with pytest.raises(AplLoadError, match=r"Fighter \(GWM\) would never act"):
+        run_sim(config(builds=[idle]))
+    with pytest.raises(AplLoadError, match="would never act"):
+        run_trace(config(builds=[idle]), seed=1)
+
+
+@pytest.mark.parametrize("entries", [(), (Entry(BEST_SCORED),)])
+def test_an_override_that_never_acts_is_refused(entries: tuple[Entry, ...]) -> None:
+    with pytest.raises(AplLoadError, match="would never act"):
+        run(scenario(apl=(("Fighter (GWM)", entries),)), (1,))
+
+
+def test_an_override_lets_a_build_with_no_apl_fight() -> None:
+    idle = fighter().model_copy(update={"apl": None})
+    attacking = (("Fighter (GWM)", (Entry("attack"),)),)
+    (iteration,) = run(scenario(builds=(idle,), apl=attacking), (1,))
+    assert iteration.result.damage > 0
 
 
 def test_a_dummy_spec_survives_pickling() -> None:

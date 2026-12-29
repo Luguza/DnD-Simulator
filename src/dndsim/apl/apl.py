@@ -23,7 +23,7 @@ from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage
 from dndsim.actions.dodge import Dodge
 from dndsim.actions.move import Move, Retreat, Walk
-from dndsim.actions.opportunity_attack import OpportunityAttack
+from dndsim.actions.opportunity_attack import OPTIONS, OpportunityAttack
 from dndsim.actions.pick_up import PickUpWeapon
 from dndsim.actions.routine import Routine
 from dndsim.actions.stabilize import Stabilize
@@ -43,7 +43,6 @@ from dndsim.apl.expr import (
     MoveMode,
     compile_condition,
     compile_move,
-    compile_param,
     compile_selector,
 )
 from dndsim.apl.namespace import Namespace, TriggerProxy, build_namespace
@@ -52,13 +51,21 @@ from dndsim.core.errors import EngineAssemblyError
 from dndsim.core.geometry import distance_ft, in_reach
 from dndsim.creatures.creature import Creature
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import Combatant, Context, LeaveReachContext
+from dndsim.features.params import Param, compile_with
+from dndsim.hooks.contexts import (
+    NO_CHOICES,
+    Combatant,
+    Context,
+    LeaveReachContext,
+)
 from dndsim.hooks.source import HookSource
 
 __all__ = [
     "BEST_SCORED",
+    "COMMANDS",
     "COMMAND_IDS",
     "DEFAULT_MOVE",
+    "ENTRY_KEYS",
     "Apl",
     "CompiledEntry",
     "Entry",
@@ -69,41 +76,49 @@ BEST_SCORED: Final = "best_scored"
 """Reserved: take the highest-scoring offered action (DESIGN.md
 § `best_scored`; `docs/decisions.md` § w2e)."""
 
-COMMAND_IDS: Final = frozenset(
-    command.ID
-    for command in (
-        Attack,
-        LightAttack,
-        Dash,
-        Disengage,
-        Dodge,
-        PickUpWeapon,
-        Routine,
-        Stabilize,
-        OpportunityAttack,
-        Walk,
-        UnarmedStrike,
-        Grapple,
-        ShoveDown,
-        ShovePush,
-        EscapeGrapple,
-        ReleaseGrapple,
-        StandUp,
-    )
+COMMANDS: Final[tuple[type[Action[Any]], ...]] = (
+    Attack,
+    LightAttack,
+    Dash,
+    Disengage,
+    Dodge,
+    PickUpWeapon,
+    Routine,
+    Stabilize,
+    OpportunityAttack,
+    Walk,
+    UnarmedStrike,
+    Grapple,
+    ShoveDown,
+    ShovePush,
+    EscapeGrapple,
+    ReleaseGrapple,
+    StandUp,
 )
-"""The ids of the Commands in `actions/`, which no feature has to provide."""
+"""The Commands in `actions/`, which no feature has to provide."""
+
+COMMAND_IDS: Final = frozenset(command.ID for command in COMMANDS)
+
 
 DEFAULT_MOVE: Final = "toward nearest of enemies until in_reach"
 """What a list with no `move:` clause anywhere does when nothing else is
 taken (DESIGN.md § APL)."""
 
-_KEYS: Final = ("action", "if", "target", "move", "with")
+ENTRY_KEYS: Final = ("action", "if", "target", "move", "with")
+"""The keys an APL entry may carry, in the order `to_mapping()` writes them."""
 
 WEAPON_PARAM: Final = "weapon"
 """The `with:` parameter naming the weapon an attack is made with, by the name
 the XPHB prints; a name, not an expression (`docs/decisions.md` § w2k)."""
 
 _ARMED: Final = frozenset({Attack.ID, LightAttack.ID})
+
+OPTION_PARAM: Final = "option"
+"""The `with:` parameter naming which option of an opportunity attack an
+entry takes; a name, not an expression (`docs/decisions.md` § w3m)."""
+
+OPPORTUNITY_OPTIONS: Final = tuple(option.OPTION for option in OPTIONS)
+"""The closed vocabulary of `with: option:`, the Damage option first."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,8 +137,8 @@ class Entry:
         """Read a row of a parsed `apl:` list. Raises `AplLoadError` for an
         unknown key, with a suggestion, or a value that is not text."""
         for key in row:
-            if key not in _KEYS:
-                close = difflib.get_close_matches(str(key), _KEYS, n=1)
+            if key not in ENTRY_KEYS:
+                close = difflib.get_close_matches(str(key), ENTRY_KEYS, n=1)
                 hint = f"; did you mean {close[0]!r}?" if close else ""
                 raise AplLoadError(f"unknown APL entry key {key!r}{hint}")
         if "action" not in row:
@@ -142,17 +157,20 @@ class Entry:
     def to_mapping(self) -> dict[str, Any]:
         """The row as written, without the clauses it leaves out."""
         values = (self.action, self.if_, self.target, self.move, dict(self.with_))
-        return {key: value for key, value in zip(_KEYS, values, strict=True) if value}
+        return {
+            key: value for key, value in zip(ENTRY_KEYS, values, strict=True) if value
+        }
 
 
 def _params(written: Any) -> tuple[tuple[str, str], ...]:
-    """A `with:` mapping as `(name, expression)` pairs; a number written bare
-    is the expression of itself. Raises `AplLoadError` for anything else."""
+    """A `with:` mapping as `(name, expression)` pairs; a number or a truth
+    value written bare is the expression of itself. Raises `AplLoadError` for
+    anything else."""
     if not isinstance(written, Mapping):
         raise AplLoadError(f"APL entry with: is a mapping, got {written!r}")
     pairs: list[tuple[str, str]] = []
     for name, value in written.items():
-        if not isinstance(name, str) or isinstance(value, bool):
+        if not isinstance(name, str):
             raise AplLoadError(f"APL entry with: {name!r}: {value!r} is not a param")
         if not isinstance(value, str | int | float):
             raise AplLoadError(f"APL entry with: {name} is text, got {value!r}")
@@ -174,6 +192,9 @@ class CompiledEntry:
     params: tuple[tuple[str, Compiled], ...] = ()
     reads_target: bool = False
     weapon: str | None = None
+    option: str | None = None
+    """The `with: option:` named; `None` on an `opportunity_attack` entry is
+    the Damage option."""
 
 
 def _always(ns: Namespace) -> bool:
@@ -185,7 +206,8 @@ class Apl:
 
     Built from `entries` against `schema`; every action id must be in
     `actions` (the Commands, the reserved id and whatever the caller adds),
-    and `gates` maps an action id to the gate id a feature declares under it
+    `params` declares what an action's `with:` may pass, by action id, and
+    `gates` maps an action id to the gate id a feature declares under it
     when the two differ. Raises `AplLoadError` at construction for anything
     that cannot be compiled. Equal, and hashed, by its entries alone.
 
@@ -194,8 +216,8 @@ class Apl:
     """
 
     __slots__ = (
-        "_by_gate",
         "_compiled",
+        "_under_gate",
         "_default_move",
         "_entries",
         "_namespace",
@@ -209,20 +231,24 @@ class Apl:
         *,
         schema: NamespaceSchema | None = None,
         actions: Iterable[str] = (),
+        params: Mapping[str, Iterable[Param]] | None = None,
         gates: Mapping[str, str] | None = None,
     ) -> None:
         self._entries = tuple(entries)
         self._schema = NamespaceSchema() if schema is None else schema
         vocabulary = COMMAND_IDS | {BEST_SCORED} | frozenset(actions)
         gates = {} if gates is None else gates
+        params = {} if params is None else params
         self._compiled = tuple(
-            _compile_entry(entry, self._schema, vocabulary, gates)
+            _compile_entry(
+                entry, self._schema, vocabulary, gates, params.get(entry.action, ())
+            )
             for entry in self._entries
         )
         by_gate: dict[str, list[CompiledEntry]] = {}
         for compiled in self._compiled:
             by_gate.setdefault(compiled.gate, []).append(compiled)
-        self._by_gate = {gate: _any_of(found) for gate, found in by_gate.items()}
+        self._under_gate = {gate: tuple(found) for gate, found in by_gate.items()}
         self._default_move = (
             None
             if any(entry.move for entry in self._entries)
@@ -310,7 +336,7 @@ class Apl:
         bound._entries = self._entries
         bound._schema = self._schema
         bound._compiled = self._compiled
-        bound._by_gate = self._by_gate
+        bound._under_gate = self._under_gate
         bound._default_move = self._default_move
         bound._namespace = build_namespace(self._schema, owner, world)
         bound._owner = owner
@@ -411,16 +437,21 @@ class Apl:
             return _walk(self._default_move, namespace, actor)
         return None
 
-    def allows(self, gate_id: str, source: HookSource, ctx: Context) -> bool:
+    def answer(
+        self, gate_id: str, source: HookSource, ctx: Context
+    ) -> Mapping[str, Any] | None:
         """The dispatcher's question (`hooks/dispatch.py`'s `Gate`): may a
-        gated handler act? Unmentioned is OFF. A movement offer binds
+        gated handler act? The first entry under `gate_id` whose `if:` passes
+        answers with its `with:` parameters, evaluated now; `None` when none
+        does. Unmentioned is OFF. A movement offer binds
         `trigger.mover`, `trigger.origin`, `trigger.destination` and `target`
-        to the mover first; during an attack, `target` is the other party and
-        a defender's `trigger.*` holds the attacker's newer offer
-        (`docs/decisions.md` § w2e)."""
-        condition = self._by_gate.get(gate_id)
-        if condition is None:
-            return False
+        to the mover first; during an attack, `target` is the other party,
+        the attacker for an observer, and `trigger.*` holds the attacker's
+        newer offer; in any other event of another creature's, `target` is
+        that creature (`docs/decisions.md` § w2e, § w3w)."""
+        entries = self._under_gate.get(gate_id)
+        if entries is None:
+            return None
         namespace = self._namespace
         owner = self._owner
         if namespace is None or owner is None:
@@ -443,7 +474,49 @@ class Apl:
             if mover is not None:
                 namespace.trigger.offer_movement(mover, ctx.origin, ctx.destination)
                 namespace.target.bind(mover)
-        return bool(condition(namespace))
+        else:
+            # What another creature does, observed: `target` is that creature.
+            other = next(
+                (
+                    each
+                    for name in ("mover", "creature", "caster", "defender")
+                    if (each := getattr(ctx, name, None)) is not None
+                ),
+                None,
+            )
+            if other is not None and other is not owner:
+                namespace.target.bind(namespace.world.holder(other))
+        for entry in entries:
+            if entry.condition(namespace):
+                return _choices(entry, namespace) if entry.params else NO_CHOICES
+        return None
+
+    def named(self, gate_id: str) -> frozenset[str]:
+        """The options the entries answered under `gate_id` name, the Damage
+        option for an entry that names none."""
+        return frozenset(
+            _option_of(entry) for entry in self._under_gate.get(gate_id, ())
+        )
+
+    def option(self, gate_id: str, offered: frozenset[str]) -> str | None:
+        """Which of `offered` a gated handler that `answer()` has just let act
+        takes: the option of the first entry under `gate_id` that is offered
+        and whose `if:` passes, over the roots `answer()` bound."""
+        namespace = self.namespace
+        for entry in self._under_gate.get(gate_id, ()):
+            option = _option_of(entry)
+            if option in offered and entry.condition(namespace):
+                return option
+        return None
+
+
+def _choices(entry: CompiledEntry, namespace: Namespace) -> dict[str, Any]:
+    """The value of each of `entry`'s `with:` parameters now, by name."""
+    return {name: param.fn(namespace) for name, param in entry.params}
+
+
+def _option_of(entry: CompiledEntry) -> str:
+    return OPPORTUNITY_OPTIONS[0] if entry.option is None else entry.option
 
 
 def _face(
@@ -472,19 +545,12 @@ def unprovided(apl: Apl, provided: Iterable[str]) -> frozenset[str]:
     return frozenset(entry.action for entry in apl.entries if entry.action not in known)
 
 
-def _any_of(entries: Sequence[CompiledEntry]) -> Callable[[Namespace], Any]:
-    """One gate's question: the first of `entries` whose `if:` passes."""
-    if len(entries) == 1:
-        return entries[0].condition
-    conditions = tuple(entry.condition for entry in entries)
-    return lambda namespace: any(condition(namespace) for condition in conditions)
-
-
 def _compile_entry(
     entry: Entry,
     schema: NamespaceSchema,
     vocabulary: frozenset[str],
     gates: Mapping[str, str],
+    declared: Iterable[Param],
 ) -> CompiledEntry:
     action = entry.action
     if action not in vocabulary:
@@ -497,15 +563,35 @@ def _compile_entry(
     names = [name for name, _ in entry.with_]
     if len(set(names)) != len(names):
         raise AplLoadError(f"APL entry {action!r} names a with: param twice: {names}")
-    weapon = dict(entry.with_).get(WEAPON_PARAM)
+    declared = tuple(declared)
+    # A name the action's features declare is theirs, not the engine's.
+    theirs = {param.name for param in declared}
+    engines = {name: text for name, text in entry.with_ if name not in theirs}
+    weapon = engines.get(WEAPON_PARAM)
     if weapon is not None and action not in _ARMED:
         raise AplLoadError(
             f"APL entry {action!r} names a weapon; only {sorted(_ARMED)} take one"
         )
-    params = tuple(
-        (name, compile_param(text, schema))
-        for name, text in entry.with_
-        if name != WEAPON_PARAM
+    option = engines.get(OPTION_PARAM)
+    if option is not None:
+        if action != OpportunityAttack.ID:
+            raise AplLoadError(
+                f"APL entry {action!r} names an option; only "
+                f"{OpportunityAttack.ID!r} takes one"
+            )
+        if option not in OPPORTUNITY_OPTIONS:
+            close = difflib.get_close_matches(option, OPPORTUNITY_OPTIONS, n=1)
+            hint = f"; did you mean {close[0]!r}?" if close else ""
+            raise AplLoadError(f"unknown opportunity attack option {option!r}{hint}")
+    params = compile_with(
+        action,
+        declared,
+        {
+            name: text
+            for name, text in entry.with_
+            if name in theirs or name not in (WEAPON_PARAM, OPTION_PARAM)
+        },
+        schema,
     )
     return CompiledEntry(
         action=action,
@@ -518,6 +604,7 @@ def _compile_entry(
         reads_target=condition is not None
         and any(path.startswith("target.") for path in condition.reads),
         weapon=weapon,
+        option=option,
     )
 
 
@@ -648,6 +735,8 @@ def _pick(
                 break
     if chosen is not None:
         namespace.target.bind(_target_of(chosen))
+        if entry.params:
+            chosen.choices = _choices(entry, namespace)
         if isinstance(chosen, Attack) and chosen.trigger is None:
             # The attack rebinds this root, so a gated rider reads this attack.
             chosen.trigger = namespace.trigger

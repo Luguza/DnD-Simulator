@@ -8,7 +8,6 @@ grappler's side of a grapple, the hand it holds; `EscapeGrapple` and
 (`docs/decisions.md` § w2j).
 """
 
-import math
 from abc import abstractmethod
 from collections.abc import Sequence
 from typing import ClassVar
@@ -17,21 +16,20 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.base import Action
 from dndsim.conditions.grappled import Grappled
 from dndsim.conditions.prone import Prone
-from dndsim.core.geometry import Cell, footprint, in_reach
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import HANDS, Creature
-from dndsim.creatures.effects import Effect, Stacking
+from dndsim.creatures.effects import Effect, Stacking, one_event
 from dndsim.creatures.stats import UNARMED_STRIKE
+from dndsim.engine.attack import within_reach
 from dndsim.engine.d20 import ability_check, check_bonus
-from dndsim.engine.saves import save_bonus, save_dc, saving_throw
-from dndsim.engine.triggers import walk_provoking
+from dndsim.engine.forced_movement import push, square_beyond
+from dndsim.engine.saves import force_save, save_bonus, save_dc
 from dndsim.engine.world import World
-from dndsim.hooks.contexts import ConditionContext, ReducedToZeroContext
+from dndsim.hooks.contexts import Against, ConditionContext
 from dndsim.hooks.decorator import R, hook
-from dndsim.hooks.registry import Phase
-from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER, SIZE_WIDTH_CELLS
-from dndsim.rules.enums import Ability, ActionCost, SaveOutcome
+from dndsim.rules.constants import CELL_SIZE_FT, SIZE_ORDER
+from dndsim.rules.enums import Ability, ActionCost, ActionKind, Condition, SaveOutcome
 
 __all__ = [
     "EscapeGrapple",
@@ -47,10 +45,11 @@ __all__ = [
     "loosen_grapples",
 ]
 
-_TAN_22_5 = math.sqrt(2) - 1
-"""Where the nearest compass direction turns from straight to diagonal."""
-
 _ESCAPE_SKILLS = ((Ability.STRENGTH, "athletics"), (Ability.DEXTERITY, "acrobatics"))
+
+_GRAPPLED = frozenset({Condition.GRAPPLED})
+_HOLD = Against(Grappled.ID, _GRAPPLED)
+"""What a check to escape a grapple is against."""
 
 
 class UnarmedStrike(Attack):
@@ -97,27 +96,25 @@ class Grappling(Effect):
         end_grapple(self._creature, self.target)
         return R.APPLIED
 
-    # PHASE: a handler that keeps the grappler on its feet (`ctx.prevent()`)
-    # may run in any earlier band, and only its absence is a fall.
-    @hook("on_reduced_to_zero", phase=Phase.FINAL)
-    def fall(self, ctx: ReducedToZeroContext) -> R:
-        """Ends the grapple of a grappler reduced to 0 hit points, which dies
-        or falls Unconscious (`docs/decisions.md` § w2j2)."""
-        if ctx.prevented:
-            return R.SKIPPED
+    def holder_fell(self) -> None:
+        """Ends the grapple of a grappler dead or Unconscious
+        (`docs/decisions.md` § w2j2)."""
         end_grapple(self._creature, self.target)
-        return R.APPLIED
 
 
 class _Option(Action[SaveOutcome | None]):
-    """A Grapple or a Shove: `target`, within 5 feet and no more than one size
-    larger, saves with Strength or Dexterity against 8 plus the actor's
+    """A Grapple or a Shove: `target`, within the actor's reach and no more than one
+    size larger, saves with Strength or Dexterity against 8 plus the actor's
     Strength modifier and Proficiency Bonus. `execute()` returns how the save
     went."""
 
     __slots__ = ("log", "target", "world")
 
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    KIND: ClassVar[ActionKind | None] = ActionKind.ATTACK
+    ATTACKS: ClassVar[int] = 1
+    AGAINST: ClassVar[Against]
+    """What the target's save is against."""
 
     def __init__(self, actor: Creature, target: Creature, *, world: World) -> None:
         super().__init__(actor)
@@ -141,11 +138,22 @@ class _Option(Action[SaveOutcome | None]):
             (Ability.STRENGTH, Ability.DEXTERITY),
             key=lambda each: save_bonus(target, each),
         )
-        result = saving_throw(
-            target, ability=ability, dc=dc, rng=rng, imposed_by=actor, log=self.log
-        )
-        if result.outcome is SaveOutcome.FAILURE:
-            self._land(dc)
+        if self.attack_action:
+            actor.economy.swaps += 1
+        with one_event(actor):
+            (result,) = force_save(
+                actor,
+                (target,),
+                ability=ability,
+                dc=dc,
+                rng=rng,
+                against=self.AGAINST,
+                log=self.log,
+            )
+            if result.outcome is SaveOutcome.FAILURE:
+                # The save's DC, which a handler may have raised, is the escape
+                # DC too (XPHB "Unarmed Strike", Grapple).
+                self._land(result.dc)
         return result.outcome
 
     @abstractmethod
@@ -162,6 +170,7 @@ class Grapple(_Option):
     __slots__ = ()
 
     ID: ClassVar[str] = "grapple"
+    AGAINST: ClassVar[Against] = Against(ID, _GRAPPLED)
 
     def _own(self) -> bool:
         actor, target = self.actor, self.target
@@ -182,6 +191,7 @@ class ShoveDown(_Option):
     __slots__ = ()
 
     ID: ClassVar[str] = "shove_prone"
+    AGAINST: ClassVar[Against] = Against(ID, frozenset({Condition.PRONE}))
 
     def _land(self, dc: int) -> None:
         self.target.effects.apply(Prone(self.target))
@@ -194,43 +204,14 @@ class ShovePush(_Option):
     __slots__ = ()
 
     ID: ClassVar[str] = "shove_push"
+    AGAINST: ClassVar[Against] = Against(ID)
 
     def _own(self) -> bool:
-        return self._square() is not None
+        return square_beyond(self.world, self.actor, self.target) is not None
 
     def _land(self, dc: int) -> None:
-        square = self._square()
-        if square is None:
-            return
-        target = self.target
-        walk_provoking(target, (square,), self.world, provokes=False, charge=False)
-        loosen_grapples(self.world, target)
-
-    def _square(self) -> Cell | None:
-        """The anchor 5 feet directly away from the actor — one square along
-        the compass direction nearest the line between the two centres — when
-        it is clear."""
-        actor, target = self.actor, self.target
-        width = SIZE_WIDTH_CELLS[actor.size]
-        target_width = SIZE_WIDTH_CELLS[target.size]
-        # Twice each centre, so a footprint of even width stays on integers.
-        dx = (2 * target.position.x + target_width) - (2 * actor.position.x + width)
-        dy = (2 * target.position.y + target_width) - (2 * actor.position.y + width)
-        square = Cell(
-            target.position.x + _step(dx, dy), target.position.y + _step(dy, dx)
-        )
-        cells = footprint(square, target.size)
-        for creature in self.world:
-            if creature is target or creature.dead:
-                continue
-            if SIZE_WIDTH_CELLS[creature.size] == 1:
-                if creature.position in cells:
-                    return None
-            elif any(
-                cell in cells for cell in footprint(creature.position, creature.size)
-            ):
-                return None
-        return square
+        push(self.world, self.target, self.actor, CELL_SIZE_FT)
+        loosen_grapples(self.world, self.target)
 
 
 class EscapeGrapple(Action[bool]):
@@ -242,6 +223,7 @@ class EscapeGrapple(Action[bool]):
 
     ID: ClassVar[str] = "escape_grapple"
     COST: ClassVar[ActionCost | None] = ActionCost.ACTION
+    REFUSED: ClassVar[bool] = False
 
     def __init__(
         self, actor: Creature, grappler: Creature, *, log: EventLog | None = None
@@ -270,13 +252,19 @@ class EscapeGrapple(Action[bool]):
         )
         dc = save_dc(grappler, Ability.STRENGTH) if hold is None else hold.escape_dc
         ability, skill = max(_ESCAPE_SKILLS, key=lambda pair: check_bonus(actor, *pair))
-        total = ability_check(
-            actor, ability, skill=skill, dc=dc, rng=rng, among=(grappler,)
-        )
-        escaped = total >= dc
-        if escaped:
-            end_grapple(grappler, actor)
-        return escaped
+        with one_event(actor):
+            check = ability_check(
+                actor,
+                ability,
+                skill=skill,
+                dc=dc,
+                rng=rng,
+                among=(grappler,),
+                against=_HOLD,
+            )
+            if check.succeeded:
+                end_grapple(grappler, actor)
+        return check.succeeded
 
     def __repr__(self) -> str:
         return f"<{self.ID} by {self.actor.name} from {self.grappler.name}>"
@@ -315,14 +303,14 @@ def unarmed_options(
         actor.dead
         or actor.is_down
         or actor.incapacitated
-        or not actor.economy.can_spend(ActionCost.ACTION)
+        or not actor.economy.can_attack()
     ):
         return []
     log = world.log
     reach = SIZE_ORDER[actor.size] + 1
     options: list[UnarmedStrike | Grapple | ShoveDown | ShovePush] = []
     for enemy in enemies:
-        if enemy is actor or enemy.dead or not _adjacent(actor, enemy):
+        if enemy is actor or enemy.dead or not _grasps(actor, enemy):
             continue
         # Trap: added without asking `is_legal()`;
         # `test_unarmed_options_are_exactly_the_legal_ones` holds the two equal.
@@ -370,14 +358,15 @@ def end_grapple(grappler: Creature, target: Creature) -> None:
     for effect in tuple(target.effects):
         if isinstance(effect, Grappled) and effect.caster is grappler:
             target.effects.remove(effect)
-    for effect in tuple(grappler.effects):
-        if isinstance(effect, Grappling) and effect.target is target:
-            grappler.effects.remove(effect)
+    with one_event(grappler):
+        for effect in tuple(grappler.effects):
+            if isinstance(effect, Grappling) and effect.target is target:
+                grappler.effects.remove(effect)
 
 
 def loosen_grapples(world: World, creature: Creature) -> None:
     """End every grapple `creature` holds or is held in whose other party is
-    dead, gone from `world`, or more than 5 feet away."""
+    dead, gone from `world`, or out of the grappler's reach."""
     for effect in tuple(creature.effects):
         if isinstance(effect, Grappling):
             if _slipped(world, creature, effect.target):
@@ -395,35 +384,21 @@ def _slipped(world: World, grappler: Creature, target: Creature) -> bool:
         grappler.dead
         or target.dead
         or target not in world
-        or not _adjacent(grappler, target)
+        or not _grasps(grappler, target)
     )
-
-
-def _step(along: int, across: int) -> int:
-    """The step on one axis of the compass direction, of the eight, nearest
-    the line between two centres `along` and `across` apart on the two axes."""
-    if abs(along) < _TAN_22_5 * abs(across):
-        return 0
-    return (along > 0) - (along < 0)
 
 
 def _within_grasp(actor: Creature, target: Creature) -> bool:
     """What a Grapple and both Shoves ask of `target`: another creature,
-    alive, within 5 feet and no more than one size larger than `actor`."""
+    alive, within its reach and no more than one size larger than `actor`."""
     return (
         target is not actor
         and not target.dead
         and SIZE_ORDER[target.size] <= SIZE_ORDER[actor.size] + 1
-        and _adjacent(actor, target)
+        and _grasps(actor, target)
     )
 
 
-def _adjacent(one: Creature, other: Creature) -> bool:
-    """Whether `other` is within the Unarmed Strike's 5 feet of `one`."""
-    return in_reach(
-        one.position,
-        other.position,
-        CELL_SIZE_FT,
-        origin_size=one.size,
-        destination_size=other.size,
-    )
+def _grasps(actor: Creature, target: Creature) -> bool:
+    """Whether `target` is within the reach of `actor`'s Unarmed Strike."""
+    return within_reach(actor, target, UNARMED_STRIKE)

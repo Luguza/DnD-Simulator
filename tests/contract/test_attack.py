@@ -574,8 +574,9 @@ def test_a_miss_with_an_empty_bag_touches_no_damage_hook() -> None:
 
 def test_the_paired_hit_hooks_share_one_context() -> None:
     """`on_hit` and `on_hit_taken` are one event seen from two ends, so the
-    defender's handler is handed the *same* object — and therefore the rider the
-    attacker's handler just put in the bag.
+    defender's handler is handed the *same* object. The defender answers first,
+    so it sees the weapon's damage and not the riders, which are spent only on
+    an attack that still hits (`docs/decisions.md` § w3r).
 
     2d6 rolled 5 + 4 = 9, plus the +4 modifier, plus the rider's 1d6 rolled 6,
     is 19. Two copies of the context would leave the rider out of the roll and
@@ -592,9 +593,7 @@ def test_the_paired_hit_hooks_share_one_context() -> None:
     assert outcome is Outcome.HIT
     assert damage == 19
     assert rider.seen[0] is witness.seen[0]
-    # The engine's own contribution is stamped too, so the victim can tell the
-    # weapon apart from what rode on it.
-    assert witness.sources == [("engine.attack", "test.rider")]
+    assert witness.sources == [("engine.attack",)]
     assert rng.exhausted
 
 

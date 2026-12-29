@@ -14,8 +14,9 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Final, NamedTuple
 
-from dndsim.apl.apl import Apl, Entry
-from dndsim.apl.dummy import arm_dummy
+from dndsim.apl.apl import BEST_SCORED, Apl, Entry
+from dndsim.apl.dummy import arm_dummy, dummy_apl
+from dndsim.apl.expr import AplLoadError
 from dndsim.builds.loader import Build, Catalogue, arm_character, load_build
 from dndsim.builds.schema import BuildSpec
 from dndsim.core.dice import Dice
@@ -121,8 +122,9 @@ def build_hash(spec: BuildSpec) -> str:
 
 
 class Loaded(NamedTuple):
-    """A scenario with its builds loaded, their policies compiled, and each
-    dummy's override compiled by name."""
+    """A scenario with its builds loaded and their policies compiled, and
+    each dummy's policy — its override, or else `dummy_apl()` of its spec —
+    compiled by name."""
 
     scenario: Scenario
     builds: tuple[Build, ...]
@@ -130,16 +132,40 @@ class Loaded(NamedTuple):
 
 
 def load(scenario: Scenario) -> Loaded:
-    """Load every build of `scenario` and put each override in place. Raises
-    what `load_build()` and `Build.with_apl()` raise."""
+    """Load every build of `scenario`, put each override in place, and
+    compile each dummy's policy once. Raises what `load_build()` and
+    `Build.with_apl()` raise, and `AplLoadError` for a build whose policy
+    never acts."""
     overrides = dict(scenario.apl)
     builds = []
     for spec in scenario.builds:
         build = load_build(spec, scenario.catalogue)
         entries = overrides.pop(spec.name, None)
-        builds.append(build if entries is None else build.with_apl(Apl(entries)))
+        builds.append(
+            build
+            if entries is None
+            else build.with_apl(
+                Apl(entries, actions=build.provides, params=build.params)
+            )
+        )
+    for build in builds:
+        _check_acts(build)
     dummies = {name: Apl(entries) for name, entries in overrides.items()}
+    for dummy in build_dummies(scenario.dummy):
+        if dummy.name not in dummies:
+            dummies[dummy.name] = dummy_apl(dummy.spec)
     return Loaded(scenario, tuple(builds), dummies)
+
+
+def _check_acts(build: Build) -> None:
+    """Refuse a policy with no entry but `best_scored`, which offers nothing
+    until its scorer exists (`ROADMAP.md` § The W0 debt register #99)."""
+    if all(entry.action == BEST_SCORED for entry in build.apl.entries):
+        raise AplLoadError(
+            f"{build.spec.name} would never act: its policy has no entry the "
+            "simulator can play yet. Give the build an `apl:`, for example "
+            '`- {action: attack, target: "lowest_hp of enemies.in_reach"}`'
+        )
 
 
 class Outcome(NamedTuple):
@@ -172,7 +198,7 @@ def fight(loaded: Loaded, *, rng: Rng, log: EventLog) -> Outcome:
         policies[character] = arm_character(character, build.apl, world, rng=rng)
     for dummy in dummies:
         policies[dummy] = arm_dummy(
-            dummy, world, rng=rng, apl=loaded.dummy_apls.get(dummy.name)
+            dummy, world, rng=rng, apl=loaded.dummy_apls[dummy.name]
         )
     surprised = [creature for creature in world if creature.name in scenario.surprised]
     encounter = Encounter(
@@ -198,10 +224,12 @@ def fight(loaded: Loaded, *, rng: Rng, log: EventLog) -> Outcome:
             number = record[1]  # type: ignore[assignment]
         # A vetoed attack is logged with no outcome and resolved nothing.
         elif kind == ATTACK and record[1] in ours and record[4] is not None:
-            attacks[number - 1] += 1
+            # One a handler started before the first round is in none.
+            if number:
+                attacks[number - 1] += 1
             if record[2] not in ours:
                 damage += record[5]  # type: ignore[operator]
-        # An attack hands `resolve_damage()` no log, so the two never count
+        # An attack hands `land_damage()` no log, so the two never count
         # one instance twice (`docs/decisions.md` § w2g).
         elif kind == DAMAGE and record[1] in ours and record[2] not in ours:
             damage += record[3]  # type: ignore[operator]

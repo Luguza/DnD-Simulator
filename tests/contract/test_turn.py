@@ -19,6 +19,7 @@ from typing import Any, Final
 
 import pytest
 
+from combatant_fixtures import attack_roll
 from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.dodge import Dodge
@@ -56,6 +57,7 @@ from dndsim.engine.turn import (
 )
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import (
+    AttackDeclaredContext,
     DamageBag,
     HitContext,
     InitiativeContext,
@@ -376,12 +378,12 @@ def test_an_incapacitated_creature_is_not_offered_its_dropped_weapon(
 
 @pytest.mark.parametrize(
     ("levels", "movement"),
-    [(0, 30), (1, 25), (2, 20), (6, 0)],
+    [(0, 30), (1, 25), (2, 20), (5, 5)],
 )
 def test_the_turn_hands_back_the_speed_the_creature_has_now(
     levels: int, movement: int
 ) -> None:
-    """Speed 30, less 5 ft per Exhaustion level, never below 0."""
+    """Speed 30, less 5 ft per Exhaustion level."""
     seated, fighter, _ = duel()
     for _ in range(levels):
         fighter.effects.apply(Exhaustion(fighter))
@@ -423,8 +425,15 @@ def offer_a_reaction(defender: Creature) -> None:
             attacker=defender,
             defender=defender,
             weapon=None,
-            outcome=Outcome.HIT,
+            roll=attack_roll(Outcome.HIT),
             damage=DamageBag(),
+            attack=AttackDeclaredContext(
+                attacker=defender,
+                defender=defender,
+                weapon=None,
+                ability=Ability.STRENGTH,
+                ranged=False,
+            ),
         ),
     )
 
@@ -797,6 +806,23 @@ def test_a_repeat_save_is_rolled_by_its_holder_and_on_nobody_elses_turn() -> Non
     stun_with_a_save(goblin, SaveRepeat.TURN_START)
     take_turn(seated, fighter, 1, policy=Recorder(), rng=no_dice())
     assert goblin.incapacitated
+
+
+def test_a_creature_knows_whose_turn_it_is() -> None:
+    seated, fighter, goblin = duel()
+    asked: list[tuple[bool, bool]] = []
+
+    def ask(actor: Creature, offered: Sequence[Action[Any]]) -> None:
+        asked.append((fighter.on_own_turn, goblin.on_own_turn))
+
+    take_turn(seated, fighter, 1, policy=Recorder(ask), rng=no_dice())
+    take_turn(seated, goblin, 1, policy=Recorder(ask), rng=no_dice())
+    take_turn(seated, fighter, 2, policy=Recorder(ask), rng=no_dice())
+    assert asked == [(True, False), (False, True), (True, False)]
+
+
+def test_a_creature_in_no_encounter_is_on_its_own_turn() -> None:
+    assert creature("fighter", initiative=FIRST).on_own_turn
 
 
 def test_an_effect_without_a_repeat_save_rolls_nothing() -> None:
