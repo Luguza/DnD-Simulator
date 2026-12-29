@@ -92,8 +92,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 54 | w4i — conditions that keep their own ends, and the swaps 🔒 | done | #143 |
 | 55 | w4k — a move granted in the middle of a turn 🔒 | done | #145 |
 | 56 | w4j — which trials a run measures | done | #146 |
-| 57 | w4a — weapon masteries 🚀 | next | |
-| — | ⏸ plan review — the first batch of the grind | queued | |
+| 57 | w4a — weapon masteries 🚀 | done | #147 |
+| — | ⏸ plan review — the first batch of the grind | next | |
 | 58 | w4b — fighting styles and martial feats 🚀 | queued | |
 | 59 | w4c — Barbarian 🚀 | queued | |
 | 60 | w4d — Fighter, Champion, Psi Warrior 🚀 | queued | |
