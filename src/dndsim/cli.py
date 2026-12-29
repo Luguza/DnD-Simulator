@@ -207,6 +207,30 @@ def validate(build: BuildArg) -> None:
 
 
 @app.command()
+def check(
+    packet: Annotated[
+        Path | None,
+        typer.Option(help="A task packet, whose allowlist the diff is held to."),
+    ] = None,
+    base: Annotated[
+        str | None,
+        typer.Option(help="The branch the batch left, for --packet."),
+    ] = None,
+) -> None:
+    """Hold the authored content to the feature linter and the no-op detector,
+    and list what it declares it cannot express. Exits non-zero on a finding."""
+    with _refusals():
+        report = api.run_check(packet, base)
+    for gap in report.gaps:
+        typer.echo(gap)
+    for finding in report.findings:
+        typer.echo(str(finding), err=True)
+    typer.echo(f"{len(report.gaps)} declared gaps, {len(report.findings)} findings")
+    if report.findings:
+        raise typer.Exit(1)
+
+
+@app.command()
 def bench(
     ctx: typer.Context,
     encounters: Annotated[int, typer.Option(help="Encounters per repeat.")] = 1000,
