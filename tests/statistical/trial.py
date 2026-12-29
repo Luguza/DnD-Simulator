@@ -347,7 +347,9 @@ def set_stage(
     entries = _entries(features)
     if attached:
         features = (*features, trial.feature)
-        used = trial.entries or _entries((trial.feature,))
+        used = trial.entries
+        if used is None:
+            used = _entries((trial.feature,))
         # A bare entry would answer a gate they share before the trial's own.
         named = {entry.action for entry in used}
         entries = tuple(entry for entry in entries if entry.action not in named) + used
