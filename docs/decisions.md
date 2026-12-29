@@ -10101,10 +10101,12 @@ not content, and `w5a` adds its own three to that list.
 - **An `expectation`** is found by its name, since `w3l` declares its shape, and is
   followed through the names it uses into the same file's helpers: an import at
   the top of the module is where the engine would come from. If `w3l`'s declaration is
-  wrapped in a class of `dndsim`'s, the check has to let that one name through.
+  wrapped in a class of `dndsim`'s, the check has to let that one name through. A
+  `self.x` the class does not define is inherited from `dndsim` or was given to the
+  instance by it, so it counts: `self.table_int("Rages")` is the likeliest way in.
 - **A saving throw in the text** is one a creature is told to make: "must succeed on a
   Constitution saving throw", "on a failed save". "Advantage on Strength saving throws"
-  is not one. The wordings are those of the imported XPHB entries. The text is the quotes
+  is not one, nor is one "you make". The wordings are those of the imported XPHB entries. The text is the quotes
   in the profile's own module, so a state in another module has its repeat quoted by the
   feature too.
 
@@ -10150,6 +10152,14 @@ Evaluating clauses on sampled states instead was rejected: never true in ten tho
 samples is not never. What depends on the scenario (a selector that finds nobody, an
 action never on offer) is not decided, nor is `best_scored`, which nothing offers until
 `w8b` (debt #99).
+
+### The separate test author
+
+It found seven faults, all fixed before review. The three that mattered: an
+expectation computed through a method was missed; `* path` bullets in a packet
+allowed every file in the repository's root; and a committed change that the work tree had
+undone was not in the diff. It also set 60,000 generated entry pairs against the compiled
+conditions, outside the suite, and no entry reported dead was seen to fire.
 
 ### What moved out of `CODING_STANDARDS.md`
 

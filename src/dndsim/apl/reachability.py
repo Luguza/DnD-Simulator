@@ -59,7 +59,8 @@ _LIMIT: Final = 64
 """The most alternatives followed at once; past it, none of them is used."""
 
 _BIG: Final = 1e15
-"""A constant past this is read as any number."""
+"""A number past this is only known to be past it: floats, which the bounds
+are moved by, no longer tell whole numbers apart."""
 
 _NEGATED: Final[Mapping[type[ast.cmpop], type[ast.cmpop]]] = {
     ast.Lt: ast.GtE,
@@ -202,12 +203,20 @@ def _unaided(node: ast.expr, facts: _Facts) -> _Range:
     return _ANYTHING
 
 
+def _bounded(lo: float, hi: float, whole: bool) -> _Range:
+    if lo < -_BIG:
+        lo = -math.inf
+    if hi > _BIG:
+        hi = math.inf
+    return _Range(min(lo, _BIG), max(hi, -_BIG), whole)
+
+
 def _arithmetic(node: ast.BinOp, left: _Range, right: _Range) -> _Range:
     whole = left.whole and right.whole
     if isinstance(node.op, ast.Add):
-        return _Range(left.lo + right.lo, left.hi + right.hi, whole)
+        return _bounded(left.lo + right.lo, left.hi + right.hi, whole)
     if isinstance(node.op, ast.Sub):
-        return _Range(left.lo - right.hi, left.hi - right.lo, whole)
+        return _bounded(left.lo - right.hi, left.hi - right.lo, whole)
     if isinstance(node.op, ast.Mult):
         return _corners(left, right, _product, whole)
     # The grammar divides by a written-out number that is not zero.
@@ -225,7 +234,7 @@ def _corners(
     left: _Range, right: _Range, combine: Callable[[float, float], float], whole: bool
 ) -> _Range:
     ends = [combine(a, b) for a in left[:2] for b in right[:2]]
-    return _Range(min(ends), max(ends), whole)
+    return _bounded(min(ends), max(ends), whole)
 
 
 # --- what follows from an expression being true, or false ------------------------

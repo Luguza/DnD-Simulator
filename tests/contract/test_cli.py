@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from dndsim import api, cli
@@ -21,6 +22,7 @@ from dndsim.engine.attack import ATTACK
 from dndsim.reporting.render_trace import render_trace
 from dndsim.reporting.result import SeedResult
 from dndsim.rules.enums import Ability, DamageType, Outcome, SaveOutcome
+from dndsim.tools.check_features import CheckReport, Finding
 from m1_fixtures import BUILDS, CATALOGUE, fighter
 
 FIGHTER: Final = str(BUILDS / "fighter_gwm_l5.yaml")
@@ -238,6 +240,69 @@ def test_inspect_prints_the_report() -> None:
     assert code == 0
     assert "class: Fighter\n" in out
     assert "armour_class: 16\n" in out
+
+
+def test_inspect_reports_an_entry_that_can_never_fire(tmp_path: Path) -> None:
+    written = yaml.safe_load(Path(FIGHTER).read_text())
+    written["apl"] = [
+        {"action": "attack", "target": "lowest_hp of enemies.in_reach"},
+        {"action": "dodge", "if": "self.hp_pct > 1"},
+        {"action": "dash", "if": "enemies"},
+    ]
+    build = tmp_path / "build.yaml"
+    build.write_text(yaml.safe_dump(written))
+    code, out, _ = invoke("inspect", str(build))
+    assert code == 0
+    (dead,) = yaml.safe_load(out)["apl"]["unreachable"]
+    assert dead["entry"] == 2
+    assert dead["reason"]
+
+
+def test_inspect_reports_nothing_unreachable_in_the_m1_build() -> None:
+    assert api.inspect_build(fighter(), CATALOGUE)["apl"]["unreachable"] == []
+
+
+# --- check --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "findings", [(), (Finding("src/a.py", 3, "is wrong"),)], ids=["clean", "found"]
+)
+def test_check_exits_non_zero_on_a_finding(
+    monkeypatch: pytest.MonkeyPatch, findings: tuple[Finding, ...]
+) -> None:
+    def checked(*args: object, **kwargs: object) -> CheckReport:
+        return CheckReport(findings, ("a.b NEEDS_HOOK: on_x: y",))
+
+    monkeypatch.setattr(api, "run_check", checked)
+    code, out, err = invoke("check")
+    assert code == len(findings)
+    assert "a.b NEEDS_HOOK: on_x: y\n" in out
+    assert ("src/a.py:3: is wrong" in err) is bool(findings)
+
+
+def test_check_hands_on_the_packet_and_the_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[object] = []
+
+    def checked(*args: object, **kwargs: object) -> CheckReport:
+        asked.extend([*args, *kwargs.values()])
+        return CheckReport((), ())
+
+    monkeypatch.setattr(api, "run_check", checked)
+    code, _, _ = invoke("check", "--packet", "packet.md", "--base", "main")
+    assert code == 0
+    assert asked == [Path("packet.md"), "main"]
+
+
+def test_check_refuses_a_packet_without_a_base(tmp_path: Path) -> None:
+    packet = tmp_path / "packet.md"
+    packet.write_text("Files you may write: src/a.py\n")
+    for arguments in (("--packet", str(packet)), ("--base", "main")):
+        code, _, err = invoke("check", *arguments)
+        assert code == 1
+        assert "base" in err
 
 
 # --- bench and content fetch --------------------------------------------------

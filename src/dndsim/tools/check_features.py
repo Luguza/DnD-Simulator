@@ -101,7 +101,7 @@ def check(
         raise PacketError("a packet is checked against a base: give both, or neither")
     findings: list[Finding] = []
     if packet is not None and base is not None:
-        allowed = packet_allowlist(packet.read_text(encoding="utf-8"))
+        allowed = packet_allowlist(_read(packet))
         findings += outside_allowlist(_changed(root, base), allowed)
     findings += lint_tree(root)
     sources = authored_sources()
@@ -172,7 +172,6 @@ def lint_source(path: str, source: str) -> list[Finding]:
 
 _Found: TypeAlias = Iterator[tuple[int, str]]
 _Function: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef
-_Code: TypeAlias = ast.expr | ast.stmt
 
 
 def _stray_random(tree: ast.Module) -> _Found:
@@ -272,9 +271,8 @@ def _type_switches(tree: ast.Module) -> _Found:
             if isinstance(node, ast.Call) and _called(node) == "isinstance":
                 asked[ast.unparse(node.args[0])] += 1
             elif isinstance(node, ast.Match):
-                patterns = [case.pattern for case in node.cases]
                 asked[ast.unparse(node.subject)] += sum(
-                    isinstance(p, ast.MatchClass) for p in patterns
+                    _asks_a_type(case.pattern) for case in node.cases
                 )
         for subject, times in asked.items():
             if times > 1:
@@ -285,7 +283,25 @@ def _type_switches(tree: ast.Module) -> _Found:
                 )
 
 
+def _asks_a_type(pattern: ast.pattern | None) -> int:
+    """How many classes `pattern` asks its whole subject for."""
+    if isinstance(pattern, ast.MatchOr):
+        return sum(_asks_a_type(each) for each in pattern.patterns)
+    if isinstance(pattern, ast.MatchAs):
+        return _asks_a_type(pattern.pattern)
+    return isinstance(pattern, ast.MatchClass)
+
+
 # --- an expectation computed from the engine ------------------------------------
+
+
+class _Definition(NamedTuple):
+    """What a name is computed by, and the names that are its own inside it."""
+
+    line: int
+    parts: Sequence[ast.expr | ast.stmt]
+    own: frozenset[str]
+    method: bool = False
 
 
 def _engine_expectations(tree: ast.Module) -> _Found:
@@ -294,16 +310,17 @@ def _engine_expectations(tree: ast.Module) -> _Found:
     engine: set[str] = set()
     for node in ast.walk(tree):
         engine |= _engine_names(node)
+    around = _definitions(tree)
     for scope in ast.walk(tree):
         if not isinstance(scope, ast.Module | ast.ClassDef):
             continue
-        defined = {**_definitions(tree), **_definitions(scope)}
-        for name, parts in _definitions(scope).items():
+        beside = {} if scope is tree else _definitions(scope)
+        for name, definition in _definitions(scope).items():
             if name.lower() == "expectation" and _reaches_engine(
-                parts, defined, engine
+                definition, beside, around, engine
             ):
                 yield (
-                    parts[0].lineno,
+                    definition.line,
                     f"{name} is computed from dndsim, so it agrees with the "
                     "feature by construction; write a literal or a closed form",
                 )
@@ -322,45 +339,82 @@ def _engine_names(node: ast.AST) -> set[str]:
     return {alias.asname or alias.name.split(".")[0] for alias in names}
 
 
-def _definitions(
-    scope: ast.Module | ast.ClassDef,
-) -> dict[str, list[_Code]]:
-    """What each name assigned or defined directly in `scope` is computed by;
-    an annotation computes nothing."""
-    found: dict[str, list[_Code]] = {}
+def _definitions(scope: ast.Module | ast.ClassDef) -> dict[str, _Definition]:
+    """Every name assigned or defined directly in `scope`; an annotation
+    computes nothing."""
+    found: dict[str, _Definition] = {}
     for node in scope.body:
+        parts: list[ast.expr | ast.stmt]
         if isinstance(node, _Function):
             defaults = [d for d in node.args.kw_defaults if d is not None]
-            found[node.name] = [*node.body, *node.args.defaults, *defaults]
-        elif isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    found[target.id] = [node.value]
-        elif (
-            isinstance(node, ast.AnnAssign)
-            and isinstance(node.target, ast.Name)
-            and node.value is not None
-        ):
-            found[node.target.id] = [node.value]
+            names, parts = [node.name], [*node.body, *node.args.defaults, *defaults]
+        elif isinstance(node, ast.ClassDef):
+            names, parts = [node.name], [*node.body]
+        elif isinstance(node, ast.Assign | ast.AnnAssign) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names, parts = [n for t in targets for n in _stored(t)], [node.value]
+        else:
+            continue
+        own = {arg.arg for arg in ast.walk(node) if isinstance(arg, ast.arg)}
+        if isinstance(node, _Function):
+            own.update(_stored(node))
+        for name in names:
+            found[name] = _Definition(
+                node.lineno, parts, frozenset(own), isinstance(node, _Function)
+            )
     return found
 
 
+def _stored(tree: ast.AST) -> list[str]:
+    return [
+        node.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    ]
+
+
 def _reaches_engine(
-    parts: Sequence[_Code],
-    defined: Mapping[str, list[_Code]],
+    start: _Definition,
+    beside: Mapping[str, _Definition],
+    around: Mapping[str, _Definition],
     engine: set[str],
 ) -> bool:
-    waiting, seen = list(parts), set[str]()
+    """Whether `start`, defined among `beside` in a class and `around` in the
+    module, is computed by anything of `dndsim`'s."""
+    waiting, seen = [start], [start]
     while waiting:
-        for node in ast.walk(waiting.pop()):
-            if _engine_names(node):
+        definition = waiting.pop()
+        for node in (n for part in definition.parts for n in ast.walk(part)):
+            follow: _Definition | None = None
+            if _engine_names(node) or _names_engine(node):
                 return True
-            if isinstance(node, ast.Name) and node.id not in seen:
-                if node.id in engine:
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                if node.value.id in ("self", "cls"):
+                    # What the class does not define here it inherits or is given.
+                    if node.attr not in beside:
+                        return True
+                    follow = beside[node.attr]
+            elif isinstance(node, ast.Name) and node.id not in definition.own:
+                # A method's body does not see its class's names bare.
+                if not definition.method and node.id in beside:
+                    follow = beside[node.id]
+                elif node.id in engine:
                     return True
-                seen.add(node.id)
-                waiting += defined.get(node.id, ())
+                else:
+                    follow = around.get(node.id)
+            if follow is not None and follow not in seen:
+                seen.append(follow)
+                waiting.append(follow)
     return False
+
+
+def _names_engine(node: ast.AST) -> bool:
+    """Whether `node` is a module of `dndsim`'s as text, for `import_module()`."""
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and re.fullmatch(r"dndsim(\.\w+)*", node.value) is not None
+    )
 
 
 # --- counting code --------------------------------------------------------------
@@ -504,6 +558,8 @@ def _quote(source: type[HookSource]) -> str:
 
 _ABILITY: Final = "(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)"
 _ASKS_A_SAVE: Final = re.compile(
+    # A save the owner makes keeps nothing off an enemy.
+    r"(?<!\byou )(?<!\byou must )(?<!\byou can )"
     rf"\b(?:makes?|succeeds? on) (?:an?|the) (?:DC \d+ )?{_ABILITY}"
     rf"(?:,? (?:or )?(?:an? )?{_ABILITY})* (?:saving throw|save)\b"
     r"|\bfailed (?:save|saving throw)\b"
@@ -581,7 +637,9 @@ def packet_allowlist(packet: str) -> tuple[str, ...]:
     that is not relative to the repository."""
     match = _FILES.search(packet)
     words = [] if match is None else re.split(r"[\s,]+", match["files"])
-    paths = tuple(p for p in (word.strip("`") for word in words) if p not in ("", "-"))
+    paths = tuple(
+        p for p in (word.strip("`") for word in words) if p not in ("", "-", "*")
+    )
     if not paths:
         raise PacketError(
             "the packet names no files: it has no `Files you may write:` line "
@@ -621,9 +679,21 @@ def _changed(root: Path, base: str) -> list[str]:
     """Every path that differs from where `HEAD` left `base`, untracked files
     included and both names of a moved one."""
     left = _git(root, "merge-base", "--end-of-options", base, "HEAD").strip()
-    tracked = _git(root, "diff", "--name-only", "--no-renames", "-z", left)
+    # Committed, staged and in the work tree: any one can undo another.
+    diff = ("diff", "--name-only", "--no-renames", "-z")
+    tracked = "".join(
+        _git(root, *diff, *against)
+        for against in ((left, "HEAD"), ("--cached", left), (left,))
+    )
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
     return sorted({path for path in (tracked + untracked).split("\0") if path})
+
+
+def _read(packet: Path) -> str:
+    try:
+        return packet.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise PacketError(f"the packet {packet} cannot be read: {error}") from None
 
 
 def _git(root: Path, *arguments: str) -> str:

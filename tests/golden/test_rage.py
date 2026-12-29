@@ -17,14 +17,15 @@ from dndsim.core.rng import ScriptedRng
 from dndsim.core.timeline import InitiativeKey, TimeKey, TurnPhase
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Armour, StatBlock, Weapon
+from dndsim.engine.d20 import ability_check
 from dndsim.engine.damage import resolve_damage
-from dndsim.engine.saves import force_save
+from dndsim.engine.saves import force_save, saving_throw
 from dndsim.engine.world import World
 from dndsim.features.base import Tables
 from dndsim.features.classes.barbarian.rage import Rage
 from dndsim.features.classes.barbarian.raging import Raging
-from dndsim.rules.enums import Ability, ActionCost, DamageType, Outcome
-from golden_harness import Strike
+from dndsim.rules.enums import Ability, ActionCost, DamageType, Outcome, SaveOutcome
+from golden_harness import ScriptedRngFactory, Strike
 from weapon_fixtures import DAGGER, GREATSWORD
 
 WEAPON: Final = "engine.attack"
@@ -179,6 +180,56 @@ def test_rage_resists_bludgeoning_piercing_and_slashing(
     # Resistance halves, rounding down: 9 // 2 = 4; Fire is not resisted: 9.
     assert resolve_damage(creature, {damage_type: 9}, rng=ScriptedRng([])) == taken
     assert creature.hp == 40 - taken
+
+
+def test_rage_gives_advantage_on_strength_checks_alone(
+    scripted_rng: ScriptedRngFactory,
+) -> None:
+    creature, rage = barbarian()
+    enter(creature, rage)
+    # Advantage takes the higher of 4 and 11: 11 + 3 (Strength 16) = 14.
+    strength = ability_check(
+        creature, Ability.STRENGTH, skill="", dc=14, rng=scripted_rng([4, 11])
+    )
+    assert strength == (True, 14)
+    # One d20 for Dexterity 10: 4 + 0 = 4.
+    dexterity = ability_check(
+        creature, Ability.DEXTERITY, skill="", dc=14, rng=scripted_rng([4])
+    )
+    assert dexterity == (False, 4)
+
+
+def test_rage_gives_advantage_on_strength_saves_alone(
+    scripted_rng: ScriptedRngFactory,
+) -> None:
+    creature, rage = barbarian()
+    enter(creature, rage)
+    # Advantage takes the higher of 12 and 5: 12 + 3 = 15. `StatBlock` gives no
+    # saving throw proficiency, so nothing else is added.
+    strength = saving_throw(
+        creature, ability=Ability.STRENGTH, dc=15, rng=scripted_rng([12, 5])
+    )
+    assert strength.outcome is SaveOutcome.SUCCESS
+    assert strength.total == 15
+    # One d20 for Constitution 10: 12 + 0 = 12.
+    constitution = saving_throw(
+        creature, ability=Ability.CONSTITUTION, dc=15, rng=scripted_rng([12])
+    )
+    assert constitution.outcome is SaveOutcome.FAILURE
+    assert constitution.total == 12
+
+
+def test_no_rage_no_advantage_on_strength(scripted_rng: ScriptedRngFactory) -> None:
+    creature, _ = barbarian()
+    # One d20 each: 4 + 3 = 7.
+    check = ability_check(
+        creature, Ability.STRENGTH, skill="", dc=14, rng=scripted_rng([4])
+    )
+    assert check == (False, 7)
+    save = saving_throw(
+        creature, ability=Ability.STRENGTH, dc=15, rng=scripted_rng([4])
+    )
+    assert save.total == 7
 
 
 def test_entering_spends_a_use_and_extending_spends_none() -> None:
