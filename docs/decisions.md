@@ -10859,3 +10859,87 @@ new on the attack's path is the two calls that move the swaps.
 Sources: `ROADMAP.md` `w4i`; `docs/questions.md` #8; `CODING_STANDARDS.md` § Structural
 correctness; XPHB Rules Glossary "Condition", "Unconscious", "Prone"; § w1c, § w1h, § w1j, § w2b, § w2j,
 § w3g, § The M2 / W3 milestone review.
+
+## w4k — a move granted in the middle of a turn
+
+Debt #108; #111 opened.
+
+### One request, for all the texts that wait on it
+
+`MoveUpTo` is a kind of follow-up, so it happens once the event is over and needs no hook.
+Its fields are what the eight texts differ in:
+
+- **`spared`** is `None` for "without provoking Opportunity Attacks", and a list for Maneuvering
+  Attack's "from the target of your attack": everybody else may still answer.
+- **`reaction`** is for a creature sent on its own Reaction (Maneuvering Attack, Mantle of
+  Inspiration, Inspiring Movement). A handler can spend only its owner's, through `costs=`. It is
+  spent once there is a step to take, and `on_action` and `on_action_taken` see it, as they do
+  every other Reaction (§ w3w).
+- **`to`** is where. A policy's choice, `StraightToward` for Brutal Strike's, or `None` to stay.
+
+A Command that grants a walk calls `resolve_follow_up()` itself.
+
+### The feet are a purse of their own
+
+`Allowance` stands in for the walker's `ActionEconomy` along the whole walk: the plan, the price
+of each step and the halt after an Opportunity Attack all ask it. So a crawl, Difficult Terrain, a dragged creature,
+fear and Speed 0 hold on a granted walk with nothing written twice, and the turn's own
+movement and whether that provokes are not touched. The number of feet is fixed when the feature asks;
+of what may happen to Speed on the way, only 0 changes it.
+
+Rejected:
+
+- **Granting the feet, walking, and taking back what is left.** Nothing would tell the turn's
+  feet from the granted ones while a reaction on the way changes Speed.
+- **Walking with `charge=False`**, as a push does. That walk asks no price and does not stop at
+  Speed 0.
+
+### Where to is a `move:` clause in a `with:` parameter
+
+A `Param` that `moves` is written in the forms `move:` has. The policy that owns the entry answers, also when
+another creature walks, since it is the one who chooses "a willing creature" and where to.
+
+- **It is answered when the walk begins**, unlike every other parameter (§ w3u): the enemy a
+  Rogue backs off from is the one nearest after the attack, which may have killed the first.
+  `target` and `trigger` are kept as they were when the policy was asked, since those roots
+  move before a follow-up does.
+- **`hold` is `None`**, so Withdraw's one parameter says both whether and where, and an entry
+  that leaves it out buys nothing.
+- **`apl/moving.py` holds what reads a clause**, because `features/params.py` needs it and
+  `apl/apl.py` imports that.
+
+### What happens on the walk happens on the walk
+
+§ w3t has a walk be no event, so that what an Opportunity Attack starts happens before the
+mover's next step, and has what a follow-up starts join the end of the queue. On a granted
+walk both cannot hold. The first does: a save against Prone that waited for the end of the walk would
+come too late to stop it. `Aftermath.walking()` sets the queue aside for the length of the walk. Such walks
+nest, so they have a limit of their own, 10, which a cycle meets well before Python's.
+
+### Withdraw
+
+- It no longer declares anything: the walk is immediate, on anybody's turn, and only
+  those feet are safe.
+- **It costs the die even if there is no step to take**, as when the Rogue is penned in. What stands
+  where is known only after the attack, and the die is paid before the damage is rolled.
+- **Its trial sends it where it already stands**, since nobody walks in a trial and what is
+  measured is the die.
+
+### What a policy still cannot say (#111)
+
+A Rogue with movement left walks back in after a Withdraw on its own turn. The list's
+approach, `move: toward ...` or the default, is asked again once the attack is made, and no path
+says that no attack is left. Every feature of this kind has it, and so does any plain hit and run. It is the policy
+vocabulary's and not this row's, and it is `w4g`'s, before a policy is searched for.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `cf1b982`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,122,236 to 2,121,040 (−0.1%) | 1.024 (0.973–1.061) |
+| Default | 4,044,571 to 4,043,391 (−0.0%) | 1.005 (0.985–1.027) |
+
+Both differences in calls are within the two values one run can report (§ w1g). What a walk now
+does that it did not is keep its purse in a slot and compare one argument with `None`.
