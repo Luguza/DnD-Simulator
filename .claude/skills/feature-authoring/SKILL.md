@@ -60,6 +60,7 @@ something, `R.SKIPPED` if its conditions were not met.
 | defend | `ctx.add_resistance(...)`, `ctx.halve(...)`, `ctx.reduce(flat=5)` |
 | leave a state on someone | `ctx.apply_effect(target, effect)` |
 | start something else (damage, a save, a push, an attack) | `ctx.follow_up(...)`, after the event |
+| let a creature move "up to half its Speed" at once | `ctx.follow_up(MoveUpTo(...))`, as `rogue/withdraw.py`; from a Command, `resolve_follow_up(self.world, self.ID, MoveUpTo(...))` (`engine/follow_ups.py`) |
 | spend a use | `self.creature.resources.can_spend(key)`, then `.spend(key)` |
 
 `self.owner` answers questions; `self.creature` is the same creature with its `resources`,
@@ -76,7 +77,8 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 - **`costs=`** is a Reaction or Bonus Action.
 - **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
   benefit that is never refused is not. What the policy also chooses (which option, whom,
-  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`. An option that is
+  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`; where to
+  walk is one that `moves`, written as a `move:` clause, and `None` for `hold`. An option that is
   a feature of its own is gated by the id of the feature it belongs to and declares its
   own `Param`.
 - **`order=1`** runs a handler after another feature's on the same hook, to change what

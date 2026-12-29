@@ -608,6 +608,9 @@ class Creature:
     def die(self) -> None:
         """Mark this creature dead. Its hit points are not touched."""
         self._dead = True
+        follow_ups = self.effects.follow_ups
+        if follow_ups is not None:
+            follow_ups.changes += 1
         self._stable = False
 
     def revive(self) -> None:

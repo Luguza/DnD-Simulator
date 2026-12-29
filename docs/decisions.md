@@ -10859,3 +10859,158 @@ new on the attack's path is the two calls that move the swaps.
 Sources: `ROADMAP.md` `w4i`; `docs/questions.md` #8; `CODING_STANDARDS.md` § Structural
 correctness; XPHB Rules Glossary "Condition", "Unconscious", "Prone"; § w1c, § w1h, § w1j, § w2b, § w2j,
 § w3g, § The M2 / W3 milestone review.
+
+## w4k — a move granted in the middle of a turn
+
+Debt #108; #111 and #112 opened.
+
+### One request, for all the texts that wait on it
+
+`MoveUpTo` is a kind of follow-up, so it happens once the event is over and needs no hook.
+Its fields are what the eight texts differ in:
+
+- **`spared`** is `None` for "without provoking Opportunity Attacks", and a list for Maneuvering
+  Attack's "from the target of your attack": everybody else may still answer.
+- **`reaction`** is for a creature sent on its own Reaction (Maneuvering Attack, Mantle of
+  Inspiration, Inspiring Movement). A handler can spend only its owner's, through `costs=`. It is
+  spent once there is a step to take, and `on_action` and `on_action_taken` see it, as they do
+  every other Reaction (§ w3w). A veto there leaves it unspent, as it does a costed handler's
+  and not a Command's. The walk is asked for again after it, since whoever answers may have changed
+  what it was planned with.
+- **`to`** is where. A policy's choice, `StraightToward` for Brutal Strike's, or `None` to stay.
+
+A Command that grants a walk calls `resolve_follow_up()` itself.
+
+### The feet are a purse of their own
+
+`Allowance` stands in for the walker's `ActionEconomy` along the whole walk: the plan, the price
+of each step and the halt after an Opportunity Attack all ask it. So a crawl, Difficult Terrain, a dragged creature,
+fear and Speed 0 hold on a granted walk with nothing written twice, and the turn's own
+movement and whether that provokes are not touched. The number of feet is fixed when the feature asks;
+of what may happen to Speed on the way, only 0 changes it.
+
+Rejected:
+
+- **Granting the feet, walking, and taking back what is left.** Nothing would tell the turn's
+  feet from the granted ones while a reaction on the way changes Speed.
+- **Walking with `charge=False`**, as a push does. That walk asks no price and does not stop at
+  Speed 0.
+
+### Where to is a `move:` clause in a `with:` parameter
+
+A `Param` that `moves` is written in the forms `move:` has. The policy that owns the entry answers, also when
+another creature walks, since it is the one who chooses "a willing creature" and where to.
+
+- **It is answered when the walk begins**, unlike every other parameter (§ w3u): the enemy a
+  Rogue backs off from is the one nearest after the attack, which may have killed the first.
+  `target` and `trigger` are kept as they were when the policy was asked, since those roots
+  move before a follow-up does.
+- **`hold` is `None`**, so Withdraw's one parameter says both whether and where, and an entry
+  that leaves it out buys nothing.
+- **`apl/moving.py` holds what reads a clause**, because `features/params.py` needs it and
+  `apl/apl.py` imports that.
+
+### What happens on the walk happens on the walk
+
+§ w3t has a walk be no event, so that what an Opportunity Attack starts happens before the
+mover's next step, and has what a follow-up starts join the end of the queue. On a granted
+walk both cannot hold. The first does: a save against Prone that waited for the end of the walk would
+come too late to stop it. `Aftermath.walking()` sets the queue aside for the length of the walk. Such walks
+nest, so they have a limit of their own, 10, which a cycle meets well before Python's.
+
+Who may answer a walk is settled before its first step (§ w0g3), and a creature that a
+reaction brings beside the walker on the way is not among them. A push or a pull could already do that; a granted
+walk makes it likelier. It is on the hot path and rare, so it is debt #112.
+
+What a reaction changes for the walk itself is another matter: the walk had kept to the route
+it planned, and could end in the space of a creature moved into it, close on one it fears, or pass
+through one no longer Incapacitated. So once anybody has moved or died, or any effect has
+begun or ended, the rest of the route is asked about again at every step, and planned again
+from there when it cannot be walked, would cost otherwise or more than is left, or was for a target that has moved or died.
+A walker in somebody's space goes on out of it first; if the way on is
+blocked as well and there is no other plan, it stays there, as one knocked Prone there does. `Aftermath.changes` counts all of these;
+everything that moves goes through `walk_provoking()`, and every effect through its store. Asking after
+every offer instead cost 3.2% of the default configuration's calls. A walk that still gets nowhere after a
+second plan ends there. Each plan has its own audience, so a watcher that declined a step
+is asked again if the step is planned again, and whether the walker is Disengaged is read once for each. A route that fear
+or a creature had cut short is not lengthened when a reaction takes the cause away: only what was
+planned is asked about.
+
+### Straight toward
+
+The direction is taken again at each step, as a pull's is (§ w3t). From a square off the
+eight compass directions the walk bends once; after a push it does not, since that leaves
+the two on one of them.
+
+### Withdraw
+
+- It no longer declares anything: the walk is immediate, on anybody's turn, and only
+  those feet are safe.
+- **It costs the die even if there is no step to take**, as when the Rogue is penned in. What stands
+  where is known only after the attack, and the die is paid before the damage is rolled.
+- **Its trial sends it where it already stands**, since nobody walks in a trial and what is
+  measured is the die.
+
+### What a policy still cannot say (#111)
+
+A Rogue with movement left walks back in after a Withdraw on its own turn. The list's
+approach, `move: toward ...` or the default, is asked again once the attack is made, and no path
+says that no attack is left. Every feature of this kind has it, and so does any plain hit and run. It is the policy
+vocabulary's and not this row's, and it is `w4g`'s, before a policy is searched for.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `cf1b982`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,122,236 to 2,121,340 (−0.0%) | 0.982 (0.954–1.035) |
+| Default | 4,044,571 to 4,047,891 (+0.1%) | 0.977 (0.922–1.045) |
+
+The default's median is under 0.98, which would be a cost. It is read as the spread: the tests were
+being written on the same container, its quartiles are 12% apart, and three earlier runs, which made 0.6% more calls
+where this one makes 0.1%, gave 0.993, 0.988 and 0.977. What is new on
+the path is one call and one closure per walk, and a comparison of the encounter's count of changes
+after each step that somebody watches. That 0.6% was the walk asking twice what it drags.
+
+### Reviewer pass — Withdraw
+
+Only the values that changed were derived again; the rest are § w3j's.
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_cunning_strike.py` (Withdraw) | 14 | 13 | 0 | 0 | 1 |
+| `test_improved_cunning_strike.py` | 2 | 2 | 0 | 0 | 0 |
+
+**Unsettled**: whether Withdraw can be bought at Speed 0. It is not, and the die is kept, by the ruling
+§ w3j took for Trip on a target too large: there is no effect to add (`docs/questions.md` #54).
+
+Clauses neither implemented nor declared: none.
+
+<details><summary>Deriver's workings</summary>
+
+Attack: Advantage keeps 12 of [2, 12]; 12 + 3 + 3 = 18 at level 5, 12 + 3 + 4 = 19 at level 11,
+against AC 15. Rapier 5 + 3 = 8. Speed 30, half is 15 feet; they start 5 feet apart.
+
+- 37: {WEAPON: 8, SNEAK: 9}. One die off 3d6: 4 + 5.
+- 38: 20. 5 + 15, with the turn's movement all spent.
+- 39: 0. "Without provoking Opportunity Attacks".
+- 40: 30. The move is not out of the turn's movement: the distance is half of Speed, not of what is left.
+- 41: 15. Three squares back into reach.
+- 42: 1. Withdraw offers none; the ordinary retreat leaves the reach once.
+- 43: {WEAPON: 8, SNEAK: 9}. Sneak Attack is once per turn, anybody's.
+- 44: 20. The quote has no "on your turn".
+- 45: unsettled; {WEAPON: 8, SNEAK: 15} if it cannot be bought at Speed 0, SNEAK 9 if it can.
+- 46: 5. Half of 0 is 0, either way.
+- 47: {WEAPON: 8, SNEAK: 9}. Huge: Trip takes no place, Withdraw is bought.
+- 48: False.
+- 49: 20. The Huge footprint's near edge is 5 feet away, and then 15 more.
+- 50: {WEAPON: 8, SNEAK: 9} on both turns.
+- Improved, 8: {WEAPON: 8, SNEAK: 4}. 6d6 less two dice: four 1s.
+- Improved, 9: 5. Poison and Trip have the two places, so nobody walks.
+
+</details>
+
+Sources: `ROADMAP.md` `w4k`, § Sequencing principles, 10; `docs/feature-hook-map.md` § Gaps; XPHB 129
+"Withdraw", "Tactical Shift", "Remarkable Athlete", "Brutal Strike", "Maneuvering Attack", "Relentless
+Avenger", "Mantle of Inspiration", "Inspiring Movement"; § w2c2, § w2e, § w3j, § w3t, § w3u, § w3w.

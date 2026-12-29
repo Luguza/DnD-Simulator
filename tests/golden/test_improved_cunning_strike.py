@@ -46,7 +46,9 @@ def fight(
     rogue.attach(Unseen(rogue))
     for feature in (*STRIKES, *EFFECTS):
         rogue.attach(feature(rogue))
-    row = Entry(CunningStrike.ID, with_=tuple((name, "1") for name in chosen))
+    away = "away_from nearest of enemies to 60 ft"
+    chosen_with = tuple((name, away if name == "withdraw" else "1") for name in chosen)
+    row = Entry(CunningStrike.ID, with_=chosen_with)
     params = tuple(param for feature in EFFECTS for param in feature.PARAMS)
     apl = Apl([row], actions=[row.action], params={row.action: params})
     rogue.dispatcher.bind(gate=apl.bind(rogue, world))
@@ -83,7 +85,7 @@ def test_one_effect_costs_one_die(strike: Strike) -> None:
 
 def test_a_third_effect_is_not_added(strike: Strike) -> None:
     world, rogue, enemy, _ = fight("poison", "trip", "withdraw", saves=[15, 15])
-    # 4d6 of 1s, and the 30 feet of the turn, not 45.
+    # 4d6 of 1s, and no step away.
     struck = strike(rogue, enemy, [2, 12, 5, 1, 1, 1, 1], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 4}
-    assert rogue.economy.movement_ft == 30
+    assert rogue.distance_to(enemy) == 5

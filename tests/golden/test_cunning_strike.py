@@ -15,7 +15,7 @@ from typing import Any, Final
 import pytest
 
 from dndsim.actions.base import Action
-from dndsim.actions.move import Retreat
+from dndsim.actions.move import Move, Retreat
 from dndsim.apl.apl import Apl, Entry
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
@@ -25,6 +25,7 @@ from dndsim.creatures.stats import Armour, StatBlock
 from dndsim.engine.turn import take_turn
 from dndsim.engine.world import World
 from dndsim.features.base import Feature
+from dndsim.features.classes.rogue.aiming import Planted
 from dndsim.features.classes.rogue.cunning_strike import CunningStrike
 from dndsim.features.classes.rogue.poison import Poison
 from dndsim.features.classes.rogue.trip import Trip
@@ -41,6 +42,7 @@ from weapon_fixtures import RAPIER
 SEAT: Final = InitiativeKey(15, 16, player_character=True, tiebreak=0.5)
 FOES: Final = InitiativeKey(10, 10, player_character=False, tiebreak=0.5)
 EFFECTS: Final[tuple[type[Feature], ...]] = (Poison, Trip, Withdraw)
+AWAY: Final = "away_from nearest of enemies to 60 ft"
 
 
 class Watch(HookSource):
@@ -102,7 +104,8 @@ def fight(
     sneak(rogue)
     if advantage:
         rogue.attach(Unseen(rogue))
-    row = Entry(CunningStrike.ID, with_=tuple((name, "1") for name in chosen))
+    chosen_with = tuple((name, AWAY if name == "withdraw" else "1") for name in chosen)
+    row = Entry(CunningStrike.ID, with_=chosen_with)
     params = tuple(param for feature in EFFECTS for param in feature.PARAMS)
     apl = Apl([row], actions=[row.action], params={row.action: params})
     rogue.dispatcher.bind(gate=apl.bind(rogue, world))
@@ -286,29 +289,50 @@ def test_withdraw_moves_half_the_speed_and_provokes_nothing(strike: Strike) -> N
     rogue.economy.move(30)
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}
-    assert rogue.economy.movement_ft == 15
-    Retreat(rogue, enemy, world=world).execute(rng=ScriptedRng([]))
+    # Half of 30 feet, from 5 feet away.
     assert rogue.distance_to(enemy) == 5 + 15
     assert watch.offers == 0
-    # The Disengage is this turn's alone.
-    world.clock.expire_after(TimeKey(1, SEAT, TurnPhase.END))
-    assert len(rogue.effects) == 0
 
 
-def test_withdraw_on_another_creatures_turn_costs_no_die(strike: Strike) -> None:
+def test_withdraw_leaves_the_turns_movement_and_its_provoking_alone(
+    strike: Strike,
+) -> None:
+    world, rogue, enemy = fight("withdraw")
+    watch = Watch(enemy)
+    enemy.attach(watch)
+    strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
+    assert rogue.economy.movement_ft == 30
+    # Back into its reach, 15 feet, and out of it again.
+    Move(rogue, enemy, world=world).execute(rng=ScriptedRng([]))
+    assert rogue.economy.movement_ft == 15
+    Retreat(rogue, enemy, world=world).execute(rng=ScriptedRng([]))
+    assert watch.offers == 1
+
+
+def test_withdraw_works_on_another_creatures_turn(strike: Strike) -> None:
     world, rogue, enemy = fight("withdraw")
     world.clock.expire_before(TimeKey(1, FOES, TurnPhase.START))
+    struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
+    assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}
+    assert rogue.distance_to(enemy) == 5 + 15
+
+
+def test_withdraw_at_speed_0_costs_no_die(strike: Strike) -> None:
+    world, rogue, enemy = fight("withdraw")
+    rogue.effects.apply(Planted(rogue, duration=Duration.until_end_of_current_turn()))
+    # Half of 0 feet is nowhere to move, so 3d6 = 4 + 5 + 6.
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5, 6], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 15}
+    assert rogue.distance_to(enemy) == 5
 
 
 def test_an_effect_that_cannot_be_bought_takes_no_place(strike: Strike) -> None:
-    # Huge: no Trip, so the one effect is Withdraw. 2d6 = 4 + 5, and 15 feet more.
+    # Huge: no Trip, so the one effect is Withdraw. 2d6 = 4 + 5, and 15 feet away.
     world, rogue, enemy = fight("trip", "withdraw", enemy=enemy_of(Size.HUGE))
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}
     assert not enemy.has_condition(Condition.PRONE)
-    assert rogue.economy.movement_ft == 45
+    assert rogue.distance_to(enemy) == 5 + 15
 
 
 def test_the_next_turn_s_sneak_attack_has_its_own_effect(strike: Strike) -> None:
@@ -316,5 +340,6 @@ def test_the_next_turn_s_sneak_attack_has_its_own_effect(strike: Strike) -> None
     for number in (1, 2):
         world.clock.expire_before(TimeKey(number, SEAT, TurnPhase.START))
         rogue.dispatcher.resets.turn_started(own=True)
+        rogue.position = Cell(0, 0)
         struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
         assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}

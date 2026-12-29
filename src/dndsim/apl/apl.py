@@ -22,7 +22,7 @@ from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage
 from dndsim.actions.dodge import Dodge
-from dndsim.actions.move import Move, Retreat, Walk
+from dndsim.actions.move import Walk
 from dndsim.actions.opportunity_attack import OPTIONS, OpportunityAttack
 from dndsim.actions.pick_up import PickUpWeapon
 from dndsim.actions.routine import Routine
@@ -40,15 +40,15 @@ from dndsim.apl.expr import (
     AplLoadError,
     Compiled,
     MoveClause,
-    MoveMode,
     compile_condition,
     compile_move,
     compile_selector,
 )
+from dndsim.apl.moving import candidates, walk_of
 from dndsim.apl.namespace import Namespace, TriggerProxy, build_namespace
 from dndsim.apl.schema import Kind, NamespaceSchema
 from dndsim.core.errors import EngineAssemblyError
-from dndsim.core.geometry import distance_ft, in_reach
+from dndsim.core.geometry import distance_ft
 from dndsim.creatures.creature import Creature
 from dndsim.engine.world import World
 from dndsim.features.params import Param, compile_with
@@ -384,7 +384,7 @@ class Apl:
         clause = entry.move
         if clause is None:
             return None
-        return _walk(clause, self.namespace, self._actor())
+        return walk_of(clause, self.namespace, self._actor())
 
     def target(self, entry: CompiledEntry) -> Creature | None:
         """The creature `entry`'s `target:` clause picks, bound on `target`;
@@ -427,14 +427,14 @@ class Apl:
             if not entry.condition(namespace):
                 continue
             if entry.move is not None:
-                walk = _walk(entry.move, namespace, actor)
+                walk = walk_of(entry.move, namespace, actor)
                 if walk is not None:
                     return walk
             command = _pick(entry, namespace, actor, offers)
             if command is not None:
                 return command
         if self._default_move is not None:
-            return _walk(self._default_move, namespace, actor)
+            return walk_of(self._default_move, namespace, actor)
         return None
 
     def answer(
@@ -608,49 +608,6 @@ def _compile_entry(
     )
 
 
-def _candidates(chosen: Any, kind: Kind) -> tuple[Creature, ...]:
-    if kind is Kind.GROUP:
-        return tuple(chosen)
-    return () if chosen is None else (chosen,)
-
-
-def _walk(clause: MoveClause, namespace: Namespace, actor: Creature) -> Walk | None:
-    """The first legal walk the clause's selector gives, or `None`."""
-    selector = clause.selector
-    if clause.mode is MoveMode.HOLD or selector is None:
-        return None
-    world = namespace.world
-    for creature in _candidates(selector.fn(namespace), selector.kind):
-        walk: Walk
-        if clause.mode is MoveMode.TOWARD:
-            if in_reach(
-                actor.position,
-                creature.position,
-                actor.reach_ft,
-                origin_size=actor.size,
-                destination_size=creature.size,
-            ):
-                # Arrived: walking on toward a later pick would leave this one.
-                return None
-            walk = Move(actor, creature, world=world)
-        else:
-            walk = Retreat(actor, creature, world=world, keep_ft=_keep(clause, actor))
-        if walk.is_legal():
-            return walk
-    return None
-
-
-def _keep(clause: MoveClause, actor: Creature) -> int | None:
-    """`to <n> ft`, or with `to_max_range` the normal range of what the actor
-    wields; `None`, as far as it can, for a weapon with no range."""
-    if clause.keep_ft is not None:
-        return clause.keep_ft
-    weapon = actor.weapon
-    if weapon is None or weapon.range_ft is None:
-        return None
-    return weapon.range_ft[0]
-
-
 def _target_of(command: Action[Any]) -> Creature | None:
     if isinstance(
         command,
@@ -700,11 +657,11 @@ def _aim(
     picked: Creature | None = None
     selector = entry.target
     if selector is not None:
-        candidates = _candidates(selector.fn(namespace), selector.kind)
+        chosen = candidates(selector.fn(namespace), selector.kind)
         offered = {id(_target_of(offer)) for offer in matching}
         picked = next(
-            (creature for creature in candidates if id(creature) in offered),
-            candidates[0] if candidates else None,
+            (creature for creature in chosen if id(creature) in offered),
+            chosen[0] if chosen else None,
         )
     elif matching:
         actor = namespace.self.creature
@@ -729,7 +686,7 @@ def _pick(
     if selector is None:
         chosen = min(matching, key=lambda offer: _distance(actor, _target_of(offer)))
     else:
-        for creature in _candidates(selector.fn(namespace), selector.kind):
+        for creature in candidates(selector.fn(namespace), selector.kind):
             chosen = next((o for o in matching if _target_of(o) is creature), None)
             if chosen is not None:
                 break

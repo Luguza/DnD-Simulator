@@ -7,6 +7,7 @@ dead target or an attack out of reach, does nothing. `docs/decisions.md` § w3t.
 from typing import ClassVar, assert_never
 
 from dndsim.actions.attack import Attack
+from dndsim.actions.move import Approach, Heading, Walk
 from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.actions.unarmed import loosen_grapples
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
@@ -19,7 +20,9 @@ from dndsim.engine.damage import resolve_damage
 from dndsim.engine.dying import slay
 from dndsim.engine.forced_movement import pull, push, teleport
 from dndsim.engine.healing import grant_temp_hp, heal
+from dndsim.engine.observers import action_refused, action_taken
 from dndsim.engine.saves import force_save, saving_throw
+from dndsim.engine.triggers import Allowance
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import (
     Combatant,
@@ -31,8 +34,10 @@ from dndsim.hooks.contexts import (
     Heal,
     Kill,
     MakeAttack,
+    MoveUpTo,
     Pull,
     Push,
+    StraightToward,
     Teleport,
 )
 from dndsim.rules.enums import ActionCost, SaveOutcome
@@ -61,6 +66,8 @@ def resolve_follow_up(world: World, source: str, request: FollowUp) -> None:
             _force_save(world, source, request)
         case MakeAttack():
             _attack(world, source, request)
+        case MoveUpTo():
+            _move(world, source, request)
         case _:
             target = _seated(world, request.target)
             if not target.dead:
@@ -187,6 +194,64 @@ def _attack(world: World, source: str, request: MakeAttack) -> None:
     )
     if attack.is_legal():
         attack.execute(rng=world.aftermath.generator())
+
+
+def _move(world: World, source: str, request: MoveUpTo) -> None:
+    """Walk the mover, if it has somewhere to go and the Reaction it costs."""
+    mover = _seated(world, request.mover)
+    spared = request.spared
+    allowance = Allowance(
+        mover,
+        request.distance_ft,
+        spared=None
+        if spared is None
+        else tuple(_seated(world, creature) for creature in spared),
+    )
+    walk = _granted(world, source, request, mover, allowance)
+    if walk is None:
+        return
+    if not request.reaction:
+        with world.aftermath.walking(source):
+            walk.execute(rng=world.aftermath.generator())
+        return
+    # The Reaction and the walk are over before what was asked for already.
+    with world.aftermath.walking(source):
+        _react(world, source, request, mover, allowance)
+
+
+def _react(
+    world: World, source: str, request: MoveUpTo, mover: Creature, allowance: Allowance
+) -> None:
+    """Take the Reaction, which `on_action` may refuse, and the walk it buys."""
+    cost = ActionCost.REACTION
+    if not mover.economy.can_spend(cost) or action_refused(mover, source, None, cost):
+        return
+    # What answered may have spent it, or changed what the walk was planned with.
+    walk = _granted(world, source, request, mover, allowance)
+    if walk is None or not mover.economy.can_spend(cost):
+        return
+    mover.economy.spend(cost)
+    walk.execute(rng=world.aftermath.generator())
+    action_taken(mover, source, None, cost)
+
+
+def _granted(
+    world: World, source: str, request: MoveUpTo, mover: Creature, allowance: Allowance
+) -> Walk | None:
+    """The legal walk `request` sends `mover` on, or `None`."""
+    to = request.to
+    if to is None:
+        return None
+    if isinstance(to, StraightToward):
+        target = _seated(world, to.target)
+        walk = Approach(mover, target, world=world, allowance=allowance)
+        return walk if walk.is_legal() else None
+    if not isinstance(to, Heading):
+        raise FeatureContractError(
+            f"{source} granted a walk to {to!r}, which is neither a "
+            "StraightToward nor what a `with:` parameter that moves comes to"
+        )
+    return to.walk(mover, allowance)
 
 
 def _trigger(attacker: Creature) -> Trigger | None:

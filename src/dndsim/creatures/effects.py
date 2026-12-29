@@ -135,7 +135,11 @@ class Roster(Protocol):
 class FollowUps(AbstractContextManager[None], Protocol):
     """An encounter's queue of what its handlers asked for, which waits while
     an event is open: between `begin()` and `end()`, or in a `with` block; and
-    who in that encounter observes what."""
+    who in that encounter observes what, and how often it has changed."""
+
+    changes: int
+    """How often somebody has moved or died, or an effect has begun or ended:
+    what a walk under way planned with."""
 
     @property
     def observed(self) -> Mapping[HookSpec, int]:
@@ -554,6 +558,8 @@ class EffectStore:
             if not held:
                 self._clock._holding.append(self)
             held.append(effect)
+            if self.follow_ups is not None:
+                self.follow_ups.changes += 1
             if effect.LENGTHENS_REACH:
                 self._lengthening.append(effect)
             if effect.CHANGES_PACE:
@@ -598,6 +604,8 @@ class EffectStore:
         held.remove(effect)
         if not held:
             self._clock._holding.remove(self)
+        if self.follow_ups is not None:
+            self.follow_ups.changes += 1
         if effect.LENGTHENS_REACH:
             self._lengthening.remove(effect)
         if effect.CHANGES_PACE:
