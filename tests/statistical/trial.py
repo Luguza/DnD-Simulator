@@ -305,6 +305,7 @@ def set_stage(
             abilities={**dict.fromkeys(Ability, 10), **trial.abilities},
             max_hp=HP,
             level=trial.level,
+            mastered_weapons=frozenset({trial.weapon.name}),
         ),
         position=Cell(-trial.distance_ft // 5, 0),
         weapon=trial.weapon,

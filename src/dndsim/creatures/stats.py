@@ -117,7 +117,8 @@ class StatBlock:
     `saving_throws` and `skills` are the ones the creature is proficient in,
     skills by lowercase name. `trained_weapons` names the weapons it is
     proficient with, `None` for every weapon, and always names
-    `UNARMED_STRIKE` (`docs/decisions.md` § w2f, § w2j).
+    `UNARMED_STRIKE` (`docs/decisions.md` § w2f, § w2j). `mastered_weapons`
+    names the weapons whose mastery property it may use.
 
     Raises `ValueError` for a missing ability score or `max_hp` below 1.
     """
@@ -131,6 +132,7 @@ class StatBlock:
     saving_throws: frozenset[Ability] = frozenset()
     skills: frozenset[str] = frozenset()
     trained_weapons: frozenset[str] | None = None
+    mastered_weapons: frozenset[str] = frozenset()
     modifiers: Mapping[Ability, int] = field(init=False, repr=False)
     proficiency_bonus: int = field(init=False)
 

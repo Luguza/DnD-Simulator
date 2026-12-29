@@ -13,7 +13,7 @@ from origin_fixtures import (
     HUMAN,
     SOLDIER,
 )
-from weapon_fixtures import CHAIN_MAIL, GREATSWORD, LONGBOW, MAUL
+from weapon_fixtures import CHAIN_MAIL, GREATSWORD, HALBERD, LONGBOW, MAUL
 
 BUILDS: Final = Path(__file__).parents[1] / "builds"
 
@@ -22,7 +22,7 @@ CATALOGUE: Final = Catalogue(
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
     feats={f.name: f for f in (GREAT_WEAPON_FIGHTING, GREAT_WEAPON_MASTER)},
-    weapons={w.name: w for w in (GREATSWORD, LONGBOW, MAUL)},
+    weapons={w.name: w for w in (GREATSWORD, HALBERD, LONGBOW, MAUL)},
     armour={CHAIN_MAIL.name: CHAIN_MAIL},
 )
 

@@ -51,6 +51,7 @@ FIGHTER: Final = CharacterClass(
     subclass_level=3,
     fighting_style_level=1,
     weapon_mastery_level=1,
+    weapon_masteries=(3,) * 3 + (4,) * 6 + (5,) * 6 + (6,) * 5,
     subclasses=frozenset(
         {"Battle Master", "Champion", "Eldritch Knight", "Psi Warrior"}
     ),
@@ -80,6 +81,8 @@ BARBARIAN: Final = CharacterClass(
     subclass_level=3,
     fighting_style_level=None,
     weapon_mastery_level=1,
+    weapon_masteries=(2,) * 3 + (3,) * 6 + (4,) * 11,
+    masters_ranged=False,
     subclasses=frozenset(
         {
             "Path of the Berserker",
@@ -133,6 +136,7 @@ ROGUE: Final = CharacterClass(
     subclass_level=3,
     fighting_style_level=None,
     weapon_mastery_level=1,
+    weapon_masteries=(2,) * 20,
     subclasses=frozenset({"Arcane Trickster", "Assassin", "Soulknife", "Thief"}),
 )
 SOLDIER: Final = Background(

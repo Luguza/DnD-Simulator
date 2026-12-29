@@ -18,7 +18,7 @@ from weakref import WeakKeyDictionary
 import yaml
 
 from dndsim.actions.attack import Attack, LightAttack
-from dndsim.actions.base import Action
+from dndsim.actions.base import LINEAGE, Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.disengage import Disengage
 from dndsim.actions.dodge import Dodge
@@ -568,9 +568,12 @@ def _compile_entry(
     theirs = {param.name for param in declared}
     engines = {name: text for name, text in entry.with_ if name not in theirs}
     weapon = engines.get(WEAPON_PARAM)
-    if weapon is not None and action not in _ARMED:
+    # A feature's Light attack at another cost, as Nick's, is one of them.
+    armed = action in _ARMED or LightAttack.ID in LINEAGE.get(action, ())
+    if weapon is not None and not armed:
         raise AplLoadError(
-            f"APL entry {action!r} names a weapon; only {sorted(_ARMED)} take one"
+            f"APL entry {action!r} names a weapon; only {sorted(_ARMED)} and "
+            "a Light attack a feature offers take one"
         )
     option = engines.get(OPTION_PARAM)
     if option is not None:

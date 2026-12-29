@@ -339,8 +339,9 @@ class CharacterBuilder:
         return names + [feat.name for _, feat in self._feats]
 
     def masteries(self, weapons: Iterable[Weapon]) -> Self:
-        """The kinds of weapon the Weapon Mastery feature is used with.
-        Proficiency with each is checked by `build()`."""
+        """The kinds of weapon the Weapon Mastery feature is used with, as many
+        as the class has at this level. Proficiency with each is checked by
+        `build()`."""
         level = self._class.weapon_mastery_level
         if level is None or self._level < level:
             raise self._fail(
@@ -351,9 +352,20 @@ class CharacterBuilder:
         for weapon in chosen:
             if weapon.mastery is None:
                 raise self._fail(f"{weapon.name} has no mastery property")
+            if weapon.ranged and not self._class.masters_ranged:
+                raise self._fail(
+                    f"a {self._class.name}'s Weapon Mastery is for Melee weapons, "
+                    f"not a {weapon.name}"
+                )
         names = [weapon.name for weapon in chosen]
         if not names or len(set(names)) != len(names):
             raise self._fail(f"Weapon Mastery names different weapons, got {names}")
+        owed = self._class.weapon_masteries[self._level - 1]
+        if len(names) != owed:
+            raise self._fail(
+                f"a level {self._level} {self._class.name} masters {owed} kinds of "
+                f"weapon, got {names}"
+            )
         self._masteries = chosen
         return self
 
@@ -466,6 +478,7 @@ class CharacterBuilder:
             trained_weapons=frozenset(
                 w.name for w in self._armoury if self._trained_with(w)
             ),
+            mastered_weapons=frozenset(w.name for w in self._masteries),
         )
         feats = self._taken()
         records = [feat for _, feat in self._feats]

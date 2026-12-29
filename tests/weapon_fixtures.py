@@ -117,6 +117,22 @@ RAPIER: Final = Weapon(
     mastery=Mastery.VEX,
     martial=True,
 )
+HALBERD: Final = Weapon(
+    name="Halberd",
+    damage=Dice(1, 10),
+    damage_type=DamageType.SLASHING,
+    properties=_HEAVY_TWO_HANDED | {WeaponProperty.REACH},
+    mastery=Mastery.CLEAVE,
+    reach_ft=10,
+    martial=True,
+)
+GREATCLUB: Final = Weapon(
+    name="Greatclub",
+    damage=Dice(1, 8),
+    damage_type=DamageType.BLUDGEONING,
+    properties=frozenset({WeaponProperty.TWO_HANDED}),
+    mastery=Mastery.PUSH,
+)
 CHAIN_MAIL: Final = Armour.heavy("Chain Mail", 16, strength_requirement=13)
 PLATE_ARMOR: Final = Armour.heavy("Plate Armor", 18, strength_requirement=15)
 BREASTPLATE: Final = Armour.medium("Breastplate", 14)
