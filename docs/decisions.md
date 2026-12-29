@@ -10052,12 +10052,11 @@ What the reports changed, beyond wording:
 ### Whose turn it is
 
 `Reset.OWN_TURN` says when a budget comes back and not when it may be spent: a Divine
-Strike unspent on its owner's turn would land on an Opportunity Attack. Twelve `on_hit`
-rows of the map have that budget, and nothing public said whose turn it is in one word, so
-`Creature.on_own_turn` does. Having the dispatcher refuse an `OWN_TURN` handler on another's
-turn is the alternative, and one change instead of one line an author; it is a change to
-`hooks/` after the freeze, for the M2 / W3 milestone review to weigh if the canary forgets the
-line.
+Strike unspent on its owner's turn would land on an Opportunity Attack. Nothing public said
+whose turn it is in one word, so `Creature.on_own_turn` does. The dispatcher cannot ask it for
+every `OWN_TURN` handler, because the same budget is also "not again until the start of your
+next turn" (Boon of Combat Prowess), which another creature's turn may spend: only the
+quote tells the two apart, so the author asks.
 
 ### Found on the way
 

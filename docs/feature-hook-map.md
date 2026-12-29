@@ -16,8 +16,9 @@ the 536 need nothing that is missing; 349 have at least one gap.
 - `hook` is a name from `hooks.md`, or `command` (a Command the feature offers),
   `build` (settled when the character is built) or `none` (no hook exists).
 - `resource` is the pool or the action cost spent; `once_per` is a
-  `core.timeline.Reset`: `turn` is any turn, `own_turn` the owner's, which a handler
-  that can run on another creature's turn also asks (`self.creature.on_own_turn`).
+  `core.timeline.Reset`: `turn` is any turn, `own_turn` the owner's. Where the
+  rule says "on your turn" the handler also asks `self.creature.on_own_turn`; where it says
+  "until the start of your next turn" it does not.
 - `gap_kind` is **additive** (a new hook) or **structural** (a missing context
   field or mutator, or a hook at the wrong point), or both; `gap` names the
   codes defined in § Gaps. A code written `#n` is `ROADMAP.md` § The W0 debt

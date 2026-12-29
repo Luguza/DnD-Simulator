@@ -68,9 +68,10 @@ something, `R.SKIPPED` if its conditions were not met.
 Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`:
 
 - **`once_per=`** is a frequency limit. `Reset.TURN` is "once per turn", *any* creature's
-  turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` is "once on each of your
-  turns"; it only counts, so the handler also asks `self.creature.on_own_turn`, or an
-  Opportunity Attack gets it.
+  turn, so it is back for an Opportunity Attack. `Reset.OWN_TURN` comes back as your turn
+  starts. Alone it is "not again until the start of your next turn", spent on anyone's
+  turn; for "once on each of your turns" the handler also asks
+  `self.creature.on_own_turn`, or an Opportunity Attack gets it.
 - **`costs=`** is a Reaction or Bonus Action.
 - **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
   benefit that is never refused is not. What the policy also chooses (which option, whom,
