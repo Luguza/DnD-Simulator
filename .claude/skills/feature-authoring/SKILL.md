@@ -227,7 +227,8 @@ EXPECTATION = {
 **A feature with a number or a profile has a `Trial`** in
 `tests/statistical/trials_<class>.py`, copied from the two there: its level, abilities,
 weapon and `tables=`. `entries=` are its APL rows if its bare ids will not do, `beside=`
-what it needs to work (a Berserker's feature needs `Rage`). The same trial measures the
+what it needs to work (a Berserker's feature needs `Rage`), `foe_type=` the damage its
+Resistance is to. The same trial measures the
 profile while it holds, and fails one more than 10% off. If that is because no key can say
 a clause, `lacks="<the clause>"` reports it instead. Add trials, never harness code.
 

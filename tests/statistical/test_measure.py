@@ -1,0 +1,1648 @@
+"""`measure()` passes a feature that does what it declares and names the fault of
+one that does not.
+
+Each feature here is test-local. Unless a trial says otherwise the owner is
+level 5 with Strength 18 and a longsword: 1d8 + 4 at +7 against AC 15. The foe
+hits the owner's AC 11 at +7 on 4 or more, 0.85, for 2d6 + 3, twice a turn. The
+numbers are large, and Advantage comes with a bonus, so that few attacks decide.
+"""
+
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any, ClassVar, Final
+
+import pytest
+from measure import Report, measure
+from trial import ALLY, FOE, ORDER, OWNER, Trial
+
+from dndsim.actions.base import Action
+from dndsim.core.rng import Rng
+from dndsim.core.timeline import Duration
+from dndsim.creatures.creature import Creature
+from dndsim.creatures.effects import Effect, RepeatSave
+from dndsim.creatures.stats import Armour, Weapon
+from dndsim.engine.attack import resolve_attack
+from dndsim.engine.healing import heal
+from dndsim.engine.saves import force_save
+from dndsim.engine.world import World
+from dndsim.features.base import NO_TABLES, Expectation, Feature, Tables
+from dndsim.features.classes.barbarian.rage import Rage
+from dndsim.features.perturbation import (
+    Halved,
+    Minus,
+    Perturbation,
+    Reduced,
+    Resistance,
+    Save,
+)
+from dndsim.hooks.contexts import (
+    Amount,
+    AttackDeclaredContext,
+    AttackRollContext,
+    DamageTakenContext,
+    DealDamage,
+    EncounterContext,
+    HitContext,
+    IncomingDamageContext,
+    SavingThrowContext,
+)
+from dndsim.hooks.decorator import R, hook
+from dndsim.rules.enums import Ability, ActionCost, DamageType, SaveOutcome, SaveRepeat
+from interaction_fixtures import TABLES
+from weapon_fixtures import LONGBOW
+
+STRONG: Final = {Ability.STRENGTH: 18}
+MINUTE: Final = Duration.minutes(1)
+ONE_ROUND: Final = Duration.rounds(1)
+THREE_ROUNDS: Final = Duration.rounds(3)
+NEXT_START: Final = Duration.until_start_of_next_turn_of(ORDER[OWNER])
+NEXT_END: Final = Duration.until_end_of_next_turn_of(ORDER[OWNER])
+SLASHING: Final = frozenset({DamageType.SLASHING})
+FIRE: Final = frozenset({DamageType.FIRE})
+SMITE: Final = Amount("1d8", flat=2)
+
+ARBALEST: Final = Weapon(
+    name="Arbalest",
+    damage=20,
+    damage_type=DamageType.PIERCING,
+    range_ft=(150, 600),
+    ranged=True,
+)
+AFAR: Final[Mapping[str, Any]] = {
+    "abilities": {Ability.DEXTERITY: 18},
+    "weapon": ARBALEST,
+    "distance_ft": 30,
+}
+"""An owner at +7 for 24 that nobody attacks: fewer attacks decide it."""
+
+
+def report(feature: type[Feature], attacks: int = 20_000, **setup: Any) -> Report:
+    """`measure()` of `feature` by the owner the module describes, but for what
+    `setup` says of the trial."""
+    return measure(Trial(feature, attacks=attacks, **({"abilities": STRONG} | setup)))
+
+
+def assert_right(found: Report) -> None:
+    """Nothing is wrong and nothing went unmeasured."""
+    assert found == Report(), "\n".join((*found.faults, *found.unmeasured))
+
+
+def assert_wrong(found: Report, pattern: str) -> None:
+    """`pattern` is in the faults."""
+    faults = "\n".join(found.faults)
+    assert re.search(pattern, faults), f"no {pattern!r} in {faults or 'no faults'}"
+
+
+# --- what the features are made of ------------------------------------------------
+
+USE: Final = "test.stat_use"
+
+
+class Local(Feature):
+    """A test-local feature."""
+
+    __slots__ = ()
+
+    ID = "test.stat_local"
+    SOURCE_REF = ("test", "A sentence here.")
+
+
+class Used(Local):
+    """One the owner uses as a Bonus Action."""
+
+    __slots__ = ()
+
+    ID = "test.stat_used"
+    COMMANDS: ClassVar[tuple[str, ...]] = (USE,)
+
+    def commands(self, world: World) -> Sequence[Action[Any]]:
+        return (Use(self.creature, self, world),)
+
+    def ready(self, world: World) -> bool:
+        """Whether there is a use for it now."""
+        return True
+
+    def use(self, world: World, rng: Rng) -> None:
+        """Do it."""
+
+
+class Use(Action[None]):
+    """Uses a `Used` feature."""
+
+    __slots__ = ("feature", "world")
+
+    ID: ClassVar[str] = USE
+    COST: ClassVar[ActionCost | None] = ActionCost.BONUS_ACTION
+
+    def __init__(self, actor: Creature, feature: Used, world: World) -> None:
+        super().__init__(actor)
+        self.feature = feature
+        self.world = world
+
+    def _permits(self) -> bool:
+        return self.feature.ready(self.world)
+
+    def _perform(self, rng: Rng) -> None:
+        self.feature.use(self.world, rng)
+
+
+def named(world: World, name: str) -> Creature:
+    """The creature of that name."""
+    return next(creature for creature in world if creature.name == name)
+
+
+class Gives(Used):
+    """Puts `EFFECT` on the creature `ON` for `LASTS`, unless it saves against
+    `SAVE`, whenever it is not on it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_gives"
+    EFFECT: ClassVar[type[Effect]]
+    ON: ClassVar[str] = OWNER
+    LASTS: ClassVar[Duration] = MINUTE
+    SAVE: ClassVar[tuple[Ability, int] | None] = None
+    REPEATS: ClassVar[SaveRepeat | None] = None
+    AGAIN: ClassVar[bool] = False
+    """Whether it is used while it still lasts."""
+
+    def ready(self, world: World) -> bool:
+        held = named(world, self.ON).effects
+        return self.AGAIN or not any(type(one) is self.EFFECT for one in held)
+
+    def use(self, world: World, rng: Rng) -> None:
+        target = named(world, self.ON)
+        repeat = None
+        if self.SAVE is not None:
+            ability, dc = self.SAVE
+            (result,) = force_save(
+                self.creature, (target,), ability=ability, dc=dc, rng=rng, log=world.log
+            )
+            if result.outcome is SaveOutcome.SUCCESS:
+                return
+            if self.REPEATS is not None:
+                repeat = RepeatSave(ability, dc, self.REPEATS)
+        target.effects.apply(
+            self.EFFECT(
+                target, duration=self.LASTS, caster=self.creature, repeat_save=repeat
+            )
+        )
+
+
+# --- the owner's attacks ----------------------------------------------------------
+
+
+class Guided(Effect):
+    """+20 to its holder's attack rolls."""
+
+    __slots__ = ()
+
+    ID = "test.stat_guided"
+
+    @hook("on_declare_attack")
+    def guide(self, ctx: AttackDeclaredContext) -> R:
+        ctx.bonus.add(flat=20)
+        return R.APPLIED
+
+
+class ToHit(Gives):
+    """Declares the +20 it gives: against AC 28, from a 20 to all but a 1."""
+
+    __slots__ = ()
+
+    ID = "test.stat_to_hit"
+    EFFECT = Guided
+    BUFF_PROFILE = Perturbation(to_hit=20, duration=MINUTE)
+    EXPECTATION: ClassVar[Expectation | str | None] = {"hit": 0.95}
+
+
+class ToHitLess(ToHit):
+    """Declares 17 of the 20: 0.80 more hits for 0.90."""
+
+    __slots__ = ()
+
+    ID = "test.stat_to_hit_less"
+    BUFF_PROFILE = Perturbation(to_hit=17, duration=MINUTE)
+    EXPECTATION = {"hit": 0.85}
+
+
+class Blessed(Local):
+    """+4d8 to every attack roll, always."""
+
+    __slots__ = ()
+
+    ID = "test.stat_blessed"
+    BUFF_PROFILE = Perturbation(to_hit=Amount("4d8"))
+
+    @hook("on_declare_attack")
+    def bless(self, ctx: AttackDeclaredContext) -> R:
+        ctx.bonus.add(dice="4d8")
+        return R.APPLIED
+
+
+class Aiming(Effect):
+    """+10 and Advantage on its holder's attack rolls."""
+
+    __slots__ = ()
+
+    ID = "test.stat_aiming"
+
+    @hook("on_declare_attack")
+    def aim(self, ctx: AttackDeclaredContext) -> R:
+        ctx.bonus.add(flat=10)
+        ctx.grant_advantage(self.name)
+        return R.APPLIED
+
+
+class Advantage(Gives):
+    """Against AC 23: 0.25 of the rolls hit, 0.75 with the +10, and with
+    Advantage 1 - 0.25^2 = 0.9375."""
+
+    __slots__ = ()
+
+    ID = "test.stat_advantage"
+    EFFECT = Aiming
+    BUFF_PROFILE = Perturbation(to_hit=10, advantage=True, duration=MINUTE)
+    EXPECTATION: ClassVar[Expectation | str | None] = {"hit": 0.9375}
+
+
+class AdvantageUntold(Advantage):
+    """Declares the +10 alone."""
+
+    __slots__ = ()
+
+    ID = "test.stat_advantage_untold"
+    BUFF_PROFILE = Perturbation(to_hit=10, duration=MINUTE)
+    EXPECTATION = {"hit": 0.75}
+
+
+class Vow(Effect):
+    """+10 and Advantage on its caster's attack rolls against its holder."""
+
+    __slots__ = ()
+
+    ID = "test.stat_vow"
+
+    @hook("on_incoming_attack_declared")
+    def favour(self, ctx: AttackDeclaredContext) -> R:
+        if ctx.attacker is not self.caster:
+            return R.SKIPPED
+        ctx.bonus.add(flat=10)
+        ctx.grant_advantage(self.name)
+        return R.APPLIED
+
+
+class Vows(Gives):
+    """The same for the owner alone, by an effect on the foe: the authoring
+    skill has it declared as the owner's."""
+
+    __slots__ = ()
+
+    ID = "test.stat_vows"
+    EFFECT = Vow
+    ON = FOE
+    BUFF_PROFILE = Perturbation(to_hit=10, advantage=True, duration=MINUTE)
+
+
+class Smites(Local):
+    """1d8 + 2 on every hit: 0.95 * 6.5 + 0.05 * 4.5 = 6.4 a round at AC 9."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites"
+    BUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(damage_per_hit=SMITE)
+    EXPECTATION: ClassVar[Expectation | str | None] = {"dealt": 6.4}
+
+    @hook("on_hit")
+    def smite(self, ctx: HitContext) -> R:
+        ctx.damage.add(dice="1d8", flat=2)
+        return R.APPLIED
+
+
+class SmitesTwice(Smites):
+    """The same with two attacks a round, where the first one's dice are ones
+    the second has without it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_twice"
+    EXPECTATION = "not asked here"
+
+
+class SmitesTenPercentShort(Smites):
+    """Declares what an implementation 10% below it would be short of."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_short"
+    EXPECTATION = {"dealt": 6.4 / 0.9}
+
+
+class SmitesTenPercentOver(Smites):
+    """Declares 5.8 where 6.4 is dealt."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_over"
+    EXPECTATION = {"dealt": 5.8}
+
+
+class SmitesFlat(Smites):
+    """Declares a flat 8 for its 1d8 + 2, which is 6.5 and doubles."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_flat"
+    BUFF_PROFILE = Perturbation(damage_per_hit=8)
+    EXPECTATION = "not asked here"
+
+
+class Doubles(Local):
+    """Two attacks to the Attack action, the second worth 0.95 * 24 = 22.8 a
+    round with an arbalest at AC 9."""
+
+    __slots__ = ()
+
+    ID = "test.stat_doubles"
+    BUFF_PROFILE = Perturbation(extra_attacks=1)
+    EXPECTATION: ClassVar[Expectation | str | None] = {"dealt": 22.8}
+
+    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+        super().__init__(owner, tables=tables)
+        owner.economy.allow_attacks(2)
+
+
+class DoublesAsTwo(Doubles):
+    """Declares two more where there is one."""
+
+    __slots__ = ()
+
+    ID = "test.stat_doubles_as_two"
+    BUFF_PROFILE = Perturbation(extra_attacks=2)
+    EXPECTATION = "not asked here"
+
+
+class Flurry(Used):
+    """One more attack, as a Bonus Action."""
+
+    __slots__ = ()
+
+    ID = "test.stat_flurry"
+    BUFF_PROFILE = Perturbation(extra_attacks=1)
+
+    def use(self, world: World, rng: Rng) -> None:
+        resolve_attack(
+            self.creature, named(world, FOE), rng=rng, log=world.log, world=world
+        )
+
+
+class Keen(Effect):
+    """What marks how long its holder's Critical Hits come early."""
+
+    __slots__ = ()
+
+    ID = "test.stat_keen"
+
+
+class CritRange(Gives):
+    """Critical Hits on 2 to 20 while it lasts."""
+
+    __slots__ = ()
+
+    ID = "test.stat_crit_range"
+    EFFECT = Keen
+    BUFF_PROFILE = Perturbation(crit_range=2, duration=MINUTE)
+    EXPECTATION: ClassVar[Expectation | str | None] = {"crit": 0.95}
+
+    def use(self, world: World, rng: Rng) -> None:
+        super().use(world, rng)
+        self.creature.crit_threshold = 2
+
+
+class CritRangeFour(CritRange):
+    """Declares 4 for its 2: 0.80 more Critical Hits for 0.90."""
+
+    __slots__ = ()
+
+    ID = "test.stat_crit_range_four"
+    BUFF_PROFILE = Perturbation(crit_range=4, duration=MINUTE)
+    EXPECTATION = {"crit": 0.85}
+
+
+class ImprovedCritical(Local):
+    """Critical Hits on 2 to 20, always, by the stat the Champion's sets."""
+
+    __slots__ = ()
+
+    ID = "test.stat_improved_critical"
+    BUFF_PROFILE = Perturbation(crit_range=2)
+
+    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+        super().__init__(owner, tables=tables)
+        owner.crit_threshold = 2
+
+
+class AllyGuided(Gives):
+    """+20 to the ally's attack rolls."""
+
+    __slots__ = ()
+
+    ID = "test.stat_ally_guided"
+    EFFECT = Guided
+    ON = ALLY
+    BUFF_PROFILE = Perturbation(to_hit=20, targets="allies", duration=MINUTE)
+
+
+# --- the attacks on it ------------------------------------------------------------
+
+
+class Shielded(Effect):
+    """+17 to its holder's Armor Class."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shielded"
+
+    @hook("on_incoming_attack_declared")
+    def shield(self, ctx: AttackDeclaredContext) -> R:
+        ctx.ac_bonus.add(flat=17)
+        return R.APPLIED
+
+
+class ArmorClass(Gives):
+    """AC 28, which +7 hits on a 20 alone. Each of two attacks a round is kept
+    off for 0.80 of 10, so 16 a round."""
+
+    __slots__ = ()
+
+    ID = "test.stat_armor_class"
+    EFFECT = Shielded
+    BUFF_PROFILE = Perturbation(target_ac=17, duration=MINUTE)
+    EXPECTATION: ClassVar[Expectation | str | None] = {"taken": -16.0}
+
+
+class ArmorClassLess(ArmorClass):
+    """Declares 14 of the 17: 0.70 for 0.80."""
+
+    __slots__ = ()
+
+    ID = "test.stat_armor_class_less"
+    BUFF_PROFILE = Perturbation(target_ac=14, duration=MINUTE)
+    EXPECTATION = {"taken": -14.0}
+
+
+class Steadfast(Effect):
+    """+17 to its holder's saves."""
+
+    __slots__ = ()
+
+    ID = "test.stat_steadfast"
+
+    @hook("on_saving_throw")
+    def steady(self, ctx: SavingThrowContext) -> R:
+        ctx.bonus.add(flat=17)
+        return R.APPLIED
+
+
+class OwnSaves(Gives):
+    """+17 to the owner's saves: at Wisdom 1, from 0.85 failed to none."""
+
+    __slots__ = ()
+
+    ID = "test.stat_own_saves"
+    EFFECT = Steadfast
+    BUFF_PROFILE = Perturbation(target_save=17, duration=MINUTE)
+
+
+class OwnSavesLess(OwnSaves):
+    """Declares 14 of the 17: 0.15 still failed."""
+
+    __slots__ = ()
+
+    ID = "test.stat_own_saves_less"
+    BUFF_PROFILE = Perturbation(target_save=14, duration=MINUTE)
+
+
+class FoeSaves(Gives):
+    """+17 to the foe's saves, which is no kindness to its enemies: the ally's
+    save fails 0.65 of the time without it and never with it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_saves"
+    EFFECT = Steadfast
+    ON = FOE
+    DEBUFF_PROFILE = Perturbation(target_save=17, targets="target", duration=MINUTE)
+
+
+class Exposed(Effect):
+    """8 off its holder's Armor Class, and Advantage against it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_exposed"
+
+    @hook("on_incoming_attack_declared")
+    def expose(self, ctx: AttackDeclaredContext) -> R:
+        ctx.ac_bonus.add(flat=-8)
+        ctx.grant_advantage(self.name)
+        return R.APPLIED
+
+
+class FoeExposed(Gives):
+    """Advantage against the foe."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_exposed"
+    EFFECT: ClassVar[type[Effect]] = Exposed
+    ON = FOE
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        target_ac=-8, advantage_against=True, targets="target", duration=MINUTE
+    )
+
+
+class FoeExposedToOwner(FoeExposed):
+    """Declares Advantage for the owner alone, and gives it to the ally too."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_exposed_to_owner"
+    BUFF_PROFILE = Perturbation(advantage=True, duration=MINUTE)
+    DEBUFF_PROFILE = None
+
+
+class Reckless(Exposed):
+    """The same, and +10 and Advantage on its holder's attack rolls."""
+
+    __slots__ = ()
+
+    ID = "test.stat_reckless"
+
+    @hook("on_declare_attack")
+    def swing(self, ctx: AttackDeclaredContext) -> R:
+        ctx.bonus.add(flat=10)
+        ctx.grant_advantage(self.name)
+        return R.APPLIED
+
+
+class BothWays(Gives):
+    """Declares both halves of its bargain, until the owner's next turn. At AC
+    22 the foe hits on 15 or more, then on 7 or more, 0.70, and with Advantage
+    1 - 0.30^2 = 0.91."""
+
+    __slots__ = ()
+
+    ID = "test.stat_both_ways"
+    EFFECT = Reckless
+    LASTS = NEXT_START
+    BUFF_PROFILE = Perturbation(
+        to_hit=10,
+        advantage=True,
+        target_ac=-8,
+        advantage_against=True,
+        duration=NEXT_START,
+    )
+    EXPECTATION: ClassVar[Expectation | str | None] = {"foe_hit": 0.91}
+
+
+class HalfTold(BothWays):
+    """Leaves out what it costs, and declares 0.82 of the foe's attacks hit."""
+
+    __slots__ = ()
+
+    ID = "test.stat_half_told"
+    BUFF_PROFILE = Perturbation(to_hit=10, advantage=True, duration=NEXT_START)
+    EXPECTATION = {"foe_hit": 0.82}
+
+
+class Blurred(Effect):
+    """+8 to its holder's Armor Class, and Disadvantage against it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_blurred"
+
+    @hook("on_incoming_attack_declared")
+    def blur(self, ctx: AttackDeclaredContext) -> R:
+        ctx.ac_bonus.add(flat=8)
+        ctx.impose_disadvantage(self.name)
+        return R.APPLIED
+
+
+class SelfBlurred(Gives):
+    """Declares both, for the attacks on the owner."""
+
+    __slots__ = ()
+
+    ID = "test.stat_self_blurred"
+    EFFECT = Blurred
+    BUFF_PROFILE = Perturbation(target_ac=8, their_disadvantage=True, duration=MINUTE)
+
+
+class Shaken(Effect):
+    """2d8 off its holder's attack rolls, and Disadvantage on them."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shaken"
+
+    @hook("on_declare_attack")
+    def shake(self, ctx: AttackDeclaredContext) -> R:
+        ctx.impose_disadvantage(self.name)
+        return R.APPLIED
+
+    @hook("on_attack_rolled")
+    def weaken(self, ctx: AttackRollContext) -> R:
+        ctx.roll.subtract(dice="2d8")
+        return R.APPLIED
+
+
+class FoeShaken(Gives):
+    """Declares both, for the foe's attacks on anyone."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_shaken"
+    EFFECT = Shaken
+    ON = FOE
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        to_hit=Minus(Amount("2d8")),
+        their_disadvantage=True,
+        targets="target",
+        duration=MINUTE,
+    )
+
+
+class FoeShakenUntold(FoeShaken):
+    """Leaves the Disadvantage out."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_shaken_untold"
+    DEBUFF_PROFILE = Perturbation(
+        to_hit=Minus(Amount("2d8")), targets="target", duration=MINUTE
+    )
+
+
+class FoeShakenAsBlur(FoeShaken):
+    """Declares it of the attacks on the owner alone; the ally's are kept off
+    too."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_shaken_as_blur"
+    DEBUFF_PROFILE = None
+    BUFF_PROFILE = Perturbation(their_disadvantage=True, duration=MINUTE)
+
+
+# --- damage taken -----------------------------------------------------------------
+
+
+class Fireproof(Effect):
+    """Resistance to Fire."""
+
+    __slots__ = ()
+
+    ID = "test.stat_fireproof"
+
+    @hook("on_incoming_damage")
+    def resist(self, ctx: IncomingDamageContext) -> R:
+        ctx.add_resistance(DamageType.FIRE)
+        return R.APPLIED
+
+
+class Resists(Gives):
+    """Resistance to Fire."""
+
+    __slots__ = ()
+
+    ID = "test.stat_resists"
+    EFFECT = Fireproof
+    BUFF_PROFILE = Perturbation(damage_taken=Resistance(FIRE), duration=MINUTE)
+
+
+class ResistsAll(Resists):
+    """Declares Resistance to every type for the one it has."""
+
+    __slots__ = ()
+
+    ID = "test.stat_resists_all"
+    BUFF_PROFILE = Perturbation(damage_taken=Resistance(), duration=MINUTE)
+
+
+class ResistsAnother(Resists):
+    """Declares Slashing for its Fire."""
+
+    __slots__ = ()
+
+    ID = "test.stat_resists_another"
+    BUFF_PROFILE = Perturbation(damage_taken=Resistance(SLASHING), duration=MINUTE)
+
+
+class ResistsCold(Gives):
+    """Declares Resistance to a type nobody in a trial deals, and gives none."""
+
+    __slots__ = ()
+
+    ID = "test.stat_resists_cold"
+    EFFECT = Keen
+    BUFF_PROFILE = Perturbation(
+        damage_taken=Resistance(frozenset({DamageType.COLD})), duration=MINUTE
+    )
+
+
+class Halves(Local):
+    """Halves every hit."""
+
+    __slots__ = ()
+
+    ID = "test.stat_halves"
+    BUFF_PROFILE = Perturbation(damage_taken=Halved())
+
+    @hook("on_incoming_damage")
+    def halve(self, ctx: IncomingDamageContext) -> R:
+        ctx.halve(self.ID)
+        return R.APPLIED
+
+
+class HalvesAsReduced(Halves):
+    """Declares 4 less for its half."""
+
+    __slots__ = ()
+
+    ID = "test.stat_halves_as_reduced"
+    BUFF_PROFILE = Perturbation(damage_taken=Reduced(Amount(flat=4)))
+
+
+class Reduces(Local):
+    """3 less from every hit."""
+
+    __slots__ = ()
+
+    ID = "test.stat_reduces"
+    BUFF_PROFILE = Perturbation(damage_taken=Reduced(Amount(flat=3)))
+
+    @hook("on_incoming_damage")
+    def reduce(self, ctx: IncomingDamageContext) -> R:
+        ctx.reduce(flat=3)
+        return R.APPLIED
+
+
+class ReducesFire(Local):
+    """1d6 less from every hit of Fire."""
+
+    __slots__ = ()
+
+    ID = "test.stat_reduces_fire"
+    BUFF_PROFILE = Perturbation(damage_taken=Reduced(Amount("1d6"), FIRE))
+
+    @hook("on_incoming_damage")
+    def reduce(self, ctx: IncomingDamageContext) -> R:
+        if DamageType.FIRE not in ctx.amounts:
+            return R.SKIPPED
+        ctx.reduce(dice="1d6", types=FIRE)
+        return R.APPLIED
+
+
+class ReducesByDice(Local):
+    """1d6 less from every hit, of the two each turn alike."""
+
+    __slots__ = ()
+
+    ID = "test.stat_reduces_by_dice"
+    BUFF_PROFILE = Perturbation(damage_taken=Reduced(Amount("1d6")))
+
+    @hook("on_incoming_damage")
+    def reduce(self, ctx: IncomingDamageContext) -> R:
+        ctx.reduce(dice="1d6")
+        return R.APPLIED
+
+
+# --- saves, repeats and what else ends an effect ----------------------------------
+
+
+class Held(Effect):
+    """Its holder takes no actions."""
+
+    __slots__ = ()
+
+    ID = "test.stat_held"
+    INCAPACITATES = True
+
+
+class Denies(Gives):
+    """Takes the foe's turn away until the owner's next, with no save."""
+
+    __slots__ = ()
+
+    ID = "test.stat_denies"
+    EFFECT: ClassVar[type[Effect]] = Held
+    ON = FOE
+    LASTS = NEXT_START
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        action_denied=True, targets="target", duration=NEXT_START
+    )
+
+
+class DeniesNothing(Denies):
+    """Declares the foe's actions denied, and only shakes it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_denies_nothing"
+    EFFECT = Shaken
+
+
+class HoldsEnd(Gives):
+    """An Intelligence save at DC 13 or no actions for three rounds, repeated
+    as each turn ends. The foe adds -4, so it fails on 16 or less, 0.80."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_end"
+    EFFECT: ClassVar[type[Effect]] = Held
+    ON = FOE
+    LASTS = THREE_ROUNDS
+    SAVE: ClassVar[tuple[Ability, int] | None] = (Ability.INTELLIGENCE, 13)
+    REPEATS = SaveRepeat.TURN_END
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=THREE_ROUNDS,
+        save=Save(Ability.INTELLIGENCE, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION: ClassVar[Expectation | str | None] = {"foe_save_failed": 0.80}
+
+
+class HoldsWise(HoldsEnd):
+    """The same with a Wisdom save, which the foe's -1 fails on 13 or less."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_wise"
+    SAVE = (Ability.WISDOM, 13)
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=THREE_ROUNDS,
+        save=Save(Ability.WISDOM, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION = "not asked here"
+
+
+class HoldsStart(HoldsEnd):
+    """The same for one round, repeated as the turn starts: what fails twice,
+    0.64, loses its turn."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_start"
+    LASTS = ONE_ROUND
+    REPEATS = SaveRepeat.TURN_START
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=ONE_ROUND,
+        save=Save(Ability.INTELLIGENCE, 13),
+        repeat=SaveRepeat.TURN_START,
+    )
+
+
+class HoldsWrongRate(HoldsEnd):
+    """Declares a failure rate of 0.72, a tenth under."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_wrong_rate"
+    EXPECTATION = {"foe_save_failed": 0.72}
+
+
+class HoldsWrongAbility(HoldsEnd):
+    """Declares a Dexterity save for its Intelligence one."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_wrong_ability"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=THREE_ROUNDS,
+        save=Save(Ability.DEXTERITY, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION = "not asked here"
+
+
+class HoldsWrongDc(HoldsEnd):
+    """Declares DC 15 for its 13."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_wrong_dc"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=THREE_ROUNDS,
+        save=Save(Ability.INTELLIGENCE, 15),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION = "not asked here"
+
+
+class HoldsNoSave(HoldsEnd):
+    """Declares no save at all."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_no_save"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True, targets="target", duration=THREE_ROUNDS
+    )
+    EXPECTATION = "not asked here"
+
+
+class HoldsNeverSaved(HoldsEnd):
+    """Declares a save it never asks for."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_never_saved"
+    SAVE = None
+    EXPECTATION = "not asked here"
+
+
+class HoldsUnrepeated(HoldsEnd):
+    """Does not declare that the save is repeated."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_unrepeated"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=THREE_ROUNDS,
+        save=Save(Ability.INTELLIGENCE, 13),
+    )
+    EXPECTATION = "not asked here"
+
+
+class HoldsRepeatedElsewhere(HoldsStart):
+    """Declares the repeat at the wrong end of the turn, 0.80 for 0.64."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_repeated_elsewhere"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=ONE_ROUND,
+        save=Save(Ability.INTELLIGENCE, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION = "not asked here"
+
+
+class HoldsForLess(HoldsEnd):
+    """Lasts one round of the minute it declares."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_for_less"
+    LASTS = Duration.rounds(1)
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=MINUTE,
+        save=Save(Ability.INTELLIGENCE, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION = "not asked here"
+
+
+class SpellHold(HoldsEnd):
+    """Declares its save against the owner's spell save DC."""
+
+    __slots__ = ()
+
+    ID = "test.stat_spell_hold"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=MINUTE,
+        save=Save(Ability.INTELLIGENCE),
+        repeat=SaveRepeat.TURN_END,
+    )
+
+
+class Weakened(Exposed):
+    """5 off its holder's saves, and off its Armor Class with Advantage."""
+
+    __slots__ = ()
+
+    ID = "test.stat_weakened"
+
+    @hook("on_saving_throw")
+    def weaken(self, ctx: SavingThrowContext) -> R:
+        ctx.bonus.add(flat=-5)
+        return R.APPLIED
+
+
+class WeakensItsOwnRepeat(HoldsEnd):
+    """Takes 5 off the very save that ends it. The foe's -1 fails the first on
+    17 or less, 0.85, and its -6 always fails the rest."""
+
+    __slots__ = ()
+
+    ID = "test.stat_weakens_its_own_repeat"
+    EFFECT = Weakened
+    SAVE = (Ability.WISDOM, 17)
+    DEBUFF_PROFILE = Perturbation(
+        target_ac=-8,
+        advantage_against=True,
+        target_save=-5,
+        targets="target",
+        duration=THREE_ROUNDS,
+        save=Save(Ability.WISDOM, 17),
+        repeat=SaveRepeat.TURN_END,
+    )
+    EXPECTATION = "not asked here"
+
+
+class Dazed(Held):
+    """Ends when its holder takes damage."""
+
+    __slots__ = ("holder",)
+
+    ID = "test.stat_dazed"
+
+    def __init__(self, owner: Creature, **kwargs: Any) -> None:
+        super().__init__(owner, **kwargs)
+        self.holder = owner
+
+    @hook("on_damage_taken")
+    def wake(self, ctx: DamageTakenContext) -> R:
+        self.holder.effects.remove(self)
+        return R.APPLIED
+
+
+class Dazes(Gives):
+    """No actions for a round, or until it is hurt: at AC 24 the owner's
+    attack and the ally's each miss it with 0.80."""
+
+    __slots__ = ()
+
+    ID = "test.stat_dazes"
+    EFFECT: ClassVar[type[Effect]] = Dazed
+    ON = FOE
+    LASTS = ONE_ROUND
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        action_denied=True, targets="target", duration=ONE_ROUND, ends_on_damage=True
+    )
+
+
+class DazesForGood(Dazes):
+    """Does not declare that damage ends it."""
+
+    __slots__ = ()
+
+    ID = "test.stat_dazes_for_good"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True, targets="target", duration=ONE_ROUND
+    )
+
+
+class HoldsThroughDamage(Dazes):
+    """Declares that damage ends it, which it does not."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_through_damage"
+    EFFECT = Held
+
+
+# --- how long ---------------------------------------------------------------------
+
+
+class ShieldForARound(Gives):
+    """+17 AC until the owner's next turn."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shield_for_a_round"
+    EFFECT = Shielded
+    LASTS = NEXT_START
+    BUFF_PROFILE = Perturbation(target_ac=17, duration=NEXT_START)
+
+
+class ShieldForAMinute(ShieldForARound):
+    """Declares a minute for its one round."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shield_for_a_minute"
+    BUFF_PROFILE = Perturbation(target_ac=17, duration=MINUTE)
+
+
+class ShieldForATurn(ShieldForARound):
+    """Declares it over with the owner's turn, before anyone attacks the
+    owner."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shield_for_a_turn"
+    BUFF_PROFILE = Perturbation(
+        target_ac=17, duration=Duration.until_end_of_current_turn()
+    )
+
+
+class ExposedForLonger(FoeExposed):
+    """Lasts through the owner's next attack, and declares that it ends before
+    it: two owner's attacks and one of the ally's, for one of each."""
+
+    __slots__ = ()
+
+    ID = "test.stat_exposed_for_longer"
+    LASTS = NEXT_END
+    DEBUFF_PROFILE = Perturbation(
+        target_ac=-8, advantage_against=True, targets="target", duration=NEXT_START
+    )
+
+
+class ShieldRenewed(Gives):
+    """+17 AC until the end of the owner's next turn, used every turn."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shield_renewed"
+    EFFECT = Shielded
+    LASTS = NEXT_END
+    AGAIN = True
+    BUFF_PROFILE = Perturbation(target_ac=17, duration=NEXT_END)
+
+
+class ShieldFromTheStart(Local):
+    """+17 AC for ten minutes, up as the fight begins."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shield_from_the_start"
+    BUFF_PROFILE = Perturbation(target_ac=17, duration=Duration.minutes(10))
+
+    @hook("on_encounter_start")
+    def raise_shield(self, ctx: EncounterContext) -> R:
+        self.creature.effects.apply(
+            Shielded(self.creature, duration=Duration.minutes(10))
+        )
+        return R.APPLIED
+
+
+class SteadyAim(Effect):
+    """+10 and Advantage on its holder's next attack roll, which uses it up."""
+
+    __slots__ = ()
+
+    ID = "test.stat_steady_aim"
+
+    def __init__(self, owner: Creature, **kwargs: Any) -> None:
+        super().__init__(owner, charges=1, **kwargs)
+
+    @hook("on_declare_attack")
+    def aim(self, ctx: AttackDeclaredContext) -> R:
+        ctx.bonus.add(flat=10)
+        ctx.grant_advantage(self.name)
+        self.consume()
+        return R.APPLIED
+
+
+class Steadies(Gives):
+    """That, on the owner's next attack roll this turn."""
+
+    __slots__ = ()
+
+    ID = "test.stat_steadies"
+    EFFECT = SteadyAim
+    LASTS = Duration.until_end_of_current_turn()
+    BUFF_PROFILE = Perturbation(
+        to_hit=10, advantage=True, duration=Duration.until_end_of_current_turn()
+    )
+
+
+# --- what a profile leaves out ----------------------------------------------------
+
+
+class SmitesAndShields(Smites):
+    """Declares the damage alone, and halves every hit it takes too."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_and_shields"
+    EXPECTATION = "not asked here"
+
+    @hook("on_incoming_damage")
+    def halve(self, ctx: IncomingDamageContext) -> R:
+        ctx.halve(self.ID)
+        return R.APPLIED
+
+
+class SmitesAndShakes(Smites):
+    """Declares the damage alone, and keeps an effect on the foe that spoils
+    its attacks."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_and_shakes"
+    EXPECTATION = "not asked here"
+
+    @hook("on_hit")
+    def smite_and_shake(self, ctx: HitContext) -> R:
+        ctx.apply_effect(ctx.defender, Shaken(ctx.defender, duration=MINUTE))
+        return R.APPLIED
+
+
+class ArmorClassAndThorns(ArmorClass):
+    """Declares the Armor Class alone, and burns the foe whenever it hits."""
+
+    __slots__ = ()
+
+    ID = "test.stat_armor_class_and_thorns"
+    EXPECTATION = "not asked here"
+
+    @hook("on_hit_taken")
+    def burn(self, ctx: HitContext) -> R:
+        ctx.follow_up(
+            DealDamage(ctx.attacker, Amount(flat=100), DamageType.FIRE, self.owner)
+        )
+        return R.APPLIED
+
+
+class FoeSavesAndBurns(FoeSaves):
+    """Declares the saves alone, and burns the foe on the ally's turn."""
+
+    __slots__ = ()
+
+    ID = "test.stat_foe_saves_and_burns"
+
+    @hook("on_observed_hit")
+    def burn(self, ctx: HitContext) -> R:
+        if ctx.attacker.is_enemy_of(self.owner):
+            return R.SKIPPED
+        ctx.follow_up(
+            DealDamage(ctx.defender, Amount(flat=100), DamageType.FIRE, self.owner)
+        )
+        return R.APPLIED
+
+
+# --- what is neither right nor wrong ----------------------------------------------
+
+
+class Hobbled(Effect):
+    """Speed 0."""
+
+    __slots__ = ()
+
+    ID = "test.stat_hobbled"
+    SPEED_ZERO = True
+
+
+class Hobbles(Gives):
+    """Speed 0, which a trial cannot show."""
+
+    __slots__ = ()
+
+    ID = "test.stat_hobbles"
+    EFFECT: ClassVar[type[Effect]] = Hobbled
+    ON = FOE
+    DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        speed=0, targets="target", duration=MINUTE
+    )
+
+
+class Pinned(Held):
+    """Speed 0 as well."""
+
+    __slots__ = ()
+
+    ID = "test.stat_pinned"
+    SPEED_ZERO = True
+
+
+class Pins(Hobbles):
+    """Declares both."""
+
+    __slots__ = ()
+
+    ID = "test.stat_pins"
+    EFFECT = Pinned
+    DEBUFF_PROFILE = Perturbation(
+        speed=0, action_denied=True, targets="target", duration=MINUTE
+    )
+
+
+class Heals(Used):
+    """4 hit points a round."""
+
+    __slots__ = ()
+
+    ID = "test.stat_heals"
+    EXPECTATION: ClassVar[Expectation | str | None] = {"healed": 4}
+    TIMES: ClassVar[int] = 99
+
+    def ready(self, world: World) -> bool:
+        return world.clock.now.round <= self.TIMES
+
+    def use(self, world: World, rng: Rng) -> None:
+        heal(self.creature, rng=rng, flat=4, healer=self.creature)
+
+
+class HealsLess(Heals):
+    """Declares 4.5 of its 4."""
+
+    __slots__ = ()
+
+    ID = "test.stat_heals_less"
+    EXPECTATION = {"healed": 4.5}
+
+
+class HealsThrice(Heals):
+    """4 hit points in each of three rounds."""
+
+    __slots__ = ()
+
+    ID = "test.stat_heals_thrice"
+    TIMES = 3
+    EXPECTATION = {"healed": lambda at: 3 * 4 * (1 / at.rounds)}
+
+
+class Misspelt(Smites):
+    """Names a measure there is none of."""
+
+    __slots__ = ()
+
+    ID = "test.stat_misspelt"
+    BUFF_PROFILE = None
+    EXPECTATION = {"dpr": 6.4}
+
+
+class DeclaresNothing(Smites):
+    """Expects 0."""
+
+    __slots__ = ()
+
+    ID = "test.stat_declares_nothing"
+    BUFF_PROFILE = None
+    EXPECTATION = {"dealt": 0}
+
+
+class NeverRolls(Smites):
+    """Expects a rate of saves it never asks for."""
+
+    __slots__ = ()
+
+    ID = "test.stat_never_rolls"
+    BUFF_PROFILE = None
+    EXPECTATION = {"foe_save_failed": 0.5}
+
+
+class NeverFires(Smites):
+    """Smites whose handler never applies."""
+
+    __slots__ = ()
+
+    ID = "test.stat_never_fires"
+
+    @hook("on_hit")
+    def smite(self, ctx: HitContext) -> R:
+        return R.SKIPPED
+
+
+class SmitesUnprofiled(Smites):
+    """1d8 + 2 on every hit, and no profile that says so."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_unprofiled"
+    BUFF_PROFILE = None
+
+
+# --- a right declaration passes ---------------------------------------------------
+
+
+def cases(*rows: tuple[Any, ...]) -> list[Any]:
+    """Each row as a parameter set named after its feature."""
+    return [pytest.param(*row, id=row[0].ID.removeprefix("test.stat_")) for row in rows]
+
+
+DEALT: Final = "the damage our side deals"
+TAKEN: Final = "the damage our side takes"
+TURNS: Final = "the turns a use lasts"
+
+QUICK: Final = {"rounds": 3}
+HARD: Final = {**AFAR, "target_ac": 28}
+OPEN: Final = {**AFAR, "target_ac": 9}
+FAIR: Final = {**AFAR, "target_ac": 22}
+EASY: Final = {"target_ac": 9}
+CLOSE: Final = {**AFAR, "target_ac": 23}
+ARMOURED: Final = {"armour": Armour.natural(22), "target_ac": 23}
+KEEN: Final = {**AFAR, "weapon": LONGBOW, "target_ac": 9}
+ALONE: Final = {"target_ac": 28}
+"""The foe hardly hits the ally, so what the owner is spared shows sooner."""
+UNWISE: Final = {"abilities": {Ability.WISDOM: 1}}
+
+
+@pytest.mark.parametrize(
+    ("feature", "attacks", "setup"),
+    cases(
+        (ToHit, 8_000, HARD),
+        (Blessed, 18_000, HARD),
+        (Advantage, 26_000, CLOSE),
+        (Vows, 26_000, CLOSE),
+        (AllyGuided, 10_000, HARD),
+        (Smites, 18_000, EASY),
+        (Doubles, 6_000, OPEN),
+        (Flurry, 6_000, OPEN),
+        (CritRange, 26_000, KEEN),
+        (ImprovedCritical, 26_000, KEEN),
+        (ArmorClass, 28_000, ALONE),
+        (OwnSaves, 22_000, UNWISE),
+        (FoeSaves, 34_000, AFAR),
+        (FoeExposed, 21_000, FAIR),
+        (BothWays, 60_000, ARMOURED),
+        (SelfBlurred, 46_000, ALONE),
+        (FoeShaken, 20_000, {}),
+        (Resists, 25_000, {}),
+        (Halves, 10_000, {}),
+        (Reduces, 10_000, {}),
+        (ReducesFire, 24_000, {}),
+        (ReducesByDice, 52_000, ALONE),
+        (Denies, 12_000, {}),
+        (HoldsEnd, 50_000, AFAR),
+        (HoldsStart, 32_000, AFAR),
+        (WeakensItsOwnRepeat, 24_000, FAIR),
+        (Dazes, 45_000, {"target_ac": 24}),
+        (ShieldForARound, 31_000, ALONE),
+        (ShieldRenewed, 31_000, ALONE),
+        (ShieldFromTheStart, 31_000, ALONE),
+        (Steadies, 26_000, CLOSE),
+        (Heals, 1_500, {}),
+        (HealsThrice, 1_500, {}),
+    ),
+)
+def test_a_right_declaration_passes(
+    feature: type[Feature], attacks: int, setup: Mapping[str, Any]
+) -> None:
+    assert_right(report(feature, attacks, **setup))
+
+
+def test_a_save_before_an_attack_does_not_change_what_the_attack_is_worth() -> None:
+    """The foe is held when its save shows 13 or less, and at AC 21 the owner
+    hits on 14 or more: one die for both and the two exclude each other."""
+    found = report(HoldsWise, 10_000, **{**AFAR, "target_ac": 21})
+    faults = [fault for fault in found.faults if fault.startswith(DEALT)]
+    assert not faults, "\n".join(faults)
+
+
+def test_a_rider_passes_from_a_bow_at_a_distance() -> None:
+    """The bow is +7 for 1d8 + 4 as the longsword is, so the 6.4 stands."""
+    assert_right(report(Smites, 12_000, **KEEN))
+
+
+def test_damage_that_is_no_attack_s_is_not_the_profile_s_to_say() -> None:
+    """An `EXPECTATION` of `dealt` measures it; no key could."""
+    assert not report(ArmorClassAndThorns, 20_000, **ALONE).faults
+
+
+def test_a_rider_passes_beside_rage() -> None:
+    """Rage's bonus is on both sides of the difference."""
+    assert_right(report(Smites, 22_000, beside=(Rage,), tables=TABLES, **EASY))
+
+
+@pytest.mark.parametrize(
+    ("feature", "attacks", "setup"),
+    cases((ToHit, 9_000, HARD), (SmitesTwice, 28_000, {})),
+)
+def test_a_feature_passes_beside_a_second_attack(
+    feature: type[Feature], attacks: int, setup: Mapping[str, Any]
+) -> None:
+    """The second attack is changed as the first is."""
+    assert_right(report(feature, attacks, beside=(Doubles,), **setup))
+
+
+# --- a wrong one does not ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("feature", "attacks", "setup", "pattern"),
+    cases(
+        (ToHitLess, 9_000, HARD, f"(?s)'hit' is.*{DEALT}: the profile"),
+        (AdvantageUntold, 10_000, CLOSE, "'hit' is expected"),
+        (SmitesTenPercentShort, 10_000, EASY, "'dealt' is expected"),
+        (SmitesTenPercentOver, 10_000, EASY, "'dealt' is expected"),
+        (SmitesFlat, 12_000, EASY, f"{DEALT}: the profile"),
+        (DoublesAsTwo, 5_000, OPEN, f"{DEALT}: the profile"),
+        (CritRangeFour, 10_000, KEEN, "'crit' is expected"),
+        (ArmorClassLess, 10_000, ALONE, "'taken' is expected"),
+        (OwnSavesLess, 31_000, UNWISE, f"{TAKEN}: the profile"),
+        (FoeExposedToOwner, 1_500, QUICK, "Ally on the Foe"),
+        (HalfTold, 10_000, ARMOURED, f"(?s)'foe_hit' is.*{TAKEN} changes by"),
+        (FoeShakenUntold, 36_000, {}, f"{TAKEN}: the profile"),
+        (FoeShakenAsBlur, 1_500, QUICK, "Foe on the Ally"),
+        (ResistsAll, 9_000, {}, f"{TAKEN}: the profile"),
+        (ResistsAnother, 25_000, {}, "attack 1 of the Foe on the Owner: the profile"),
+        (HalvesAsReduced, 10_000, {}, f"{TAKEN}: the profile"),
+        (DeniesNothing, 12_000, {}, f"{TAKEN}: the profile"),
+        (HoldsWrongRate, 25_000, {}, "'foe_save_failed' is expected"),
+        (HoldsWrongAbility, 1_500, QUICK, "a DEXTERITY save at DC 13, and an? INTELL"),
+        (HoldsWrongDc, 1_500, QUICK, "INTELLIGENCE save at DC 15, and an? INTELL"),
+        (HoldsNoSave, 1_500, QUICK, "declares no save"),
+        (HoldsNeverSaved, 1_500, QUICK, f"{TURNS}: the profile"),
+        (HoldsUnrepeated, 42_000, AFAR, f"{TURNS}: the profile"),
+        (HoldsRepeatedElsewhere, 20_000, AFAR, f"{TURNS}: the profile"),
+        (HoldsForLess, 5_000, {}, f"{TURNS}: the profile"),
+        (DazesForGood, 25_000, {"target_ac": 24}, f"{TURNS}: the profile"),
+        (HoldsThroughDamage, 10_000, {}, f"{TURNS}: the profile"),
+        (ShieldForAMinute, 1_500, QUICK, f"{TURNS}: the profile"),
+        (ShieldForATurn, 31_000, ALONE, "the profile predicts"),
+        (ExposedForLonger, 25_000, FAIR, "the profile predicts"),
+        (SmitesAndShields, 6_000, {}, f"{TAKEN} changes by"),
+        (SmitesAndShakes, 15_000, EASY, f"{TAKEN} changes by"),
+        (FoeSavesAndBurns, 1_500, {**AFAR, **QUICK}, DEALT),
+        (HealsLess, 1_500, QUICK, "'healed' is expected to be 4.5000, and measures 4"),
+        (Misspelt, 1_500, QUICK, "'dpr' is no measure"),
+        (DeclaresNothing, 1_500, QUICK, "declares nothing"),
+        (NeverRolls, 1_500, QUICK, "'foe_save_failed' was never rolled for"),
+        (NeverFires, 1_500, QUICK, "(?s)'dealt' is expected.*never in play"),
+    ),
+)
+def test_a_wrong_declaration_is_a_fault(
+    feature: type[Feature], attacks: int, setup: Mapping[str, Any], pattern: str
+) -> None:
+    assert_wrong(report(feature, attacks, **setup), pattern)
+
+
+def test_a_feature_its_policy_never_uses_is_a_fault() -> None:
+    assert_wrong(report(ArmorClass, 20_000, entries=()), "never in play")
+
+
+def test_a_profile_is_not_measured_beside_what_declares_none() -> None:
+    found = report(ToHit, 10_000, beside=(SmitesUnprofiled,))
+    assert_wrong(found, "something `beside` it changes them and declares no profile")
+
+
+def test_a_few_attacks_decide_nothing_and_say_so() -> None:
+    (fault, *_) = report(SelfBlurred, 1_500, **QUICK).faults
+    assert "too wide to decide; give the trial more `attacks`" in fault
+
+
+def test_a_spell_save_dc_is_refused_and_the_message_says_why() -> None:
+    with pytest.raises(ValueError, match="nobody in a trial casts; give the DC"):
+        report(SpellHold, 1_500, **QUICK)
+
+
+# --- reported, and never passed ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("feature", "attacks", "setup"),
+    cases((Hobbles, 1_500, QUICK), (Pins, 12_000, {})),
+)
+def test_speed_is_reported_unmeasured(
+    feature: type[Feature], attacks: int, setup: Mapping[str, Any]
+) -> None:
+    found = report(feature, attacks, **setup)
+    assert not found.faults, "\n".join(found.faults)
+    (why,) = found.unmeasured
+    assert why.startswith("speed: ")
+
+
+def test_a_resistance_to_what_nobody_deals_is_not_passed() -> None:
+    """Nothing in the trial tells it from one that is not there."""
+    assert report(ResistsCold, 1_500, **QUICK) != Report()
+
+
+def test_lacks_reports_a_profile_that_is_off_and_does_not_fail_it() -> None:
+    found = report(ResistsAll, 9_000, lacks="only Fire")
+    assert not found.faults
+    (why,) = found.unmeasured
+    assert why.startswith(f"only Fire ({TAKEN}: the profile")
+
+
+def test_lacks_excuses_no_expectation() -> None:
+    found = report(ArmorClassLess, 10_000, lacks="three points of Armor Class")
+    assert found.unmeasured
+    assert [fault.split()[0] for fault in found.faults] == ["'taken'"]
+
+
+def test_lacks_on_a_profile_that_is_right_is_a_fault() -> None:
+    assert_wrong(report(Resists, 25_000, lacks="nothing"), "take `lacks` out")
+
+
+# --- and the same each time -------------------------------------------------------
+
+
+def test_a_trial_measures_the_same_twice() -> None:
+    first = report(HoldsWrongRate, 8_000)
+    assert first.faults
+    assert report(HoldsWrongRate, 8_000) == first

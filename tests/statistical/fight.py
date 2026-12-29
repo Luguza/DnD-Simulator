@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from trial import FOE, OURS, OWNER, TURN_OPEN
+from trial import ATTACK_OPEN, EFFECT_GIVEN, FOE, OURS, OWNER, TURN_OPEN
 
 from dndsim.core.log import CreditedRecord, EventLog
 from dndsim.creatures.effects import EFFECT_APPLIED, EFFECT_ENDED
@@ -23,7 +23,8 @@ __all__ = ["Fight", "Slot", "Span", "Turn"]
 @dataclass(slots=True)
 class Slot:
     """One attack, or one save the routine forced: its damage, whether it hit
-    or the save failed, who held one of the feature's effects as it was rolled,
+    or the save failed, who held one of the feature's effects as it was declared
+    or rolled,
     and whether the feature had a hand in it."""
 
     held: frozenset[str]
@@ -47,7 +48,9 @@ class Turn:
 @dataclass(slots=True)
 class Span:
     """One use on `creature`, on turn `turn`: how many attacks against it that
-    turn still had, and how many of its own turns it was then held for."""
+    turn still had, and how many turns then opened with it held: its own, and
+    anybody else's.
+    `until` is the turn it was given again on, which began another."""
 
     creature: str
     turn: int
@@ -55,6 +58,8 @@ class Span:
     held: bool = False
     rest: int = 0
     turns: int = 0
+    others: int = 0
+    until: int | None = None
 
 
 class Fight:
@@ -73,13 +78,17 @@ class Fight:
         self._known = known
         self._routine = routine
         self._held: Counter[str] = Counter()
+        self._given: Counter[tuple[str, str]] = Counter()
         self._latest: dict[str, Span] = {}
         self._rolled: Slot | None = None
+        self._thrown = False
         readers: dict[object, Callable[..., None]] = {
             ATTACK: self._attack,
+            ATTACK_OPEN: self._attack_open,
             ATTACK_ROLL: self._attack_roll,
             DAMAGE: self._damage,
             EFFECT_APPLIED: self._effect_applied,
+            EFFECT_GIVEN: self._effect_given,
             EFFECT_ENDED: self._effect_ended,
             HEAL: self._heal,
             SAVE: self._save,
@@ -107,39 +116,56 @@ class Fight:
 
     def _turn_open(self, name: str, *, by: Any) -> None:
         held = self.turns[-1].held = self._now()
-        if name in held:
-            self._latest[name].turns += 1
+        for each in held:
+            if each == name:
+                self._latest[each].turns += 1
+            else:
+                self._latest[each].others += 1
 
     def _effect_applied(self, name: str, effect: str, *, by: Any) -> None:
         self.effects.add(effect)
         if effect in self._known:
             return
-        if not self._held[name] and self.turns:
+        if not self._held[name]:
             span = self._latest.get(name)
             here = len(self.turns) - 1
             if span is None or span.held or not span.saved or span.turn != here:
                 span = self._begin(name, saved=False)
             span.held = True
         self._held[name] += 1
+        self._given[name, effect] += 1
+
+    def _effect_given(self, name: str, effect: str, *, by: Any) -> None:
+        # Nothing else on the log tells an effect renewed from one left alone.
+        if self._given[name, effect]:
+            self._latest[name].until = len(self.turns) - 1
+            self._begin(name, saved=False).held = True
 
     def _effect_ended(self, name: str, effect: str, *, by: Any) -> None:
         if effect not in self._known:
             self._held[name] -= 1
+            self._given[name, effect] -= 1
 
     def _begin(self, name: str, *, saved: bool) -> Span:
         span = self._latest[name] = Span(name, len(self.turns) - 1, saved)
         self.spans.append(span)
         return span
 
+    def _attack_open(self, *, by: Any) -> None:
+        self._rolled = Slot(self._now())
+
     def _attack_roll(self, *_: Any, by: Any) -> None:
-        if self._rolled is None:
-            self._rolled = Slot(self._now())
+        # What the declaration used up helped this attack, and what a hit gives
+        # did not; a second record is of the same roll.
+        if self._rolled is not None and not self._thrown:
+            self._rolled.held |= self._now()
+            self._thrown = True
 
     def _attack(
         self, a: str, d: str, weapon: str, outcome: Outcome | None, dealt: int, by: Any
     ) -> None:
         slot = self._rolled or Slot(self._now())
-        self._rolled = None
+        self._rolled, self._thrown = None, False
         slot.damage = dealt
         slot.landed = outcome is not None and outcome.is_hit
         slot.critical = outcome is not None and outcome.is_critical
@@ -162,7 +188,7 @@ class Fight:
 
     def _damage(self, a: str | None, d: str, dealt: int, *, by: Any) -> None:
         self._dealt(a, d, dealt)
-        if a is not None and self._routine and self._forced(d):
+        if self._routine and self._forced(d) and a == self.turns[-1].creature:
             self.turns[-1].slots[a, d][-1].damage += dealt
 
     def _forced(self, saver: str) -> bool:

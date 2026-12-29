@@ -6,14 +6,14 @@ against what its `BUFF_PROFILE` and `DEBUFF_PROFILE` predict
 import math
 import multiprocessing
 import os
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache, partial
 from itertools import chain
 from statistics import fmean
 from types import MappingProxyType
-from typing import Final, NamedTuple
+from typing import Final, NamedTuple, TypeAlias
 
 from closed_form import UNMEASURED, Line, Worth, p_fail, worth
 from fight import Fight, Slot, Span, Turn
@@ -87,17 +87,26 @@ class Report(NamedTuple):
     unmeasured: tuple[str, ...] = ()
 
 
+_Which: TypeAlias = tuple[str, str, int]
+"""An attack by attacker, defender, and which of the turn's it is."""
+
+_What: TypeAlias = str | _Which
+"""What is compared: a side's damage, a use's turns, or one attack's damage."""
+
+
 class _Row(NamedTuple):
     """One seed's pair of fights. `means` is the difference in each of `MEANS`
     a round; `off` and `predicted` are, by what is compared, how far the
     measurement is from the prediction and the prediction itself; `baseline` is
-    how far the fight without the feature is from the closed form."""
+    how far the fight without the feature is from the closed form; `in_play`
+    is whether the feature did anything its profile could be about."""
 
     means: dict[str, float]
     counts: Counter[str]
-    off: Mapping[str, float]
-    predicted: Mapping[str, float]
+    off: Mapping[_What, float]
+    predicted: Mapping[_What, float]
     baseline: float
+    in_play: bool
     faults: frozenset[str]
 
 
@@ -122,11 +131,12 @@ class _Claim:
         }
 
     def stands_for(self, fight: Fight) -> str | None:
-        """The creature whose effects show this is in play: the one covered,
-        or the owner of an aura that is an effect on nobody else."""
+        """The creature whose effects show this is in play: the one covered;
+        or, if none was on it, the owner of an aura, or the foe a vow is
+        against."""
         held = {span.creature for span in fight.spans if span.held}
         if self.profile.save is None and self.covers not in held:
-            return OWNER if OWNER in held else None
+            return next((name for name in ORDER if name in held), None)
         return self.covers
 
 
@@ -164,15 +174,18 @@ class _Compared:
 
     def row(self) -> _Row:
         rounds = self.trial.rounds
-        off = dict.fromkeys((_DEALT, _TAKEN, _TURNS), 0.0)
-        predicted = dict.fromkeys(off, 0.0)
-        for side, measured, expected in self._differences():
-            off[side] += measured - expected
-            predicted[side] += expected
+        off: defaultdict[_What, float] = defaultdict(float)
+        predicted: defaultdict[_What, float] = defaultdict(float)
+        in_play = any(span.held or span.saved for span in self.fight.spans)
+        for which, measured, expected in self._differences():
+            in_play = True
+            for what in (_TAKEN if which[1] in OURS else _DEALT, which):
+                off[what] += measured - expected
+                predicted[what] += expected
         for claim in self.claims:
-            for held, expected in self._holds(claim):
-                off[_TURNS] += held - expected
-                predicted[_TURNS] += expected
+            for what, held, expected in self._holds(claim):
+                off[what] += held - expected
+                predicted[what] += expected
         return _Row(
             {
                 name: (self.fight.sums[name] - self.calm.sums[name]) / rounds
@@ -182,6 +195,7 @@ class _Compared:
             off,
             predicted,
             sum(self._baseline()),
+            in_play,
             frozenset(self._wrong_saves()),
         )
 
@@ -207,22 +221,29 @@ class _Compared:
         for turn in self.calm.turns:
             yield sum(s.damage for slots in turn.slots.values() for s in slots) - sum(
                 self._worth(line).damage
-                for pair, lines in self.lines.items()
-                if pair[0] == turn.creature
-                for line in lines
+                for pair in self.lines
+                for line in self._made(turn, pair)
             )
 
-    def _differences(self) -> Iterator[tuple[str, float, float]]:
-        """The side, the measured difference and the predicted one, of each
+    def _made(self, calm: Turn, pair: tuple[str, str]) -> list[Line]:
+        """The lines of `pair` on a turn without the feature: as many as were
+        made, one past the known ones being like the first."""
+        lines = self.lines.get(pair, [])
+        if pair[0] != calm.creature or not lines:
+            return []
+        made = max(len(calm.slots.get(pair, [])), 1)
+        return [lines[i if i < len(lines) else 0] for i in range(made)]
+
+    def _differences(self) -> Iterator[tuple[_Which, float, float]]:
+        """Which it is, the measured difference and the predicted one, of each
         attack rolled with the feature in play, one it kept from being made
         included."""
         for turn, calm in zip(self.fight.turns, self.calm.turns, strict=True):
             pairs = dict.fromkeys((*self.lines, *turn.slots, *calm.slots))
             opened = [c for c in self.claims if self._in_play(c, turn.held)]
             for pair in pairs:
-                own = pair[0] == turn.creature
-                lines = self.lines.get(pair, []) if own else []
-                allowed = _allowed(pair[0], len(lines), [*self.beside, *opened])
+                lines = self._made(calm, pair)
+                allowed = _allowed(pair[0], len(lines), opened)
                 slots, before = turn.slots.get(pair, []), calm.slots.get(pair, [])
                 for index in range(max(len(slots), len(before), allowed)):
                     slot = slots[index] if index < len(slots) else None
@@ -238,7 +259,7 @@ class _Compared:
                             expected += self._value(line, claims, claims)
                         if index < len(lines):
                             expected -= self._value(line, (), claims)
-                    yield _TAKEN if pair[1] in OURS else _DEALT, measured, expected
+                    yield (*pair, index), measured, expected
 
     def _value(
         self, line: Line, claims: Sequence[_Claim], asked: Sequence[_Claim]
@@ -256,15 +277,15 @@ class _Compared:
         held = turn.held if slot is None else slot.held
         credited = slot is not None and slot.credited
         claims = [c for c in self.claims if self._in_play(c, held, credited=credited)]
-        lasting = any(claim.lasts for claim in self.claims)
-        return claims if claims or (held and lasting) else None
+        return claims if claims or held else None
 
     def _in_play(
         self, claim: _Claim, held: frozenset[str], *, credited: bool = False
     ) -> bool:
         if claim.lasts:
             return claim.stands_for(self.fight) in held
-        return credited or "extra_attacks" in claim.keys
+        # The log credits no handler with these.
+        return credited or not claim.keys.isdisjoint({"extra_attacks", "crit_range"})
 
     def _wrong_saves(self) -> Iterator[str]:
         for claim in self.claims:
@@ -287,44 +308,53 @@ class _Compared:
 
     # -- how long a use lasts
 
-    def _holds(self, claim: _Claim) -> Iterator[tuple[float, float]]:
-        """For each use of a claim that lasts, the turns its creature was held
-        for and those the profile predicts."""
+    def _holds(self, claim: _Claim) -> Iterator[tuple[str, float, float]]:
+        """For each use of a claim that lasts, the turns that opened with its
+        creature held and those the profile predicts."""
         if not claim.lasts:
             return
         on = claim.stands_for(self.fight)
         for span in self.fight.spans:
             if span.creature == on and span.turn >= 0:
-                yield span.turns, self._expected_turns(claim, span)
+                own, others = self._expected_turns(claim, span)
+                yield _TURNS, span.turns, own
+                yield _OTHERS, span.others, others
 
-    def _expected_turns(self, claim: _Claim, span: Span) -> float:
+    def _expected_turns(self, claim: _Claim, span: Span) -> tuple[float, float]:
+        """The turns of its creature's own, and of the others', that open with
+        a use still up."""
         profile, turns = claim.profile, self.fight.turns
         used = turns[span.turn]
         duration = profile.duration
         assert duration is not None and not callable(duration)
         now = TimeKey(used.round, ORDER[used.creature], TurnPhase.START)
         end = duration.resolve(now).end
-        fails = self._p_fail(claim)
+        again = self._p_fail(claim, repeated=True)
         # The chance that it is still up.
-        up = fails * self._undamaged(claim, used.creature, span.rest)
+        up = self._p_fail(claim) * self._undamaged(claim, used.creature, span.rest)
         if used.creature == span.creature and profile.repeat is SaveRepeat.TURN_END:
-            up *= fails
-        expected = 0.0
-        for turn in turns[span.turn + 1 :]:
+            up *= again
+        mine = others = 0.0
+        last = len(turns) if span.until is None else span.until + 1
+        for turn in turns[span.turn + 1 : last]:
             if TimeKey(turn.round, ORDER[turn.creature], TurnPhase.START) >= end:
                 break
-            if turn.creature != span.creature:
-                made = len(self.lines.get((turn.creature, span.creature), ()))
-                up *= self._undamaged(claim, turn.creature, made)
-                continue
-            if profile.repeat is SaveRepeat.TURN_START:
-                up *= fails
-            expected += up
-            if profile.repeat is SaveRepeat.TURN_END:
-                up *= fails
-        return expected
+            own = turn.creature == span.creature
+            if own and profile.repeat is SaveRepeat.TURN_START:
+                up *= again
+            if own:
+                mine += up
+            else:
+                others += up
+            if own and profile.repeat is SaveRepeat.TURN_END:
+                up *= again
+            made = len(self.lines.get((turn.creature, span.creature), ()))
+            up *= self._undamaged(claim, turn.creature, made)
+        return mine, others
 
-    def _p_fail(self, claim: _Claim) -> float:
+    def _p_fail(self, claim: _Claim, *, repeated: bool = False) -> float:
+        """How often the save fails; a repeated one is made with what the
+        effect itself does to it."""
         save = claim.profile.save
         if save is None:
             return 1.0
@@ -335,7 +365,9 @@ class _Compared:
                 "trial casts; give the DC, as `save_dc()` works it out"
             )
         creature = self.stage.creatures[claim.covers]
-        return p_fail(save_bonus(creature, save.ability), save.dc)
+        own = claim.profile.target_save
+        changed = [own] if repeated and own is not None else []
+        return p_fail(save_bonus(creature, save.ability), save.dc, changed)
 
     def _undamaged(self, claim: _Claim, attacker: str, attacks: int) -> float:
         """The chance that `attacks` by `attacker` leave the effect up."""
@@ -351,6 +383,7 @@ class _Compared:
 _DEALT: Final = "the damage our side deals"
 _TAKEN: Final = "the damage our side takes"
 _TURNS: Final = "the turns a use lasts"
+_OTHERS: Final = "the turns of others a use lasts"
 
 
 @cache
@@ -414,7 +447,7 @@ def _lines(
         **{
             (FOE, each): [
                 routine(FOE, each, DamageType.SLASHING),
-                routine(FOE, each, DamageType.FIRE),
+                routine(FOE, each, trial.foe_type),
             ]
             for each in (OURS if trial.distance_ft <= 5 else (ALLY,))
         },
@@ -497,6 +530,10 @@ def measure(trial: Trial) -> Report:
         ]
         if any(key not in UNMEASURED for key in keys):
             found = list(_profile_faults(rows))
+            if not found and not any(
+                row.predicted[side] for row in rows for side in (_DEALT, _TAKEN)
+            ):
+                unmeasured.append("no attack in the trial shows what the profile says")
             if trial.lacks is None:
                 faults += found
             elif found:
@@ -550,14 +587,16 @@ def _profile_faults(rows: Sequence[_Row]) -> Iterator[str]:
         )
         return
     yield from sorted({fault for row in rows for fault in row.faults})
-    if not any(any(row.predicted.values()) for row in rows):
+    if not any(row.in_play for row in rows):
         yield "the feature was never in play as its profile says it would be"
         return
-    for what in (_DEALT, _TAKEN, _TURNS):
+    sides: set[str] = set()
+    for what in (_DEALT, _TAKEN, _TURNS, _OTHERS):
         predicted = fmean(row.predicted[what] for row in rows)
         off = student_t([row.off[what] for row in rows])
         if abs(predicted) < 1e-9:
             if not off.holds(0):
+                sides.add(what)
                 yield (
                     f"{what} changes by {off.value:.3f} a fight, and the profile "
                     "predicts no change"
@@ -565,10 +604,25 @@ def _profile_faults(rows: Sequence[_Row]) -> Iterator[str]:
         elif off.half_width > PRECISION * abs(predicted):
             yield _too_few(what, off.half_width, predicted)
         elif abs(off.value) > TOLERANCE * abs(predicted):
+            sides.add(what)
             yield (
                 f"{what}: the profile predicts {predicted:.3f} a fight, and it "
                 f"measures {predicted + off.value:.3f}, "
                 f"{abs(off.value / predicted):.0%} off"
+            )
+    # Two attacks of one side can be off by as much either way.
+    for which in sorted({w for row in rows for w in row.off if isinstance(w, tuple)}):
+        predicted = fmean(row.predicted[which] for row in rows)
+        off = student_t([row.off[which] for row in rows])
+        side = _TAKEN if which[1] in OURS else _DEALT
+        if side in sides:
+            continue
+        if abs(off.value) - off.half_width > TOLERANCE * abs(predicted) + 1e-9:
+            attacker, defender, index = which
+            yield (
+                f"attack {index + 1} of the {attacker} on the {defender}: the "
+                f"profile predicts {predicted:.3f} a fight, and it measures "
+                f"{predicted + off.value:.3f}"
             )
 
 

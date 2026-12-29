@@ -25,7 +25,9 @@ class Interval(NamedTuple):
         return (self.high - self.low) / 2
 
     def holds(self, value: float) -> bool:
-        return self.low <= value <= self.high
+        # Values that never vary leave an interval no wider than their rounding.
+        slack = 1e-9 * max(1.0, abs(value))
+        return self.low - slack <= value <= self.high + slack
 
 
 def _z(confidence: float) -> float:
