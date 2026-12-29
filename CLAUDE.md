@@ -108,7 +108,7 @@ The `dndsim` CLI (`uv run dndsim --help`) has `sim`, `inspect`, `validate`,
 Full rationale in `DESIGN.md`; what follows is what you cannot infer from any
 single file.
 
-**Everything hangs off the hook pipeline.** ~630 content implementations (~400
+**Everything hangs off the hook pipeline.** ~650 content implementations (~400
 class/subclass/feat features + 35 species traits + 212 combat spells) plug into
 a closed registry of 60 hooks. Features never drive the engine; the engine
 dispatches to them. `Effect`, `Condition`, `Feature` and magic items are all

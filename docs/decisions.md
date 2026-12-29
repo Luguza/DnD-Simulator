@@ -10717,12 +10717,13 @@ read (§ The plan review after w3f).
   the `taken` of `test_rage.py` is itself an expected value), so it costs an author nothing, and it closes the class
   `blind.py` cannot see. It is a rule for the reviewer and not a check, since telling an input from
   an expected number is what no check here can do (§ w3k, the coverage limit).
-- **#97: 36 rows of the map are `late`, 21 of them in features of levels 1 to 12**, where 43 were
+- **#97: 38 rows of the map are `late`, 23 of them in features of levels 1 to 12**, where 43 were
   `late` or `final`. The map was written before `w3r` and `w3s` designed the mutators, and those made most of its reasons
   moot: a type, a factor, a floor, a rule for the dice and a forbidden Advantage hold whatever
   runs after them (§ w3r, § w3s). So 27 rows became `normal`. A row is `late` now if it
   spends something on the result of a roll, or raises its total, and a free bonus could still turn
-  it; 20 rows of that shape were `early` or `normal` and joined them. The
+  it, or if it waits to see the Advantage the others give, as Restore Balance does; 22 rows
+  of the first shape were `early` or `normal` and joined them. The
   ceiling of about 30 stands for the levels v1 builds.
 - **#107, the Hide action, is not a missing Command but a missing place to hide.** The
   action asks for a creature that is Heavily Obscured or behind Three-Quarters or Total Cover, and the
@@ -10752,9 +10753,12 @@ spell engine, with the feats that only give or change a spell.
   the Battle Master, and the Rogue's remainder 7. The species map to 35, most of them
   one line of Resistance or Darkvision, and stay one row, in two packets.
 - **Four rows before the first gate**, one more than `docs/workflow.md` § Plan reviews
-  has: that gate is to look at a batch, and `w4a` is the first.
+  has: that gate is to look at a batch, and `w4a` is the first. Four stand before the last
+  one too, because the fourth, `w4g`, is itself the review of the batches; a gate just before it
+  would read the same records twice.
 - **No seam of W8's is uncut**, and nothing that landed contradicts DESIGN.md but the
-  subclass count, corrected.
+  subclass and species counts, corrected. The map lists 35 species traits where the plan said
+  about 18, so full coverage is some 650 implementations and not 630.
 
 ### Retro
 

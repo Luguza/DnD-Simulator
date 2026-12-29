@@ -26,7 +26,8 @@ the 536 need nothing that is missing; 349 have at least one gap.
 - Hooks and gaps are read off the rules text, not off an implementation: a row
   is where an author starts, and the quoted `SOURCE_REF` is what they answer to.
 - `phase` is `late` where the handler spends something on the result of a roll
-  already thrown, or raises its total, and a free bonus could still change it. A type, a factor, a floor, a rule
+  already thrown, or raises its total, and a free bonus could still change it;
+  and where its condition is the Advantage or Disadvantage other handlers give. A type, a factor, a floor, a rule
   for the dice or a forbidden Advantage holds whatever runs after it, and is
   `normal`.
 - A hook a feature reads only to work round a gap gets no row, since closing the
@@ -602,7 +603,7 @@ The shape the pass was asked to confirm:
 | ranger.beast_master.share_spells | on_cast_spell | self | normal | - | - | high | structural | SPELLINFO COMPANION | Cannot add a target to the spell being cast; distance to the beast needed too |
 | ranger.fey_wanderer.dreadful_strikes | on_hit | self | normal | - | - | medium | - | - | Budget is once per turn per TARGET, not per owner: an end-of-turn marker effect on self must name each target |
 | ranger.fey_wanderer.fey_wanderer_spells | build | - | - | - | - | high | - | - | - |
-| ranger.fey_wanderer.beguiling_twist | on_save_resolved | target | normal | reaction | - | high | structural | SAVEWHY FOLLOW DUR #92 | Own success against Charmed or Frightened: force another creature within 120 ft to save; the repeat save is `RepeatSave`, already built |
+| ranger.fey_wanderer.beguiling_twist | on_save_resolved | target | late | reaction | - | high | structural | SAVEWHY FOLLOW DUR #92 | Own success against Charmed or Frightened: force another creature within 120 ft to save; the repeat save is `RepeatSave`, already built |
 | ranger.fey_wanderer.beguiling_twist | none | - | - | reaction | - | high | additive+structural | OBS-TEST SAVEWHY FOLLOW | Another creature's success on such a save |
 | ranger.fey_wanderer.beguiling_twist | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Advantage only against Charmed or Frightened |
 | ranger.fey_wanderer.fey_reinforcements | command | - | - | action+fey_reinforcements | - | medium | structural | COMPANION | Slotless Summon Fey. Casting time not in this text |
@@ -1013,7 +1014,7 @@ The shape the pass was asked to confirm:
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
 | feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
 | feat.shield_master | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone; missing within 5 ft and whether part of the Attack action |
-| feat.shield_master | on_save_resolved | target | normal | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
+| feat.shield_master | on_save_resolved | target | late | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
 | feat.skulker | on_ability_check | self | normal | - | - | high | - | - | - |
 | feat.skulker | none | - | - | - | - | high | structural | #39 HIDE | Blindsight 10 ft; a miss while hidden does not reveal the owner |
 | feat.slasher | on_hit | self | normal | - | turn | high | - | - | - |

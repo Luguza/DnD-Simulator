@@ -101,8 +101,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 61 | w4d2 — Battle Master 🚀 | queued | |
 | 62 | w4e — Assassin, Soulknife 🚀 | queued | |
 | 63 | w4f — Monk 🚀 | queued | |
-| 64 | w4f2 — Monk subclasses 🚀 | queued | |
 | — | ⏸ plan review | queued | |
+| 64 | w4f2 — Monk subclasses 🚀 | queued | |
 | 65 | w4h — species traits 🚀 | queued | |
 | 66 | w4b2 — general combat feats 🚀 | queued | |
 | 67 | w4g — slice integration, the triage of what was declared 🔒 | queued | |

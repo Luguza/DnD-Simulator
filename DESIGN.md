@@ -131,7 +131,7 @@ are used consistently throughout both documents:
 - **35 species traits** — not part of the 735 (they live in 5etools' `races.json`),
   small enough to ride along with the martial batches.
 - **212 combat spells** — a separate grind, pulled on demand.
-- **~630 implementations** at full coverage.
+- **~650 implementations** at full coverage.
 
 This drives every architectural decision below: the feature API must be
 learnable from a short document, uniform across wildly different mechanics, and
@@ -158,7 +158,7 @@ decision is wrong.
 
 1. **The engine calls features; features never drive the engine.** Every
    extension point is a named hook the dispatcher invokes with one context
-   object. ~630 independently-authored units can coexist only because none of
+   object. ~650 independently-authored units can coexist only because none of
    them is in control.
 2. **Contexts are attribute-locked; features call mutators, never assign
    fields.** Two features cannot clobber each other because nobody writes a
@@ -353,7 +353,7 @@ work that would otherwise be procedural code an author could misplace:
 
 This is *"make illegal states unrepresentable"* rather than *"test for illegal
 states"*. Every rule made structural is one that never needs a test — the
-highest-leverage move available when ~630 units are written by different hands.
+highest-leverage move available when ~650 units are written by different hands.
 
 **The failure mode this creates, named by M0 so it is recognised next time: an
 optimisation that skips a step it believed was the identity.** Two of the three
@@ -1215,7 +1215,7 @@ above — four structural fields on the first, five on the second — or force
 approximated and wrong.
 
 Only buff, debuff and control features need this — on the order of 30–50
-implementations across the whole project, not 630. But **it is authoring surface,
+implementations across the whole project, not 650. But **it is authoring surface,
 so it is a W3 decision, not a W8 one.** The declaration must be in the authoring
 skill and the linter before the grind writes 400 features, or it is a retrofit
 across every one of them. That is the one place the seam rule lands outside W2,
@@ -2112,7 +2112,7 @@ fights provoke as often as the spike's costs nearer five minutes a core.
 > calculation put 50k at the theoretical limit of this object model in CPython —
 > reachable only by giving up the Parameter Object per hook, the automatic
 > provenance per contribution, or the frozen value per damage part, which are
-> the things that make ~630 agent-written features safe. The full argument, the
+> the things that make ~650 agent-written features safe. The full argument, the
 > per-step measurements and the two levers taken (a compiled `reopen()`, and
 > MT19937 words in place of PCG32) are in `docs/decisions.md` § w0i.
 >
@@ -2275,7 +2275,7 @@ preference.** M0 spent the cheap ones already (see `docs/decisions.md` § w0i);
 against a frozen dataclass's ~0.9 µs. What is
 **not** in reserve is the object model: collapsing an attack's contexts into one
 or dropping per-part provenance buys real time and costs `parts_by_source`, the
-no-op detector and the trace, which are what make ~630 agent-written features
+no-op detector and the trace, which are what make ~650 agent-written features
 safe to accept. M0 declined that trade with the numbers in front of it; a later
 agent under CI pressure should not re-open it without them.
 
@@ -2485,7 +2485,7 @@ and a drifted doc is how you get 40 wrong features in one batch.
 
 The user's explicit direction — *"we design skills for subagents to use in
 crawling 5e.tools and parsing the prose into code"* — and the leverage that makes
-~630 implementations tractable. It is a first-class deliverable, and if it needs
+~650 implementations tractable. It is a first-class deliverable, and if it needs
 more than ~3 pages the API is too complicated and gets simplified rather than
 documented harder.
 
@@ -2532,7 +2532,7 @@ documented harder.
 10. **`SOURCE_REF` carries the quoted rules sentence**, not just a page
     citation. `SOURCE_REF = ("XPHB 51", "If you're able to make an Attack roll
     with Advantage and the attack uses Dexterity...")`. This is what makes
-    review a side-by-side read rather than 630 trips to the book, and it is what
+    review a side-by-side read rather than 650 trips to the book, and it is what
     the reviewer pass needs to work at all. A citation without a quote is a
     linter error.
 11. **The analytic expectation.** Every feature declares `EXPECTATION` as a

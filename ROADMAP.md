@@ -10,7 +10,7 @@ summary; this is the operational detail.
 ## Sequencing principles
 
 1. **Vocabulary before everything.** `rules/enums.py` and the hook registry are
-   imported by all ~630 content implementations. A rename after the grind begins
+   imported by all ~650 content implementations. A rename after the grind begins
    is a mass edit; a rename in W0 is free.
 2. **Interfaces are code, not documents.** A wave is only "done" when its public
    types exist and are importable, so the next wave's agents can write against a
@@ -736,7 +736,7 @@ plan review after w3r).
 > parallel batches would otherwise have hit simultaneously, at six times the
 > rework.
 >
-> Arcane Trickster is not in this slice (`w4e`), so the canary does not settle the
+> Arcane Trickster is not in this slice, so the canary does not settle the
 > spellcasting question; the M2 / W3 milestone review did, and the two subclasses
 > that need a spell list are `w5g`'s.
 
