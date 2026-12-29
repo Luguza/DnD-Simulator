@@ -1227,7 +1227,9 @@ spell calls for CON, is a silent systematic scoring error of exactly the kind th
 estimator/resolver property test exists to prevent — so the same statistical
 harness that already validates a feature's `expectation` validates its profile,
 by measuring the real DPR difference on both sides with and without the feature
-attached and comparing it to the perturbation's prediction. A profile more than
+attached and comparing it to the perturbation's prediction. Until the estimator
+exists the harness makes that prediction itself (`ROADMAP.md` § The W0 debt
+register #104). A profile more than
 10% off its own implementation fails the batch, on the same terms and in the same
 run as everything else `w3l` checks.
 
