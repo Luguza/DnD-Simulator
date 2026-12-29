@@ -957,6 +957,117 @@ def test_an_effect_that_changes_nothing_leaves_the_route(
     assert run(given=True) == planned
 
 
+@pytest.mark.parametrize(
+    ("answer", "to", "end"),
+    [
+        (lambda hero, foe, body: give(hero, Prone), "straight", Cell(3, 0)),
+        (
+            lambda hero, foe, body: body.effects.remove(next(iter(body.effects))),
+            "straight",
+            Cell(2, 0),
+        ),
+        (
+            lambda hero, foe, body: setattr(foe, "position", Cell(0, -10)),
+            "straight",
+            Cell(0, -6),
+        ),
+        (
+            lambda hero, foe, body: setattr(foe, "position", Cell(-40, 0)),
+            NEAREST,
+            None,
+        ),
+    ],
+    ids=["prone", "roused", "target-moved", "another-nearest"],
+)
+def test_a_reaction_walk_is_planned_after_on_action(
+    answer: Callable[[Creature, Creature, Creature], object], to: str, end: Cell | None
+) -> None:
+    """The foe is 50 feet east and `other` 100 north. An Incapacitated enemy
+    lies on (3, 0) where it is roused, and otherwise far away."""
+    other = at("other", 0, 20)
+    body = at("body", 3 if end == Cell(2, 0) else 90)
+    world, hero, foe = field(others=(other, body))
+    give(body, Incapacitated)
+    taken = announced(hero)
+    listen(hero, "on_action", lambda ctx: answer(hero, foe, body))
+    way = (
+        StraightToward(foe) if to == "straight" else heading(to, policy_of(hero, world))
+    )
+    grant(world, MoveUpTo(hero, 30, way, reaction=True))
+    assert end in (None, hero.position)
+    assert end is not None or hero.distance_to(other) == 100 - 30
+    assert hero.economy.reactions == 0
+    assert taken == [("test.grants", REACTION, hero.position)]
+
+
+def test_what_a_reaction_starts_is_over_before_what_already_waits() -> None:
+    """Prone, asked for at `on_action`, holds on the walk: 10 feet a square."""
+    world, hero, foe = field()
+    listen(hero, "on_action", ask(GiveEffect(hero, Prone(hero))))
+    listen(hero, "on_action_taken", ask(burn(hero, 5)))
+    seen: list[int] = []
+    listen(hero, "on_damage_taken", lambda ctx: seen.append(ctx.amount))
+    grant(world, toward(hero, foe, 30, reaction=True), burn(hero, 1))
+    assert hero.position == Cell(3, 0)
+    assert seen == [5, 1]
+
+
+@pytest.mark.parametrize("kind", ["move", "granted", "straight"])
+def test_a_target_that_backs_off_at_the_last_step_is_followed(kind: str) -> None:
+    """The hero has come 10 feet when the foe goes from (3, 0) to (6, 0)."""
+    world, hero, foe = field(goal=Cell(3, 0))
+    reacts(foe, Teleport(foe, Cell(6, 0)), event="on_enter_radius")
+    walked = walks(kind, world, hero, foe, 30)
+    assert foe.position == Cell(6, 0)
+    assert hero.distance_to(foe) == 5
+    assert len(walked) == 5
+
+
+@pytest.mark.parametrize("kind", ["move", "granted", "straight"])
+@pytest.mark.parametrize("death", [Kill, lambda foe: burn(foe, 2 * HP)])
+def test_a_walk_ends_when_its_target_dies(
+    kind: str, death: Callable[[Creature], FollowUp]
+) -> None:
+    """On the second square, 40 feet from the reactor."""
+    one = at("reactor", 10, 6)
+    world, hero, foe = field(others=(one,))
+    reacts(one, death(foe), event="on_enter_radius", radius=40)
+    walked = walks(kind, world, hero, foe, 30)
+    assert foe.dead
+    assert len(walked) == 2
+
+
+@pytest.mark.parametrize("kind", ["move", "straight"])
+@pytest.mark.parametrize("event", ["on_leave_reach", "on_enter_radius"])
+@pytest.mark.parametrize("gone", ["killed", "in-reach"])
+@pytest.mark.parametrize("allies", [1, 2])
+def test_a_walk_with_no_target_left_leaves_an_allys_space(
+    kind: str, event: str, gone: str, allies: int
+) -> None:
+    """The one gap in a wall at `x = 2` is an ally's, and with two the square
+    after it; the hero stands in the first when the foe dies or comes to it."""
+    leaving = event == "on_leave_reach"
+    one = at("reactor", 1, -1) if leaving else at("reactor", 9, 7)
+    wall = [
+        at(f"wall {x},{y}", x, y)
+        for x in range(2, 2 + allies)
+        for y in range(-6, 7)
+        if y
+    ]
+    world, hero, foe = field(goal=Cell(8, 0), others=(one, *wall))
+    for x in range(2, 2 + allies):
+        world.seat(at(f"ally {x}", x), "heroes")
+    request = Kill(foe) if gone == "killed" else Teleport(foe, Cell(1, 1))
+    reacts(one, request, event=event, radius=35)
+    walked = walks(kind, world, hero, foe, 30)
+    assert foe.dead if gone == "killed" else foe.position == Cell(1, 1)
+    assert walked[1] == Cell(2, 0)
+    assert apart(world)
+    if gone == "killed":
+        assert hero.position.x == 2 + allies
+        assert len(walked) == 2 + allies
+
+
 # --- What it tells, and what it refuses ---------------------------------------
 
 

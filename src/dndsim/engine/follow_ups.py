@@ -210,22 +210,28 @@ def _move(world: World, source: str, request: MoveUpTo) -> None:
     walk = _granted(world, source, request, mover, allowance)
     if walk is None:
         return
-    rng = world.aftermath.generator()
     if not request.reaction:
         with world.aftermath.walking(source):
-            walk.execute(rng=rng)
+            walk.execute(rng=world.aftermath.generator())
         return
+    # The Reaction and the walk are over before what was asked for already.
+    with world.aftermath.walking(source):
+        _react(world, source, request, mover, allowance)
+
+
+def _react(
+    world: World, source: str, request: MoveUpTo, mover: Creature, allowance: Allowance
+) -> None:
+    """Take the Reaction, which `on_action` may refuse, and the walk it buys."""
     cost = ActionCost.REACTION
-    if (
-        not mover.economy.can_spend(cost)
-        or action_refused(mover, source, None, cost)
-        # What answered may have spent it, or left nowhere to go.
-        or not (mover.economy.can_spend(cost) and walk.is_legal())
-    ):
+    if not mover.economy.can_spend(cost) or action_refused(mover, source, None, cost):
+        return
+    # What answered may have spent it, or changed what the walk was planned with.
+    walk = _granted(world, source, request, mover, allowance)
+    if walk is None or not mover.economy.can_spend(cost):
         return
     mover.economy.spend(cost)
-    with world.aftermath.walking(source):
-        walk.execute(rng=rng)
+    walk.execute(rng=world.aftermath.generator())
     action_taken(mover, source, None, cost)
 
 

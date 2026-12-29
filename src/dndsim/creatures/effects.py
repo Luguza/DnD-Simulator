@@ -135,10 +135,10 @@ class Roster(Protocol):
 class FollowUps(AbstractContextManager[None], Protocol):
     """An encounter's queue of what its handlers asked for, which waits while
     an event is open: between `begin()` and `end()`, or in a `with` block; and
-    who in that encounter observes what."""
+    who in that encounter observes what, and how often it has changed."""
 
     changes: int
-    """How often somebody has been moved, or an effect has begun or ended:
+    """How often somebody has moved or died, or an effect has begun or ended:
     what a walk under way planned with."""
 
     @property

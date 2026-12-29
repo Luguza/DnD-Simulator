@@ -10875,7 +10875,8 @@ Its fields are what the eight texts differ in:
   Inspiration, Inspiring Movement). A handler can spend only its owner's, through `costs=`. It is
   spent once there is a step to take, and `on_action` and `on_action_taken` see it, as they do
   every other Reaction (§ w3w). A veto there leaves it unspent, as it does a costed handler's
-  and not a Command's.
+  and not a Command's. The walk is asked for again after it, since whoever answers may have changed
+  what it was planned with.
 - **`to`** is where. A policy's choice, `StraightToward` for Brutal Strike's, or `None` to stay.
 
 A Command that grants a walk calls `resolve_follow_up()` itself.
@@ -10923,13 +10924,17 @@ walk makes it likelier. It is on the hot path and rare, so it is debt #112.
 
 What a reaction changes for the walk itself is another matter: the walk had kept to the route
 it planned, and could end in the space of a creature moved into it, close on one it fears, or pass
-through one no longer Incapacitated. So the rest of the route is asked about again
-once anybody has moved or any effect has begun or ended, and planned again
-from there when it cannot be walked, would cost otherwise, or was toward where its target no longer is.
-`Aftermath.changes` counts both; everything that moves goes through `walk_provoking()`, and
-every effect through its store. Asking after every offer instead cost 3.2% of the default configuration's calls. A walk
-that still gets nowhere after a second plan ends there. A route that fear or a creature had cut short is not
-lengthened when a reaction takes the cause away: only what was planned is asked about.
+through one no longer Incapacitated. So once anybody has moved or died, or any effect has
+begun or ended, the rest of the route is asked about again at every step, and planned again
+from there when it cannot be walked, would cost otherwise, or was for a target that has moved or died.
+A walker in somebody's space goes on out of it first; if the way on is
+blocked as well and there is no other plan, it stays there, as one knocked Prone there does. `Aftermath.changes` counts all of these;
+everything that moves goes through `walk_provoking()`, and every effect through its store. Asking after
+every offer instead cost 3.2% of the default configuration's calls. A walk that still gets nowhere after a
+second plan ends there. Each plan has its own audience, so a watcher that declined a step
+is asked again if the step is planned again, and whether the walker is Disengaged is read once for each. A route that fear
+or a creature had cut short is not lengthened when a reaction takes the cause away: only what was
+planned is asked about.
 
 ### Straight toward
 
@@ -10959,11 +10964,14 @@ vocabulary's and not this row's, and it is `w4g`'s, before a policy is searched 
 
 | Configuration | Calls | Rate (quartiles) |
 |---|---|---|
-| `--no-provoking` | 2,122,236 to 2,122,840 (+0.0%) | 1.012 (0.986–1.025) |
-| Default | 4,044,571 to 4,067,391 (+0.6%) | 0.988 (0.962–1.027) |
+| `--no-provoking` | 2,122,236 to 2,121,340 (−0.0%) | 0.982 (0.954–1.035) |
+| Default | 4,044,571 to 4,047,891 (+0.1%) | 0.977 (0.922–1.045) |
 
-What a walk now does that it did not: it keeps its purse in a slot, is walked as a leg, and compares the
-encounter's count of changes after each step that somebody watches.
+The default's median is under 0.98, which would be a cost. It is read as the spread: the tests were
+being written on the same container, its quartiles are 12% apart, and three earlier runs, which made 0.6% more calls
+where this one makes 0.1%, gave 0.993, 0.988 and 0.977. What is new on
+the path is one call and one closure per walk, and a comparison of the encounter's count of changes
+after each step that somebody watches. That 0.6% was the walk asking twice what it drags.
 
 ### Reviewer pass — Withdraw
 

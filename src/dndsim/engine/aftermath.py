@@ -39,8 +39,8 @@ and read."""
 _INITIATIVE: Final = attrgetter("initiative")
 
 MAX_FOLLOW_UPS: Final = 100
-"""How many follow-ups one event may lead to before the engine calls it a
-cycle."""
+"""How many follow-ups one event, or one on a granted walk, may lead to
+before the engine calls it a cycle."""
 
 MAX_WALKS: Final = 10
 """How many granted walks may be under way inside one another before the engine

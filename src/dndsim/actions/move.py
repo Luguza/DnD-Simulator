@@ -1,10 +1,10 @@
 """Movement as a Command: `Move` closes on a creature, `Retreat` backs off one.
 
 Both are a `Walk`: paid in feet rather than an economy slot, planned once for
-the positions they are asked about, and walked square by square through
-`engine/triggers.py`, provoking unless the walker is Disengaged
-(`docs/decisions.md` § w2c2, § w2e). The `move:` clause of an APL picks one
-(DESIGN.md § The APL).
+the positions they are asked about, and again when a reaction spoils the plan,
+and walked square by square through `engine/triggers.py`, provoking unless
+the walker is Disengaged (`docs/decisions.md` § w2c2, § w2e). The `move:`
+clause of an APL picks one (DESIGN.md § The APL).
 
 A walk a feature grants is one with an `Allowance`: `Approach`, or whichever a
 policy's `Heading` gives (`docs/decisions.md` § w4k).
@@ -199,12 +199,12 @@ class Walk(Action[tuple[Cell, ...]]):
 
     def _perform(self, rng: Rng) -> tuple[Cell, ...]:
         actor, towed = self.actor, self._towed()
-        walked = part = self._leg()
+        walked = part = self._leg(towed)
         # A reaction changed what it was planned with: the rest is planned
         # again, once for each leg that got anywhere.
         while self._blocked and self.is_legal():
             stalled = not part
-            part = self._leg()
+            part = self._leg(self._towed())
             walked += part
             if stalled and not part:
                 break
@@ -226,13 +226,12 @@ class Walk(Action[tuple[Cell, ...]]):
                 moved.close()
         return walked
 
-    def _leg(self) -> tuple[Cell, ...]:
-        """Walk the route planned from here, and return the squares walked;
-        `_blocked` is then whether it stopped because the rest of it is no longer
-        the walk to take."""
+    def _leg(self, towed: tuple[Creature, ...]) -> tuple[Cell, ...]:
+        """Walk the route planned from here, dragging `towed`, and return
+        the squares walked; `_blocked` is then whether it stopped because the
+        rest of it is no longer the walk to take."""
         actor = self.actor
         squares, costs = self._walkable()
-        towed = self._towed()
         allowance = self.allowance
         bystanders: Iterable[Creature] = self.world
         provokes = not disengaged(actor)
@@ -247,16 +246,18 @@ class Walk(Action[tuple[Cell, ...]]):
 
         def passable(index: int) -> bool:
             rest, size = squares[index:], actor.size
-            if not rest:
-                return True
             terrain = _Terrain(self.world, actor, towed)
             clear = clearance(size, terrain.blocked, terrain.towing, terrain.crowded)
             sources = _sources_of_fear(self.world, actor)
             if (
-                self.target.position == toward
+                # A walk whose target has gone goes on out of another's space.
+                (
+                    (self.target.position == toward and not self.target.dead)
+                    or not terrain.stands(actor.position)
+                )
                 and all(map(clear, rest))
                 and (not sources or _unafraid(actor, rest, sources) == rest)
-                and terrain.stands(rest[-1])
+                and (not rest or terrain.stands(rest[-1]))
                 and costs[index:]
                 == step_costs(
                     rest,
@@ -284,7 +285,7 @@ class Walk(Action[tuple[Cell, ...]]):
         )
 
     def _walkable(self) -> tuple[tuple[Cell, ...], tuple[int, ...]]:
-        """The route as far as this turn's movement pays for it, fear allows,
+        """The route as far as the movement left pays for it, fear allows,
         and the actor can stop, with what each step costs."""
         actor = self.actor
         plan = self._route()
@@ -324,7 +325,7 @@ class Walk(Action[tuple[Cell, ...]]):
     def _route(self) -> _Plan:
         """The planned route, re-planned only when either creature has moved,
         the movement left has changed, or what the actor drags has, since it
-        was."""
+        was, or once a reaction has spoiled it."""
         actor = self.actor
         towed = self._towed()
         left = self.purse.movement_ft
@@ -456,9 +457,9 @@ class Approach(Move):
 
 class Retreat(Walk):
     """`actor` walks away from `target` until it is `keep_ft` from it, or, with
-    no `keep_ft`, as far from it as this turn's movement takes it.
+    no `keep_ft`, as far from it as the movement it has left takes it.
 
-    The destination is searched among the squares this turn's movement
+    The destination is searched among the squares that movement
     reaches: of those at least `keep_ft` away, the nearest to walk to, then
     the farthest from `target`; with none, the farthest from `target`, then
     the nearest to walk to; then lowest `y`, then `x`. No step is offered

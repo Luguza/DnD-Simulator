@@ -35,8 +35,8 @@ class Param:
     `to`. An entry that leaves it out gets `default`, written as the entry would
     write it, and is refused when there is none.
 
-    Raises `ValueError` for a name that is not a lowercase identifier, and for
-    a default that is not one of `options`.
+    Raises `ValueError` for a name that is not a lowercase identifier, for a
+    default that is not one of `options`, and for a parameter of two kinds.
     """
 
     name: str

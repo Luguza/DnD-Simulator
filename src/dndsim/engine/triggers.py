@@ -6,9 +6,10 @@ initiative order. An opportunity attack is not implemented here: it is a gated
 `on_leave_reach` handler, and the dispatcher spends the reaction
 (`docs/decisions.md` § w0g3, § w3p).
 
-`walk_provoking()` charges each step to the mover's economy, moves what the
-mover drags with it, and stops a mover a reaction has dropped, brought to
-Speed 0, moved or set crawling (`docs/decisions.md` § w2c2, § w2j2, § w3m).
+`walk_provoking()` charges each step to the mover's economy, or to the
+`Allowance` it was granted, moves what the mover drags with it, and stops a
+mover a reaction has dropped, brought to Speed 0, moved or set crawling, or
+whose route it has spoiled (`docs/decisions.md` § w2c2, § w2j2, § w3m, § w4k).
 
 Sources: XPHB (2024) "Combat" -> Opportunity Attacks, Movement and Position.
 
@@ -286,8 +287,8 @@ def walk_provoking(
 
     Returns the part of the route actually walked: the whole of it unless a
     reaction dropped the mover, moved it, set it crawling, let go of one of
-    `towing`, or, on a walk it pays for, left it too little movement for the
-    next step. It does not choose the route or dispatch `on_move`.
+    `towing`, spoiled the route, or, on a walk it pays for, left it too little
+    movement for the next step. It does not choose the route or dispatch `on_move`.
 
     Each `on_leave_reach` is offered while the mover is still on the square it
     is leaving, and the position moves afterwards (`docs/decisions.md` § w0g3);
@@ -300,8 +301,8 @@ def walk_provoking(
     asked (`docs/decisions.md` § w2c2). With an `allowance` that pays, and the
     mover's own movement is left alone (§ w4k).
 
-    Once a reaction has moved somebody else, or an effect has begun or ended,
-    `passable` is asked whether the
+    Once a reaction has moved or killed somebody else, or an effect has begun
+    or ended, `passable` is asked at every step whether the
     route from the index it is given can still be walked, and the walk stops
     where it stands when it cannot.
 
@@ -355,7 +356,7 @@ def walk_provoking(
     walked = []
     origins: list[Cell] = []
     left = economy.movement_ft
-    moves = 0 if audience is None else audience.changes
+    changes = 0 if audience is None else audience.changes
     for index, square in enumerate(route):
         cost = CELL_SIZE_FT if costs is None else costs[index]
         if charge and left < cost:
@@ -364,10 +365,13 @@ def walk_provoking(
             watch.leaving(square, cost=cost if charge else 0) or mover.is_down
         ):
             break
-        if audience is not None and audience.changes != moves:
-            moves = audience.changes
-            if passable is not None and not passable(index):
-                break
+        if (
+            passable is not None
+            and audience is not None
+            and audience.changes != changes
+            and not passable(index)
+        ):
+            break
         if charge:
             # Read again: an offer may have changed its Speed.
             left = economy.movement_ft - cost
@@ -393,10 +397,13 @@ def walk_provoking(
                 or (not crawling and _crawls(mover))
             ):
                 break
-            if audience is not None and audience.changes != moves:
-                moves = audience.changes
-                if passable is not None and not passable(index + 1):
-                    break
+            if (
+                passable is not None
+                and audience is not None
+                and audience.changes != changes
+                and not passable(index + 1)
+            ):
+                break
             left = economy.movement_ft
     if walked and audience is not None:
         audience.changes += 1
