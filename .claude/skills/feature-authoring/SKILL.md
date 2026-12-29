@@ -18,8 +18,8 @@ the exemplar nearest your feature under `src/dndsim/features/classes/`:
 | an action the player takes, with uses, that leaves a state behind | `barbarian/rage.py` with `barbarian/raging.py` |
 
 Read any source under `src/`, but neither follow nor copy its pointers to
-`docs/decisions.md`. If you think you need that file, `DESIGN.md` or `ROADMAP.md`, that is
-a gap in this page: report it.
+`docs/decisions.md`. Needing that file, `DESIGN.md` or `ROADMAP.md` is a gap in this page:
+report it.
 
 ## 1. Quote the rule
 
@@ -41,9 +41,8 @@ on but another feature defines (a save DC, "Monk weapon") is quoted too, after i
 heading, with both pages in the citation: `"XPHB 103, 101"`.
 
 A class feature sets `CLASS`, `LEVEL` and, for a subclass's, `SUBCLASS` (the short name,
-`"Berserker"`) even when it reads no table: a build is checked against them. A feat, a
-species trait or anything else open to several classes sets none of the three, or every
-other class's build is refused.
+`"Berserker"`) even when it reads no table: a build is checked against them. A feat or a
+species trait sets none of the three, or every other class's build is refused.
 
 ## 2. Pick the hook, not the `if`
 
@@ -62,9 +61,9 @@ something, `R.SKIPPED` if its conditions were not met.
 | start something else (damage, a save, a push, an attack) | `ctx.follow_up(...)`, after the event |
 | spend a use | `self.creature.resources.can_spend(key)`, then `.spend(key)` |
 
-`self.owner` answers questions about a creature; `self.creature` is the same creature with
-its `resources`, `effects`, `economy` and `stats`. On an `Effect` there is only `owner`;
-keep the `Creature` you were given, as `raging.py` does, if you need more.
+`self.owner` answers questions; `self.creature` is the same creature with its `resources`,
+`effects`, `economy` and `stats`. An `Effect` has only `owner`; if it needs more, keep the
+`Creature` you were given, as `raging.py` does.
 
 Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`:
 
@@ -78,22 +77,31 @@ Three words on `@hook`, each enforced for you and each spent only by `R.APPLIED`
 
 ## 3. The traps
 
-- **`dice` doubles on a Critical Hit; `flat` never does.** Never fold one into the other.
+- **`dice` doubles on a Critical Hit; `flat` never does.**
 - **A number that scales is read**: `self.table_int("Rage Damage")`. The columns are the
   class table's (`SUBCLASS` set reads the subclass's; its class's is then
   `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`). A
   number the prose prints outright ("8 plus", "30-foot") is written.
 - **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
-  is a Melee weapon making a ranged attack. Match the words. For what `ctx.weapon` does
-  not list (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
+  is a Melee weapon making a ranged attack. For what `ctx.weapon` does not list
+  (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
 - **An effect applied in a hook does not act on that same event.** Reckless Attack both
   applies its effect and grants Advantage on the attack at hand.
 - **A context is dead when the handler returns.** Store values, never `ctx` or its bags.
+- **An Unarmed Strike has a weapon**, `UNARMED_STRIKE` (`creatures/stats.py`); `ctx.weapon
+  is None` is an attack with no weapon at all.
+- **Immunity to a condition** is an `EARLY` veto at `on_effect_applied`, as
+  `conditions/petrified.py` writes it; Resistance is a handler at `on_incoming_damage`.
+- To keep a creature from making Opportunity Attacks, an effect *on it* vetoes
+  `on_leave_reach` in `EARLY`: that stops its own and nobody else's.
+- To end or spend from your side what sits on another creature, hold that `Creature`, as
+  `Grappling` does (`actions/unarmed.py`).
 - `ctx.veto()` only in `phase=Phase.EARLY` or `FINAL`; `LATE` and `FINAL` need a `# PHASE:
-  <why>` comment. Default to neither.
+  <why>` comment. Default to neither: `ctx.halve()` is applied in the right order whenever
+  it is called.
 - No `try`, `hasattr`, `getattr`, private access or `isinstance` chain; under 60 lines of
-  code a file, not counting imports, docstrings, comments and the quote. A feature that is
-  more puts its state or its Command in a module of its own, as Rage does.
+  code a file, not counting imports, docstrings, comments and the quote. A longer one puts
+  its state or Command in its own module, as Rage does.
 
 ## 4. States, saves and actions
 
@@ -110,9 +118,10 @@ condition from `src/dndsim/conditions/`. It ends by itself:
 - `STACKING` is what a second application does: `REFRESH` (the default) restarts the
   first, `UNIQUE_PER_SOURCE` holds one for each `caster`, `STACK` holds both, `REJECT`
   ignores the second. Refreshing keeps the *first* object and its fields, so for "until
-  you use this feature again" on another creature, remove the old one and apply the new. A
-  condition refreshes, which keeps the first one's caster and repeat save; that is the
-  engine's and debt #105, not a clause for you to declare.
+  you use this feature again" on another creature, remove the old one and apply the new.
+  Most conditions refresh, keeping the first one's caster and repeat save, which is the
+  engine's (debt #105) and not a clause for you to declare; Grappled is held once for each
+  grappler, and Exhaustion counts levels.
 
 A DC is `save_dc(self.creature, Ability.STRENGTH)` (`engine/saves.py`), 8 + proficiency +
 the modifier of the ability named. A save asked for by a **handler** is a follow-up:
@@ -148,8 +157,8 @@ def _perform(self, rng: Rng) -> None:
 `save_for_half()`, `resolve_damage()` and `heal()` are called the same way. "No action
 required" is `COST = None`, and then `_permits()` must be false once it is done, or the
 policy takes it until the turn raises. No policy can read that your state is already up,
-so refuse to pay for it twice. A second thing the player may do, such as pay a Rage to
-have the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
+so refuse to pay for it twice. A second thing the player may do, such as pay a Rage for
+the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`.
 
 **"When you take the Attack action, you can ..." is not a Command** but a gated handler at
 `on_action` that asks `ctx.kind`: a free Command could be taken with no attack after it.
@@ -157,8 +166,8 @@ have the use back (`resources.restore(key)`), is a second Command, `<ID>_restore
 A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, with each
 rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
 (Recovery(RecoveryTrigger.LONG_REST, ALL),))`. Another feature's pool is keyed by *its*
-`ID`. A key nobody added raises nothing: `can_spend()` says no and your feature silently
-never fires, so have the golden see it spend.
+`ID`. With a wrong key `can_spend()` just says no and your feature never fires, so have
+the golden see it spend.
 
 ## 5. The profile
 
@@ -195,14 +204,12 @@ DEBUFF_PROFILE = Perturbation(
 Both are successes, tuples with one entry per clause, and a batch without any is audited:
 
 - `NEEDS_HOOK = ("on_X: <what is missing and the clause it stops>",)`: cannot be
-  expressed. The rest of the feature is still written; a handler that can do nothing
-  returns `R.SKIPPED`.
+  expressed. The rest of the feature is still written.
 - `APPROXIMATED = ("<what is lost, and why>",)`: expressed lossily. Choose this one when
   the lossy version is nearer the rule than leaving the clause out.
 
-Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`.
-
-Never edit `hooks/`, `engine/` or `core/` to make it fit.
+Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`. Never edit
+`hooks/`, `engine/` or `core/` to make it fit.
 
 ## 7. The golden
 
@@ -231,8 +238,8 @@ running the code**, as arithmetic in a comment, and assert exact integers:
   with `.of(feature)`.
 - `data/` is not in CI: type the table column in by hand.
 
-You write the golden; a reviewer who has not seen your arithmetic works each number out
-again from your quote (`.claude/skills/feature-review/SKILL.md`).
+You write the golden; a reviewer blind to your arithmetic works each number out again from
+your quote.
 
 ## 8. Before you hand it over
 
