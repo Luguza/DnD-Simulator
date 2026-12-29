@@ -4,6 +4,7 @@ had in play as it was rolled, and how long each use of it lasted."""
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 from trial import ATTACK_OPEN, EFFECT_GIVEN, FOE, OURS, OWNER, SAVE_OPEN, TURN_OPEN
@@ -38,8 +39,8 @@ class Slot:
 @dataclass(slots=True)
 class Turn:
     """One turn: whose, who held an effect of the feature's and of what is
-    `beside` it once it was open, and its attacks by
-    attacker and defender, in order."""
+    `beside` it once it was open, and its attacks by attacker and defender, in
+    order."""
 
     round: int
     creature: str
@@ -53,11 +54,17 @@ class Span:
     """One use on `creature`, on turn `turn`: how many attacks against it that
     turn still had, and how many turns then opened with it held: its own, and
     anybody else's.
-    `until` is the turn it was given again on, which began another."""
+
+    A use while the last one still holds is `sure` to hold as it begins, and
+    its time runs from turn `since`, which is the last one's if the creature
+    saved against it. `until` is the turn the next use began on, when uses do
+    not wait for one another."""
 
     creature: str
     turn: int
     saved: bool
+    since: int
+    sure: bool = False
     held: bool = False
     rest: int = 0
     turns: int = 0
@@ -117,6 +124,11 @@ class Fight:
             if reader is not None:
                 assert isinstance(record, CreditedRecord)
                 reader(*record[1:], by=record.by)
+        if any(span.sure for span in self.spans):
+            for name in {span.creature for span in self.spans}:
+                uses = [span for span in self.spans if span.creature == name]
+                for span, following in pairwise(uses):
+                    span.until = following.turn
 
     def _others(self, name: str) -> bool:
         return self._known is None or name in self._known
@@ -162,8 +174,18 @@ class Fight:
     def _effect_given(self, name: str, effect: str, *, by: Any) -> None:
         # Nothing else on the log tells an effect renewed from one left alone.
         if self._given[name, effect]:
-            self._latest[name].until = len(self.turns) - 1
-            self._begin(name, saved=False).held = True
+            span, here = self._latest[name], len(self.turns) - 1
+            if not (span.sure and span.turn == here):
+                span = self._again(name)
+            span.since = here
+
+    def _again(self, name: str) -> Span:
+        """A use on `name`, which one still holds."""
+        since = self._latest[name].since
+        span = self._begin(name, saved=False)
+        span.held = span.sure = True
+        span.since = since
+        return span
 
     def _effect_ended(self, name: str, effect: str, *, by: Any) -> None:
         if self._others(effect):
@@ -173,7 +195,8 @@ class Fight:
             self._given[name, effect] -= 1
 
     def _begin(self, name: str, *, saved: bool) -> Span:
-        span = self._latest[name] = Span(name, len(self.turns) - 1, saved)
+        here = len(self.turns) - 1
+        span = self._latest[name] = Span(name, here, saved, here)
         self.spans.append(span)
         return span
 
@@ -244,6 +267,9 @@ class Fight:
         self.saves.append((name, ability, dc, failed))
         if not self._held[name]:
             self._begin(name, saved=True)
+        # One it makes on its own turn is the effect's repeated save.
+        elif self.turns and self.turns[-1].creature != name:
+            self._again(name)
 
     def _heal(self, healer: str | None, name: str, n: int, *, by: Any) -> None:
         if name in OURS:

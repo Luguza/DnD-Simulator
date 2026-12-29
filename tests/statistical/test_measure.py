@@ -869,7 +869,7 @@ class HoldsEnd(Gives):
     ON = FOE
     LASTS = THREE_ROUNDS
     SAVE: ClassVar[tuple[Ability, int] | None] = (Ability.INTELLIGENCE, 13)
-    REPEATS = SaveRepeat.TURN_END
+    REPEATS: ClassVar[SaveRepeat | None] = SaveRepeat.TURN_END
     DEBUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
         action_denied=True,
         targets="target",
@@ -1134,6 +1134,82 @@ class DazesAndWeakens(Dazes):
         duration=ONE_ROUND,
         ends_on_damage=True,
     )
+
+
+class HoldsAgain(HoldsEnd):
+    """Used every turn, held or not, until the end of the owner's next."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_again"
+    LASTS = Duration.until_end_of_next_turn_of(ORDER[OWNER])
+    AGAIN = True
+    REPEATS: ClassVar[SaveRepeat | None] = None
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=LASTS,
+        save=Save(Ability.INTELLIGENCE, 13),
+    )
+
+
+class HoldsAgainRepeated(HoldsAgain):
+    """The same, repeated as each of the foe's turns ends."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_again_repeated"
+    REPEATS = SaveRepeat.TURN_END
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=HoldsAgain.LASTS,
+        save=Save(Ability.INTELLIGENCE, 13),
+        repeat=SaveRepeat.TURN_END,
+    )
+
+
+class HoldsAgainForLess(HoldsAgain):
+    """Declares that it ends as the owner's next turn starts."""
+
+    __slots__ = ()
+
+    ID = "test.stat_holds_again_for_less"
+    DEBUFF_PROFILE = Perturbation(
+        action_denied=True,
+        targets="target",
+        duration=NEXT_START,
+        save=Save(Ability.INTELLIGENCE, 13),
+    )
+    EXPECTATION = "not asked here"
+
+
+class ShieldsBoth(Gives):
+    """+17 to the Armor Class of the owner and of the ally."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shields_both"
+    EFFECT = Shielded
+    BUFF_PROFILE: ClassVar[Perturbation | None] = Perturbation(
+        target_ac=17, targets="allies", duration=MINUTE
+    )
+
+    def use(self, world: World, rng: Rng) -> None:
+        for name in (OWNER, ALLY):
+            target = named(world, name)
+            target.effects.apply(
+                Shielded(target, duration=MINUTE, caster=self.creature)
+            )
+
+
+class ShieldsBothAsSelf(ShieldsBoth):
+    """Declares the owner's share alone."""
+
+    __slots__ = ()
+
+    ID = "test.stat_shields_both_as_self"
+    BUFF_PROFILE = Perturbation(target_ac=17, duration=MINUTE)
 
 
 class DazesForGood(Dazes):
@@ -1543,6 +1619,9 @@ UNWISE: Final = {"abilities": {Ability.WISDOM: 1}}
         (Denies, 12_000, {}),
         (HoldsEnd, 50_000, AFAR),
         (HoldsStart, 32_000, AFAR),
+        (HoldsAgain, 32_000, AFAR),
+        (HoldsAgainRepeated, 40_000, AFAR),
+        (ShieldsBoth, 28_000, {}),
         (WeakensItsOwnRepeat, 24_000, FAIR),
         (Dazes, 45_000, {"target_ac": 24}),
         (ShieldForARound, 31_000, ALONE),
@@ -1623,6 +1702,8 @@ def test_a_feature_passes_beside_a_second_attack(
         (HoldsNeverSaved, 1_500, QUICK, f"{TURNS}: the profile"),
         (HoldsUnrepeated, 42_000, AFAR, f"{TURNS}: the profile"),
         (HoldsRepeatedElsewhere, 20_000, AFAR, f"{TURNS}: the profile"),
+        (HoldsAgainForLess, 30_000, AFAR, "the turns .*: the profile"),
+        (ShieldsBothAsSelf, 28_000, {}, f"{TAKEN}: the profile"),
         (HoldsForLess, 5_000, {}, f"{TURNS}: the profile"),
         (DazesForGood, 25_000, {"target_ac": 24}, f"{TURNS}: the profile"),
         (HoldsThroughDamage, 10_000, {}, f"{TURNS}: the profile"),

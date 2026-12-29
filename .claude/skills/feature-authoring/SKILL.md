@@ -198,7 +198,8 @@ DEBUFF_PROFILE = Perturbation(
 - **If the text has a saving throw, `save=` is set**, and `repeat=` when it is repeated,
   `TURN_START` or `TURN_END` as the text names it. `ends_on_damage=True` for "until it
   takes damage"; `max_targets=` for "one creature"; no `duration=` when it is over with
-  the event it answers. `targets=` is a group of `docs/apl.md` § Namespace, or `"target"`
+  the event it answers. `targets=` is a group of `docs/apl.md` § Namespace (`allies` for "you and your allies"
+  too), or `"target"`
   for the creature you hit or chose.
 - The profile is what a *failed* save does; what a success leaves goes in the comment.
 

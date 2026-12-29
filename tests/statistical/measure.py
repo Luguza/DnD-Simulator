@@ -119,15 +119,19 @@ class _Row(NamedTuple):
 
 
 class _Claim:
-    """One profile, its numbers read, and the creatures it says it covers."""
+    """One profile, its numbers read, and the creatures it says it covers: the
+    owner, the foe, or our side for a group of allies."""
 
     def __init__(self, name: str, profile: Perturbation) -> None:
         self.name = name
         self.profile = profile
         self.keys = frozenset(profile.keys())
-        root = profile.targets.split(".", 1)[0]
-        ours = OWNER if root == "self" else ALLY
-        self.covers = FOE if name == "DEBUFF_PROFILE" else ours
+        if name == "DEBUFF_PROFILE":
+            self.covers: tuple[str, ...] = (FOE,)
+        elif profile.targets.split(".", 1)[0] == "self":
+            self.covers = (OWNER,)
+        else:
+            self.covers = (ALLY, OWNER)
         self.lasts = profile.duration is not None
         # The log credits no handler with these.
         self.passive = not self.lasts and not self.keys.isdisjoint(
@@ -139,14 +143,32 @@ class _Claim:
             "damage_taken",
         }
 
-    def stands_for(self, fight: Fight) -> str | None:
-        """The creature whose effects show this is in play: the one covered;
-        or, if none was on it, the owner of an aura, or the foe a vow is
-        against."""
-        held = {span.creature for span in fight.spans if span.held}
-        if self.profile.save is None and self.covers not in held:
-            return next((name for name in ORDER if name in held), None)
-        return self.covers
+    def bearers(self, ever: AbstractSet[str]) -> dict[str, str]:
+        """Who has to hold an effect for each creature covered to be under it,
+        of those that `ever` hold one: itself; or, if it never does, the owner
+        of an aura, or the foe a vow is against. The owner is one of its allies
+        when it holds one."""
+        found: dict[str, str] = {}
+        stands = next((name for name in ORDER if name in ever), None)
+        for name in self.covers:
+            if name in ever or self.profile.save is not None:
+                found[name] = name
+            elif name == self.covers[0] and stands is not None:
+                found[name] = stands
+        return found
+
+    def on(self, held: AbstractSet[str], ever: AbstractSet[str]) -> "_Active | None":
+        """This on each creature that is under it while `held` hold an effect;
+        `None` when nobody is."""
+        under = {name for name, by in self.bearers(ever).items() if by in held}
+        return _Active(self, frozenset(under)) if under else None
+
+
+class _Active(NamedTuple):
+    """A claim, and the creatures it is on now."""
+
+    claim: _Claim
+    on: frozenset[str]
 
 
 def _claims(feature: Feature) -> list[_Claim]:
@@ -196,24 +218,23 @@ class _Prices:
         riders = self.riders.get((*pair, index))
         return line if riders is None else replace(line, riders=riders)
 
-    def in_play(self, held: AbstractSet[str], ever: AbstractSet[str]) -> list[_Claim]:
+    def in_play(self, held: AbstractSet[str], ever: AbstractSet[str]) -> list[_Active]:
         """The claims of what is beside, while `held` hold its effects, of all
         that `ever` do in the fight."""
-        return [
-            claim
-            for claim in self.beside
+        found = (
+            _Active(claim, frozenset(claim.covers))
             if claim.passive
-            or claim.covers in held
-            # An aura is an effect on its owner alone.
-            or (claim.covers not in ever and OWNER in held)
-        ]
+            else claim.on(held, ever)
+            for claim in self.beside
+        )
+        return [active for active in found if active is not None]
 
-    def worth(self, line: Line, claims: Sequence[_Claim]) -> Worth:
+    def worth(self, line: Line, claims: Sequence[_Active]) -> Worth:
         """`line` with `claims` in play."""
         return _worth(
             line,
-            tuple(c.profile for c in claims if c.covers == line.attacker),
-            tuple(c.profile for c in claims if c.covers == line.defender),
+            tuple(c.claim.profile for c in claims if line.attacker in c.on),
+            tuple(c.claim.profile for c in claims if line.defender in c.on),
         )
 
 
@@ -235,6 +256,7 @@ class _Compared:
         routine = saves is not None
         self.calm = Fight(calm.log, trial.feature.ID, None, routine=routine)
         self.fight = Fight(stage.log, trial.feature.ID, known.names, routine=routine)
+        self.ever = {span.creature for span in self.fight.spans if span.held}
 
     def row(self) -> _Row:
         rounds = self.trial.rounds
@@ -288,7 +310,7 @@ class _Compared:
             return 0
         return len(calm.slots.get(pair, []))
 
-    def _beside_at(self, fight: Fight, turn: Turn, slot: Slot | None) -> list[_Claim]:
+    def _beside_at(self, fight: Fight, turn: Turn, slot: Slot | None) -> list[_Active]:
         held = turn.beside if slot is None else slot.beside
         return self.prices.in_play(held, fight.ever_beside)
 
@@ -298,7 +320,7 @@ class _Compared:
         included."""
         for turn, calm in zip(self.fight.turns, self.calm.turns, strict=True):
             pairs = dict.fromkeys((*self.lines, *turn.slots, *calm.slots))
-            opened = [c for c in self.claims if self._in_play(c, turn.held)]
+            opened = self._in_play(turn.held)
             for pair in pairs:
                 made = self._made(calm, pair)
                 allowed = _allowed(pair[0], made, opened)
@@ -324,29 +346,34 @@ class _Compared:
                     yield (*pair, index), measured, expected
 
     def _value(
-        self, line: Line, claims: Sequence[_Claim], asked: Sequence[_Claim]
+        self, line: Line, claims: Sequence[_Active], asked: Sequence[_Active]
     ) -> float:
         """What `line` is worth with `claims`: a hit, when all of `asked` are
         about hits alone, and otherwise an attack."""
         value = self.prices.worth(line, claims)
-        if asked and all(claim.per_hit for claim in asked):
+        if asked and all(active.claim.per_hit for active in asked):
             return value.per_hit
         return value.damage
 
-    def _claims_at(self, turn: Turn, slot: Slot | None) -> list[_Claim] | None:
+    def _claims_at(self, turn: Turn, slot: Slot | None) -> list[_Active] | None:
         """The claims in play as `slot` was rolled, or on `turn` for one never
         made; `None` when nothing of the feature's was."""
         held = turn.held if slot is None else slot.held
         credited = slot is not None and slot.credited
-        claims = [c for c in self.claims if self._in_play(c, held, credited=credited)]
+        claims = self._in_play(held, credited=credited)
         return claims if claims or held else None
 
     def _in_play(
-        self, claim: _Claim, held: frozenset[str], *, credited: bool = False
-    ) -> bool:
-        if claim.lasts:
-            return claim.stands_for(self.fight) in held
-        return credited or claim.passive
+        self, held: frozenset[str], *, credited: bool = False
+    ) -> list[_Active]:
+        found: list[_Active] = []
+        for claim in self.claims:
+            if claim.lasts:
+                active = claim.on(held, self.ever)
+                found += [] if active is None else [active]
+            elif credited or claim.passive:
+                found.append(_Active(claim, frozenset(claim.covers)))
+        return found
 
     def _wrong_saves(self) -> Iterator[str]:
         for claim in self.claims:
@@ -356,7 +383,7 @@ class _Compared:
             else:
                 asked = None
             for name, ability, dc, _ in self.fight.saves:
-                if name == claim.covers and (ability, dc) != asked:
+                if name in claim.covers and (ability, dc) != asked:
                     declared = (
                         "no save"
                         if asked is None
@@ -374,9 +401,9 @@ class _Compared:
         creature held and those the profile predicts."""
         if not claim.lasts:
             return
-        on = claim.stands_for(self.fight)
+        bearers = set(claim.bearers(self.ever).values())
         for span in self.fight.spans:
-            if span.creature == on and span.turn >= 0:
+            if span.creature in bearers and span.turn >= 0:
                 own, others = self._expected_turns(claim, span)
                 yield _TURNS, span.turns, own
                 yield _OTHERS, span.others, others
@@ -388,11 +415,14 @@ class _Compared:
         used = turns[span.turn]
         duration = profile.duration
         assert duration is not None and not callable(duration)
-        now = TimeKey(used.round, ORDER[used.creature], TurnPhase.START)
+        given = turns[max(span.since, 0)]
+        now = TimeKey(given.round, ORDER[given.creature], TurnPhase.START)
         end = duration.resolve(now).end
-        again = self._p_fail(claim, repeated=True)
+        name = span.creature
+        again = self._p_fail(claim, name, repeated=True)
         # The chance that it is still up.
-        up = self._p_fail(claim) * self._undamaged(claim, used.creature, span.rest)
+        up = 1.0 if span.sure else self._p_fail(claim, name)
+        up *= self._undamaged(claim, used.creature, name, span.rest)
         if used.creature == span.creature and profile.repeat is SaveRepeat.TURN_END:
             up *= again
         mine = others = 0.0
@@ -410,11 +440,11 @@ class _Compared:
             if own and profile.repeat is SaveRepeat.TURN_END:
                 up *= again
             made = len(self.lines.get((turn.creature, span.creature), ()))
-            up *= self._undamaged(claim, turn.creature, made)
+            up *= self._undamaged(claim, turn.creature, name, made)
         return mine, others
 
-    def _p_fail(self, claim: _Claim, *, repeated: bool = False) -> float:
-        """How often the save fails; a repeated one is made with what the
+    def _p_fail(self, claim: _Claim, name: str, *, repeated: bool = False) -> float:
+        """How often `name`'s save fails; a repeated one is made with what the
         effect itself does to it."""
         save = claim.profile.save
         if save is None:
@@ -425,19 +455,26 @@ class _Compared:
                 f"{claim.name}.save is against a spell save DC, and nobody in a "
                 "trial casts; give the DC, as `save_dc()` works it out"
             )
-        creature = self.stage.creatures[claim.covers]
-        claims = [c for c in self.prices.beside if c.covers == claim.covers]
+        creature = self.stage.creatures[name]
+        profiles = [c.claim.profile for c in self._all_beside() if name in c.on]
         if repeated:
-            claims.append(claim)
-        changed = [c.profile.target_save for c in claims if c.profile.target_save]
+            profiles.append(claim.profile)
+        changed = [p.target_save for p in profiles if p.target_save is not None]
         return p_fail(save_bonus(creature, save.ability), save.dc, changed)
 
-    def _undamaged(self, claim: _Claim, attacker: str, attacks: int) -> float:
-        """The chance that `attacks` by `attacker` leave the effect up."""
-        lines = self.lines.get((attacker, claim.covers))
+    def _all_beside(self) -> list[_Active]:
+        ever = self.fight.ever_beside
+        return self.prices.in_play(ever, ever)
+
+    def _undamaged(
+        self, claim: _Claim, attacker: str, name: str, attacks: int
+    ) -> float:
+        """The chance that `attacks` by `attacker` leave the effect on `name`
+        up."""
+        lines = self.lines.get((attacker, name))
         if not claim.profile.ends_on_damage or not lines:
             return 1.0
-        claims = [*self.prices.beside, claim]
+        claims = [*self._all_beside(), _Active(claim, frozenset({name}))]
         chances = []
         for index in range(attacks):
             line = lines[min(index, len(lines) - 1)]
@@ -461,10 +498,10 @@ def _worth(
     return worth(line, attacker, defender, foes=line.attacker == FOE)
 
 
-def _allowed(attacker: str, attacks: int, claims: Sequence[_Claim]) -> int:
+def _allowed(attacker: str, attacks: int, claims: Sequence[_Active]) -> int:
     """How many attacks the claims leave `attacker`, who has `attacks`."""
-    for claim in claims:
-        if claim.covers == attacker and attacks:
+    for claim, on in claims:
+        if attacker in on and attacks:
             if claim.profile.action_denied:
                 return 0
             extra = claim.profile.extra_attacks

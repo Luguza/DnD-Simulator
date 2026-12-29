@@ -10223,12 +10223,16 @@ first type declared as one to its second would cancel within the side.
 
 - **In play is read off the log.** Any effect the fight without the feature does not have
   is the feature's. One on the owner alone stands for an aura.
+- **`allies` covers the owner when it holds one of the effects too**, since "you and your
+  allies" has no root of its own in `targets`.
 - **With no `duration`** the attacks compared are those the log credits to the feature
   (§ w3w), and hits alone when the profile only changes damage.
 - **How long it lasts is a third comparison**: the turns a use holds its creature against
   those the save, the repeat, the deadline and `ends_on_damage` predict. That is where a
   missing `repeat=` shows. The creature's own turns and the others' are counted apart: an
-  Armor Class that lasts until your next turn is over before any turn of yours. The save's ability and DC are compared exactly, since the log has
+  Armor Class that lasts until your next turn is over before any turn of yours. A use made
+  while the last one holds begins from what is known then, or its landing would be charged
+  the save twice. The save's ability and DC are compared exactly, since the log has
   them: a DC one off is within 10%.
 - **A side no key touches has to be unchanged**, or a buff that also hurts would pass.
 - **Damage that is no attack's is not compared**: no key could say it, and an `EXPECTATION`
