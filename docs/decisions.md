@@ -10310,10 +10310,10 @@ three of the ten features corrected after it.
 |---|---|
 | `rogue.steady_aim`, `rogue.cunning_strike`, `rogue.improved_cunning_strike`, `rogue.trip`, `rogue.evasion` | implemented |
 | `rogue.cunning_action` | `NEEDS_HOOK`: no Command is the Hide action (debt #107) |
-| `rogue.poison` | `APPROXIMATED`: the Poisoner's Kit is taken to be carried |
+| `rogue.poison` | `APPROXIMATED`: the Poisoner's Kit is taken to be carried (debt #109) |
 | `rogue.withdraw` | `NEEDS_HOOK` and `APPROXIMATED`: the feet and the Disengage go to the turn, not to the one move (debt #108) |
-| `rogue.reliable_talent` | `NEEDS_HOOK`: a check does not name a tool |
-| `rogue.thief.fast_hands` | `NEEDS_HOOK`, all of it, so it has no golden |
+| `rogue.reliable_talent` | `NEEDS_HOOK`: a check does not name a tool (debt #109) |
+| `rogue.thief.fast_hands` | `NEEDS_HOOK`, all of it (debt #110), so it has no golden |
 
 Levels 1 to 12, as DESIGN.md's scope has it and `w4e` counts on. The features the map
 excludes are not written, Supreme Sneak and Second-Story Work among them.
@@ -10347,6 +10347,10 @@ excludes are not written, Supreme Sneak and Second-Story Work among them.
   `ctx.damage.replace()`, more `attacks=` and what Prone's profile says; the packet's data path
   and the golden a `NEEDS_HOOK`-only feature does not owe; the map's hooks for Evasion and
   Reliable Talent, which need no late phase (evidence for debt #97).
+
+**A gap names its debt row, and an author cannot open the register.** The skill told them to use the
+map's code, and a code the map calls closed has no owner left. A gap no open code covers is now
+written `(#new)` and reported; whoever runs the batch opens the row and puts its number in.
 
 Left alone: a `moved_this_turn` on `Creature`, which one feature needs and `on_move` answers;
 and counting `EXPECTATION` in the sixty lines, which is debt #91's. Its evidence is that
@@ -10641,5 +10645,5 @@ In the quote but touched by no test:
 </details>
 
 Sources: `ROADMAP.md` `w3j`, `w4e`, § Task packet template, § The W0 debt register #91, #97,
-#107, #108; `docs/questions.md` #29; DESIGN.md § Failing loudly — layered; XPHB 129, 130, 137;
+#107–#110; `docs/questions.md` #29; DESIGN.md § Failing loudly — layered; XPHB 129, 130, 137;
 § w2d, § w2j, § w3g, § w3k, § w3l.

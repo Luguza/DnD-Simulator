@@ -253,7 +253,9 @@ Both are successes, and tuples with one entry per clause:
 
 A feature that is nothing but `NEEDS_HOOK` has no golden.
 
-Name the gap by its code in the map, where `TEMPLATE.py` writes `(#n)`. Never edit
+Name the gap where `TEMPLATE.py` writes `(#n)`: by the `(#n)` the map gives, or by its code
+if the map still has it to `declare`. One neither covers is `(#new)`, and goes in your
+report. Never edit
 `hooks/`, `engine/` or `core/` to make it fit.
 
 ## 8. The golden

@@ -39,7 +39,7 @@ class Poison(Feature):
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "The Poisoner's Kit is taken to be carried: a creature's equipment has no "
-        "tools in it to look for",
+        "tools in it to look for (#109)",
     )
     # The die it costs is no key's: `damage_per_hit` is the enemy's here.
     DEBUFF_PROFILE = Perturbation(

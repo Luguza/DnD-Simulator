@@ -24,7 +24,7 @@ class ReliableTalent(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "on_ability_check: the tool a check uses, and the owner's tool "
-        "proficiencies: a check with a tool is not floored",
+        "proficiencies: a check with a tool is not floored (#109)",
     )
     EXPECTATION = "A skill check: nobody makes one in a trial"
 
