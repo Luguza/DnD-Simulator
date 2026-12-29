@@ -179,7 +179,7 @@ The shape the pass was asked to confirm:
 | barbarian.feral_instinct | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | barbarian.instinctive_pounce | command | - | - | - | - | medium | structural | RIDER | movement granted inside the Rage Command, which must know the owner has this feature |
 | barbarian.brutal_strike | on_hit | self | normal | - | own_turn | medium | structural | #92 FOLLOW | 1d10 is easy; effect option chosen is unknown, push 15 ft and own half-Speed move are follow-ups |
-| barbarian.brutal_strike | on_declare_attack | self | normal | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
+| barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
 | barbarian.relentless_rage | on_reduced_to_zero | target | normal | relentless_rage | - | medium | structural | #100 PREVENT-HP | handler cannot roll the owner's Con save; prevent() leaves 1 HP, not twice level |
 | barbarian.improved_brutal_strike | on_hit | self | normal | - | own_turn | high | structural | #92 | which two effect options were chosen is unknown to the handler |
 | barbarian.improved_brutal_strike | on_saving_throw | target | normal | - | - | high | - | - | - |
