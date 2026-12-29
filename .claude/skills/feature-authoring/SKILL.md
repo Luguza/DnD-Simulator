@@ -30,17 +30,20 @@ uv run python -c "from dndsim.content.loader import Dataset; from dndsim.content
 for f in subclass_features(Dataset(), 'Barbarian', 'Berserker'): print(f.name, f.level, f.text, sep=' | ')"
 ```
 
-`class_features(data, class)` and `optional_feature(data, name)` are its siblings; the
-page number is the entry's `page` in the JSON under `data/5etools/`. Copy the governing
-sentences whole into `SOURCE_REF`, then **split them into clauses. Every clause ends up in
-a handler, in `NEEDS_HOOK` or in `APPROXIMATED`; none is dropped.** If a condition you
-apply is to carry one, check in its class under `src/dndsim/conditions/` that it does. A
-number or a term your sentence leans on but another feature defines (a save DC, "Monk
-weapon") is quoted too, after its heading, with both pages in the citation: `"XPHB 103,
-101"`.
+`class_features(data, class)` and `optional_feature(data, name)` are its siblings. A
+species' traits are `species(data)['Orc'].traits` (`content/species.py`); a feat is
+`prose(entry['entries'])` of its XPHB entry in `data.read('feats.json')['feat']`. The page
+is the entry's `page` in the JSON. Copy the governing sentences whole into `SOURCE_REF`,
+then **split them into clauses. Every clause ends up in a handler, in `NEEDS_HOOK` or in
+`APPROXIMATED`; none is dropped.** If a condition you apply is to carry one, check in its
+class under `src/dndsim/conditions/` that it does. A number or a term your sentence leans
+on but another feature defines (a save DC, "Monk weapon") is quoted too, after its
+heading, with both pages in the citation: `"XPHB 103, 101"`.
 
-Set `CLASS`, `SUBCLASS` (the short name, `"Berserker"`) and `LEVEL` whether or not you
-read a table: a build is checked against them.
+A class feature sets `CLASS`, `LEVEL` and, for a subclass's, `SUBCLASS` (the short name,
+`"Berserker"`) even when it reads no table: a build is checked against them. A feat, a
+species trait or anything else open to several classes sets none of the three, or every
+other class's build is refused.
 
 ## 2. Pick the hook, not the `if`
 
@@ -209,7 +212,8 @@ running the code**, as arithmetic in a comment, and assert exact integers:
 
 - `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
   is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in
-  `weapon_fixtures.py`; a Heavy one has Disadvantage under Strength 13.
+  `weapon_fixtures.py`; a Heavy one has Disadvantage under Strength 13, or under Dexterity
+  13 if it is Ranged.
 - Sides, distance, follow-ups and time need a `World` with both creatures seated. There
   are two scripts of dice: what a **follow-up** rolls comes from
   `World(rng=scripted_rng([...]))`, what an attack or a **Command** rolls from the one

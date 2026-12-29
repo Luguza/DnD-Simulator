@@ -9988,6 +9988,16 @@ whether the call is the *right* one; the trials below and the canary are what do
 **The notes on the feature rows were left as the paper pass wrote them.** They say why
 a code is there, which stays true. The section says that the call beats a note.
 
+### Three pages
+
+Rendered to A4 at 10.5 points with 18 mm margins, tables and code included, the skill is three
+pages; it is some 2,000 words, so at a looser 500 a page it is four. The first cut was
+1,400 words, and what the trials below added is what an author got wrong or had to dig out
+of the engine without it. DESIGN.md's rule is that an API needing more is to be simplified.
+Two candidates are a Command's empty `choices` while it is on offer and the two scripts of
+dice in a golden; the canary's friction report (`w3j`) is where that is judged, with a
+batch's evidence.
+
 ### `repeat_save` on the conditions that name their imposer
 
 `SourcedCondition` took every argument `Effect` does but `repeat_save`, so a save-ends
