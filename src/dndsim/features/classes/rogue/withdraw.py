@@ -29,13 +29,13 @@ class Withdraw(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "ctx.follow_up: no request walks the owner, so a Sneak Attack on another "
-        "creature's turn buys no Withdraw (FOLLOW)",
+        "creature's turn buys no Withdraw (#108)",
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "The feet are added to the turn's movement, so the policy may spend them "
-        "later in the turn than immediately after the attack (FOLLOW)",
+        "later in the turn than immediately after the attack (#108)",
         "Everything the owner walks in the rest of the turn provokes nothing, not "
-        "these feet alone (FOLLOW)",
+        "these feet alone (#108)",
     )
     # What it buys is movement; a trial sees the die it costs, two on a
     # Critical Hit.

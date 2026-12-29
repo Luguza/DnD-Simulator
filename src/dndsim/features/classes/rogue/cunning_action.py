@@ -48,7 +48,7 @@ class CunningAction(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "no Command is the Hide action, at any cost: taking Hide as a Bonus Action "
-        "(#39)",
+        "(#107)",
     )
     EXPECTATION = "Movement and Opportunity Attacks: nobody moves in a trial"
 
