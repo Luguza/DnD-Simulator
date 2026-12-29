@@ -7,7 +7,16 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any
 
-from trial import ATTACK_OPEN, EFFECT_GIVEN, FOE, OURS, OWNER, SAVE_OPEN, TURN_OPEN
+from trial import (
+    ALLY,
+    ATTACK_OPEN,
+    EFFECT_GIVEN,
+    FOE,
+    OURS,
+    OWNER,
+    SAVE_OPEN,
+    TURN_OPEN,
+)
 
 from dndsim.core.log import CreditedRecord, EventLog
 from dndsim.creatures.effects import EFFECT_APPLIED, EFFECT_ENDED
@@ -46,6 +55,8 @@ class Turn:
     creature: str
     held: frozenset[str] = frozenset()
     beside: frozenset[str] = frozenset()
+    beside_before: frozenset[str] = frozenset()
+    """The same before the saves its start repeats."""
     slots: dict[tuple[str, str], list[Slot]] = field(default_factory=dict)
 
 
@@ -58,12 +69,14 @@ class Span:
     A use while the last one still holds is `sure` to hold as it begins, and
     its time runs from turn `since`, which is the last one's if the creature
     saved against it. `until` is the turn the next use began on, when uses do
-    not wait for one another."""
+    not wait for one another. `beside` is who held an effect of what is beside
+    the feature as it began."""
 
     creature: str
     turn: int
     saved: bool
     since: int
+    beside: frozenset[str] = frozenset()
     sure: bool = False
     held: bool = False
     rest: int = 0
@@ -74,7 +87,8 @@ class Span:
 
 class Fight:
     """A fight's log, read. `known` are the effects, and what saves are
-    against, that are not the feature's, `None` for a fight it is not in, and
+    against, that are not the feature's, `None` for a fight it is not in;
+    `routine` is the sides, as `set_stage()` takes them, made to save; and
     `feature_id` is what its handlers
     are credited as."""
 
@@ -84,7 +98,7 @@ class Fight:
         feature_id: str,
         known: frozenset[str] | None,
         *,
-        routine: bool,
+        routine: frozenset[str],
     ) -> None:
         self.turns: list[Turn] = []
         self.sums: Counter[str] = Counter()
@@ -144,7 +158,8 @@ class Fight:
         return slot
 
     def _turn_start(self, number: int, name: str, *, by: Any) -> None:
-        self.turns.append(Turn(number, name))
+        before = _holders(self._beside)
+        self.turns.append(Turn(number, name, beside_before=before))
 
     def _turn_open(self, name: str, *, by: Any) -> None:
         turn = self.turns[-1]
@@ -196,7 +211,9 @@ class Fight:
 
     def _begin(self, name: str, *, saved: bool) -> Span:
         here = len(self.turns) - 1
-        span = self._latest[name] = Span(name, here, saved, here)
+        span = self._latest[name] = Span(
+            name, here, saved, here, _holders(self._beside)
+        )
         self.spans.append(span)
         return span
 
@@ -239,13 +256,14 @@ class Fight:
 
     def _damage(self, a: str | None, d: str, dealt: int, *, by: Any) -> None:
         self._dealt(a, d, dealt)
-        if self._routine and self._forced(d) and a == self.turns[-1].creature:
+        if self._forced(d) and a == self.turns[-1].creature:
             self.turns[-1].slots[a, d][-1].damage += dealt
 
     def _forced(self, saver: str) -> bool:
         """Whether a save `saver` rolls now is one the routine forces."""
         active = self.turns[-1].creature
-        return active != OWNER and (active == FOE) is not (saver == FOE)
+        side = FOE if saver == FOE else OWNER
+        return side in self._routine and active == (ALLY if side == FOE else FOE)
 
     def _save_open(self, against: str | None, *, by: Any) -> None:
         self._against = against
@@ -256,7 +274,7 @@ class Fight:
         self, name: str, ability: Any, dc: Any, total: int, outcome: Any, by: Any
     ) -> None:
         failed = outcome is SaveOutcome.FAILURE
-        if self._routine and self._forced(name):
+        if self._forced(name):
             active = self.turns[-1].creature
             slot = self._new_slot()
             slot.landed, slot.credited = failed, self._id in by

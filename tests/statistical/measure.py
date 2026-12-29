@@ -253,9 +253,8 @@ class _Compared:
         # `ORDER` is a constant, so nothing here waits for the fight.
         calm.encounter.run()
         stage.encounter.run()
-        routine = saves is not None
-        self.calm = Fight(calm.log, trial.feature.ID, None, routine=routine)
-        self.fight = Fight(stage.log, trial.feature.ID, known.names, routine=routine)
+        self.calm = Fight(calm.log, trial.feature.ID, None, routine=saves)
+        self.fight = Fight(stage.log, trial.feature.ID, known.names, routine=saves)
         self.ever = {span.creature for span in self.fight.spans if span.held}
 
     def row(self) -> _Row:
@@ -423,33 +422,38 @@ class _Compared:
         now = TimeKey(given.round, ORDER[given.creature], TurnPhase.START)
         end = duration.resolve(now).end
         name = span.creature
-        again = self._p_fail(claim, name, repeated=True)
         # The chance that it is still up.
-        up = 1.0 if span.sure else self._p_fail(claim, name)
-        up *= self._undamaged(claim, used.creature, name, span.rest)
-        if used.creature == span.creature and profile.repeat is SaveRepeat.TURN_END:
-            up *= again
+        up = 1.0 if span.sure else self._p_fail(claim, name, span.beside)
+        up *= self._undamaged(claim, name, used, span.rest)
+        if used.creature == name and profile.repeat is SaveRepeat.TURN_END:
+            up *= self._p_fail(claim, name, span.beside, repeated=True)
         mine = others = 0.0
         last = len(turns) if span.until is None else span.until + 1
         for turn in turns[span.turn + 1 : last]:
             if TimeKey(turn.round, ORDER[turn.creature], TurnPhase.START) >= end:
                 break
-            own = turn.creature == span.creature
+            own = turn.creature == name
             if own and profile.repeat is SaveRepeat.TURN_START:
-                up *= again
+                up *= self._p_fail(claim, name, turn.beside_before, repeated=True)
             if own:
                 mine += up
             else:
                 others += up
+            up *= self._undamaged(claim, name, turn)
             if own and profile.repeat is SaveRepeat.TURN_END:
-                up *= again
-            made = len(self.lines.get((turn.creature, span.creature), ()))
-            up *= self._undamaged(claim, turn.creature, name, made)
+                up *= self._p_fail(claim, name, turn.beside, repeated=True)
         return mine, others
 
-    def _p_fail(self, claim: _Claim, name: str, *, repeated: bool = False) -> float:
-        """How often `name`'s save fails; a repeated one is made with what the
-        effect itself does to it."""
+    def _p_fail(
+        self,
+        claim: _Claim,
+        name: str,
+        held: frozenset[str],
+        *,
+        repeated: bool = False,
+    ) -> float:
+        """How often `name`'s save fails while `held` hold an effect of what is
+        beside; a repeated one is made with what the effect itself does to it."""
         save = claim.profile.save
         if save is None:
             return 1.0
@@ -460,31 +464,32 @@ class _Compared:
                 "trial casts; give the DC, as `save_dc()` works it out"
             )
         creature = self.stage.creatures[name]
-        profiles = [c.claim.profile for c in self._all_beside() if name in c.on]
+        beside = self.prices.in_play(held, self.fight.ever_beside)
+        profiles = [c.claim.profile for c in beside if name in c.on]
         if repeated:
             profiles.append(claim.profile)
         changed = [p.target_save for p in profiles if p.target_save is not None]
         return p_fail(save_bonus(creature, save.ability), save.dc, changed)
 
-    def _all_beside(self) -> list[_Active]:
-        ever = self.fight.ever_beside
-        return self.prices.in_play(ever, ever)
-
     def _undamaged(
-        self, claim: _Claim, attacker: str, name: str, attacks: int
+        self, claim: _Claim, name: str, turn: Turn, last: int | None = None
     ) -> float:
-        """The chance that `attacks` by `attacker` leave the effect on `name`
-        up."""
-        lines = self.lines.get((attacker, name))
-        if not claim.profile.ends_on_damage or not lines:
+        """The chance that the attacks on `name` in `turn`, or the `last` of
+        them, leave the effect on it up."""
+        if not claim.profile.ends_on_damage:
             return 1.0
-        claims = [*self._all_beside(), _Active(claim, frozenset({name}))]
+        active = _Active(claim, frozenset({name}))
         chances = []
-        for index in range(attacks):
-            line = lines[min(index, len(lines) - 1)]
-            # A save for half deals damage either way.
-            harmless = line.save_bonus is None
-            chances.append(harmless * (1 - self.prices.worth(line, claims).hit))
+        for pair, slots in turn.slots.items():
+            if pair[1] != name or pair not in self.lines:
+                continue
+            first = 0 if last is None else max(len(slots) - last, 0)
+            for index in range(first, len(slots)):
+                line = self.prices.line(pair, index)
+                claims = [*self._beside_at(self.fight, turn, slots[index]), active]
+                # A save for half deals damage either way.
+                harmless = line.save_bonus is None
+                chances.append(harmless * (1 - self.prices.worth(line, claims).hit))
         return math.prod(chances)
 
 
@@ -515,16 +520,21 @@ def _allowed(
     return attacks + sum(extra for extra in extras if isinstance(extra, int))
 
 
-def _saves_forced_on(feature: type[Feature]) -> str | None:
-    """Whose side has to save each turn for `target_save` to show, if any."""
-    for profile, side in ((feature.BUFF_PROFILE, OWNER), (feature.DEBUFF_PROFILE, FOE)):
-        if profile is not None and profile.target_save is not None:
-            return side
-    return None
+def _saves_forced_on(feature: type[Feature]) -> frozenset[str]:
+    """The sides that have to save each turn for `target_save` to show, each as
+    `set_stage()` names it."""
+    return frozenset(
+        side
+        for profile, side in (
+            (feature.BUFF_PROFILE, OWNER),
+            (feature.DEBUFF_PROFILE, FOE),
+        )
+        if profile is not None and profile.target_save is not None
+    )
 
 
 def _lines(
-    trial: Trial, stage: Stage, saves: str | None
+    trial: Trial, stage: Stage, saves: frozenset[str]
 ) -> dict[tuple[str, str], list[Line]]:
     """Every attack each creature makes on a turn of its own, by attacker and
     defender, in order."""
@@ -563,8 +573,8 @@ def _lines(
             for each in (OURS if trial.distance_ft <= 5 else (ALLY,))
         },
     }
-    if saves is not None:
-        for saver in (FOE,) if saves == FOE else OURS:
+    for side in sorted(saves):
+        for saver in (FOE,) if side == FOE else OURS:
             by = ALLY if saver == FOE else FOE
             lines.setdefault((by, saver), []).append(
                 Line(
@@ -607,7 +617,7 @@ def _seen(trial: Trial, seeds: Sequence[int]) -> _Seen:
         stage = set_stage(trial, seed, attached=False, saves=saves)
         prices = _Prices(trial, stage, {})
         stage.encounter.run()
-        fight = Fight(stage.log, trial.feature.ID, None, routine=saves is not None)
+        fight = Fight(stage.log, trial.feature.ID, None, routine=saves)
         seen.names.update(fight.names)
         seen.credits.update(fight.credits)
         for turn in fight.turns:
@@ -673,7 +683,7 @@ def _pool() -> ProcessPoolExecutor:
 def _fought(trial: Trial) -> list[_Row]:
     """`trial.attacks` attacks, half of them without the feature, the same
     however many processes share them."""
-    lines = _lines(trial, set_stage(trial, 0, attached=False), None)
+    lines = _lines(trial, set_stage(trial, 0, attached=False), frozenset())
     a_fight = 2 * trial.rounds * sum(map(len, lines.values()))
     # Student's t needs some fights whatever they hold.
     fights = max(math.ceil(trial.attacks / a_fight), 40)
@@ -722,9 +732,7 @@ def measure(trial: Trial) -> Report:
             differences = [] if unfit else list(_profile_differences(rows))
             wide = [] if unfit else list(_undecided(rows))
             faults += [*unfit, *wide]
-            shown = any(row.predicted[side] for row in rows for side in _SIDES)
-            if not (faults or differences or shown):
-                unmeasured.append("no attack in the trial shows what the profile says")
+            unmeasured += _unshown(trial)
             if trial.lacks is None:
                 faults += differences
             elif differences:
@@ -765,6 +773,31 @@ def _expectation_faults(trial: Trial, rows: Sequence[_Row]) -> Iterator[str]:
             )
         elif found.half_width > PRECISION * abs(expected):
             yield _too_few(repr(name), found.half_width, expected)
+
+
+def _unshown(trial: Trial) -> Iterator[str]:
+    """Each key of the profiles that changes no attack the trial has, and so
+    would be neither right nor wrong."""
+    calm = set_stage(trial, 0, attached=False)
+    prices = _Prices(trial, calm, {})
+    lines = [line for each in prices.lines.values() for line in each]
+    feature = set_stage(trial, 0, attached=True).features[-1]
+    for claim in _claims(feature):
+        for key in sorted(claim.keys - UNMEASURED.keys()):
+            value = getattr(claim.profile, key)
+            alone = Perturbation(targets=claim.profile.targets, **{key: value})
+            active = _Active(_Claim(claim.name, alone), frozenset(claim.covers))
+            counts = key in ("extra_attacks", "action_denied")
+            if not any(
+                line.attacker in claim.covers
+                if counts
+                else abs(
+                    prices.worth(line, [active]).damage - prices.worth(line, []).damage
+                )
+                > _NOTHING
+                for line in lines
+            ):
+                yield f"{claim.name}'s {key}: no attack in the trial shows it"
 
 
 def _unfit(rows: Sequence[_Row]) -> Iterator[str]:

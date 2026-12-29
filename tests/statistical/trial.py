@@ -282,9 +282,10 @@ class Stage(NamedTuple):
 
 
 def set_stage(
-    trial: Trial, seed: int, *, attached: bool, saves: str | None = None
+    trial: Trial, seed: int, *, attached: bool, saves: frozenset[str] = frozenset()
 ) -> Stage:
-    """The fight ready to run. The creatures on the side of `saves` are made to
+    """The fight ready to run. The creatures on the sides of `saves`, each named by
+    `OWNER` or `FOE`, are made to
     save once a turn by one on the other."""
     rng = _Dice(seed)
     log = EventLog()
@@ -306,7 +307,7 @@ def set_stage(
     )
 
     def dummy(name: str, position: Cell, *attacks: DummyAttack) -> TargetDummy:
-        forced = saves is not None and (name == FOE) is (saves != FOE) and name != OWNER
+        forced = (OWNER if name == FOE else FOE) in saves
         if forced:
             attacks += (
                 DummyAttack(

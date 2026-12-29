@@ -46,6 +46,7 @@ from dndsim.hooks.contexts import (
     DealDamage,
     EncounterContext,
     ForceSave,
+    GiveEffect,
     HitContext,
     IncomingDamageContext,
     SavingThrowContext,
@@ -1144,6 +1145,19 @@ class Dazes(Gives):
     )
 
 
+class Unsteady(Effect):
+    """Subtracts 5 from its holder's saves."""
+
+    __slots__ = ()
+
+    ID = "test.stat_unsteady"
+
+    @hook("on_saving_throw")
+    def unsteady(self, ctx: SavingThrowContext) -> R:
+        ctx.bonus.add(flat=-5)
+        return R.APPLIED
+
+
 class DazedAndWeak(Dazed):
     """Subtracts 5 from its holder's saves besides."""
 
@@ -1247,6 +1261,62 @@ class ShieldsBothAsSelf(ShieldsBoth):
 
     ID = "test.stat_shields_both_as_self"
     BUFF_PROFILE = Perturbation(target_ac=17, duration=MINUTE)
+
+
+class SmitesAndResistsCold(Smites):
+    """Smites, and declares a Resistance to what nobody deals."""
+
+    __slots__ = ()
+
+    ID = "test.stat_smites_and_resists_cold"
+    BUFF_PROFILE = Perturbation(
+        damage_per_hit=SMITE,
+        damage_taken=Resistance(frozenset({DamageType.COLD})),
+    )
+    EXPECTATION = "not asked here"
+
+
+class OwnSavesAndFoesUntold(OwnSaves):
+    """Declares the foe's saves worse too, which they are not."""
+
+    __slots__ = ()
+
+    ID = "test.stat_own_saves_and_foes_untold"
+    DEBUFF_PROFILE = Perturbation(target_save=-10, targets="target", duration=MINUTE)
+    EXPECTATION = "not asked here"
+
+
+class Unsteadies(Local):
+    """Each attack asks a Constitution save at DC 14, or 5 off the foe's saves
+    until the end of the owner's next turn. The foe adds +6, so it fails on 7 or
+    less, and is unsteady only at times."""
+
+    __slots__ = ()
+
+    ID = "test.stat_unsteadies"
+    DEBUFF_PROFILE = Perturbation(
+        target_save=-5,
+        targets="target",
+        duration=Duration.until_end_of_next_turn_of(ORDER[OWNER]),
+        save=Save(Ability.CONSTITUTION, 14),
+    )
+
+    @hook("on_declare_attack")
+    def ask(self, ctx: AttackDeclaredContext) -> R:
+        lasts = Duration.until_end_of_next_turn_of(ORDER[OWNER])
+        ctx.follow_up(
+            ForceSave(
+                (ctx.defender,),
+                Ability.CONSTITUTION,
+                14,
+                self.owner,
+                against=Against(self.ID),
+                on_failure=lambda foe: (
+                    GiveEffect(foe, Unsteady(foe, duration=lasts)),
+                ),
+            )
+        )
+        return R.APPLIED
 
 
 class DazesForGood(Dazes):
@@ -1725,6 +1795,7 @@ def test_a_feature_passes_beside_a_second_attack(
         (DoublesForAMinuteUntrue, 5_000, OPEN, f"{DEALT}: the profile"),
         (CritRangeFour, 10_000, KEEN, "'crit' is expected"),
         (ArmorClassLess, 10_000, ALONE, "'taken' is expected"),
+        (OwnSavesAndFoesUntold, 31_000, UNWISE, f"{DEALT}: the profile"),
         (OwnSavesLess, 31_000, UNWISE, f"{TAKEN}: the profile"),
         (FoeExposedToOwner, 1_500, QUICK, "Ally on the Foe"),
         (HalfTold, 10_000, ARMOURED, f"(?s)'foe_hit' is.*{TAKEN} changes by"),
@@ -1829,6 +1900,11 @@ def test_what_is_beside_counts_only_while_it_is_in_play(
     assert_right(report(feature, attacks, beside=(beside,), **setup))
 
 
+def test_a_save_is_made_worse_only_while_what_is_beside_is_held() -> None:
+    found = report(HoldsEnd, 80_000, beside=(Unsteadies,), **AFAR)
+    assert not [fault for fault in found.faults if fault.startswith("the turns")]
+
+
 def test_a_save_for_half_ends_what_damage_ends() -> None:
     found = report(DazesAndWeakens, 32_000, target_ac=24)
     assert not [fault for fault in found.faults if fault.startswith("the turns")]
@@ -1877,6 +1953,14 @@ def test_speed_is_reported_unmeasured(
 def test_a_resistance_to_what_nobody_deals_is_not_passed() -> None:
     """Nothing in the trial tells it from one that is not there."""
     assert report(ResistsCold, 1_500, **QUICK) != Report()
+
+
+def test_a_key_nothing_shows_is_reported_beside_one_that_shows() -> None:
+    found = report(SmitesAndResistsCold, 18_000, **EASY)
+    assert not found.faults
+    assert found.unmeasured == (
+        "BUFF_PROFILE's damage_taken: no attack in the trial shows it",
+    )
 
 
 def test_lacks_reports_a_profile_that_is_off_and_does_not_fail_it() -> None:

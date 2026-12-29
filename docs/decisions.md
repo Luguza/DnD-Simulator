@@ -10237,7 +10237,8 @@ first type declared as one to its second would cancel within the side.
 - **A side no key touches has to be unchanged**, or a buff that also hurts would pass.
 - **Damage that is no attack's is not compared**: no key could say it, and an `EXPECTATION`
   of `dealt` measures it.
-- **A profile no attack of the trial shows** is reported and not passed, as `speed` is.
+- **A key no attack of the trial shows** is reported and the profile not passed, as with
+  `speed`: a Resistance to Cold beside a true `damage_per_hit` would otherwise ride along.
 
 `closed_form.py` keeps whole distributions and not means, because a halving rounds down.
 It shares no code with `engine/damage.py`, and debt #104 has `w8a2` replace it.
