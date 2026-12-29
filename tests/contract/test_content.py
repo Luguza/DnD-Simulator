@@ -723,14 +723,35 @@ def _class(name: str, **fields: Any) -> dict[str, Any]:
     return entry
 
 
-def _classes(tmp_path: Path, *entries: Any) -> Dataset:
-    return _dataset(
-        tmp_path,
-        **{
-            "class/index.json": {"x": "class-x.json"},
-            "class/class-x.json": {"class": list(entries)},
-        },
+def _mastery(name: str, kinds: str = "two", filters: str = "") -> dict[str, Any]:
+    """Weapon Mastery as a class file prints it, `filters` narrowing it."""
+    text = (
+        "Your training with weapons allows you to use the {@variantrule weapon "
+        f"mastery properties|XPHB|mastery properties}} of {kinds} kinds of {{@filter "
+        f"weapons|items|type=simple weapon;martial weapon{filters}}} of your choice."
     )
+    return {
+        "name": "Weapon Mastery",
+        "source": "XPHB",
+        "className": name,
+        "level": 1,
+        "entries": [text],
+    }
+
+
+def _class_file(*entries: Any, mastery: Any = None) -> dict[str, Any]:
+    texts = [_mastery(entry["name"]) for entry in entries]
+    return {
+        "class/index.json": {"x": "class-x.json"},
+        "class/class-x.json": {
+            "class": list(entries),
+            "classFeature": texts if mastery is None else mastery,
+        },
+    }
+
+
+def _classes(tmp_path: Path, *entries: Any, mastery: Any = None) -> Dataset:
+    return _dataset(tmp_path, **_class_file(*entries, mastery=mastery))
 
 
 def _weapon(name: str, category: str, *properties: str) -> Any:
@@ -772,13 +793,52 @@ def test_weapon_training_is_a_union_of_its_entries(tmp_path: Path) -> None:
         tmp_path,
         **{
             "items-base.json": items,
-            "class/index.json": {"x": "class-x.json"},
-            "class/class-x.json": {"class": [_class("Rogue")]},
+            **_class_file(_class("Rogue")),
         },
     )
     rogue = classes(data)["Rogue"]
     trained = {name for name, w in weapons(data).items() if rogue.trained_with(w)}
     assert trained == {"Dagger", "Club", "Rapier", "Scimitar"}
+
+
+def _column(*cells: int) -> list[Any]:
+    counts = [[n] for n in cells]
+    return [{"colLabels": ["Weapon Mastery"], "rows": counts}]
+
+
+def test_the_masteries_a_class_has_are_its_column_or_its_prose(tmp_path: Path) -> None:
+    rogue = classes(_classes(tmp_path, _class("Rogue")))["Rogue"]
+    assert rogue.weapon_masteries == (2,) * 20
+    assert rogue.masters_ranged
+    column = (3,) * 3 + (4,) * 17
+    entry = _class("Fighter", classTableGroups=_column(*column))
+    data = _classes(tmp_path, entry, mastery=[_mastery("Fighter", "three")])
+    assert classes(data)["Fighter"].weapon_masteries == column
+
+
+def test_a_filter_of_melee_weapons_masters_no_ranged_one(tmp_path: Path) -> None:
+    printed = [_mastery("Barbarian", filters=";melee weapon=sand")]
+    data = _classes(tmp_path, _class("Barbarian"), mastery=printed)
+    assert not classes(data)["Barbarian"].masters_ranged
+
+
+@pytest.mark.parametrize(
+    ("fields", "mastery"),
+    [
+        ({}, []),
+        ({}, [_mastery("Fighter")]),
+        ({}, [_mastery("Rogue"), _mastery("Rogue")]),
+        ({}, [_mastery("Rogue", "several")]),
+        # The column and the prose disagree about level 1.
+        ({"classTableGroups": _column(*(3,) * 20)}, [_mastery("Rogue")]),
+    ],
+)
+def test_a_mastery_count_it_cannot_read_is_refused(
+    tmp_path: Path, fields: dict[str, Any], mastery: list[Any]
+) -> None:
+    data = _classes(tmp_path, _class("Rogue", **fields), mastery=mastery)
+    with pytest.raises(ContentError, match="Weapon Mastery"):
+        classes(data)
 
 
 def test_any_skills_is_no_option_list(tmp_path: Path) -> None:

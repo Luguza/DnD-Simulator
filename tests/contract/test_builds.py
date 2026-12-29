@@ -37,6 +37,7 @@ from dndsim.engine.world import World
 from dndsim.rules.enums import Ability, CreatureType, Outcome, Size
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    BARBARIAN,
     BLESSED_WARRIOR,
     FIGHTER,
     GOLIATH,
@@ -58,6 +59,7 @@ from weapon_fixtures import (
     CHAIN_MAIL,
     DAGGER,
     GREATSWORD,
+    HALBERD,
     HAND_CROSSBOW,
     HANDAXE,
     LEATHER_ARMOR,
@@ -98,6 +100,7 @@ CATALOGUE = Catalogue(
             GREATSWORD,
             HAND_CROSSBOW,
             HANDAXE,
+            HALBERD,
             LONGBOW,
             LONGSWORD,
             MAUL,
@@ -320,7 +323,35 @@ def test_a_fighting_style_is_owed_and_must_be_one() -> None:
 def test_weapon_mastery_is_owed_and_checked() -> None:
     refused(spec(weapon_mastery=None), "names its masteries")
     refused(spec(weapon_mastery=["Maul", "Maul"]), "different weapons")
-    refused({**ROGUE_L3, "weapon_mastery": ["Greatsword"]}, "not proficient")
+    refused({**ROGUE_L3, "weapon_mastery": ["Greatsword", "Dagger"]}, "not proficient")
+
+
+@pytest.mark.parametrize(
+    ("character", "named", "owed"),
+    [
+        # Fighter Features, Weapon Mastery column: 3 at level 1 and 4 at level 4.
+        (spec(), ["Maul", "Longbow", "Dagger"], 4),
+        (spec(level=3, feats=[]), ["Maul", "Longbow", "Dagger", "Rapier"], 3),
+        # XPHB 128: "two kinds of weapons of your choice".
+        (ROGUE_L3, ["Dagger"], 2),
+        (ROGUE_L3, ["Dagger", "Rapier", "Shortsword"], 2),
+    ],
+)
+def test_weapon_mastery_names_as_many_weapons_as_the_class_masters(
+    character: dict[str, Any], named: list[str], owed: int
+) -> None:
+    refused({**character, "weapon_mastery": named}, f"masters {owed} kinds")
+
+
+def test_the_stat_block_names_the_weapons_mastered() -> None:
+    assert rogue().stats.mastered_weapons == {"Rapier", "Dagger"}
+
+
+def test_a_barbarian_masters_no_ranged_weapon() -> None:
+    """XPHB 52: "two kinds of Simple or Martial Melee weapons"."""
+    builder = CharacterBuilder("Barbarian", BARBARIAN, 1, dict.fromkeys(Ability, 10))
+    with pytest.raises(BuildError, match="Melee weapons, not a Longbow"):
+        builder.masteries([GREATSWORD, LONGBOW])
 
 
 def test_a_feat_is_owed_at_every_ability_score_improvement_level() -> None:
@@ -391,7 +422,7 @@ def test_a_fighting_style_is_not_taken_again_in_either_order() -> None:
     builder.species(HUMAN, Size.MEDIUM)
     builder.background(SOLDIER, {Ability.STRENGTH: 2, Ability.CONSTITUTION: 1})
     builder.skills(["perception", "survival"])
-    builder.subclass("Champion").masteries([GREATSWORD])
+    builder.subclass("Champion").masteries([GREATSWORD, MAUL, LONGBOW, DAGGER])
     builder.feat(4, GREAT_WEAPON_FIGHTING).fighting_style(GREAT_WEAPON_FIGHTING)
     with pytest.raises(BuildError, match="taken twice"):
         builder.build(Cell(0, 0))

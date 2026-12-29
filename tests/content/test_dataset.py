@@ -209,6 +209,9 @@ def test_every_class_imports_its_facts(data: Dataset) -> None:
     assert table["Barbarian"].hit_die == Dice(1, 12)
     assert table["Paladin"].fighting_style_level == 2
     assert table["Monk"].weapon_mastery_level is None
+    assert table["Monk"].weapon_masteries == ()
+    assert table["Paladin"].weapon_masteries == (2,) * 20
+    assert [c.name for c in table.values() if not c.masters_ranged] == ["Barbarian"]
     assert table["Bard"].skills.options is None
 
 

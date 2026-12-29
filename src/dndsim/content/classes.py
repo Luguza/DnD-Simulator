@@ -6,7 +6,7 @@ XPHB (2024) "Classes". `docs/decisions.md` § w2a2.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
@@ -14,9 +14,11 @@ from typing import Any, Final
 
 from dndsim.content.loader import SOURCE, ContentError, Dataset
 from dndsim.content.refs import class_files
+from dndsim.content.tables import class_table
 from dndsim.content.weapons import CATEGORIES
 from dndsim.core.dice import Dice
 from dndsim.creatures.stats import Weapon
+from dndsim.rules.constants import MAX_CHARACTER_LEVEL
 from dndsim.rules.enums import Ability, WeaponProperty
 
 __all__ = [
@@ -109,6 +111,11 @@ class CharacterClass:
     fighting_style_level: int | None
     weapon_mastery_level: int | None
     subclasses: frozenset[str] = frozenset()
+    weapon_masteries: tuple[int, ...] = ()
+    """How many kinds of weapon Weapon Mastery is used with, by class level
+    from 1; empty for a class without the feature."""
+    masters_ranged: bool = True
+    """Whether a Ranged weapon may be one of them."""
 
     def trained_with(self, weapon: Weapon) -> bool:
         """Whether this class's weapon training covers `weapon`."""
@@ -211,7 +218,51 @@ def _at_most_one(levels: dict[str, list[int]], name: str, where: str) -> int | N
     return found[0] if found else None
 
 
-def _class(entry: Any, subclasses: frozenset[str]) -> CharacterClass:
+# "the {@variantrule ...|mastery properties} of two kinds of ..."
+_KINDS: Final = re.compile(r"mastery properties\}? of (?P<count>\w+) kinds of")
+_COUNTS: Final = {"one": 1, "two": 2, "three": 3, "four": 4}
+_FILTER: Final = re.compile(r"\{@filter [^|{}]+\|items\|(?P<query>[^{}]+)\}")
+_MELEE_ONLY: Final = "melee weapon=sand"
+
+
+def _weapon_masteries(
+    entry: Any, texts: Iterable[Any], level: int | None, where: str
+) -> tuple[tuple[int, ...], bool]:
+    """How many kinds of weapon each class level masters, and whether a Ranged
+    one may be among them. The number is the class table's column, or, for a
+    class without it, the one the feature prints."""
+    if level is None:
+        return (), True
+    printed = [
+        text["entries"][0]
+        for text in texts
+        if text["name"] == _WEAPON_MASTERY
+        and text.get("source") == SOURCE
+        and text["className"] == entry["name"]
+    ]
+    kinds = _KINDS.search(printed[0]) if len(printed) == 1 else None
+    if kinds is None or kinds["count"] not in _COUNTS:
+        raise ContentError(f"{where}: cannot read {_WEAPON_MASTERY} in {printed!r}")
+    first = _COUNTS[kinds["count"]]
+    queries = [match["query"] for match in _FILTER.finditer(printed[0])]
+    melee = [_MELEE_ONLY in query.split(";") for query in queries]
+    if not melee or any(melee) is not all(melee):
+        raise ContentError(f"{where}: which weapons {_WEAPON_MASTERY} is for")
+    before = (0,) * (level - 1)
+    table = class_table(entry).columns.get(_WEAPON_MASTERY)
+    if table is None:
+        return before + (first,) * (MAX_CHARACTER_LEVEL - len(before)), not melee[0]
+    counts = tuple(n for n in table if isinstance(n, int))
+    if len(counts) != len(table) or counts[level - 1] != first:
+        raise ContentError(
+            f"{where}: {_WEAPON_MASTERY} prints {first}, and its column {table}"
+        )
+    return counts, not melee[0]
+
+
+def _class(
+    entry: Any, subclasses: frozenset[str], texts: Iterable[Any]
+) -> CharacterClass:
     name = entry["name"]
     where = f"class {name!r}"
     try:
@@ -232,6 +283,8 @@ def _class(entry: Any, subclasses: frozenset[str]) -> CharacterClass:
     subclass = _at_most_one(levels, f"{name} Subclass", where)
     if subclass is None:
         raise ContentError(f"{where}: no {name} Subclass feature")
+    mastery = _at_most_one(levels, _WEAPON_MASTERY, where)
+    masteries, ranged = _weapon_masteries(entry, texts, mastery, where)
     return CharacterClass(
         name=name,
         hit_die=hit_die,
@@ -242,8 +295,10 @@ def _class(entry: Any, subclasses: frozenset[str]) -> CharacterClass:
         ability_score_improvement_levels=tuple(sorted(levels.get(_ASI, []))),
         subclass_level=subclass,
         fighting_style_level=_at_most_one(levels, _FIGHTING_STYLE, where),
-        weapon_mastery_level=_at_most_one(levels, _WEAPON_MASTERY, where),
+        weapon_mastery_level=mastery,
         subclasses=subclasses,
+        weapon_masteries=masteries,
+        masters_ranged=ranged,
     )
 
 
@@ -259,5 +314,7 @@ def classes(data: Dataset) -> Mapping[str, CharacterClass]:
         )
         for entry in file.get("class", []):
             if entry.get("source") == SOURCE:
-                table[entry["name"]] = _class(entry, subclasses)
+                table[entry["name"]] = _class(
+                    entry, subclasses, file.get("classFeature", [])
+                )
     return MappingProxyType(dict(sorted(table.items())))

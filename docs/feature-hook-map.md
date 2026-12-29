@@ -80,6 +80,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number | `ctx.prevent()` with `hit_points` |
 | REACH | structural | 2 | w3v | reach lengthened mid-fight | `reach_bonus_ft()` on an `Effect` |
 | TOOL | structural | 5 | declare | a tool carried, proficiency with one, and a check that uses one | - |
+| VULN | structural | 1 | declare | damage that Vulnerability does not double | - |
 | HIDE | structural | 3 | declare | the Hide action | - |
 | OBJECT | structural | 1 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
 | BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn | - |
@@ -123,6 +124,7 @@ section says why.
 | NO-DISARM | one feature; nothing in the simulator disarms |
 | OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
 | SEAT-SWAP | one feature, one trade of Initiative before the first turn |
+| VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 
 ## What a hook hands out
 
@@ -1044,7 +1046,7 @@ The shape the pass was asked to confirm:
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
 | mastery.cleave | on_attack_resolved | self | normal | - | turn | medium | structural | FOLLOW #90 WEAPON | Extra attack on a second creature; context does not separate melee from thrown |
-| mastery.graze | on_miss | self | normal | - | - | high | structural | #89 | Ability used is not in MissContext |
+| mastery.graze | on_miss | self | normal | - | - | high | structural | #89 VULN | Ability used is not in MissContext |
 | mastery.nick | command | - | - | - | turn | high | structural | ACTION | Light extra attack made inside the Attack action instead of costing the Bonus Action |
 | mastery.push | on_hit | self | normal | - | - | high | structural | FOLLOW COMBATANT | Push 10 ft; target size needed |
 | mastery.sap | on_hit | self | normal | - | - | high | - | - | - |
