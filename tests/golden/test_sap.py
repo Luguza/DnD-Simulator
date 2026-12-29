@@ -29,16 +29,16 @@ def fight(*, masters: bool = True) -> tuple[World, Creature, Creature, Creature]
     return seated([hero, other], [foe]), hero, other, foe
 
 
-@pytest.mark.parametrize("second", [11, 12])
+@pytest.mark.parametrize(("faces", "dealt"), [([20, 11], 0), ([20, 12, 4], 4)])
 def test_the_next_attack_roll_alone_has_disadvantage(
-    strike: Strike, second: int
+    strike: Strike, faces: list[int], dealt: int
 ) -> None:
     _, hero, other, foe = fight()
     # 5 + 3 = 8.
     assert strike(hero, foe, [9, 5]).damage_dealt == 8
-    # Against anybody, and used up whether it misses (11 + 3 = 14) or hits.
-    faces = [20, second] if second == 11 else [20, second, 4]
-    assert strike(foe, other, faces).damage_dealt == (0 if second == 11 else 4)
+    # Against anybody, and used up whether it misses (11 + 3 = 14) or hits
+    # (12 + 3 = 15) for 4 + 0.
+    assert strike(foe, other, faces).damage_dealt == dealt
     assert strike(foe, hero, [12, 4]).damage_dealt == 4
 
 
