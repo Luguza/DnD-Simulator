@@ -11308,3 +11308,64 @@ Clauses neither implemented nor declared: none. The derivers' workings:
 
 Sources: `ROADMAP.md` `w4d`, `w4b2`, `w4h`; `docs/feature-hook-map.md` § fighter, § Declared gaps;
 `docs/questions.md` #61; XPHB "Fighter", "Heroic Inspiration"; § w1e, § w4a, § w4b, § w4c, § w4k.
+
+## The plan review after w4d
+
+Over `w4b`, `w4c` and `w4d` (PRs #149–#151): 62 features, in three batches of the grind. The five
+questions, then the retro.
+
+### No number moved
+
+None of the three changed a file of `ROADMAP.md` § Sequencing principles, 10, by the diff of `src/dndsim/` outside
+`features/`, so the spike was not run: § The plan review after w4a has the last rates.
+
+### What the next rows had wrong
+
+`w4c` and `w4d` each met work outside its cell, and of one kind: a fact of the build, not a handler, which nothing in
+the loader or the Builder had yet. The map calls such a feature `build` and says no more. So the rows left were read against the quotes and the code, `build` rows first.
+
+- **A Monk cannot use Dexterity for an Unarmed Strike.** `attack_ability()` reads the weapon alone, and so does the DC of a
+  Grapple or Shove. A feature could add the difference between the two modifiers to the attack and the damage; it was rejected,
+  because `ctx.attack.ability` would go on saying Strength to every feature that asks.
+- **A Soulknife has no blade.** Its traits are in the dataset's `items.json`, which `content fetch` does not take, so an author
+  would have had to write them from memory. And an attack needs its weapon held or carried, where the blade is made for one attack and gone; an Opportunity
+  Attack chooses among what is held.
+- **Stunning Strike halves the Speed of a target that saves.** Debt #102 said no class feature needs that, and was `w5a`'s, after the Monk.
+
+All three are the engine's or the importer's, which a batch may not touch, so they are one new row, `w4l`, before `w4e` and
+`w4f`. It is one row because each is small and the spike is then priced once.
+
+- **`w4d2` counted 20 maneuvers and a level 15 feature.** The map has 18, since Commanding Presence and Tactical
+  Assessment are for checks no fight asks for, and Relentless is past the level limit of 12. The dataset's list of options also names five of another
+  book's, which `subclass_features()` returns beside the XPHB's; `optional_feature()` refuses them. The row now says which are
+  which, and how many a level knows.
+- **`w4h` and `w4b2` have a Builder's part their cells did not name**: Hit Point maximum (Dwarven Toughness, Tough), armor training,
+  Medium Armor Master's 3, a Wood Elf's Speed, and the pool of Hit Point Dice that Durable and Healer spend. The pool
+  is `w4b2`'s and the rests that spend and refill it are `w6a`'s.
+- **A Human's Origin feat has no key in a build.** The map excludes Versatile, Skillful and Keen Senses as build choices, and
+  no build can make them. They are `w4h`'s.
+
+### One debt opened
+
+**#115, one profile for all of a feature's options.** § w4c gave Rage of the Wilds the Bear's and named the Wolf's in a comment, so nothing a
+program can read says that a Wolf's allies have Advantage. It is `w8a2`'s, with #113 and for its reason: the
+vocabulary is frozen, few features have the shape, and nothing reads a profile before W8. The other approximations
+the three batches wrote have a code in the map.
+
+### Seams and contradictions
+
+None found in DESIGN.md. Its count of 20 maneuvers is the XPHB's and stands. The gates are spaced again, now that W4 has a row more: after `w4e`, after `w4h`, and the milestone's.
+
+### Retro
+
+- **The `build` rows of a packet are checked before its authors start** (`docs/workflow.md` § A batch row, 5). `w4c` found a subclass's
+  short name so, and `w4d` the second Fighting Style. Found after the trials are recorded, such a change costs recording them all again.
+- **`w4b` reached the cap on "immediately"**: three of its four rounds found another thing that ends the time Hew, Pole Strike or Charger's
+  run has. The authoring skill has had the rule since that row, and `w4d`, which has such a walk in Remarkable Athlete, was
+  clean at its first review. Nothing is added.
+- **`w4c`** needed two small rounds, a docstring and a tie, and **`w4d`** none.
+- **#151 waited five and a half hours with green CI**: its review run failed within a minute, and nobody ran it again until the
+  next firing of the watchdog. That is the case `docs/workflow.md` § When the loop is stuck describes. No edit, and no workflow edit is proposed.
+
+Sources: `ROADMAP.md` `w4l`, `w4d2`, `w4e`, `w4f`, `w4h`, `w4b2`, `w6a`, `w8a2`, § The W0 debt register #102, #115;
+`docs/feature-hook-map.md` § monk, § rogue, § maneuver, § Excluded; XPHB "Monk", "Soulknife", "Battle Master"; PRs #149–#151; § w3v, § w4b, § w4c, § w4d.

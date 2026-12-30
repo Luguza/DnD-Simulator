@@ -304,7 +304,7 @@ there is local to a module.
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n, § w3x |
 | `docs/feature-hook-map.md`, which hook a feature needs, a gap code | § w3e |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f, § The M2 / W3 milestone review, § The plan review after w4a |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f, § The M2 / W3 milestone review, § The plan review after w4a, § The plan review after w4d |
 | the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r, § The M2 / W3 milestone review, § The plan review after w4a |
 | `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
@@ -349,7 +349,7 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 104 tasks across waves W0–W8 with explicit dependency edges;
+`ROADMAP.md` has 105 tasks across waves W0–W8 with explicit dependency edges;
 `tests/contract/test_roadmap.py` checks each names a task and each cross-wave
 edge is drawn in its wave graph.
 Three constraints dominate:

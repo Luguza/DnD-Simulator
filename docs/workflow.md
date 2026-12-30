@@ -127,6 +127,9 @@ A 🚀 row is run by one session, which writes no feature itself
    key of `builds/`, is the session's own work, in commits of its own. What it changes
    in `src/dndsim/` outside `features/` it changes before step 2: that makes the record
    of every trial there is stale, and they are measured again once, at the end.
+   Before step 2 it also asks of each `build` row of the map in the packet what in `src/`
+   does it: the map says a feature is a fact of the build, and not that the Builder has it
+   (`docs/decisions.md` § The plan review after w4d).
 
 ## The review loop
 
