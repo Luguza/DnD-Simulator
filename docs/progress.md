@@ -150,7 +150,8 @@ Order within W4 is the three rows the canary left first, `w4i` and `w4k` because
 a batch written before them is approximated and then rewritten, `w4j` because
 every batch adds trials. Then the masteries, which the martial classes and feats
 lean on, alone before the first gate; then the classes, with the species and the
-general feats last, since nothing waits for them (`docs/decisions.md` § The M2 / W3
+general feats last, since no class waits for them, and the feats after the species, whose
+row edits the Builder too (`docs/decisions.md` § The M2 / W3
 milestone review). The plan review after `w4d` put `w4l` before the Soulknife and the Monk,
 which it is for, and a gate more after the species (`docs/decisions.md` § The plan review
 after w4d).
