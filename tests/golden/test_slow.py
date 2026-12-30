@@ -68,6 +68,8 @@ def test_a_shorter_slow_does_not_cut_the_first_short(strike: Strike) -> None:
 
 
 def test_no_slow_on_a_miss_unmastered_or_with_no_damage(strike: Strike) -> None:
+    # 8 + 6 = 14 misses; 9 + 6 = 15 hits for nothing, then unmastered. Its Speed
+    # is still 30.
     world, hero, _, foe = fight()
     strike(hero, foe, [8], world=world)
     assert foe.speed_ft == 30

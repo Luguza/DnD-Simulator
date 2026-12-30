@@ -167,6 +167,7 @@ def test_one_sneak_attack_has_one_effect(strike: Strike) -> None:
 
 
 def test_an_effect_without_cunning_strike_is_nothing(strike: Strike) -> None:
+    # The Rapier's 5 + 3 = 8, and no die forgone: 4 + 5 + 6 = 15.
     world, rogue, enemy = fight("poison", base=())
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5, 6], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 15}
@@ -246,6 +247,8 @@ def test_the_poison_profile() -> None:
 def test_trip_is_a_dexterity_save_against_14(
     strike: Strike, d20: int, lands: bool
 ) -> None:
+    # 8 + 3 + 3 = 14 is the DC. The hit is 5 + 3 = 8, and 4 + 5 = 9 with a die
+    # forgone.
     world, rogue, enemy = fight("trip", saves=[d20])
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 9}
@@ -259,6 +262,7 @@ def test_a_large_target_can_be_tripped(strike: Strike) -> None:
 
 
 def test_a_huge_target_cannot_and_costs_no_die(strike: Strike) -> None:
+    # 5 + 3 = 8, and all three dice: 4 + 5 + 6 = 15.
     world, rogue, enemy = fight("trip", enemy=enemy_of(Size.HUGE))
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5, 6], world=world)
     assert struck.parts_by_source == {WEAPON: 8, SNEAK: 15}
@@ -310,6 +314,7 @@ def test_withdraw_leaves_the_turns_movement_and_its_provoking_alone(
 
 
 def test_withdraw_works_on_another_creatures_turn(strike: Strike) -> None:
+    # 5 + 3 = 8, and 4 + 5 = 9 with a die forgone; then half of 30 feet away.
     world, rogue, enemy = fight("withdraw")
     world.clock.expire_before(TimeKey(1, FOES, TurnPhase.START))
     struck = strike(rogue, enemy, [2, 12, 5, 4, 5], world=world)
@@ -336,6 +341,7 @@ def test_an_effect_that_cannot_be_bought_takes_no_place(strike: Strike) -> None:
 
 
 def test_the_next_turn_s_sneak_attack_has_its_own_effect(strike: Strike) -> None:
+    # On each turn 5 + 3 = 8, and 4 + 5 = 9 with a die forgone.
     world, rogue, enemy = fight("withdraw")
     for number in (1, 2):
         world.clock.expire_before(TimeKey(number, SEAT, TurnPhase.START))

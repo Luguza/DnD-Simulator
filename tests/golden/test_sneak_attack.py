@@ -269,6 +269,7 @@ def test_an_ally_ten_feet_from_the_target_is_no_help(strike: Strike) -> None:
 
 
 def test_an_enemy_beside_the_target_is_no_help(strike: Strike) -> None:
+    # The weapon's 5 + 3 = 8 alone.
     attacker, target = rogue(advantage=False), dummy()
     flanked(attacker, target, cell=Cell(2, 0), side="dummies")
     struck = strike(attacker, target, [12, 5])
@@ -276,6 +277,7 @@ def test_an_enemy_beside_the_target_is_no_help(strike: Strike) -> None:
 
 
 def test_the_rogue_beside_the_target_is_not_its_own_ally(strike: Strike) -> None:
+    # The weapon's 5 + 3 = 8 alone.
     attacker, target = rogue(advantage=False), dummy()
     world = World()
     world.seat(attacker, "rogues")

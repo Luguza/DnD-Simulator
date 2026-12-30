@@ -2388,7 +2388,7 @@ src/dndsim/
               resources.py economy.py effects.py
   conditions/
   features/   base.py params.py perturbation.py TEMPLATE.py
-              classes/<class>/[subclasses/<subclass>/] feats/ masteries/
+              classes/<class>/[subclasses/<subclass>/] feats/ mastery/
               fighting_styles/ species/
   actions/    base.py attack.py opportunity_attack.py dash.py dodge.py
               disengage.py stabilize.py pick_up.py move.py cast_spell.py

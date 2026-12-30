@@ -8345,20 +8345,7 @@ use not spent), so it is filed rather than fixed here — debt #93, with the
 engine change that owns it. The derivers also checked the hand-typed class
 tables (Rages, Rage Damage, Sneak Attack) against the XPHB tables: all match.
 
-<details><summary>Derivers' workings</summary>
-
-**Uncanny Dodge** — Fighter STR 18 (+4), prof +3, Greatsword 2d6+4; Rogue AC 15, 40 hp.
-1 HIT (10+4+3=17) · 2 11 (3+4+4) · 3 5 (11//2) · 4 35 · 5 True (asked on the gate) · 6 False (Reaction spent) · 7 CRITICAL_HIT · 8 8 (4d6 of 3s +4 = 16, halved whole) · 9 11 (refused) · 10 True · 11 11 (no Reaction) · 12 5 · 13 11 (one Reaction per round) · 14 24 · 15 MISS (10<15) · 16 5 (damage on a miss is not a hit) · 17 True · 18 9 (no attack roll) · 19 True · 20 11 · 21 9 · 22 True.
-
-**Rage** — the re-run, on the file blinded with the `parametrize` cases masked (numbering is the re-run's). STR 16 (+3), DEX 18 in the Dagger test; prof +2 at 1, +4 at 9; Greatsword 2d6, Dagger 1d4 Finesse; dummy AC 15, Barbarian 40 hp. Tables checked against XPHB: Rages 2,2,3,3,3,4×6,5×5,6×4; Rage Damage +2×8, +3×7, +4×5 — match.
-1 `rages` (a fresh creature has every use) · 2 2 (Rages column, level 1) · 3 3 (level 3) · 4 4 (level 6) · 5 5 (level 12) · 6 6 (level 17) · 7 6 (level 20; XPHB, not 2014's Unlimited) · 8 HIT (10+3+2=15) · 9 {WEAPON 12, RAGING 2} (4+5+3; Rage Damage +2, a Strength weapon attack) · 10 14 · 11 {WEAPON 5, RAGING 3} (level 9: 8+3+4 hits; 1+1+3; +3) · 12 8 · 13 CRITICAL_HIT · 14 {WEAPON 11, RAGING 2} (4d6 of 2s +3; Rage Damage flat, not doubled) · 15 13 · 16 HIT (Dagger off DEX +4: 9+4+2) · 17 {WEAPON 7} (3+4; not "an attack using Strength") · 18 7 · 19 {WEAPON 12} (not raging) · 20 `taken` · 21 40 − `taken` · 22 4 (Slashing resisted, 9//2) · 23 4 (Piercing) · 24 4 (Bludgeoning) · 25 9 (Fire not resisted) · 26 1 (one of two uses spent) · 27 1 (one Raging effect) · 28 1 (a Bonus Action while raging is "Take a Bonus Action to extend", no use spent — flagged thin: the quote's "on your next turn"; same deadline either way) · 29 1 (no second effect) · 30 False (the Bonus Action spent) · 31 False (no uses left) · 32 9 (Incapacitated ended it: no Resistance) · 33 [] · 34 [] (removing Incapacitated does not restore it) · 35 9.
-All 35 agree with the key.
-
-**Sneak Attack** — level 5, DEX 16, prof +3, Sneak Attack 3d6 (table matches XPHB); dummy AC 15.
-1 HIT · 2 {WEAPON 8, SNEAK 15} · 3 23 · 4 CRITICAL_HIT · 5 {WEAPON 5, SNEAK 12} (Sneak dice doubled) · 6 17 · 7 {WEAPON 8} (no Advantage) · 8 {WEAPON 8} (cancelled) · 9 HIT\* · 10 {WEAPON 4}\* · 11 HIT (Longbow, 30 ft) · 12 {WEAPON 10, SNEAK 6} · 13 (MISS, 0, {}) · 14 {WEAPON 8, SNEAK 15} · 15 {WEAPON 8} (once per turn) · 16 {WEAPON 8, SNEAK 3} (another creature's turn is a turn) · 17 {WEAPON 4}\* · 18 {WEAPON 8, SNEAK 15} (an ineligible hit does not spend it) · 19 23 · 20 11 (all Piercing, 23//2).
-\* as the engine stands; under XPHB "Heavy" 9 is MISS and 10 `{}` — debt #93.
-
-</details>
+The derivers' workings: [`docs/reviewer-pass/w3k.md`](reviewer-pass/w3k.md).
 
 The Rage deriver called one value thin, and got it right: a second Bonus
 Action while raging, on the same turn, extends and spends no use. The quote
@@ -10398,265 +10385,7 @@ the goldens and the statistical harness had all passed. It stays in the packet.
 
 Clauses neither implemented nor declared: none.
 
-<details><summary>Derivers' workings</summary>
-
-**Cunning Strike**
-
-CUNNING STRIKE: derived values. No test, feature file or forbidden file was opened or run.
-
-**Common numbers**
-- Rogue: level 5, Dex 16 (+3), PB +3. Rapier attack +6, damage 1d8+3 Piercing. Sneak Attack 3d6 (fixture table).
-- Save DC = 8 + 3 (Dex) + 3 (PB) = 14, from the Cunning Strike clause.
-- Enemy: AC 15, all abilities 10, level 1 (StatBlock default), so +0 saves and PB +2. 60 HP unless stated.
-- Scripted order: d20(s), then weapon die, then Sneak dice (the bag rolls in the order parts were added). Saves come from the world's own rng, after the damage.
-- `[2, 12, ...]` = Advantage (XPHB "Advantage"): keep 12, +6 = 18 vs AC 15, a hit. Weapon 5+3 = 8.
-- One effect costs 1d6, removed before rolling, so Sneak is 2d6: 4+5 = 9.
-
-**Values**
-1: {WEAPON: 8, SNEAK: 9} (5+3; 3d6 less 1d6 = 4+5; all five faces used)
-2: 17 (8+9, no defences)
-3: Outcome.CRITICAL_HIT (Advantage 20/1, natural 20)
-4: {WEAPON: 5, SNEAK: 8} (XPHB "Critical Hits": die removed first, then doubled. 2d8 = 1+1, +3 flat not doubled = 5; 4d6 = 2+2+2+2 = 8. Save 14 vs 14 succeeds.)
-5: {WEAPON: 8, SNEAK: 15} (no effect chosen, full 3d6 = 4+5+6)
-6: the empty frozenset, i.e. no conditions (nothing bought, no save scripted. `is` can only hold against the engine's empty-frozenset singleton; the blinder may have rewritten a `not enemy.conditions`.)
-7: {WEAPON: 8} (one d20: 12+6 = 18 hits. No Advantage and no ally near, so no Sneak Attack and no SNEAK key.)
-8: the empty frozenset (no Sneak Attack damage, so no Cunning Strike, no save)
-9: {WEAPON: 8} (Sneak Attack is once per turn and already spent. The first strike's Trip save was 14 vs 14, a success, so not Prone. Advantage comes from Unseen.)
-10: {WEAPON: 8, SNEAK: 9} ("add ONE of the following": only one die forgone; the script holds exactly two d6)
-11: exactly one condition; WHICH one is UNSETTLED by the quote, see below. Save d20 1 vs 14 fails either way. Engine order points to frozenset({Condition.POISONED}).
-12: {WEAPON: 8, SNEAK: 15} (no Cunning Strike feature, so nothing to add the effect; 3d6 = 4+5+6)
-13: the empty frozenset (no Poison, no save)
-14: True (17 damage vs 17 HP = 0; not a player character, so it dies: XPHB "Dropping to 0 Hit Points" and engine/dying.py)
-15: the empty frozenset (the effect comes after the damage and the target is dead; no save is scripted, and follow-ups skip dead targets)
-16: the parametrised `lands` (17 / 18)
-17: True (d20 13 + 0 = 13 < 14, fails, Poisoned)
-18: False (14 >= 14, succeeds)
-19: True (one repeat Con save at the end of the enemy's turn uses the one face; Poisoned adds nothing to saves, and Waits does nothing)
-20: the parametrised `stays` (21 / 22)
-21: True (13 < 14, still Poisoned)
-22: False (14 succeeds, the effect ends)
-23: True (1 minute = 10 rounds, applied in round 1 on SEAT's turn, so it ends at round 11 SEAT START; still held at round 10 FOES END)
-24: False (round 11 SEAT START is the deadline, removed before that boundary's hooks)
-25: Outcome.MISS (Poisoned = Disadvantage on attack rolls: 20/12 keeps 12; +0 ability +2 PB = 14 < AC 15)
-26: None (i.e. the profile exists)
-27: Perturbation(their_disadvantage=True, targets="target", duration=Duration.minutes(1), save=Save(Ability.CONSTITUTION, 14), repeat=SaveRepeat.TURN_END)
-   - Poisoned gives Disadvantage on attack rolls. Its ability-check half has no key. Duration, save and repeat are quoted.
-   - The `targets` spelling is the vocabulary's root for the creature hit, not rules text. max_targets, concentration and ends_on_damage stay at their defaults.
-28: {WEAPON: 8, SNEAK: 9} (both cases; the die is forgone whatever the save)
-29: the parametrised `lands` (30 / 31)
-30: True (Dex save 13 < 14, Prone)
-31: False (14 >= 14)
-32: True (Large is "Large or smaller"; 13 < 14. Footprint is still adjacent.)
-33: {WEAPON: 8, SNEAK: 15} (Huge is not eligible, so the effect is not bought. The script's third d6 confirms 3d6: 4+5+6.)
-   - The quote alone does not say whether a Rogue could waste the die on a Huge target; the script settles it.
-34: False (Huge; no save scripted)
-35: None (i.e. the profile exists)
-36: PARTLY UNSETTLED, see below. Best derivation: Perturbation(advantage_against=True, their_disadvantage=True, targets="target", duration=Duration.until_start_of_next_turn_of(SEAT), save=Save(Ability.DEXTERITY, 14))
-37: {WEAPON: 8, SNEAK: 9} (Withdraw costs 1d6)
-38: 15 (30 ft Speed all spent, then half Speed = 15 ft granted. Under the declared approximation "feet are added to the turn's movement".)
-39: 20 (feet. The 15 ft retreat goes from x=0 to x=-3; the enemy is at x=1, so 4 squares x 5 ft. Uses the same approximation.)
-40: 0 (Withdraw's movement provokes nothing, so on_leave_reach is never offered. Under the declared approximation this covers everything walked for the rest of the turn.)
-41: 0 (the no-provoke effect lasts for the turn and goes at the TimeKey(1, SEAT, END) sweep; the Rogue holds no other effect)
-42: {WEAPON: 8, SNEAK: 15} (it is the enemy's turn. The declared NEEDS_HOOK says Withdraw is not bought on another creature's turn, so no die is forgone: 4+5+6. The quoted rule alone would allow it, giving SNEAK 9 on 2d6; this value rests on the declaration and the 6-face script.)
-
-**Unsettled**
-- **11:** the choice of effect is the player's when the policy asks for two.
-  - The entry is written trip then poison. The features are attached, and their PARAMS declared, Poison then Trip then Withdraw. `compile_with()` re-orders parameters to the declared order, so the written order is lost.
-  - First in attachment or declared order gives {POISONED}. First as written would give {PRONE}.
-  - It cannot be both, and it cannot be empty, because only two d6 are scripted.
-- **36:**
-  - Settled by the rules: save DEX DC 14, no repeat save, and XPHB "Prone" (its attacks have Disadvantage; attacks from within 5 ft have Advantage).
-  - Not settled: `duration`. The quote gives Prone no end; it lasts until the target stands, on its own turn at a cost of half its Speed.
-    - The test sets `rogue.initiative = SEAT`, which suggests a deadline anchored to the Rogue.
-    - Start of the Rogue's next turn is my best reading; end of its next turn or None are possible.
-  - Also a modelling choice: whether the author set both keys or only advantage_against. The within-5-ft limit and the Disadvantage beyond it have no key. I see no basis for a `speed` value.
-- **27:** only the `targets` spelling is a convention rather than rules text.
-- **6, 8, 13, 15:** the value is "no conditions"; only the literal form is uncertain.
-
-**In the quotes, touched by no test here**
-- Sneak Attack: the ally-within-5-ft route, including the ally not being Incapacitated and the attacker having no Disadvantage; the Finesse-or-Ranged requirement; damage type matching the weapon; the once-per-turn budget coming back on another turn.
-- Poison: ability checks at Disadvantage; a repeat save on a later turn than the first; the Poisoner's Kit (declared approximated).
-- Trip: sizes below Medium. What Prone does afterwards is also unasserted (Advantage within 5 ft, its own attacks at Disadvantage).
-- Withdraw: half of a Speed other than 30, including rounding; that ordinary movement without Withdraw would provoke (test_18's Watch has no control case showing it can count above 0); that the no-provoke ends with the turn is checked only through the effect count.
-- "The effect occurs immediately after the attack's damage is dealt" is touched only by the dead-target case.
-- The save DC is tested only at Dex +3 / PB +3.
-- Cunning Strike on a crit is tested with Poison only.
-
-**Cunning Strike, the two tests the review of #141 added** (a deriver of their own)
-
-43: {WEAPON: 8, SNEAK: 9} (12 + 6 = 18 hits; 5 + 3; "add one of the following", so one die: 4 + 5)
-44: False (Huge; no save is scripted)
-45: 45, unsettled by the quote alone (30 + half of 30, if a Trip that cannot be added is passed over;
-30 if it is bought for nothing)
-46: {WEAPON: 8, SNEAK: 9} on both turns (Sneak Attack is "once per turn", and each buys its own effect)
-
-**Improved Cunning Strike**
-
-Fixture numbers used throughout:
-- **Rogue:** level 11, Dex 16 (+3), Proficiency Bonus +4 (XPHB Proficiency Bonus table, levels 9-12), Speed 30.
-- **Rapier:** 1d8 + 3, Finesse. To hit is +7 against AC 15.
-- **Sneak Attack:** 6d6 at level 11, from the fixture's class table, ceil(11/2).
-- **Advantage:** granted by `Unseen`, so each attack rolls 2d20 and Sneak Attack qualifies.
-- **Dice order in the strike script:** d20, d20, weapon dice, then Sneak Attack dice.
-- **Saves:** they come from the world's own scripted RNG. DC = 8 + 3 + 4 = 15 ("8 plus your Dexterity modifier and Proficiency Bonus"). The enemy has 10 in every ability and no save proficiency, so its save total is the die face. A save succeeds on equal or higher (XPHB "Saving Throws").
-- **Keys:** `WEAPON` = "engine.attack", `SNEAK` = "rogue.sneak_attack".
-
-Values:
-
-1: `{WEAPON: 8, SNEAK: 16}` (d20s 2 and 12, Advantage keeps 12; 12 + 7 = 19 hits AC 15. Weapon d8 = 5, + 3 = 8. Poison and Trip cost 1d6 each, "paying the die cost for each effect", so 6d6 becomes 4d6: 4 + 5 + 6 + 1 = 16. All 7 faces used.)
-
-2: `{Condition.POISONED, Condition.PRONE}` as a set (Con save 14 < 15 fails, so Poisoned. Dex save 14 < 15 fails, so Prone. The enemy is Medium, so "Large or smaller" holds.)
-
-3: `True` (two effects force exactly two saves of one d20 each, with no Advantage or Disadvantage on either: Poisoned affects attacks and ability checks, not saves. Both 14s are consumed. No end of turn is run, so there is no repeat save.)
-
-4: `{WEAPON: 5, SNEAK: 16}` (d20s 20 and 1, Advantage keeps 20, a Critical Hit. XPHB "Critical Hit" doubles the dice, not the modifier. Weapon 2d8 = 1 + 1, + 3 = 5. "You remove the die before rolling", so 6d6 - 2d6 = 4d6, doubled to 8d6, all 2s = 16. That uses exactly the 8 twos scripted.)
-
-5: the empty set, `frozenset()` (both saves are 15, equal to DC 15, so both succeed: neither Poisoned nor Prone.) The line reads `is EXPECTED_5`, so it needs whichever empty-frozenset object the engine returns. The rules content is only "no conditions".
-
-6: `{WEAPON: 8, SNEAK: 5}` (12 + 7 = 19 hits. Weapon 5 + 3 = 8. One effect costs 1d6, so 5d6 = 1 + 1 + 1 + 1 + 1 = 5.)
-
-7: `{Condition.PRONE}` (Dex save 14 < 15 fails. Poison was not chosen, so there is no Poisoned.)
-
-8: `{WEAPON: 8, SNEAK: 4}` (19 hits. Weapon 5 + 3 = 8. Three effects are requested, but "up to two" caps it, so 2d6 is forgone and 4d6 = 1 + 1 + 1 + 1 = 4. This holds whichever two are used. If all three were paid for, it would be 3d6 = 3 with a face left over.)
-
-9: 30 if the two effects used are Poison and Trip; otherwise 45. The rules alone do not settle it (see below).
-- With Withdraw excluded, movement stays at Speed 30. Nothing in the test spends movement.
-- With Withdraw as one of the two, it would be 30 + half of 30 = 45, under the declared approximation "the feet are added to the turn's movement".
-- 30 is the reading that fits the test: Poison and Trip come first both in the list passed to `fight` and in attachment order (Poison, Trip, Withdraw), and the dispatcher breaks ties by attachment order. Two save faces are also scripted, which matches Poison and Trip both resolving.
-
-Unsettled:
-- **9:** the quote says "up to two" but not which two when a policy names three. It turns on the implementation's selection order. I did not read the feature files, so I have not confirmed that order. My best value is 30, conditional on first-listed or first-attached winning.
-
-In the quote, but not touched by any test in this file:
-- **Withdraw:** no test has it take effect, so neither the half-Speed movement nor the lack of Opportunity Attacks is checked. Only its exclusion by the cap is.
-- **Withdraw paired with another effect:** not tested under Improved Cunning Strike.
-- **Cap without this feature:** no test has Cunning Strike alone with two effects requested, which should allow only one. So nothing shows that Improved Cunning Strike is what raises the limit.
-- **Poison:** the repeat save at the end of each of the target's turns, ending on a success, and the 1-minute duration.
-- **Trip:** a target larger than Large.
-- **Mixed saves:** no test has one save pass and the other fail, so nothing shows which save roll belongs to which effect, or that each effect uses the right ability (the enemy's Con and Dex are both 10).
-- **Test 4 conditions:** both saves are scripted at 15, but the enemy's conditions are not asserted, nor is the save RNG being exhausted. So the test does not directly show which two effects ran.
-- **Timing:** "the effect occurs immediately after the attack's damage is dealt" is not asserted.
-- **Sneak Attack:** once per turn, the ally-within-5-feet route, and the Disadvantage exclusion.
-- **Same effect twice:** the quote does not say whether one effect can be chosen for both slots, and no test asks.
-
-**Steady Aim**
-
-Fixture numbers used throughout:
-- Rogue: Dex 16 (+3), level 5 so PB +3. The rapier is Finesse and no training list is set, so it attacks at +6 for 1d8+3.
-- Enemy: AC 15, 60 HP, 5 ft away, no defences. Rogue Speed is the StatBlock default of 30.
-- Advantage (XPHB "Advantage") rolls 2d20 and takes the higher. The engine draws both d20s first, then damage dice. Every scripted face must be consumed.
-
-1: False ("As a Bonus Action"; XPHB "Bonus Actions" gives one per turn, `turn_started` gave 1, and it is spent)
-2: 8 ("Advantage on your next attack roll": d20s 2 and 12, take 12; 12+6 = 18 >= 15, hit; d8 = 5, 5+3 = 8 Piercing)
-3: Outcome.MISS (Advantage covered only the "next" roll and is spent; one d20 = 2; 2+6 = 8 < 15)
-4: Outcome.MISS (Advantage: d20s 2 and 8, take 8; 8+6 = 14 < 15)
-5: Outcome.MISS (the "next attack roll" was used even though it missed; one d20 = 8; 14 < 15; the one-face script also fits a single die)
-6: 0 ("after you use it, your Speed is 0")
-7: 0 ("until the end of the current turn"; the attack uses up the Advantage, not the Speed clause; script 2, 12, 5 is the same hit as value 2)
-8: 0 (XPHB "Movement"/"Speed": no movement at Speed 0; the engine's `movement_ft` returns 0 when Speed is 0)
-9: 30 (the current turn has ended, so Speed returns to the stat block's 30)
-10: 8 (Advantage was only for "the current turn", which has ended unused; one d20 = 9; 9+6 = 15 >= 15, hit since meeting AC hits; d8 = 5, 5+3 = 8)
-11: True (own turn, Bonus Action in hand, "haven't moved during this turn")
-12: False (Retreat with no `keep_ft` walks away with the turn's 30 ft, so the rogue has moved; the Bonus Action is still in hand, so movement is what bars it)
-13: True (round 2, a new turn: not moved "during this turn", Bonus Action back)
-14: True (granted movement is not movement made; the rogue still hasn't moved and has its Bonus Action)
-15: None (`BUFF_PROFILE` is `Perturbation | None`; `is not None` asserts that a profile is declared)
-16: Perturbation(advantage=True, speed=0, duration=Duration.until_end_of_current_turn()) ("Advantage on your next attack roll on the current turn" gives advantage=True; "your Speed is 0" gives speed=0; "until the end of the current turn" gives the duration; targets stays "self" and all other fields stay default)
-
-Unsettled:
-- None of the rules numbers.
-- One caveat on 16. It is a declaration, not a rules number. The quote settles its three facts, but the vocabulary has no field for "next attack roll" only, so advantage=True reads as all the creature's attack rolls. That loss belongs to the vocabulary, and APPROXIMATED is empty. Whether speed=0 belongs in a buff profile, since it is a cost to the owner, is a convention the quote does not settle. I include it because `speed` is a Perturbation key and nothing is declared as left out.
-
-In the quote but not tested:
-- `is_legal()` is never asserted False after the Bonus Action is spent. Only `can_spend` is checked (value 1).
-- "On the current turn" is tested only by clock expiry at the turn's end. No test makes an attack during another creature's turn, such as an Opportunity Attack.
-- "Haven't moved" is tested only with Retreat. Not tested: moving after a movement grant, movement that spends none of the rogue's own (forced movement), or a Dash.
-- No test attempts a move after aiming. Speed 0 and movement 0 are only read, and granted movement is not combined with Speed 0.
-- No test covers Advantage cancelling with Disadvantage on the aimed attack, or whether that attack still uses up the aim.
-
-**Cunning Action**
-
-CunningAction: all 11 values derived, blind. No scripted roll is used anywhere (every ScriptedRng is `[]`). I did not open the feature file.
-
-Setup facts from fixture and engine:
-- Rogue is at cell 0, Enemy at cell 1, 5 ft apart.
-- Speed is 30 (StatBlock default) and reach is 5 ft with no weapon.
-- `turn_started(30)` gives 1 Action, 1 Bonus Action and 30 ft.
-
-Values:
-- 1: 60 (quote: Dash as a Bonus Action. XPHB "Dash": extra movement equal to your Speed. 30 + 30)
-- 2: True (quote "as a Bonus Action": the Action is not spent)
-- 3: False (the turn's one Bonus Action paid for the Dash, 1 - 1 = 0; XPHB "Bonus Actions": one a turn)
-- 4: False (every command the feature offers costs a Bonus Action and none is left. This holds for all of them if each is priced as quoted)
-- 5: True (Disengage taken as a Bonus Action; the Action is untouched)
-- 6: False (the one Bonus Action is spent)
-- 7: 35 (feet. Disengage grants no movement, so 30 ft = 6 squares straight away from the enemy. Gap is 1 + 6 = 7 squares x 5 ft. Retreat with no `keep_ft` goes as far as its movement allows. No difficult terrain and nothing dragged)
-- 8: 0 (XPHB "Disengage": movement does not provoke Opportunity Attacks for the rest of the current turn. The engine then offers `on_leave_reach` to nobody)
-- 9: 1 (control case, no Disengage. XPHB "Opportunity Attacks": triggered by a creature you can see leaving your reach. The first step, 5 ft to 10 ft, leaves the 5 ft reach once and the route never re-enters it. Watch only counts, so the walk is not interrupted)
-- 10: True (Disengage spends the first Bonus Action and `grant` hands over another. Neither the quote nor XPHB "Disengage" bars taking it again while Disengaged. The engine's base `Disengage._permits()` is always True)
-- 11: True (a Bonus Action is in hand, Speed is 30 > 0, and nothing in the quote limits Dash after Disengage)
-
-Unsettled: none. One caveat on 10: a second Disengage in the same turn is redundant but not illegal under the rules. If the feature deliberately withholds it as pointless and the test expects False, that is an authorial restriction. It is neither in the quote nor declared (APPROXIMATED is empty).
-
-In the quote but touched by no test:
-- "Hide" as a Bonus Action. It is declared in NEEDS_HOOK, and no test asserts that it is absent.
-- "On your turn": no test asks whether the commands are illegal off-turn, or before `turn_started` when there is no Bonus Action.
-- "one of the following" is tested only after Dash (EXPECTED_4). After Disengage, only the spent Bonus Action is checked (EXPECTED_6), not that the commands are illegal.
-- The Disengage benefit ending with the current turn (from XPHB "Disengage", not the quote) is not tested.
-- Combining the Bonus Action with the ordinary Action, e.g. Dash twice for 90 ft, is not tested.
-
-**Evasion**
-
-Fixture numbers for every case: `creature('Rogue', level=7)` has 10 in every ability and no save proficiencies, so the save bonus is +0 for Dexterity and for Constitution. The total is therefore the scripted d20. DC is 15, passed directly, and the Mage has no features that change it. A save succeeds when the total equals or beats the DC (XPHB "D20 Tests" -> Saving Throws). The one scripted face is the save's d20; the damage is a fixed 29 Fire, with no dice and no Resistance or other defence. Halves round down (XPHB "Round Down"). The brief declares no approximations, so none affects any value.
-
-1: None (a type guard. `SaveResult.damage_share` is a `DamageShare` when `halves_damage=True` and `None` otherwise, and `save_for_half` needs a `DamageShare`)
-2: 0 (d20 15 + 0 = 15 >= 15, success; "you instead take no damage if you succeed")
-3: 14 (d20 14 + 0 = 14 < 15, failure; "only half damage if you fail": floor(29/2) = 14)
-4: `taken`, the parametrised argument (15 -> 14, 14 -> 29; see 5 and 6)
-5: 14 (Incapacitated, d20 15, success; "You can't use this feature if you have the Incapacitated condition", so the effect's ordinary half on a success applies: floor(29/2) = 14. XPHB Incapacitated itself does not auto-fail Dexterity saves or change the roll; only Paralyzed, Petrified, Stunned and Unconscious auto-fail them)
-6: 29 (Incapacitated, d20 14, failure, Evasion unavailable; full damage)
-7: `taken`, the parametrised argument (15 -> 14, 14 -> 29; see 8 and 9)
-8: 14 (Constitution save, d20 15, success; the quote covers only "a Dexterity saving throw", so ordinary half: floor(29/2) = 14)
-9: 29 (Constitution save, d20 14, failure, Evasion does not apply; full damage)
-10: SaveOutcome.FAILURE (d20 14 + 0 = 14 < 15; Evasion changes the damage taken, not whether the save succeeds)
-11: None (`halves_damage` is left at its default False, so this is not a save "to take only half damage". Evasion does not apply, and the engine documents `damage_share` as `None` for a save that halves nothing)
-
-Unsettled: none.
-
-Settled by the engine, not by rules text: 1 and 11, which rest on the `SaveResult` docstring in `/home/user/DnD-Simulator/src/dndsim/engine/saves.py`. 4 and 7 are variable names, inferred from the parametrize signature.
-
-In the quote but not touched by any test:
-- Conditions that include Incapacitated (Paralyzed, Petrified, Stunned, Unconscious). Only bare Incapacitated is tested. With one of these, the Dexterity save auto-fails and Evasion is off, so full damage is due.
-- A successful Dexterity save that does not halve damage. `test_5` covers only the failure side.
-- Minor: Evasion returning once Incapacitated ends is not tested.
-
-**Reliable Talent**
-
-Fixture numbers: DEX 16 gives +3 (XPHB "Ability Modifiers"). Level 7 gives a Proficiency Bonus of +3 (XPHB "Proficiency", from the PHB table; I did not open the PROFICIENCY_BONUS table itself). The rogue is proficient in Stealth only. Stealth checks are therefore d20+6 and Acrobatics checks d20+3. The DC is 16, and a check succeeds when total >= DC (XPHB "D20 Tests"; engine `_made`). One d20 is consumed without an edge, two under Disadvantage. ability_check returns CheckResult(succeeded, total).
-
-1: CheckResult(succeeded = total >= 16, total = total). This is what check is compared to, and it may be written as an equivalent expression such as (skill == "stealth", total). By case:
-- stealth d20=1: (True, 16)
-- stealth d20=9: (True, 16)
-- stealth d20=10: (True, 16)
-- stealth d20=11: (True, 17)
-- acrobatics d20=9: (False, 12)
-
-2: 16 (Stealth proficient; roll 1 is "9 or lower", treated as 10; 10+3+3)
-3: 16 (roll 9 is "9 or lower", treated as 10; 10+3+3)
-4: 16 (roll 10 is not 9 or lower and stands; 10+3+3)
-5: 17 (roll 11 stands, a floor and not a replacement; 11+3+3)
-6: 12 (Acrobatics is not a proficiency, so there is no floor and no Proficiency Bonus; 9+3; fails DC 16)
-7: CheckResult(True, 16) (XPHB "Poisoned": Disadvantage on ability checks. XPHB "Advantage/Disadvantage": roll 15 then 4, use the lower, 4. Reliable Talent treats 4 as 10. 10+3+3=16, and 16>=16 succeeds. Flooring each die before taking the lower gives the same: min(15,10)=10.)
-
-Unsettled: none. "You can" makes the floor optional, but it never lowers a roll, so I derived it as always taken. No approximation is declared, so none changes a value.
-
-In the quote but touched by no test:
-- "or tool proficiencies": a check using a tool proficiency. It is declared unsupported (NEEDS_HOOK), and no test pins that such a check is not floored.
-- "Whenever you make an ability check": no test covers a proficient skill on an ability other than Dexterity, nor Advantage.
-- No test covers a reroll after the throw (the engine's floor is documented to apply to a later reroll too).
-- No test covers Initiative, a Dexterity check that uses no skill or tool proficiency and so should not be floored. Nor is there one showing that saving throws and attack rolls are not floored.
-
-</details>
+The derivers' workings: [`docs/reviewer-pass/w3j.md`](reviewer-pass/w3j.md).
 
 Sources: `ROADMAP.md` `w3j`, `w4e`, § Task packet template, § The W0 debt register #91, #97,
 #107–#110; `docs/questions.md` #29; DESIGN.md § Failing loudly — layered; XPHB 129, 130, 137;
@@ -10987,29 +10716,7 @@ Only the values that changed were derived again; the rest are § w3j's.
 
 Clauses neither implemented nor declared: none.
 
-<details><summary>Deriver's workings</summary>
-
-Attack: Advantage keeps 12 of [2, 12]; 12 + 3 + 3 = 18 at level 5, 12 + 3 + 4 = 19 at level 11,
-against AC 15. Rapier 5 + 3 = 8. Speed 30, half is 15 feet; they start 5 feet apart.
-
-- 37: {WEAPON: 8, SNEAK: 9}. One die off 3d6: 4 + 5.
-- 38: 20. 5 + 15, with the turn's movement all spent.
-- 39: 0. "Without provoking Opportunity Attacks".
-- 40: 30. The move is not out of the turn's movement: the distance is half of Speed, not of what is left.
-- 41: 15. Three squares back into reach.
-- 42: 1. Withdraw offers none; the ordinary retreat leaves the reach once.
-- 43: {WEAPON: 8, SNEAK: 9}. Sneak Attack is once per turn, anybody's.
-- 44: 20. The quote has no "on your turn".
-- 45: unsettled; {WEAPON: 8, SNEAK: 15} if it cannot be bought at Speed 0, SNEAK 9 if it can.
-- 46: 5. Half of 0 is 0, either way.
-- 47: {WEAPON: 8, SNEAK: 9}. Huge: Trip takes no place, Withdraw is bought.
-- 48: False.
-- 49: 20. The Huge footprint's near edge is 5 feet away, and then 15 more.
-- 50: {WEAPON: 8, SNEAK: 9} on both turns.
-- Improved, 8: {WEAPON: 8, SNEAK: 4}. 6d6 less two dice: four 1s.
-- Improved, 9: 5. Poison and Trip have the two places, so nobody walks.
-
-</details>
+The derivers' workings: [`docs/reviewer-pass/w4k.md`](reviewer-pass/w4k.md).
 
 Sources: `ROADMAP.md` `w4k`, § Sequencing principles, 10; `docs/feature-hook-map.md` § Gaps; XPHB 129
 "Withdraw", "Tactical Shift", "Remarkable Athlete", "Brutal Strike", "Maneuvering Attack", "Relentless
@@ -11142,224 +10849,92 @@ beside them explain.
 
 Clauses neither implemented nor declared: none.
 
-<details><summary>Derivers' workings</summary>
-
-**Cleave**
-
-Common figures. Fixture: level 5, so proficiency +3, and proficient with every weapon. Everyone has AC 15 and 60 HP. The Halberd is 1d10 Slashing, Heavy, reach 10 ft. At Str 16 the hero has +6 to hit (hits on a 9) and deals 1d10+3. The faces in `strike([...])` go to the struck attack. The faces in `fight(...)` go to the Cleave attack, d20 first, then damage.
-
-- **EXPECTED_1 = 8.** The strike's d20 of 9 + 6 = 15 hits AC 15 (XPHB "Attack Rolls": meeting AC hits). Damage is 5 + 3 Str. The Cleave damage goes to another creature, so it is not in this strike's `damage_dealt`.
-- **EXPECTED_2 = (52, 56).** First: 60 − 8. Cleave (within 5 ft of the first, and 10 ft from the hero, so in reach): extra 9 + 6 = 15 hits. The extra 4 is taken without the modifier ("don't add your ability modifier"), so 60 − 4.
-- **EXPECTED_3 = 8.** This is an ordinary attack, not the extra one, so the modifier applies: 5 + 3. "Only once per turn" means no second Cleave, which matches there being no faces left.
-- **EXPECTED_4 = (52, 48).** The first is unchanged (no second Cleave). The second is 56 − 8.
-- **EXPECTED_5 = 51.** The extra d20 of 20 is a Critical Hit (XPHB "Critical Hit": the attack's damage dice are rolled twice). 4 + 5 = 9 with no modifier, so 60 − 9.
-- **EXPECTED_6 = 4.** Str 8 is −1, so +2 to hit. XPHB "Heavy" gives Disadvantage on a melee Heavy weapon with Str below 13. The strike's 13 and 14 keep 13; 13 + 2 = 15 hits. Damage is 5 − 1.
-- **EXPECTED_7 = 56.** The Cleave has the same Heavy Disadvantage: extra 13 and 14 keep 13; 15 hits. The extra 5 takes the −1 ("unless that modifier is negative"), giving 4, so 60 − 4.
-- **EXPECTED_8 = 60.** The strike on the first hits and allows the Cleave. The extra d20 of 8 + 6 = 14 misses AC 15, so no damage.
-- **EXPECTED_9 = 8.** An ordinary attack with the modifier: 5 + 3. The Cleave was made, though it missed, so "once per turn" is spent and there is no further one.
-- **EXPECTED_10 = 8.** The Cleave at the second is vetoed, so it rolls nothing. The later strike is an ordinary attack: 9 + 6 hits, 5 + 3, and the vetoed Cleave's missing modifier does not carry over.
-  - Unsettled beside the value: does a refused Cleave use up the once per turn? "You can make this extra attack only once per turn" can be read either way. If it did not, this hit would offer a Cleave back at the first, and the script has no faces for one. The 8 is the same either way.
-- **EXPECTED_11 = 8.** The `Cleaving` effect names the second creature. This strike is at the first, so it is not the extra attack: 5 + 3.
-- **EXPECTED_12 = 5.** This attack is at the named second creature with the Halberd and is not from the Attack action, so I read it as the extra attack: damage 5, no modifier. It assumes the effect is still there after the strike at the first; the quote does not speak to the effect's bookkeeping.
-- **EXPECTED_13 = 8.** With `attack_action=True`, this is an attack of the Attack action (XPHB "Attack [Action]"), not the attack Cleave grants. The modifier is added: 5 + 3.
-- **EXPECTED_14 = 0.** The extra attack belongs to the turn of the hit ("once per turn"), so nothing should outlast the turn's end. The rule settles only that it must not carry over. That the count is exactly 0 turns on the effect being timed to the end of the hero's turn, which is implementation and which I did not read.
-- **EXPECTED_15 = 56.** First hit: Cleave with extra 9 (15 hits) and 4, no modifier, so 60 − 4. Second hit in the same turn: "only once per turn", so no Cleave.
-- **EXPECTED_16 = 50.** It is now the foes' turn, a new turn, and the limit is per turn, not per round or on your own turn only. Cleave with extra 9 (15 hits) and 6, no modifier, so 56 − 6.
-- **EXPECTED_17 = [60] × (number of other foes).** No Cleave is possible in any case:
-  - `(1,)`: `[]`. There is no second creature.
-  - `(-1, 1)`: `[60]`. The second is 10 ft from the first, not "within 5 feet of the first".
-  - `(2, 3)`: `[60]`. The second is within 5 ft of the first but 15 ft from the hero, not "within your reach" (10 ft).
-- **EXPECTED_18 = (60, 26).** Both others are 5 ft from the first and 5 ft from the hero, so both are eligible. `second='lowest_hp of enemies'` picks far (30) over near (60). The first (52 after the hit) is not a "second creature". Extra 9 (15 hits) and 4, no modifier: far is 30 − 4, near is untouched.
-
-`test_10` has no EXPECTED value.
-
-**Graze**
-
-Common to all: the Greatsword uses Strength 16 (+3), plus proficiency +3 (level 5), so +6 to hit against AC 15 (XPHB, Making an Attack). WEAPON is "engine.attack". No value below depends on the APPROXIMATED entry, because no test gives the foe Vulnerability.
-
-- **EXPECTED_1 = True** (both cases). The d20 of 1 misses automatically (XPHB, "Rolling 20 or 1"). The d20 of 8 gives 8 + 6 = 14, under 15, so it misses. The outcome is therefore not HIT.
-
-- **EXPECTED_2 = {Graze.ID: 3}** (both cases). "Misses a creature... damage equal to the ability modifier you used" gives Strength +3. No damage dice are rolled, and there is no weapon part on a miss, so Graze is the only source. The quote settles the amount (3). The key is the harness's convention, the feature's own source id; I could not see its literal string.
-
-- **EXPECTED_3 = 3** (both cases). This is the same +3 Slashing, and the foe has no defences. A natural 1 is still a miss, so Graze applies.
-
-- **EXPECTED_4 = {"engine.attack": 10}**, i.e. {WEAPON: 10}. The d20 of 9 gives 9 + 6 = 15, which meets AC 15 and hits. The 3 and 4 are the 2d6, plus 3 for Strength (XPHB, Damage Rolls), making 10. Graze needs "misses", so it has no entry.
-
-- **EXPECTED_5 = 0** (both cases). Strength under 13 with a Heavy melee weapon gives Disadvantage (XPHB, Weapon Properties, Heavy), so both 2s are d20s.
-  - Strength 10: 2 + 0 + 3 = 5, a miss. The modifier is 0, so the damage is 0.
-  - Strength 8: 2 - 1 + 3 = 4, a miss. The modifier is -1, and damage cannot go below 0 (XPHB, Damage Rolls), so the damage is 0.
-
-- **EXPECTED_6 = 0**. The d20 of 8 gives 14, a miss. The hero has not mastered the Greatsword, and a mastery property works only for a wielder with a feature that unlocks it (XPHB, Equipment, Mastery Properties). An ordinary miss deals nothing.
-
-- **EXPECTED_7 = 0**. The d20 of 8 gives 14, a miss. "This weapon" must have the Graze property. The Maul's mastery is Topple, so Graze does not apply, although the hero has mastered the Maul.
-
-- **EXPECTED_8 = 1**. The d20 of 8 gives 14, a miss, for 3 damage of "the same type dealt by the weapon", Slashing. Resistance halves it, rounded down (XPHB glossary, Resistance; Round Down): 3 / 2 = 1. The quote forbids only increases, so Resistance still applies.
-
-- **EXPECTED_9 = 0**. This is the same miss for 3 Slashing, now against Immunity to Slashing (XPHB glossary, Immunity), so 0. The quote gives no exemption from Immunity.
-
-- **EXPECTED_10 = 3**. The d20 of 8 gives 14, a miss, for 3 Slashing. "The damage can be increased only by increasing the ability modifier" shuts out Searing's flat 2 Fire. The engine agrees: `on_damage_roll` is not dispatched for damage on a miss.
-
-No value is unsettled.
-
-**Nick**
-
-Shared arithmetic: level 5 gives PB +3. DEX 16 gives +3, and Finesse (XPHB) lets both weapons use it, so attacks are at +6 against AC 15. APPROXIMATED is empty, so no value rests on an approximation.
-
-- **EXPECTED_1 = `[]`**. The quote modifies "the extra attack of the Light property". XPHB Light grants that only after you take the Attack action and attack with a Light weapon, and nothing has been attacked with yet.
-- **EXPECTED_2 = `53`**. Shortsword: d20 9 + 6 = 15, which hits AC 15. Damage is d6 4 + DEX 3 = 7, and 60 − 7 = 53.
-- **EXPECTED_3 = `[(one, DAGGER), (two, DAGGER)]`**. XPHB Light requires a different Light weapon from the Shortsword already used, so the Dagger. The ruling (made WITH the Nick weapon) agrees. Both foes are 5 ft away, in reach. The order is seating order (`enemies_of` in src).
-- **EXPECTED_4 = `3`**. Dagger on Two: d20 9 + 6 = 15, hit. Damage is d4 3, with no modifier: XPHB Light leaves the ability modifier out of the extra attack's damage unless it is negative.
-- **EXPECTED_5 = `True`**. Quote: "as part of the Attack action instead of as a Bonus Action", so the Bonus Action is unspent.
-- **EXPECTED_6 = `[(True, False), (True, True)]`**. Tuples are (attack_action, light). The Shortsword attack is the Attack action's own and not the Light extra. The Dagger attack is "part of the Attack action" and is the Light property's extra attack.
-- **EXPECTED_7 = the empty set (falsy: neither id is offered)**. Quote: "only once per turn". Nick moves Light's single extra attack and does not add a second, so neither `mastery.nick` nor `light_attack` remains, even with the Bonus Action in hand. Form note: as printed, `{...} & {...} is EXPECTED_7` compares a fresh set by identity, so no literal (`False` or `set()`) could pass. The original was presumably a `not ...` assertion. The value derived is "no overlap".
-- **EXPECTED_8 = `5`**. The first attack, 8 + 6 = 14, misses; Light asks only that the attack was made, not that it hit. Nick: natural 20 is a Critical Hit (XPHB), so the d4 is rolled twice, 3 + 2 = 5, with no positive modifier added (Light).
-- **EXPECTED_9 = `2`**. DEX 8 and STR 8 give −1, so attacks are at +2. The first attack, 2 + 2 = 4, misses. Nick: 13 + 2 = 15, hit. Damage is d4 3 − 1 = 2, because Light does add the modifier when it is negative.
-- **EXPECTED_10 = `[]`**. The Dagger made the first attack, so Light's extra attack must use the other weapon, the Shortsword (mastery Vex). Under the ruling, Nick's attack is made WITH the Nick weapon, so there is none. This turns on the ruling; the quote alone does not settle it.
-- **EXPECTED_11 = `'light_attack'`**. The ordinary Light extra attack, Shortsword as a Bonus Action, is still available: Bonus Action unspent, extra attack not made. The id is `LightAttack.ID` in src.
-- **EXPECTED_12 = `[]`**. `masters=False`: XPHB Mastery Properties lets only a creature with a feature that unlocks the weapon's mastery use it. The hero has not mastered the Dagger.
-- **EXPECTED_13 = `one`**. The first attack, 8 + 6 = 14, misses. The Dagger attack is then available against both foes, One first by seating order. This rests on the engine, not the rules text: XPHB Charmed says you can't attack the charmer, but src enforces that as a veto at `on_declare_attack`, not by filtering offers, so One is still listed.
-- **EXPECTED_14 = `PREVENTED`**. XPHB Charmed: "You can't attack the charmer", and One is the charmer. The declaration is vetoed before any roll, consistent with the empty script, and src returns the `PREVENTED` constant for a vetoed attack.
-- **EXPECTED_15 = unsettled**. It turns on whether an attack Charmed refuses counts as having "made" the extra attack for "You can make this extra attack only once per turn".
-  - If the refused attempt uses it up: `[]`.
-  - If it does not: Nick is still offered against One and Two. Read literally, "make this extra attack" favours this, since no attack was made.
-  - Neither the quote nor XPHB Light or Charmed says which. The shared `Attack` code in src does not mark the Light attack as made when it is vetoed, so `[]` would need Nick's own bookkeeping, which I may not read.
-  - The assertion's form (`== EXPECTED_15` against freshly built offers) hints at `[]`, but that is not a derivation from the rules.
-
-**Push**
-
-Common setup: Hero is at cell 0 and Foe at cell 1, 5 ft apart. Attack is d20 + 3 STR (16) + 3 PB (level 5) = d20 + 6 against AC 15. Greatclub damage is 1d8 + 3. Nothing is declared APPROXIMATED, so no value is derived under an approximation.
-
-- EXPECTED_1 = 8. XPHB attack roll: 9 + 6 = 15 meets AC 15, a hit. XPHB weapon damage roll: 5 (1d8) + 3 STR = 8. Push adds no damage and rolls nothing. Foe has no resistance.
-- EXPECTED_2 = `away`, the row's parameter (15 / 10 / 15 for the three rows). It is the 5 ft start plus the feet pushed "straight away from yourself". Foe is Medium, so "Large or smaller" holds, and nothing stands behind it.
-- EXPECTED_3 = 15. No `feet` given, so the declared default of 10 applies: 5 + 10. Quote: "up to 10 feet".
-- EXPECTED_4 = 10. `feet` = 5 is a legal choice under "up to 10 feet": 5 + 5.
-- EXPECTED_5 = 15. `feet` = 30 exceeds the clause "up to 10 feet", so the push is capped at 10: 5 + 10. The parameter summary also says "up to 10 feet".
-- EXPECTED_6 = `away`, the row's parameter (15 for Large, 5 for Huge). The script [9, 5] hits as in EXPECTED_1, with the default 10 ft push.
-- EXPECTED_7 = 15. Large qualifies under "if it is Large or smaller". Its 2x2 footprint is anchored at cell 1, so its nearest edge starts 5 ft away. The nearest compass direction is straight along x, so 5 + 10.
-- EXPECTED_8 = 5. Huge is not "Large or smaller", so there is no push. Its footprint is anchored at cell 1, so the nearest edge stays 5 ft away.
-- EXPECTED_9 = 5. XPHB attack roll: 8 + 6 = 14 is below AC 15, a miss. "If you hit a creature" is not met, so there is no push and no damage die is scripted.
-- EXPECTED_10 = 5 in all three cases. Each attack hits (9 + 6 = 15; the 5 is the damage die), but Foe is not moved:
-  - `masters=False`: XPHB "Mastery Properties" (outside the quote) lets only a character with a feature such as Weapon Mastery use the property.
-  - `declines=True`: "you can push" is optional.
-  - `feet=0`: "up to 10 feet" allows 0, so 5 + 0.
-
-**Sap**
-
-Shared numbers:
-- Foe attacks with the Rapier at +3 (Str and Dex 10, proficiency +3 at level 5), damage 1d8+0.
-- Hero and Other attack with the Longsword at +6 (Str 16, proficiency +3), damage 1d8+3.
-- Every AC is 15. APPROXIMATED is empty, so nothing below is derived under an approximation.
-- Rules outside the quote: XPHB Attack Rolls (a total equal to or above AC hits), Damage Rolls (weapon die plus ability modifier), Advantage/Disadvantage (roll 2d20, use the lower; several sources still mean only two dice), Critical Hits (only a natural 20 on the die used), Weapon Mastery (a property works only for a wielder who has mastered the weapon).
-
-**EXPECTED_1 = 8.** d20 9+6 = 15 hits AC 15. The d8 is 5, and 5+3 = 8. Sap adds no damage.
-
-**EXPECTED_2 = 0 when second == 11, 4 when second == 12** (the one mask covers both parameter cases, so it must be an expression on `second`). "Disadvantage on its next attack roll" applies to whoever that roll is against, so it covers the attack on Other.
-- d20s 20 and 11: use 11. 11+3 = 14 misses AC 15, so 0. There is no damage die in the script.
-- d20s 20 and 12: use 12. 12+3 = 15 hits. The 20 is discarded, so no critical and one d8: 4+0 = 4.
-
-**EXPECTED_3 = 4.** Sap covers only the "next attack roll", already spent on Other whether that hit or missed. One d20: 12+3 = 15 hits, and the d8 is 4, so 4+0 = 4.
-
-**EXPECTED_4 = Outcome.HIT.** Hero's 8+6 = 14 misses, and Sap needs "if you hit". Foe has no Disadvantage. One d20: 12+3 = 15 hits (the 4 is the d8).
-
-**EXPECTED_5 = Outcome.HIT.** Hero's 9+6 = 15 hits (d8 5), but he has not mastered the Longsword, so no Sap (Weapon Mastery rule). Proficiency is a separate matter and still applies. Foe rolls one d20: 12+3 = 15 hits (the 4 is the d8).
-
-**EXPECTED_6 = 1.** Hero hit in round 1 on his own turn (initiative 15). "Before the start of your next turn" runs to the start of his turn in round 2. At the end of Other's turn in round 1 (initiative 8) Foe has not attacked, so the one Sap effect remains. This counts Sap as one effect on Foe; nothing else in the fixture puts one there.
-
-**EXPECTED_7 = 0.** At the start of Hero's round 2 turn the window "before the start of your next turn" has closed, so the effect is gone.
-
-**EXPECTED_8 = Outcome.HIT.** Sap has expired, so one d20: 12+3 = 15 hits (the 4 is the d8).
-
-**EXPECTED_9 = Outcome.MISS.** Hero (9+6 = 15) and Other (9+6 = 15) both hit and both Sap. Two sources of Disadvantage still mean 2d20 (Advantage/Disadvantage rule): 20 and 11, use 11. 11+3 = 14 misses. It is a plain miss, because the die used is not a natural 1.
-
-**EXPECTED_10 = Outcome.HIT.** Both Saps named the same "next attack roll", the one just made, so both are spent and neither carries over. One d20: 12+3 = 15 hits (the 4 is the d8).
-
-**EXPECTED_11 = Outcome.MISS.** Hero's Sap (round 1, his turn) lasts until his round 2 turn starts. Other's Sap, landed on Foe's turn, ends when Other's round 1 turn starts ("your" is each wielder's own turn). At the start of Other's round 1 turn, Other's has ended but Hero's still holds. Foe rolls 20 and 11, uses 11: 11+3 = 14 misses.
-
-**EXPECTED_12 = None.** The assertion is `is not EXPECTED_12`, i.e. that a debuff profile is declared. Sap is a debuff on an enemy that the vocabulary can express, and `Feature.DEBUFF_PROFILE` is `None` only when there is no such profile.
-
-**EXPECTED_13 = Perturbation(their_disadvantage=True, targets="target", duration=Duration.until_start_of_next_turn_of(HERO)).**
-- `their_disadvantage`: "that creature has Disadvantage on its next attack roll"; the field covers the rolls an enemy creature makes.
-- `targets="target"`: the creature hit.
-- `duration`: "before the start of your next turn", where the wielder's seat is HERO.
-- No save, repeat, concentration or ends_on_damage, since the quote has none.
-- The vocabulary has no field for "next attack roll" only, so the profile cannot show that limit.
-- **Unsettled:** whether the author also sets the optional `max_targets=1`. The quote's single creature is already given by `targets="target"`, so I derive it left at its default `None`, but the equality turns on that spelling and not on the rule.
-
-**Slow**
-
-Common to all: a longbow shot is d20 + 3 (Dex 16) + 3 (proficiency, level 5) against AC 15 (XPHB "Attack Rolls"). Script [9, 5] gives 9 + 6 = 15, which equals AC and hits; d8 = 5, + 3 Dex = 8 Piercing (XPHB "Damage Rolls"). Range is 30 ft or 60 ft at most, inside the 150 ft normal range, and Dex 16 meets Heavy's 13, so there is no Disadvantage. The foe's base Speed is 30 (`StatBlock.speed_ft` default; the fixture sets none). Turn order is HERO 15, FOES 10, LATER 8. "You can reduce" is optional: every value showing a reduction assumes the wielder takes it. The test binds no policy that could decline. APPROXIMATED is empty, so no value rests on an approximation.
-
-- **EXPECTED_1 = 8.** d20 9 + 6 = 15 hits AC 15; d8 5 + 3 = 8. The foe has no defence against Piercing.
-- **EXPECTED_2 = 20.** "If you hit ... and deal damage ... reduce its Speed by 10 feet": 30 - 10.
-- **EXPECTED_3 = 20.** "Until the start of your next turn": the end of round 1's last turn is still before Hero's round 2 turn, so 30 - 10.
-- **EXPECTED_4 = 30.** Start of Hero's next turn (round 2): the reduction ends.
-- **EXPECTED_5 = 20.** Both of Hero's shots hit for 8. "If the creature is hit more than once ... the Speed reduction doesn't exceed 10 feet": 30 - 10, not 30 - 20.
-- **EXPECTED_6 = 20.** Other's shot also hits for 8, while Hero's reduction still runs. The cap reads "hit more than once by weapons that have this property", so it covers different wielders: 30 - 10.
-- **EXPECTED_7 = 20.** Hero's reductions end at the start of Hero's round 2 turn. Other's, made on Other's round 1 turn, lasts until the start of Other's round 2 turn: 30 - 10.
-- **EXPECTED_8 = 30.** Start of Other's round 2 turn: the last reduction ends.
-- **EXPECTED_9 = 20.** Other hit on the foe's round 1 turn, before Other's own round 1 turn, so Other's "next turn" is that round 1 turn and its reduction ends at its start. Hero's, from Hero's round 1 turn, still runs: 30 - 10.
-- **EXPECTED_10 = 30.** Start of Hero's round 2 turn: Hero's reduction ends, and Other's had already ended in round 1.
-- **EXPECTED_11 = 30.** d20 8 + 6 = 14 misses AC 15, so no damage die is scripted. "If you hit" is not met, so there is no reduction.
-- **EXPECTED_12 = 0.** 15 hits and d8 5 + 3 = 8 Piercing is rolled, but the foe is Immune to Piercing (XPHB "Immunity": it doesn't affect you in any way), so it takes 0.
-- **EXPECTED_13 = 30.** The shot hit but dealt no damage. "And deal damage to it" is not met, and the earlier shot missed, so there is no reduction.
-- **EXPECTED_14 = 30.** New fight with `masters=False`: the shot hits for 8, but Hero has not mastered the Longbow. XPHB "Mastery Properties" (outside the quote): a mastery property is usable only by a character with a feature, such as Weapon Mastery, that unlocks it. No reduction.
-
-Unsettled: none.
-
-**Topple**
-
-topple (APPROXIMATED is empty, so nothing below is derived under an approximation)
-
-- **EXPECTED_1 = 10**
-  - Strike rolls [9, 3, 4]. XPHB attack rolls: d20 9 + Str 3 + PB 3 = 15 against AC 15, which hits because equalling AC hits.
-  - XPHB damage rolls: Maul 2d6 = 3 + 4, + Str 3 = 10 Bludgeoning. The foe has 60 HP and no resistance. The quote adds no damage, so this is the same for both saves and both sizes.
-
-- **EXPECTED_2 = the row's `falls` parameter** (True for d20 13, False for d20 14, at both sizes)
-  - "On a failed save, the creature has the Prone condition". The quote has no size limit, so Huge behaves like Medium.
-  - The scripted world d20 is the Constitution save.
-
-- **EXPECTED_3 = True** (save d20 13)
-  - DC = "8 plus the ability modifier used to make the attack roll and your Proficiency Bonus" = 8 + 3 (Str) + 3 = 14.
-  - Save: 13 + Con 0, with no save proficiency = 13 < 14. It fails, so the foe is Prone.
-
-- **EXPECTED_4 = False** (save d20 14)
-  - 14 + 0 = 14 against DC 14. XPHB saving throws: equalling the DC succeeds, so the foe is not Prone.
-
-- **EXPECTED_5 = True**
-  - Attack 9 + 6 = 15 hits AC 15. Damage 3 + 4 + 3 = 10 against 10 HP leaves 0.
-  - XPHB "Dropping to 0 Hit Points": a monster dies at 0 HP. The foe is not a player character (the fixture leaves the flag False). With the save script empty, no save may be rolled for the dead target.
-
-- **EXPECTED_6 = None**
-  - The assertion is `is not None`. `Feature.DEBUFF_PROFILE` defaults to None, meaning "no debuff, or does not fit the vocabulary". The quote imposes a condition on an enemy behind a save, so a profile should be declared.
-  - This rests on the declaration convention in `features/base.py`, not on a rules number.
-
-- **EXPECTED_7 = unsettled as a whole value; partly derived**
-  - Settled by the quote: a `Perturbation` that gives the enemy `Condition.PRONE`, gated by a `Save` on `Ability.CONSTITUTION` at DC 14 (8 + 3 + 3), with no repeated save (the text has none).
-  - Unsettled, the duration: the quote states none. XPHB Prone lasts until the creature spends movement equal to half its Speed to stand, normally on its own next turn. The value turns on whether the profile leaves the duration out or approximates it with a `Duration` (the test imports `Duration`), and if so which: until the start or the end of the foe's next turn, or some number of rounds.
-  - Unsettled, the constructor form: `features/perturbation.py` is outside the files I may read, so I have not confirmed the field names or whether other fields are set (for example, Advantage for attackers within 5 feet).
-
-**Vex**
-
-Common numbers: Hero attacks at Dex +3 (Finesse, XPHB "Finesse") + proficiency +3 (XPHB "Proficiency") = +6 against AC 15, so a hit needs a natural 9. The Rapier deals 1d8+3 Piercing. APPROXIMATED is empty, so no value is derived under an approximation. "Advantage" means XPHB "Advantage": roll two d20s, use the higher.
-
-1. EXPECTED_1 = **8**. First attack, no Vex yet, so one d20: 9+6 = 15 hits AC 15. The d8 shows 5, and 5+3 = 8. This hit deals damage, so it grants Vex.
-2. EXPECTED_2 = **Outcome.MISS**. "Advantage on your next attack roll against that creature": d20s 2 and 8, keep 8. 8+6 = 14 < 15. Both faces are d20s, no damage die.
-3. EXPECTED_3 = **Outcome.MISS**. "Next attack roll" was used up by the miss before it, and that miss granted nothing. One d20: 8+6 = 14 < 15.
-4. EXPECTED_4 = **8**. Advantage from the opening hit: d20s 2 and 9, keep 9. 15 hits; d8 5, and 5+3 = 8.
-5. EXPECTED_5 = **8**. The previous hit used up the old Advantage, but it also hit and dealt damage, so it granted a new one. d20s 2 and 9, keep 9. 15 hits; d8 5, and 5+3 = 8.
-6. EXPECTED_6 = **Outcome.MISS**. "Against that creature": the attack on Two (one d20, 9, hit, d8 5) does not use up the Advantage against One. d20s 2 and 8, keep 8. 14 < 15.
-7. EXPECTED_7 = **Outcome.MISS**. The hit on Two granted a separate Advantage against Two, which the attack on One does not use. d20s 2 and 8, keep 8. 14 < 15.
-8. EXPECTED_8 = **1**. Hit on Hero's own turn in round 1, so "your next turn" is round 2's. "Before the end of" it means the benefit still stands at that turn's start. The count assumes the benefit is held as one effect on Hero, which is how the test reads it.
-9. EXPECTED_9 = **Outcome.MISS**. Hero's round 2 turn has ended, so the unused Advantage is gone. One d20: 8+6 = 14 < 15.
-10. EXPECTED_10 = **1**. Hit in round 2 on the turn of initiative 20, before Hero's 15. Hero's "next turn" is therefore round 2's own, and at its start the benefit still stands (one effect, as in 8).
-11. EXPECTED_11 = **0**. The end of that same round 2 turn is "the end of your next turn", so the benefit is gone. It does not last into round 3.
-12. EXPECTED_12 = **0**. The opening [8] is 14, a miss, so it grants nothing and this attack rolls one d20: 9+6 = 15 hits. d8 5, and 5+3 = 8 Piercing, reduced to 0 by XPHB "Immunity".
-13. EXPECTED_13 = **Outcome.MISS**. "And deal damage to the creature": the hit dealt 0, so there is no Vex. One d20: 8+6 = 14 < 15.
-14. EXPECTED_14 = **Outcome.MISS**. masters=False: XPHB "Mastery Properties" are usable only by a character with a feature that unlocks them for the weapon (Weapon Mastery), which is outside the quote. The [9, 5] hit grants nothing. One d20: 8+6 = 14 < 15.
-15. EXPECTED_15 = **None**. Not a rules value. `BUFF_PROFILE` in `src/dndsim/features/base.py` is `None` for a feature that is no buff or does not fit the vocabulary. Vex gives its owner Advantage, so it is a buff, and the assertion is that a profile is declared. This assumes the vocabulary can express it.
-16. EXPECTED_16 = **unsettled** as a literal. It turns on the fields and defaults of `Perturbation` (`src/dndsim/features/perturbation.py`), which I may not read. The quote does settle its content: Advantage on the owner's attack rolls, for one attack ("your next attack roll"), against the one creature hit, lasting until the end of the owner's next turn, i.e. `Duration.until_end_of_next_turn_of(HERO)`. It has no saving throw, no bonus to hit and no bonus damage. What stays open is how `Perturbation` spells the one-attack limit and the one-target limit, and whether it has a field for each.
-
-</details>
+The derivers' workings: [`docs/reviewer-pass/w4a.md`](reviewer-pass/w4a.md).
 
 Sources: `ROADMAP.md` `w4a`; `docs/feature-hook-map.md` § mastery; `docs/questions.md` #44, #56; XPHB
 "Mastery Properties", "Light", "Weapon Mastery"; § w2f, § w2k, § w3o, § w3q, § w3t, § w4j.
+
+## The plan review after w4a
+
+Over `w4i`, `w4k`, `w4j` and `w4a` (PRs #143, #145–#147), the gate that looks at the first
+batch of the grind. The five questions, then the retro.
+
+### No number moved
+
+`tests/bench/pair.py` against `87fdee0`, where W4 began, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,936 to 2,118,422 (−0.2%) | 0.996 (0.985–1.018) |
+| Default | 4,040,391 to 4,047,291 (+0.2%) | 0.983 (0.969–0.997) |
+
+§ w4k left open whether the default's 0.977 was a cost or the spread of a busy container.
+Over the whole wave it is 0.983 for 0.2% more calls, which is above 0.98, under which § w4k would call it a cost.
+
+### What the next rows had wrong
+
+- **`w4b` and `w4b2` divided the feats between them with two ellipses.** Each named some and
+  went on with "…", Polearm Master was in the one that is "not martial-weapon-shaped", and
+  Crusher, Piercer, Slasher, Tavern Brawler, Weapon Master, Medium Armor Master and others were in
+  neither. The packet asks for an explicit list (`ROADMAP.md` § Task packet template), so the
+  two sessions would each have made one, and a feat both left out would have been missed by
+  nobody. Of the 57 feats the map lists, the Epic Boons apart, 23 are now `w4b`'s, 25 `w4b2`'s
+  and 9 `w5g`'s, by name. Polearm Master and Savage Attacker, which change what a weapon
+  does, went to `w4b`, which also keeps both rows within the 25 a row is sized for.
+- **Weapon Master meets the count `w4a` built.** `CharacterBuilder.masteries()` asks for exactly
+  what the class has, and refuses a class with none. `w4b`'s row says so.
+- **A swapped mastery does nothing alone.** Tactical Master and Battering Roots change which
+  mastery an attack has, and the mastery's own feature carries it out (§ w4a), so a golden that
+  attaches only the first passes a feature that never pushed anybody. `w4c` and `w4d` say
+  what to attach.
+
+### Two debts opened
+
+- **#113, the next attack roll alone.** The Advantage of Vex and Steady Aim and the
+  Disadvantage of Sap are over after one roll, and no field of a profile says so:
+  each has a comment. The trials pass, because a trial measures a profile while its effect
+  holds (§ w3l); it is the scorer that would multiply it by the whole duration. It is
+  `w8a2`'s and not a row before `w4b`: the XPHB has a handful of such features to
+  level 12, each comment has the rule's own words to find it by, and nothing reads
+  a profile's length before W8. A field added now would change the frozen vocabulary, DESIGN.md's fixed set,
+  the harness and the skill, for the same edit to each profile later.
+- **#114, a feature a build has and does not name.** § w3o chose a list written out over one
+  derived, when three features existed. Some two hundred are coming, and `fighter_gwm_l5.yaml` already
+  names a feat and a Fighting Style whose features `w4b` writes: the build will load without them
+  as it does today. `validate` is to say so. Refusing it was rejected, since `w3l`'s with-and-without
+  is a build that leaves one out.
+
+### Seams and contradictions
+
+DESIGN.md § Module layout said `features/masteries/` where `features/mastery/` landed; corrected. Nothing
+else that landed contradicts it, and no obligation is left without a row. The one
+feature `w4a` declared, Graze, was read against its quote with the seven it called implemented, and
+none of those drops a clause.
+
+### Retro
+
+- **`w4a`'s three rounds of fixes all had one rule in them**, an expected
+  number's arithmetic in a comment: each found it broken in goldens the last had
+  not named, and only the first two had anything else. `tests/contract/test_golden_arithmetic.py` now fails a golden that expects a
+  number other than 0 or 1 and holds no comment at all. It would have caught eight tests of `w4a`'s first push;
+  whether the comment is the working is still the reviewer's to say. Fourteen goldens
+  broke it and have their comment. It is a test and not a rule of `dndsim check`: the
+  tools are part of every trial's digest (§ w4j), and an author runs both.
+- **The derivers' workings leave this file.** `w4a`'s were 27,000 characters of its section's
+  32,000, and CLAUDE.md sends whoever touches `features/mastery/` to read that section. A collapsed block is
+  collapsed for a person and not for an agent. They were for eight features, and some two hundred at that rate would
+  double this file. They are in `docs/reviewer-pass/`, one file a task, those of `w3k`,
+  `w3j` and `w4k` too, and the skill writes them there.
+- **What a stale record costs.** The four trials of `w4a` take 133 seconds to record on four cores and the
+  seven before them 130 (§ w4j), some 24 seconds each. Most batches also have work outside `features/`, which makes
+  every record stale, and a hundred trials more would be 40 minutes. It is paid once a session if that work
+  comes first: § A batch row says so. Narrowing the digest was rejected in § w4j, and nothing measured
+  here reopens it.
+- **`w4k` reached the cap** on a walk that reactions change under way. Each round's finding was a real fault of a new case of
+  the same kind, as `w3l`'s and `w3j`'s were. No rule is added: it was the last engine row
+  before the batches.
+- **`w4i`** needed one round of fixes and **`w4j`** none. No workflow edit is proposed.
+
+Sources: `ROADMAP.md` `w4b`, `w4b2`, `w4c`, `w4d`, `w4g`, `w5g`, `w8a2`, § The W0 debt register #113, #114, § Task
+packet template; `docs/feature-hook-map.md` § feat; DESIGN.md § Module layout, § The perturbation vocabulary
+is closed and CI-guarded; PRs #143, #145–#147; § w2i2, § w3f, § w3l, § w3o, § w4a, § w4j, § w4k.

@@ -328,6 +328,7 @@ def test_an_attack_roll_against_an_ally_does_not_extend_the_rage(
     strike: Strike,
 ) -> None:
     world, creature, _, ally = on_second_turn()
+    # It still ends with round 2's turn.
     strike(creature, ally, [10, 1, 1])
     assert last_round(world, creature) == 2
 
