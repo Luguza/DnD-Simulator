@@ -10984,6 +10984,7 @@ trials are 39 and 22 seconds.
 - **"Immediately after"** ends with the next attack of the Attack action, another action, a walk or the turn
   (`docs/questions.md` #57), for Hew and Pole Strike. Hew needs the weapon in hand: a thrown one has
   left it. Any action closes them as it starts, and a Grapple or Shove, which resolves no attack, is seen in the attacks left.
+  Charger's run, "immediately before", is lost to the same things.
 - **"An attack that deals" a type** is read off the damage rolled, so Resistance, Immunity and reductions
   change nothing (`docs/questions.md` #58): Crusher, Piercer, Slasher.
 - **"If you remain within 5 feet"** is over for good once they part (`docs/questions.md` #59).
@@ -11024,7 +11025,8 @@ attack, so the row is not priced.
 | Tavern Brawler | needs_hook for Improvised Weaponry (`IMPROVISED`), the rest implemented |
 
 `dndsim check`: no findings. With a packet it names the files of the other two and of the session's
-own part, all three being in one diff; no authored file is outside the three allowlists.
+own part, all three being in one diff; the only authored files in no allowlist are `protected.py`
+and `run_up.py`, which the session split off for the line limit.
 
 ### Reviewer pass — the feats
 

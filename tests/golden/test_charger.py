@@ -16,6 +16,7 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.dash import Dash
 from dndsim.actions.dodge import Dodge
 from dndsim.actions.move import Move
+from dndsim.actions.unarmed import ShoveDown
 from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Weapon
@@ -117,6 +118,39 @@ def test_only_the_attack_the_run_ends_in(scripted_rng: ScriptedRngFactory) -> No
     run(world, hero, foe, scripted_rng)
     assert hits(world, hero, foe, scripted_rng, 8) == 0
     assert hits(world, hero, foe, scripted_rng, 9, 5) == 8
+
+
+def test_not_after_a_shove_or_another_action(scripted_rng: ScriptedRngFactory) -> None:
+    # The run is not immediately before the hit: 5 + 3 = 8 each time.
+    world, hero, foe = field(attacks=2)
+    run(world, hero, foe, scripted_rng)
+    ShoveDown(hero, foe, world=world).execute(rng=scripted_rng([20]))
+    assert hits(world, hero, foe, scripted_rng, 9, 5) == 8
+    world, hero, foe = field()
+    hero.economy.grant(ActionCost.ACTION)
+    run(world, hero, foe, scripted_rng)
+    Dodge(hero).execute(rng=scripted_rng([]))
+    assert hits(world, hero, foe, scripted_rng, 9, 5) == 8
+
+
+def test_a_run_between_two_attacks_counts_unless_one_is_a_shove(
+    scripted_rng: ScriptedRngFactory,
+) -> None:
+    for shoves in (False, True):
+        world, hero, foe = field(attacks=3)
+        near = fighter("Near", hp=1)
+        near.position = Cell(0, 1)
+        world.seat(near, "foes")
+        # 1 + 3 = 4 kills it.
+        assert hits(world, hero, near, scripted_rng, 9, 1) == 4
+        run(world, hero, foe, scripted_rng)
+        if shoves:
+            ShoveDown(hero, foe, world=world).execute(rng=scripted_rng([20]))
+            # 5 + 3 = 8.
+            assert hits(world, hero, foe, scripted_rng, 9, 5) == 8
+        else:
+            # And 6: 14.
+            assert hits(world, hero, foe, scripted_rng, 9, 5, 6) == 14
 
 
 def test_once_on_each_of_the_owner_s_turns(scripted_rng: ScriptedRngFactory) -> None:
