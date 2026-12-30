@@ -11070,3 +11070,133 @@ Clauses neither implemented nor declared: none. The derivers' workings:
 
 Sources: `ROADMAP.md` `w4b`, § The W0 debt register #71; `docs/feature-hook-map.md` § feat, § Declared gaps;
 `docs/questions.md` #57–#59; XPHB "Feats"; § w2f, § w2k, § w3l, § w3v, § w4a, § w4j, § w4k.
+
+## w4c — the Barbarian, levels 1 to 12
+
+The row is the contract. Twenty-two features in `features/classes/barbarian/`, written by two
+subagents from packets on disjoint files (`docs/workflow.md` § A batch row): the class and the
+Berserker, and the other three subclasses. The loader, `active_rage()` and debt #91 are the
+session's own. Weapon Mastery is the Builder's (§ w4a).
+
+### A subclass has two names
+
+A build names it as the XPHB prints it, "Path of the Berserker", and its features and table go by the short
+name, "Berserker" (§ w3d). The loader compared the two, so no build could name a Barbarian subclass's
+feature; until this row there was no such feature, and the one subclass in `builds/`, Champion, has one name for
+both. `CharacterClass.subclasses` now gives the short name for the printed one, and `builds/loader.py`
+checks by it. `content/classes.py` and `builds/loader.py` were not in the row's cell.
+
+### An option is a parameter
+
+Rage of the Wilds' animal is a `Param` with no default on the entry that enters the Rage, since it is
+chosen "whenever you activate your Rage" and not when the character is built. That is the registration the
+`w2f` spec correction asked for: the load refuses an entry that names none, or one that is not there. The
+Eagle's own Bonus Action takes the same parameter, as a feature's ids share theirs (§ w3u).
+
+### Debt #91
+
+`Raging` quotes the sentence on Concentration it declares, and declares the clause on donning
+Heavy armor. `active_rage()` has a module of its own for the sixty lines.
+
+### Rulings
+
+- **Reckless Attack is decided at the first attack roll of the owner's own turn**, taken or not, and never later. A
+  Dexterity attack may be that roll, without Advantage itself.
+- **Frenzy asks that the Rage was active as Reckless Attack was used**, so entering it after the first attack is too
+  late for that turn. It is one roll of the dice, on the first Strength hit.
+- **Brutal Strike's roll is spent by a miss**, "one attack roll of your choice". Forceful Blow has no size
+  limit, since the text names none.
+- **Relentless Rage and the undecided "can"s with nothing to lose are not gated.** A failed save raises the DC too:
+  it was a use, and there is none once something else has kept the owner up. "Die outright" is damage left over that reaches the hit point maximum.
+  Its uses are a pool of 10⁶ because a pool is what a rest refills, and a feature hears no rest.
+- **Primal Knowledge is used whenever the Strength modifier is no worse**, Rage's Advantage left out of the comparison. Its skill proficiency is `SKILL`, undone.
+- **Retaliation answers an enemy**, with the first melee weapon held or an Unarmed Strike.
+- **Divine Fury counts hits from the Rage on** (`docs/questions.md` #60). It is Radiant without an entry, so that a
+  build that does not name it loses nothing.
+- **Only Life-Giving Force's temporary hit points vanish with the Rage.** "These" stands in its
+  paragraph; Vitality Surge's stay.
+- **Branches of the Tree** brings the target to the free space nearest to the owner, and of those as near, nearest to
+  where it stood, which is itself occupied. "You can see" of that space is always so on an open field.
+- **Battering Roots needs no Rage**, since the text names none.
+- **Fanatical Focus is not spent on a failure no reroll changes.**
+- **Zealous Presence's saving throws** include death saves and those for Concentration.
+
+### Trials
+
+- **`BearRage` stands in the trials file.** A trial's entry may give only parameters of the features that
+  provide its action, and `animal` is a rider's. The harness is the architect's (§ Standing rules, 8), and one trial wants it.
+- **A feature has one profile and one `EXPECTATION`**, the Bear's here. The Wolf's and the Eagle's are named in
+  a comment, and their goldens are all that shows them.
+- **Brutal Strike's trial is against AC 10** and Battering Roots' at level 17: each measures a small difference, and
+  those show it in fewer attacks.
+- **Ten have no trial** and say why as text or have nothing to measure: movement, saves, checks, Initiative,
+  temporary hit points, and a drop to 0.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Danger Sense, Reckless Attack, Feral Instinct, Instinctive Pounce, Relentless Rage | implemented |
+| Frenzy, Mindless Rage, Retaliation | implemented |
+| Rage of the Wilds, Vitality of the Tree | implemented |
+| Divine Fury, Warrior of the Gods, Fanatical Focus, Zealous Presence | implemented |
+| Extra Attack | approximated: an Attack action on another's turn would be two attacks too; nothing takes one there |
+| Unarmored Defense | approximated: natural armour counts as worn |
+| Fast Movement | approximated: natural armour counts as Heavy, as for Rage |
+| Brutal Strike | approximated: a Disadvantage the target or an onlooker imposes comes after the choice (`UNSEEN-DISADVANTAGE`) |
+| Branches of the Tree | approximated: the player does not choose the space (`SQUARE`) |
+| Battering Roots | approximated: the property is chosen before the hit (`MASTERY-LATE`) |
+| Primal Knowledge | needs_hook for the skill (`SKILL`); approximated: other features see the check's own ability (`CHECK-ABILITY`) |
+| Aspect of the Wilds | needs_hook: darkness, walls and water (`#39 LIGHT`, `TERRAIN`) |
+
+`dndsim check`: no findings.
+
+### Reviewer pass — the Barbarian
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_battering_roots.py` | 28 | 28 | 0 | 0 | 0 |
+| `test_branches_of_the_tree.py` | 37 | 37 | 0 | 0 | 0 |
+| `test_brutal_strike.py` | 34 | 34 | 0 | 0 | 0 |
+| `test_danger_sense.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_divine_fury.py` | 19 | 18 | 0 | 0 | 1 |
+| `test_extra_attack.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_fanatical_focus.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_fast_movement.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_feral_instinct.py` | 4 | 4 | 0 | 0 | 0 |
+| `test_frenzy.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_instinctive_pounce.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_mindless_rage.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_primal_knowledge.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_rage_of_the_wilds.py` | 30 | 29 | 0 | 0 | 1 |
+| `test_reckless_attack.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_relentless_rage.py` | 17 | 15 | 0 | 0 | 2 |
+| `test_retaliation.py` | 14 | 12 | 2 | 0 | 0 |
+| `test_unarmored_defense.py` | 9 | 7 | 2 | 0 | 0 |
+| `test_vitality_of_the_tree.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_warrior_of_the_gods.py` | 28 | 28 | 0 | 0 | 0 |
+| `test_zealous_presence.py` | 30 | 30 | 0 | 0 | 0 |
+
+Values the golden puts in rather than expects, such as dice faces, and a profile's spelling count as agreeing
+when they fit. One deriver took the eight shortest goldens, one feature after another, and thirteen the other
+thirteen.
+
+**Discrepancies**, both the batch's and both fixed:
+
+- **Unarmored Defense, EXPECTED_3 and EXPECTED_7**: natural armour 13 stayed 13, where the rule gives 15, since natural
+  armour is not worn. Nothing said so; the feature now declares it, as Rage and Fast Movement do.
+- **Retaliation, EXPECTED_9 and EXPECTED_10**: the foe beyond 5 feet missed, because a Halberd is Heavy and its wielder
+  weak, so the distance was never asked. The damage now comes without an attack.
+
+A third golden, the Bear's, went on damaging a hero of 60 hit points after 64; it has 200 now.
+
+**Unsettled**, each ruled above: Divine Fury after a hit before the Rage; Relentless Rage once something else has
+kept its owner up; which option a feature's one profile describes; and when Primal Knowledge is declined.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4c.md`](reviewer-pass/w4c.md).
+
+Sources: `ROADMAP.md` `w4c`, § The W0 debt register #91; `docs/feature-hook-map.md` § barbarian, § Declared gaps;
+`docs/questions.md` #60; XPHB "Barbarian"; § The `w2f` spec correction, § w3d, § w3u, § w4a, § w4b, § w4j.

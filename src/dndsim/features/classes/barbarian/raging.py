@@ -58,12 +58,6 @@ class Raging(Effect):
         self.bonus = bonus
         self.limit = Duration.minutes(10).resolve(owner.effects.now)
 
-    @classmethod
-    def of(cls, creature: Creature) -> "Raging | None":
-        """The Rage active on `creature`, or `None`. Each Rage entered is a new
-        object, and one extended stays the same."""
-        return next((e for e in creature.effects if type(e) is cls), None)
-
     def refresh(self) -> None:
         """Duration: until the end of the owner's next turn, and never past 10
         minutes from when the Rage began."""
@@ -113,14 +107,14 @@ class Raging(Effect):
     @hook("on_ability_check")
     def strength_checks(self, ctx: AbilityCheckContext) -> R:
         """Strength Advantage, on a check."""
-        if ctx.ability is not Ability.STRENGTH:
-            return R.SKIPPED
-        ctx.grant_advantage(self.name)
-        return R.APPLIED
+        return self._strength(ctx)
 
     @hook("on_saving_throw")
     def strength_saves(self, ctx: SavingThrowContext) -> R:
         """Strength Advantage, on a save."""
+        return self._strength(ctx)
+
+    def _strength(self, ctx: AbilityCheckContext | SavingThrowContext) -> R:
         if ctx.ability is not Ability.STRENGTH:
             return R.SKIPPED
         ctx.grant_advantage(self.name)

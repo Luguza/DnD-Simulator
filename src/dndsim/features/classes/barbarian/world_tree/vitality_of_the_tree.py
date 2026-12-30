@@ -7,6 +7,7 @@ from dndsim.core.dice import Dice
 from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.features.base import NO_TABLES, Feature, Tables
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.features.classes.barbarian.world_tree.lifeblood import Lifeblood
 from dndsim.features.params import Param
@@ -71,7 +72,7 @@ class VitalityOfTheTree(Feature):
     @hook("on_turn_start", gate=ID)
     def life_giving_force(self, ctx: TurnContext) -> R:
         """Life-Giving Force."""
-        rage, near = Raging.of(self.creature), self.creature.within(10)
+        rage, near = active_rage(self.creature), self.creature.within(10)
         chosen = [one for one in ctx.choices["creature"] if one in near]
         if rage is None or not chosen:
             return R.SKIPPED

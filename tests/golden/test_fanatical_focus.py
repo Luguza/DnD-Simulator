@@ -13,8 +13,8 @@ from dndsim.conditions.incapacitated import Incapacitated
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
 from dndsim.engine.saves import SaveResult, saving_throw
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.classes.barbarian.rage import Rage
-from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.features.classes.barbarian.zealot.fanatical_focus import FanaticalFocus
 from dndsim.hooks.contexts import SaveResolvedContext
 from dndsim.hooks.decorator import R, hook
@@ -90,7 +90,7 @@ def test_once_in_each_rage(scripted_rng: ScriptedRngFactory) -> None:
     gone = Incapacitated(hero)
     hero.effects.apply(gone)
     hero.effects.remove(gone)
-    assert Raging.of(hero) is None
+    assert active_rage(hero) is None
     assert save(hero, scripted_rng, 5).total == 5
     enter(hero, rage)
     assert save(hero, scripted_rng, 5, 10).total == 12

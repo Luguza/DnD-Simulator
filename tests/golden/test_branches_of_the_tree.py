@@ -26,8 +26,8 @@ from dndsim.core.timeline import Duration, InitiativeKey
 from dndsim.creatures.creature import Creature
 from dndsim.engine.turn import take_turn
 from dndsim.engine.world import World
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.classes.barbarian.rage import Rage
-from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.features.classes.barbarian.world_tree.branches_of_the_tree import (
     BranchesOfTheTree,
 )
@@ -170,7 +170,7 @@ def test_one_reaction_until_the_barbarian_s_next_turn() -> None:
     assert turn(world, second) == 30
     assert second.position == Cell(3, 0)
     # The Rage is extended on round 2's turn, and the 13 fails.
-    rage = Raging.of(hero)
+    rage = active_rage(hero)
     assert rage is not None
     at(world, 2, HERO)
     rage.refresh()

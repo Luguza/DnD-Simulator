@@ -1,22 +1,10 @@
 {
   "barbarian.wild_heart.rage_of_the_wilds": {
-    "ae3954a3988a4e80de015bc386febff651d320b232e458a895f0dbbacd7893b3": []
-  },
-  "barbarian.world_tree.battering_roots": {
-    "f9f03dae83bc174a29fdc80f9794abca550f70c9358a3a91757b65c6070c3f8f": []
+    "77ad1f436ea7ce640b2ec220bef8f4616e5670c991cde6da23b2817190cba8c7": []
   },
   "barbarian.world_tree.branches_of_the_tree": {
-    "3caf6c23dbfba6ced77e89b7e00eb034722c4b17bffc4f38fa134d251f636799": [
+    "321f751ad899fb13fab70eb8013fad671fd1349b3f5cd6e8ac933ced2bf70e09": [
       "speed: what lost Speed is worth is where everyone ends up, and nobody in the trial moves"
     ]
-  },
-  "barbarian.zealot.divine_fury": {
-    "e7d454124426a365c15ad58188f4a7514771cb2c49b0b4093bce0a4f54b849cc": []
-  },
-  "barbarian.zealot.warrior_of_the_gods": {
-    "e6dc297834436fac6ed0bb30c6ee5ec53529e1082f58b15296c251b59b8f2241": []
-  },
-  "barbarian.zealot.zealous_presence": {
-    "a6723e52d114e7315dc19eb4241afbdbb653bf6d86889dba592c3164fca1e137": []
   }
 }

@@ -7,6 +7,7 @@ from dndsim.actions.base import Action
 from dndsim.core.rng import Rng
 from dndsim.core.timeline import Duration
 from dndsim.creatures.creature import Creature
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.rules.enums import ActionCost
 
@@ -30,14 +31,14 @@ class EnterRage(Action[None]):
         self.rage = rage
 
     def _permits(self) -> bool:
-        if Raging.of(self.actor) is not None:
+        if active_rage(self.actor) is not None:
             return True
         actor = self.actor
         # Heavy armour is the shape with no ability added (`Armour.heavy()`).
         return bool(actor.armour.abilities) and actor.resources.can_spend(self.rage.ID)
 
     def _perform(self, rng: Rng) -> None:
-        active = Raging.of(self.actor)
+        active = active_rage(self.actor)
         if active is not None:
             active.refresh()
             return

@@ -2,7 +2,7 @@
 
 from dndsim.core.timeline import Reset
 from dndsim.features.base import Feature
-from dndsim.features.classes.barbarian.raging import Raging
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.params import Param
 from dndsim.hooks.contexts import HitContext
 from dndsim.hooks.decorator import R, hook
@@ -53,7 +53,7 @@ class DivineFury(Feature):
         """Adds the damage, which nobody refuses, as Radiant."""
         if ctx.weapon is None or not self.creature.on_own_turn:
             return R.SKIPPED
-        if Raging.of(self.creature) is None:
+        if active_rage(self.creature) is None:
             return R.SKIPPED
         half = self.creature.stats.level // 2
         ctx.damage.add(dice="1d6", flat=half, damage_type=DamageType.RADIANT)

@@ -26,7 +26,8 @@ class AspectOfTheWilds(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "no square is dark, and no sense is Darkvision: the Owl's (#39 LIGHT)",
-        "no square is climbed, and no creature has a Climb Speed: the Panther's (#new)",
-        "no square is water: the Salmon's Swim Speed (#new)",
+        "no square is climbed, and no creature has a Climb Speed: the Panther's "
+        "(TERRAIN)",
+        "no square is water: the Salmon's Swim Speed (TERRAIN)",
     )
     EXPECTATION = "Darkness, climbing and swimming: a trial has none"

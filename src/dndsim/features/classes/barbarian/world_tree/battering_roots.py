@@ -48,7 +48,7 @@ class BatteringRoots(Feature):
         "the property is chosen as the attack is declared, not once it has hit: "
         "`add_mastery()` is the declaration's alone; it does nothing on a miss, "
         "and `mastery.push` or `mastery.topple` still answers its own gate then "
-        "(#new)",
+        "(MASTERY-LATE)",
     )
     # No profile: no key is reach or a push, and the Prone that Topple leaves is
     # `mastery.topple`'s, which declares it.

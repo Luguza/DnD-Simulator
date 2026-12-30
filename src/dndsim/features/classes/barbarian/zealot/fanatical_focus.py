@@ -2,6 +2,7 @@
 
 from dndsim.creatures.creature import Creature
 from dndsim.features.base import NO_TABLES, Feature, Tables
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.hooks.contexts import SaveResolvedContext
 from dndsim.hooks.decorator import R, hook
@@ -39,7 +40,7 @@ class FanaticalFocus(Feature):
     @hook("on_save_resolved", phase=Phase.LATE, gate=ID)
     def reroll(self, ctx: SaveResolvedContext) -> R:
         """Rerolls, unless the failure was declared, which no roll changes."""
-        rage = Raging.of(self.creature)
+        rage = active_rage(self.creature)
         if rage is None or rage is self.used_in:
             return R.SKIPPED
         if not ctx.failed or ctx.forced_failure:

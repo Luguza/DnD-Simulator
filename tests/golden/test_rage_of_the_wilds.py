@@ -41,7 +41,7 @@ PARAMS = dict.fromkeys(ACTIONS, RageOfTheWilds.PARAMS)
 
 def fight() -> tuple[World, Creature, Creature, Creature]:
     """The Barbarian, on its turn, its foe and its ally."""
-    hero = creature("Hero", strength=16, level=3, ac=None, weapon=GREATSWORD)
+    hero = creature("Hero", strength=16, level=3, ac=None, hp=200, weapon=GREATSWORD)
     foe = creature("Foe", cell=1, strength=16, weapon=LONGSWORD)
     ally = creature("Ally", cell=2, strength=16, weapon=LONGSWORD)
     world = World()

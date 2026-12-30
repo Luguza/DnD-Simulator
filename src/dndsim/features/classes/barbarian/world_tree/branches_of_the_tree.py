@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 from dndsim.core.timeline import Duration
 from dndsim.engine.saves import save_dc
 from dndsim.features.base import Feature
-from dndsim.features.classes.barbarian.raging import Raging
+from dndsim.features.classes.barbarian.active_rage import active_rage
 from dndsim.features.classes.barbarian.world_tree.entwined import (
     Entwined,
     space_beside,
@@ -51,12 +51,12 @@ class BranchesOfTheTree(Feature):
         "target teleports, you can reduce its Speed to 0 until the end of the "
         "current turn.",
     )
+    # "You can see" of the space: the field is open, so whoever sees the target
+    # sees every space beside itself.
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "the target appears in the free space nearest to the owner, and of those as "
         "near in the one nearest to where it stood, not in the one the player "
         "likes: no `Param` names a square (SQUARE)",
-        "whether the owner can see that space is not asked: a handler can ask it of "
-        "creatures alone (#new)",
     )
     # Where the teleport leaves the target is no key's.
     DEBUFF_PROFILE = Perturbation(
@@ -71,7 +71,7 @@ class BranchesOfTheTree(Feature):
     def branches(self, ctx: TurnContext) -> R:
         """Forces the save, and brings the target over on a failure."""
         me, target, hold = self.creature, ctx.creature, bool(ctx.choices["hold"])
-        if Raging.of(me) is None or target not in ctx.choices["creatures"]:
+        if active_rage(me) is None or target not in ctx.choices["creatures"]:
             return R.SKIPPED
         if me.distance_to(target) > 30 or not me.can_see(target):
             return R.SKIPPED
