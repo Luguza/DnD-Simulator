@@ -49,6 +49,7 @@ def test_a_failure_takes_half() -> None:
 
 @pytest.mark.parametrize(("d20", "taken"), [(15, 14), (14, 29)])
 def test_incapacitated_it_takes_what_anyone_does(d20: int, taken: int) -> None:
+    # A success takes half, 29 // 2 = 14, and a failure all 29.
     target = rogue()
     target.effects.apply(Incapacitated(target))
     assert burnt(target, d20) == taken
@@ -56,6 +57,7 @@ def test_incapacitated_it_takes_what_anyone_does(d20: int, taken: int) -> None:
 
 @pytest.mark.parametrize(("d20", "taken"), [(15, 14), (14, 29)])
 def test_another_save_for_half_is_not_evaded(d20: int, taken: int) -> None:
+    # A success takes half, 29 // 2 = 14, and a failure all 29.
     assert burnt(rogue(), d20, Ability.CONSTITUTION) == taken
 
 
