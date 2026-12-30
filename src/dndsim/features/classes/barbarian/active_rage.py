@@ -1,4 +1,4 @@
-"""`active_rage()`, which every feature that asks for an active Rage asks."""
+"""`active_rage()`, the Rage a creature is in (XPHB 51)."""
 
 from dndsim.creatures.creature import Creature
 from dndsim.features.classes.barbarian.raging import Raging
