@@ -55,6 +55,7 @@ class PrimalKnowledge(Feature):
         better = me.modifier(Ability.STRENGTH) - me.modifier(ctx.ability)
         if better < 0 or active_rage(me) is None:
             return R.SKIPPED
-        ctx.bonus.add(flat=better)
+        if better:
+            ctx.bonus.add(flat=better)
         ctx.grant_advantage(self.ID)
         return R.APPLIED

@@ -107,3 +107,17 @@ def test_a_better_ability_is_kept(scripted_rng: ScriptedRngFactory) -> None:
         rng=scripted_rng([11]),
     )
     assert check == (True, 15)
+
+
+def test_an_equal_ability_gains_the_advantage_alone(
+    scripted_rng: ScriptedRngFactory,
+) -> None:
+    # Dexterity 16 is +3, as Strength is: the higher of 4 and 11, 11 + 3 = 14.
+    check = ability_check(
+        barbarian(dexterity=16),
+        Ability.DEXTERITY,
+        skill="acrobatics",
+        dc=10,
+        rng=scripted_rng([4, 11]),
+    )
+    assert check == (True, 14)

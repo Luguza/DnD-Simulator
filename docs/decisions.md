@@ -11195,6 +11195,8 @@ A third golden, the Bear's, went on damaging a hero of 60 hit points after 64; i
 **Unsettled**, each ruled above: Divine Fury after a hit before the Rage; Relentless Rage once something else has
 kept its owner up; which option a feature's one profile describes; and when Primal Knowledge is declined.
 
+One test of Primal Knowledge's was added after the pass, for a tie, which crashed: a bonus of 0 is refused.
+
 Clauses neither implemented nor declared: none. The derivers' workings:
 [`docs/reviewer-pass/w4c.md`](reviewer-pass/w4c.md).
 
