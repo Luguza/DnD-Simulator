@@ -53,6 +53,7 @@ from origin_fixtures import (
     SAVAGE_ATTACKER,
     SOLDIER,
     WAR_CASTER,
+    WEAPON_MASTER,
 )
 from weapon_fixtures import (
     BREASTPLATE,
@@ -91,6 +92,7 @@ CATALOGUE = Catalogue(
             MODERATELY_ARMORED,
             SAVAGE_ATTACKER,
             WAR_CASTER,
+            WEAPON_MASTER,
         )
     },
     weapons={
@@ -152,11 +154,12 @@ def rogue(**changes: Any) -> Character:
 
 
 def test_the_example_fighter_falls_out_of_its_choices() -> None:
-    """Strength 15 + 2 (Soldier) = 17; Constitution 14 + 1 = 15, so +2.
+    """Strength 15 + 2 (Soldier) + 1 (Great Weapon Master) = 18; Constitution
+    14 + 1 = 15, so +2.
     Hit points: 10 + 2 at level 1, then 4 levels of (6 + 2) = 44.
-    AC: Chain Mail's 16, no Dexterity. Speed: Human 30, Strength 17 >= 13."""
+    AC: Chain Mail's 16, no Dexterity. Speed: Human 30, Strength 18 >= 13."""
     character = fighter()
-    assert character.stats.abilities[Ability.STRENGTH] == 17
+    assert character.stats.abilities[Ability.STRENGTH] == 18
     assert character.stats.abilities[Ability.CONSTITUTION] == 15
     assert character.max_hp == 44
     assert character.armour_class == 16
@@ -281,10 +284,11 @@ def test_background_increases_follow_its_abilities_and_patterns(
 
 
 def test_background_increases_may_be_one_one_one() -> None:
+    """Strength 15 + 1 + 1 (Great Weapon Master) = 17."""
     character = fighter(
         background_increases={"strength": 1, "dexterity": 1, "constitution": 1}
     )
-    assert character.stats.abilities[Ability.STRENGTH] == 16
+    assert character.stats.abilities[Ability.STRENGTH] == 17
 
 
 @pytest.mark.parametrize(
@@ -392,7 +396,7 @@ def test_a_feat_prerequisite_is_checked_at_the_level_it_is_taken() -> None:
 
 
 def test_armour_training_prerequisite() -> None:
-    feats = [{"level": 4, "feat": "Heavy Armor Master"}]
+    feats = [{"level": 4, "feat": "Heavy Armor Master", "increases": {"strength": 1}}]
     assert "Heavy Armor Master" in fighter(feats=feats).feats
     rogue_feats = {**ROGUE_L3, "level": 4, "feats": feats}
     refused(rogue_feats, "Heavy Armor Master's prerequisite")
@@ -428,21 +432,108 @@ def test_a_fighting_style_is_not_taken_again_in_either_order() -> None:
         builder.build(Cell(0, 0))
 
 
-def test_another_feats_own_choice_is_unknown_until_registered() -> None:
-    feats = [{"level": 4, "feat": "Great Weapon Master", "increases": {"strength": 1}}]
-    refused(spec(feats=feats), "registers no choices")
+def test_a_feat_that_names_one_ability_raises_it_with_or_without_a_choice() -> None:
+    """Strength 15 + 2 (Soldier) + 1 = 18."""
+    gwm = {"level": 4, "feat": "Great Weapon Master"}
+    for choice in ({}, {"increases": {"strength": 1}}):
+        character = fighter(feats=[{**gwm, **choice}])
+        assert character.stats.abilities[Ability.STRENGTH] == 18
+    refused(spec(feats=[{**gwm, "increases": {"dexterity": 1}}]), "one of ['str'] by 1")
+
+
+def test_a_feat_that_offers_several_abilities_raises_the_one_chosen() -> None:
+    """Constitution 14 + 1 (Soldier) + 1 = 16, and Strength stays 17."""
+    master = {"level": 4, "feat": "Heavy Armor Master"}
+    character = fighter(feats=[{**master, "increases": {"constitution": 1}}])
+    assert character.stats.abilities[Ability.CONSTITUTION] == 16
+    assert character.stats.abilities[Ability.STRENGTH] == 17
+
+
+@pytest.mark.parametrize(
+    "increases",
+    [
+        None,
+        {},
+        {"dexterity": 1},
+        {"strength": 2},
+        {"strength": 1, "constitution": 1},
+    ],
+)
+def test_a_feats_choice_is_one_of_its_abilities_by_one(
+    increases: dict[str, int] | None,
+) -> None:
+    master = {"level": 4, "feat": "Heavy Armor Master", "increases": increases}
+    refused(spec(feats=[master]), "increases one of ['con', 'str'] by 1")
+
+
+def test_a_feat_that_raises_nothing_takes_no_choice() -> None:
+    feat = {"level": 4, "feat": "Blessed Warrior", "increases": {"strength": 1}}
+    refused(spec(feats=[feat]), "Blessed Warrior")
+    builder = CharacterBuilder("f", FIGHTER, 4, dict.fromkeys(Ability, 13))
+    with pytest.raises(BuildError, match="increases no ability score"):
+        builder.feat(4, GREAT_WEAPON_FIGHTING, {Ability.STRENGTH: 1})
+
+
+def test_a_feats_own_increase_stops_at_its_maximum() -> None:
+    """XPHB "Great Weapon Master": "Increase your Strength score by 1, to a
+    maximum of 20", so 18 + 2 (Soldier) stays 20. An Epic Boon's is 30."""
+    abilities = {**spec()["abilities"], "strength": 18}
+    assert fighter(abilities=abilities).stats.abilities[Ability.STRENGTH] == 20
+    boon = replace(GREAT_WEAPON_MASTER, name="Boon", maximum=30)
+    catalogue = replace(CATALOGUE, feats={**CATALOGUE.feats, "Boon": boon})
+    written = spec(abilities=abilities, feats=[{"level": 4, "feat": "Boon"}])
+    build = load_build(parse_build(yaml.safe_dump(written)), catalogue)
+    raised = build.character(Cell(0, 0))
+    assert raised.stats.abilities[Ability.STRENGTH] == 21
+
+
+def test_weapon_master_masters_a_weapon_beside_the_classs() -> None:
+    master = {
+        "level": 4,
+        "feat": "Weapon Master",
+        "increases": {"strength": 1},
+        "weapon_mastery": "Dagger",
+    }
+    assert fighter(feats=[master]).stats.mastered_weapons == {
+        "Greatsword",
+        "Maul",
+        "Longbow",
+        "Halberd",
+        "Dagger",
+    }
+    refused(
+        spec(feats=[{**master, "weapon_mastery": None}]), "names the weapon it masters"
+    )
+    refused(
+        {**ROGUE_L3, "level": 4, "feats": [{**master, "weapon_mastery": "Maul"}]},
+        "not proficient with Maul",
+    )
+    refused(spec(feats=[{**master, "feat": "Heavy Armor Master"}]), "masters no weapon")
+
+
+def test_weapon_master_gives_a_mastery_to_a_class_that_has_none() -> None:
+    untaught = replace(FIGHTER, weapon_mastery_level=None, weapon_masteries=())
+    catalogue = replace(CATALOGUE, classes={"Fighter": untaught})
+    master = {
+        "level": 4,
+        "feat": "Weapon Master",
+        "increases": {"dexterity": 1},
+        "weapon_mastery": "Longbow",
+    }
+    written = spec(weapon_mastery=None, feats=[master])
+    build = load_build(parse_build(yaml.safe_dump(written)), catalogue)
+    assert build.character(Cell(0, 0)).stats.mastered_weapons == {"Longbow"}
 
 
 # -- equipment ---------------------------------------------------------------
 
 
 def test_heavy_armour_below_its_strength_costs_ten_feet() -> None:
-    """Plate Armor needs Strength 15: 13 + 2 = 15 walks at 30, 12 + 2 = 14
-    at 20. Chain Mail needs 13."""
+    """Plate Armor needs Strength 15: 12 + 2 + 1 (Great Weapon Master) =
+    15 walks at 30, 12 + 2 = 14 at 20."""
     plate = {"weapon": "Greatsword", "armour": "Plate Armor"}
-    assert fighter(equipment=plate).speed_ft == 30
     weak = {**spec()["abilities"], "strength": 12}
-    assert fighter(equipment=plate, abilities=weak).speed_ft == 20
+    assert fighter(equipment=plate, abilities=weak).speed_ft == 30
     asi = {"level": 4, "feat": "Ability Score Improvement"}
     asi_feats = [{**asi, "increases": {"wisdom": 2}}]
     slow = fighter(equipment=plate, abilities=weak, feats=asi_feats)
@@ -529,10 +620,14 @@ def test_a_feats_armour_training_counts_for_armour_and_later_feats() -> None:
     Heavily Armored's Medium prerequisite at 8."""
     breastplate = {"weapon": "Rapier", "armour": "Breastplate"}
     refused({**ROGUE_L3, "equipment": breastplate}, "not trained with Breastplate")
-    moderately = {"level": 4, "feat": "Moderately Armored"}
+    moderately = {
+        "level": 4,
+        "feat": "Moderately Armored",
+        "increases": {"strength": 1},
+    }
     character = rogue(level=4, feats=[moderately], equipment=breastplate)
     assert character.armour_class == 16
-    heavily = {"level": 8, "feat": "Heavily Armored"}
+    heavily = {"level": 8, "feat": "Heavily Armored", "increases": {"strength": 1}}
     plated = rogue(
         level=8,
         feats=[moderately, heavily],
@@ -546,13 +641,17 @@ def test_a_feats_armour_training_counts_for_armour_and_later_feats() -> None:
 
 
 def test_lightly_armored_grants_shields() -> None:
-    lightly = {"level": 4, "feat": "Lightly Armored"}
+    lightly = {"level": 4, "feat": "Lightly Armored", "increases": {"strength": 1}}
     kit = {"weapon": "Rapier", "armour": "Leather Armor", "shield": True}
     assert rogue(level=4, feats=[lightly], equipment=kit).armour_class == 16
 
 
 def test_a_feats_weapon_training_counts_for_proficiency_and_mastery() -> None:
-    training = {"level": 4, "feat": "Martial Weapon Training"}
+    training = {
+        "level": 4,
+        "feat": "Martial Weapon Training",
+        "increases": {"strength": 1},
+    }
     character = rogue(
         level=4,
         feats=[training],
@@ -592,9 +691,9 @@ def test_a_creature_with_no_training_list_is_proficient_with_everything() -> Non
 
 
 def test_a_class_save_adds_the_proficiency_bonus() -> None:
-    """Strength 17's +3 and the bonus +3; Wisdom 12's +1 alone."""
+    """Strength 18's +4 and the bonus +3; Wisdom 12's +1 alone."""
     character = fighter()
-    assert save_bonus(character, Ability.STRENGTH) == 6
+    assert save_bonus(character, Ability.STRENGTH) == 7
     assert save_bonus(character, Ability.CONSTITUTION) == 5
     assert save_bonus(character, Ability.WISDOM) == 1
 

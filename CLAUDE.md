@@ -313,6 +313,7 @@ there is local to a module.
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k, § The plan review after w4a |
 | `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review, § The plan review after w4a |
+| `features/feats/`, a feat, its own Ability Score Increase, Weapon Master, `Creature.loads_freely` | § w4b |
 | `features/mastery/`, a weapon mastery, `uses()`, `StatBlock.mastered_weapons` | § w4a |
 | `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review; its record, § w4j |
 | `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b, § The M2 / W3 milestone review |

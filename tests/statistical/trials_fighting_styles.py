@@ -40,13 +40,19 @@ class Shielded(Feature):
 
 
 TRIALS = (
-    Trial(Archery, abilities={Ability.DEXTERITY: 18}, weapon=LONGBOW, distance_ft=30),
-    Trial(Defense),
+    Trial(
+        Archery,
+        abilities={Ability.DEXTERITY: 18},
+        weapon=LONGBOW,
+        distance_ft=30,
+        attacks=700_000,
+    ),
+    Trial(Defense, attacks=1_000_000),
     Trial(Dueling, abilities=STRONG, weapon=LONGSWORD),
     Trial(GreatWeaponFighting, abilities=STRONG, weapon=GREATSWORD),
     Trial(Interception, distance_ft=BEHIND_THE_ALLY),
     Trial(Protection, distance_ft=BEHIND_THE_ALLY, beside=(Shielded,)),
-    Trial(SavageAttacker, abilities=STRONG, weapon=GREATSWORD),
+    Trial(SavageAttacker, abilities=STRONG, weapon=GREATSWORD, attacks=400_000),
     Trial(TavernBrawler, abilities=STRONG, weapon=UNARMED_STRIKE),
     # It leaves the hand, so a fight is one throw long.
     Trial(

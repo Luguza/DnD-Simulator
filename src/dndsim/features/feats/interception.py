@@ -36,7 +36,7 @@ class Interception(Feature):
 
     @hook("on_observed_damage", costs=ActionCost.REACTION, gate=ID)
     def intercept(self, ctx: IncomingDamageContext) -> R:
-        """Reduces the damage of a hit."""
+        """Reduces the damage of a hit on an ally: nobody spares a foe."""
         guard, attacker = self.creature, ctx.attacker
         if attacker is None or not ctx.is_hit or not guard.can_see(attacker):
             return R.SKIPPED

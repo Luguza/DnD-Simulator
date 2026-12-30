@@ -34,7 +34,7 @@ class TavernBrawler(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "build: no improvised weapon exists to be proficient with: Improvised "
-        "Weaponry (#new)",
+        "Weaponry (IMPROVISED)",
     )
     # No profile: no key says that a 1 is rolled again, or where a foe stands.
     EXPECTATION = {

@@ -1,6 +1,7 @@
 """Defense, a Fighting Style feat (XPHB 209)."""
 
 from dataclasses import replace
+from typing import ClassVar
 
 from dndsim.creatures.creature import Creature
 from dndsim.features.base import NO_TABLES, Feature, Tables
@@ -19,6 +20,10 @@ class Defense(Feature):
         "XPHB 209",
         "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus "
         "to Armor Class.",
+    )
+    APPROXIMATED: ClassVar[tuple[str, ...]] = (
+        "worn armor is told by its Armor Class above 10, which natural armour "
+        "shares, so a creature in natural armour gets the bonus too",
     )
     # No profile: the owner's Armor Class, which whoever would read one also
     # reads, has the bonus in it already.

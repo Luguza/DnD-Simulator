@@ -5,7 +5,6 @@ from typing import Any
 from dndsim.features.base import Feature
 from dndsim.hooks.contexts import DamageRollContext
 from dndsim.hooks.decorator import R, hook
-from dndsim.rules.enums import WeaponProperty
 
 __all__ = ["GreatWeaponFighting"]
 
@@ -35,12 +34,8 @@ class GreatWeaponFighting(Feature):
     def steady(self, ctx: DamageRollContext) -> R:
         """Raises the low dice."""
         weapon = ctx.weapon
+        # Only a Two-Handed or a Versatile weapon ever is `two_handed`.
         if weapon is None or weapon.ranged or not weapon.two_handed:
-            return R.SKIPPED
-        if not (
-            weapon.has(WeaponProperty.TWO_HANDED)
-            or weapon.has(WeaponProperty.VERSATILE)
-        ):
             return R.SKIPPED
         ctx.damage.floor_dice(3)
         return R.APPLIED

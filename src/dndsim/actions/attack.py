@@ -254,6 +254,8 @@ class Attack(Action[AttackResult]):
             actor.spend_ammunition(weapon.ammunition)
         if self.LIGHT:
             economy.light_attack_made = True
+            if economy.light_stowed is None and economy.light_attack in plan.stow:
+                economy.light_stowed = held[economy.light_attack]
         elif self.attack_action and weapon.has(_LIGHT):
             first = economy.light_attack is None
             one = (first or not another) and not plan.thrown

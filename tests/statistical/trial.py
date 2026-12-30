@@ -33,7 +33,8 @@ from dndsim.creatures.dummy import (
 from dndsim.creatures.stats import Armour, StatBlock, Weapon
 from dndsim.engine.encounter import Encounter
 from dndsim.engine.world import World
-from dndsim.features.base import Feature, Tables
+from dndsim.features.base import NO_TABLES, Feature, Tables
+from dndsim.features.perturbation import Perturbation
 from dndsim.hooks.contexts import (
     AttackDeclaredContext,
     EffectContext,
@@ -64,6 +65,7 @@ __all__ = [
     "SAVE_OPEN",
     "TURN_OPEN",
     "Inputs",
+    "Keen",
     "Stage",
     "Trial",
     "set_stage",
@@ -138,7 +140,8 @@ class Trial:
 class Inputs(NamedTuple):
     """What an `EXPECTATION` may be a closed form of. The six abilities are
     the owner's modifiers; each of the foe's attacks deals `foe_dice` d6 +
-    `foe_flat`, and `foe_saves` is its save bonus by ability name."""
+    `foe_flat`, and `foe_saves` is its save bonus by ability name. `crit` is how
+    often the owner's attack is a Critical Hit, if that d20 hits at all."""
 
     level: int
     proficiency: int
@@ -155,6 +158,7 @@ class Inputs(NamedTuple):
     foe_dice: int
     foe_flat: int
     foe_saves: Mapping[str, int]
+    crit: float
 
 
 # --- one fight ------------------------------------------------------------------
@@ -203,6 +207,21 @@ class _Dice:
 
     def forced_save(self) -> None:
         self._start(0)
+
+
+class Keen(Feature):
+    """Critical Hits on 11 to 20, to put `beside` a feature that waits for one:
+    a tenth of the attacks show as many."""
+
+    __slots__ = ()
+
+    ID = "trial.keen"
+    SOURCE_REF = ("trial", "Your attack rolls can score a Critical Hit on 11-20.")
+    BUFF_PROFILE = Perturbation(crit_range=11)
+
+    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+        super().__init__(owner, tables=tables)
+        owner.crit_threshold = 11
 
 
 TURN_OPEN: Final = "trial_turn_open"

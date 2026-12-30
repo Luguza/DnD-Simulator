@@ -986,6 +986,51 @@ def test_a_feat_shaped_otherwise_is_refused(tmp_path: Path, broken: Any) -> None
         feats(_origins(tmp_path, [broken]))
 
 
+@pytest.mark.parametrize(
+    ("ability", "options", "maximum"),
+    [
+        ([{"str": 1}], {Ability.STRENGTH}, 20),
+        (
+            [{"choose": {"from": ["str", "dex"]}}],
+            {Ability.STRENGTH, Ability.DEXTERITY},
+            20,
+        ),
+        (
+            [{"choose": {"from": ["wis"], "amount": 1, "entry": "Choose"}}],
+            {Ability.WISDOM},
+            20,
+        ),
+        ([{"choose": {"from": ["dex"]}, "max": 30}], {Ability.DEXTERITY}, 30),
+        ([{"dex": 1, "max": 30}], {Ability.DEXTERITY}, 30),
+        # The Ability Score Improvement feat's two, which are hidden.
+        ([{"choose": {"from": ["str"], "amount": 2}, "hidden": True}], set(), 20),
+    ],
+)
+def test_a_feats_own_increase_is_read(
+    tmp_path: Path, ability: Any, options: set[Ability], maximum: int
+) -> None:
+    feat = feats(_origins(tmp_path, [_feat("Odd", "G", ability=ability)]))["Odd"]
+    assert feat.increases == frozenset(options)
+    assert feat.maximum == maximum
+
+
+@pytest.mark.parametrize(
+    "ability",
+    [
+        [{"str": 2}],
+        [{"str": 1, "dex": 1}],
+        [{"str": 1}, {"dex": 1}],
+        [{"luck": 1}],
+        [{"choose": {"from": ["str"], "amount": 2}}],
+        [{"choose": {"from": ["str", "dex"], "count": 2}}],
+        ["str"],
+    ],
+)
+def test_an_increase_it_cannot_read_is_refused(tmp_path: Path, ability: Any) -> None:
+    with pytest.raises(ContentError, match="Odd"):
+        feats(_origins(tmp_path, [_feat("Odd", "G", ability=ability)]))
+
+
 def _background(name: str, feat: str, **fields: Any) -> Any:
     weighted = {"from": ["str", "dex", "con"]}
     entry = {

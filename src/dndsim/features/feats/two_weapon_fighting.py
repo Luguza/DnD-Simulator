@@ -15,10 +15,13 @@ class TwoWeaponFighting(Feature):
 
     ID = "feat.two_weapon_fighting"
     SOURCE_REF = (
-        "XPHB 210",
+        "XPHB 210, 213",
         "When you make an extra attack as a result of using a weapon that has the "
         "Light property, you can add your ability modifier to the damage of that "
-        "attack if you aren't already adding it to the damage.",
+        "attack if you aren't already adding it to the damage. Light: That extra "
+        "attack must be made with a different Light weapon, and you don't add your "
+        "ability modifier to the extra attack's damage unless that modifier is "
+        "negative.",
     )
     # No profile: it is a rider on the one extra attack, not on each hit.
     EXPECTATION = "The extra attack takes a second weapon: a trial's owner has one"

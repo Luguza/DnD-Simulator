@@ -1,47 +1,24 @@
 """Protection, a Fighting Style feat (XPHB 209)."""
 
-from typing import Any, ClassVar
+from typing import Any
 
 from dndsim.core.timeline import Duration
-from dndsim.creatures.effects import Effect, Stacking
-from dndsim.features.base import Feature
+from dndsim.creatures.creature import Creature
+from dndsim.features.base import NO_TABLES, Feature, Tables
+from dndsim.features.feats.protected import Protected
 from dndsim.features.perturbation import Perturbation
-from dndsim.hooks.contexts import AttackDeclaredContext
+from dndsim.hooks.contexts import AttackDeclaredContext, EnterRadiusContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import ActionCost
 
-__all__ = ["Protected", "Protection"]
-
-
-class Protected(Effect):
-    """Disadvantage on attack rolls against its owner while `caster` is within 5
-    feet of it."""
-
-    __slots__ = ()
-
-    ID = "feat.protected"
-    STACKING: ClassVar[Stacking] = Stacking.UNIQUE_PER_SOURCE
-    SOURCE_REF: ClassVar[tuple[str, str]] = (
-        "XPHB 209",
-        "You impose Disadvantage on the triggering attack roll and all other attack "
-        "rolls against the target until the start of your next turn if you remain "
-        "within 5 feet of the target.",
-    )
-
-    @hook("on_incoming_attack_declared")
-    def interposed(self, ctx: AttackDeclaredContext) -> R:
-        """Imposes it, on whoever attacks."""
-        if self.caster is None or self.caster.distance_to(self.owner) > 5:
-            return R.SKIPPED
-        ctx.impose_disadvantage(self.name)
-        return R.APPLIED
+__all__ = ["Protection"]
 
 
 class Protection(Feature):
     """A Reaction that shields an ally within 5 feet, when the owner's policy
     says so."""
 
-    __slots__ = ()
+    __slots__ = ("_given",)
 
     ID = "feat.protection"
     SOURCE_REF = (
@@ -71,9 +48,19 @@ class Protection(Feature):
         ),
     }
 
+    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+        super().__init__(owner, tables=tables)
+        self._given: Protected | None = None
+
+    @property
+    def radius_ft(self) -> int:
+        """How far the target may be."""
+        return 5
+
     @hook("on_observed_attack_declared", costs=ActionCost.REACTION, gate=ID)
     def interpose(self, ctx: AttackDeclaredContext) -> R:
-        """Spoils this attack roll, and leaves `Protected` on the target."""
+        """Spoils this attack roll, and leaves `Protected` on the target: an
+        ally, since nobody shields a foe."""
         guard, target = self.creature, ctx.defender
         if not guard.shield or not guard.can_see(ctx.attacker):
             return R.SKIPPED
@@ -81,7 +68,17 @@ class Protection(Feature):
             return R.SKIPPED
         ctx.impose_disadvantage(self.ID)
         until = Duration.until_start_of_next_turn_of(guard.initiative)
-        ctx.apply_effect(target, Protected(target, duration=until, caster=guard))
+        self._given = Protected(target, duration=until, guard=guard)
+        ctx.apply_effect(target, self._given)
+        return R.APPLIED
+
+    @hook("on_enter_radius")
+    def target_back(self, ctx: EnterRadiusContext) -> R:
+        """Lapses `Protected`: a target that comes near had left."""
+        given = self._given
+        if given is None or given.lapsed or ctx.mover is not given.owner:
+            return R.SKIPPED
+        given.lapsed = True
         return R.APPLIED
 
 

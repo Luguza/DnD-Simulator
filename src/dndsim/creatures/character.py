@@ -308,8 +308,8 @@ class CharacterBuilder:
     def _increase_by_feat(
         self, feat: Feat, chosen: Mapping[Ability, int] | None
     ) -> None:
-        """The feat's own increase of 1, "to a maximum of 20", in the one
-        ability it names or the one `chosen` of several."""
+        """The feat's own increase of 1, to its `maximum`, in the one ability it
+        names or the one `chosen` of several."""
         options = feat.increases
         if chosen is None and len(options) <= 1:
             chosen = dict.fromkeys(options, 1)
@@ -325,7 +325,7 @@ class CharacterBuilder:
                 f"by 1, got {_named(chosen or {})}"
             )
         for ability in chosen:
-            self._scores[ability] = min(self._scores[ability] + 1, MAX_ABILITY_SCORE)
+            self._scores[ability] = min(self._scores[ability] + 1, feat.maximum)
 
     def _check_feat(self, level: int, feat: Feat) -> None:
         if feat.category is FeatCategory.FIGHTING_STYLE:
