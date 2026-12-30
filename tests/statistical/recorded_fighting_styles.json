@@ -1,0 +1,23 @@
+{
+  "feat.dueling": {
+    "aec7332aa95fbcb73bab36a643c3a62cdd6411b829e9e0d7fe84b39790f838f9": []
+  },
+  "feat.great_weapon_fighting": {
+    "ef7227d189147f81e90da72732f00b68ec995865fbae1d095910ce325b06d664": []
+  },
+  "feat.interception": {
+    "1b0af5a3999503ca3ca4995f4d03cbab1064733caf54db490bfa4f760befb041": []
+  },
+  "feat.protection": {
+    "b3fc194780d884b41fd977ecc7dfd62c64c053e9127ca69922f418ab186961cf": []
+  },
+  "feat.tavern_brawler": {
+    "9fadf061beae30e2a24bcad1c8e7a8d61fccbfb892a314e0441987c515cf65fa": []
+  },
+  "feat.thrown_weapon_fighting": {
+    "5be7bc8a14a760683514b1ea5fa5fc49b6bfc40dd31fd85db55f76a577e07568": []
+  },
+  "feat.unarmed_fighting": {
+    "3554a1f054a0ea68461a8d79e12ff6d9786e319b99b9e297b05eea77743d3a70": []
+  }
+}
