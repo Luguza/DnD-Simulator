@@ -79,4 +79,4 @@ class Crusher(Feature):
 
 
 def _bludgeons(ctx: DamageRolledContext) -> bool:
-    return ctx.thrown.amounts().get(DamageType.BLUDGEONING, 0) > 0
+    return DamageType.BLUDGEONING in ctx.thrown.amounts()

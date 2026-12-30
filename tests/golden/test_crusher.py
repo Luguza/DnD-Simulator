@@ -39,9 +39,13 @@ class Hammering(HookSource):
 
 
 def field(
-    weapon: Weapon = QUARTERSTAFF, *, size: Size = Size.MEDIUM, declines: bool = False
+    weapon: Weapon = QUARTERSTAFF,
+    *,
+    size: Size = Size.MEDIUM,
+    declines: bool = False,
+    strength: int = 16,
 ) -> tuple[World, Creature, Creature, Creature]:
-    hero = fighter("Hero", weapon, seat=HERO, strength=16)
+    hero = fighter("Hero", weapon, seat=HERO, strength=strength)
     friend = fighter("Friend", LONGSWORD, seat=LATER, cell=4)
     foe = fighter("Foe", cell=1, size=size)
     world = seated([hero, friend], [foe])
@@ -91,6 +95,14 @@ def test_bludgeoning_damage_added_to_another_weapon_s_counts(strike: Strike) -> 
     hero.attach(Hammering(hero))
     # 4 + 3 = 7 Slashing and 2 Bludgeoning; from 5 feet away to 10.
     assert strike(hero, foe, [9, 4, 2]).damage_dealt == 9
+    assert hero.distance_to(foe) == 10
+
+
+def test_a_hit_that_comes_to_nothing_still_deals_bludgeoning(strike: Strike) -> None:
+    _, hero, _, foe = field(strength=8)
+    # -1 + 3 = 2 to hit: 13 + 2 = 15. The 1 on the d6 is 1 - 1 = 0, and the foe is
+    # moved from 5 feet away to 10.
+    assert strike(hero, foe, [13, 1]).damage_dealt == 0
     assert hero.distance_to(foe) == 10
 
 
