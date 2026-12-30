@@ -54,6 +54,30 @@ TABLES: Final[Tables] = MappingProxyType(
             ),
             None,
         ),
+        ("Fighter", None): ClassTable(
+            "Fighter",
+            MappingProxyType({"Second Wind": (2,) * 3 + (3,) * 6 + (4,) * 11}),
+            None,
+        ),
+        ("Fighter", "Psi Warrior"): ClassTable(
+            "Fighter (Psi Warrior)",
+            MappingProxyType(
+                {
+                    "Die Size": (0, 0)
+                    + (Dice(1, 6),) * 2
+                    + (Dice(1, 8),) * 6
+                    + (Dice(1, 10),) * 6
+                    + (Dice(1, 12),) * 4,
+                    "Number": (0, 0)
+                    + (4,) * 2
+                    + (6,) * 4
+                    + (8,) * 4
+                    + (10,) * 4
+                    + (12,) * 4,
+                }
+            ),
+            None,
+        ),
         ("Rogue", None): ClassTable(
             "Rogue",
             MappingProxyType(
