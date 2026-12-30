@@ -44,6 +44,7 @@ from origin_fixtures import (
     SAVAGE_ATTACKER,
     SOLDIER,
     WAR_CASTER,
+    WEAPON_MASTER,
 )
 from weapon_fixtures import (
     BLOWGUN,
@@ -261,6 +262,7 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
         ABILITY_SCORE_IMPROVEMENT,
         HEAVY_ARMOR_MASTER,
         WAR_CASTER,
+        WEAPON_MASTER,
         BLESSED_WARRIOR,
         LIGHTLY_ARMORED,
         MODERATELY_ARMORED,

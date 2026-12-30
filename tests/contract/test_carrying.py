@@ -276,6 +276,25 @@ def test_a_hand_crossbow_fires_one_bolt_when_the_action_is_one_attack() -> None:
     assert armed(offers(world, shooter)) == []
 
 
+def test_a_weapon_loaded_freely_fires_each_attack_and_beside_a_shield() -> None:
+    """Two bolts in one Attack action, with no hand to load the first."""
+    shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, shield=True)
+    shooter.loads_freely = frozenset({"Hand Crossbow"})
+    world, shooter, goblin = duel(shooter, FAR)
+    shooter.economy.allow_attacks(2)
+    for left in (19, 18):
+        Attack(shooter, goblin, world=world).execute(rng=ScriptedRng([1]))
+        assert shooter.ammunition("Bolt") == left
+    assert not shooter.economy.can_spend(ActionCost.ACTION)
+
+
+def test_only_the_weapon_named_is_loaded_freely() -> None:
+    shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, shield=True)
+    shooter.loads_freely = frozenset({"Light Crossbow"})
+    world, shooter, goblin = duel(shooter, FAR)
+    assert not Attack(shooter, goblin, world=world).is_legal()
+
+
 # --- Thrown (#69) ------------------------------------------------------------
 
 

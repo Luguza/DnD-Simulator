@@ -3,25 +3,25 @@
 Run at the encounter level, below the API, on `ScriptedRng`. Every number is
 an exact integer derived from the build file and the faces alone:
 
-- The Fighter (`builds/fighter_gwm_l5.yaml`) has Strength 15 + 2 = 17 (+3),
-  Dexterity 13 (+1) and a level-5 proficiency bonus of +3, so the greatsword
-  hits at d20 + 6 for 2d6 + 3 slashing (XPHB "Attack Rolls", "Damage
-  Rolls"). It has no class features before W4 (ROADMAP § M1), and its
-  `apl:` attacks once per Action.
+- The Fighter (`builds/fighter_gwm_l5.yaml`) has Strength 15 + 2 = 17, and
+  Great Weapon Master's 1 makes 18 (+4), Dexterity 13 (+1) and a level-5
+  proficiency bonus of +3, so the greatsword hits at d20 + 7 for 2d6 + 4
+  slashing (XPHB "Attack Rolls", "Damage Rolls"). It has no class features
+  before W4 (ROADMAP § M1), and its `apl:` attacks once per Action.
 - The dummy has AC 15, 30 hit points, Dexterity +0, and no routine; it dies
   at 0 hit points.
 - Each Initiative roll is a d20 and a tiebreak face; face 1 is a tiebreak of
   0.0. The Fighter rolls 15 + 1 = 16, the dummy 10 + 0 = 10: the Fighter acts
   first (XPHB "Initiative").
-- Round 1: 14 + 6 = 20 hits AC 15; 6 + 5 + 3 = 14. 30 -> 16.
-- Round 2: 3 + 6 = 9 misses; a miss rolls no damage.
+- Round 1: 14 + 7 = 21 hits AC 15; 6 + 5 + 4 = 15. 30 -> 15.
+- Round 2: 3 + 7 = 10 misses; a miss rolls no damage.
 - Round 3: a natural 20 is a Critical Hit and doubles the dice, not the flat
-  (XPHB "Critical Hits"): 4d6 of 2 + 3 + 4 + 1 = 10, + 3 = 13. 16 -> 3.
-- Round 4: 9 + 6 = 15 meets AC 15 and hits; 1 + 1 + 3 = 5 on 3 hit points.
+  (XPHB "Critical Hits"): 4d6 of 2 + 3 + 4 + 1 = 10, + 4 = 14. 15 -> 1.
+- Round 4: 8 + 7 = 15 meets AC 15 and hits; 1 + 1 + 4 = 6 on 1 hit point.
   The dummy drops and the fight ends before its turn in round 4.
 
-So: 4 rounds, the party wins, 14 + 0 + 13 + 5 = 32 damage dealt (the 5
-counted whole, as `resolve_damage()` reports it), 32 / 4 = 8 per round, one
+So: 4 rounds, the party wins, 15 + 0 + 14 + 6 = 35 damage dealt (the 6
+counted whole, as `resolve_damage()` reports it), 35 / 4 = 8.75 per round, one
 Command and one attack in each round.
 """
 
@@ -42,7 +42,7 @@ FACES = [
     14, 6, 5,  # round 1: a hit
     3,  # round 2: a miss
     20, 2, 3, 4, 1,  # round 3: a Critical Hit
-    9, 1, 1,  # round 4: a hit that kills
+    8, 1, 1,  # round 4: a hit that kills
 ]  # fmt: skip
 
 
@@ -57,11 +57,11 @@ def test_the_m1_fighter_kills_the_dummy(scripted_rng: ScriptedRngFactory) -> Non
 
     outcome = fight(load(scenario), rng=rng, log=log)
 
-    # 6 + 5 + 3 = 14, 2 + 3 + 4 + 1 + 3 = 13 and 1 + 1 + 3 = 5: 32 in all.
+    # 6 + 5 + 4 = 15, 2 + 3 + 4 + 1 + 4 = 14 and 1 + 1 + 4 = 6: 35 in all.
     assert outcome == FightOutcome(
         rounds=4,
         winner=PARTY,
-        damage=32,
+        damage=35,
         actions_per_round=(1, 1, 1, 1),
         attacks_per_round=(1, 1, 1, 1),
     )
@@ -71,9 +71,9 @@ def test_the_m1_fighter_kills_the_dummy(scripted_rng: ScriptedRngFactory) -> Non
         (INITIATIVE, dummy, 10, 10, 0.0),
     ]
     assert [r for r in log if r[0] in (ATTACK, DROPPED)] == [
-        (ATTACK, name, dummy, sword, Outcome.HIT, 14),
+        (ATTACK, name, dummy, sword, Outcome.HIT, 15),
         (ATTACK, name, dummy, sword, Outcome.MISS, 0),
-        (ATTACK, name, dummy, sword, Outcome.CRITICAL_HIT, 13),
+        (ATTACK, name, dummy, sword, Outcome.CRITICAL_HIT, 14),
         (DROPPED, name, dummy, True),
-        (ATTACK, name, dummy, sword, Outcome.HIT, 5),
+        (ATTACK, name, dummy, sword, Outcome.HIT, 6),
     ]
