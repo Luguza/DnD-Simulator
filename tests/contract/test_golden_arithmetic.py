@@ -1,5 +1,9 @@
-"""Every golden that expects a number says where it comes from (`CODING_STANDARDS.md`
-§ Evidence a feature PR must carry)."""
+"""A golden that expects a number says where it comes from (`CODING_STANDARDS.md`
+§ Evidence a feature PR must carry).
+
+Only the plain ways to write one are read, those `test_what_counts_as_unexplained`
+lists. Any other, and whether the comment is the working, is the reviewer's to see.
+"""
 
 import ast
 import io
@@ -53,6 +57,8 @@ def _bound(module: ast.Module, test: ast.FunctionDef) -> dict[str, list[ast.expr
         pairs: list[tuple[ast.expr, ast.expr]] = []
         if isinstance(node, ast.Assign):
             pairs = [(target, node.value) for target in node.targets]
+        elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)):
+            pairs = [(node.target, node.value)] if node.value is not None else []
         elif isinstance(node, ast.For) and isinstance(node.iter, (ast.Tuple, ast.List)):
             pairs = [(node.target, item) for item in node.iter.elts]
         for target, value in pairs:
@@ -162,6 +168,10 @@ def test_bare_in_a_name():
     left = 52
     assert foe.hp == left
 
+def test_bare_in_an_annotated_name():
+    left: dict[str, int] = {WEAPON: 8}
+    assert parts == left
+
 def test_bare_in_a_class():
     assert outcome == FightOutcome(rounds=1, damage=32)
 
@@ -175,5 +185,6 @@ def test_nothing_expected():
         "test_bare_in_a_case",
         "test_bare_in_a_loop",
         "test_bare_in_a_name",
+        "test_bare_in_an_annotated_name",
         "test_bare_in_a_class",
     ]

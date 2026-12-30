@@ -10917,7 +10917,7 @@ none of those drops a clause.
   number's arithmetic in a comment: each found it broken in goldens the last had
   not named, and only the first two had anything else. `tests/contract/test_golden_arithmetic.py` now fails a golden that expects a
   number other than 0 or 1, written in the assertion, in a value built there or bound to a name in it, and holds no comment at all. It would have caught ten tests of `w4a`'s first push;
-  whether the comment is the working is still the reviewer's to say. Twenty goldens
+  it reads the plain ways to write a number and no others, and whether the comment is the working is still the reviewer's to say. Twenty goldens
   broke it and have their comment. It is a test and not a rule of `dndsim check`: the
   tools are part of every trial's digest (§ w4j), and an author runs both.
 - **The derivers' workings leave this file.** `w4a`'s were 27,000 characters of its section's
