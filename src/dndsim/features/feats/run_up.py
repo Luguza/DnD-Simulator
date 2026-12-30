@@ -2,22 +2,20 @@
 
 from dndsim.core.geometry import Cell, distance_ft
 from dndsim.creatures.creature import Creature
-from dndsim.hooks.contexts import Combatant, MoveContext
+from dndsim.hooks.contexts import HitContext, MoveContext
 from dndsim.rules.constants import CELL_SIZE_FT
 
 __all__ = ["RunUp"]
 
 
 class RunUp:
-    """The squares `runner` stood on since it last did something else than walk,
-    and the attacks its Attack action had left at the last of them."""
+    """The squares `runner` stood on since it last did something else than walk."""
 
-    __slots__ = ("_attacks", "_path", "_runner")
+    __slots__ = ("_path", "_runner")
 
     def __init__(self, runner: Creature) -> None:
         self._runner = runner
         self._path: list[Cell] = []
-        self._attacks = 0
 
     def restart(self) -> None:
         """Begin where `runner` stands."""
@@ -26,17 +24,16 @@ class RunUp:
     def extend(self, ctx: MoveContext) -> None:
         """Add the squares of a walk."""
         self._path += (Cell(square.x, square.y) for square in ctx.route)
-        self._attacks = self._runner.economy.attacks
 
-    def led_to(self, target: Combatant) -> bool:
-        """Whether each of the last two squares brought `runner` 5 feet nearer to
-        `target`, which no two do that turn aside or back, and the attack at hand
-        is the first since."""
-        runner, cells = self._runner, self._path[-3:]
-        if len(cells) < 3 or cells[-1] != runner.position:
+    def ended_in(self, ctx: HitContext) -> bool:
+        """Whether the hit is a melee one of the Attack action on `runner`'s turn,
+        and each of the last two squares brought `runner` 5 feet nearer to its
+        target, which no two do that turn aside or back."""
+        runner, target, attack = self._runner, ctx.defender, ctx.attack
+        if attack.ranged or not (attack.attack_action and runner.on_own_turn):
             return False
-        # A Grapple or Shove is an attack of the action, and resolves none.
-        if self._attacks and runner.economy.attacks != self._attacks - 1:
+        cells = self._path[-3:]
+        if len(cells) < 3 or cells[-1] != runner.position:
             return False
         stands = Cell(target.position.x, target.position.y)
         far, near, there = (

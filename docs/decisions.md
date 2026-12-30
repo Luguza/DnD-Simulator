@@ -10984,7 +10984,8 @@ trials are 39 and 22 seconds.
 - **"Immediately after"** ends with the next attack of the Attack action, another action, a walk or the turn
   (`docs/questions.md` #57), for Hew and Pole Strike. Hew needs the weapon in hand: a thrown one has
   left it. Any action closes them as it starts, and a Grapple or Shove, which resolves no attack, is seen in the attacks left.
-  Charger's run, "immediately before", is lost to the same things.
+  Charger's run, "immediately before", is lost to the same things; any attack of the action may end it, Nick's and an
+  Unarmed Strike too, so it hears a Grapple or Shove by the save it forces and counts nothing.
 - **"An attack that deals" a type** is read off the damage rolled, so Resistance, Immunity and reductions
   change nothing (`docs/questions.md` #58): Crusher, Piercer, Slasher.
 - **"If you remain within 5 feet"** is over for good once they part (`docs/questions.md` #59).

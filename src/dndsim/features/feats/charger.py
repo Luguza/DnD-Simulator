@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from dndsim.actions.attack import Attack
+from dndsim.actions.unarmed import Grapple, ShoveDown, ShovePush
 from dndsim.core.timeline import Reset
 from dndsim.creatures.creature import Creature
 from dndsim.features.base import NO_TABLES, Feature, Tables
@@ -11,6 +11,7 @@ from dndsim.features.params import Param
 from dndsim.hooks.contexts import (
     ActionContext,
     AttackResolvedContext,
+    ForcedSaveContext,
     HitContext,
     MoveContext,
     Push,
@@ -76,9 +77,18 @@ class Charger(Feature):
 
     @hook("on_action")
     def acts(self, ctx: ActionContext) -> R:
-        """Starts the run over, unless what begins is the attack itself: an
-        Attack action may begin with a Grapple or a Shove."""
-        if ctx.action == Attack.ID:
+        """Starts the run over, but not for the Attack action, which the hit is
+        part of."""
+        if ctx.kind is ActionKind.ATTACK:
+            return R.SKIPPED
+        self.run_up.restart()
+        return R.APPLIED
+
+    @hook("on_forced_save")
+    def grapples_or_shoves(self, ctx: ForcedSaveContext) -> R:
+        """Starts the run over: it is an attack of the action, and resolves
+        none."""
+        if ctx.against.effect not in (Grapple.ID, ShoveDown.ID, ShovePush.ID):
             return R.SKIPPED
         self.run_up.restart()
         return R.APPLIED
@@ -92,10 +102,8 @@ class Charger(Feature):
     @hook("on_hit", once_per=Reset.OWN_TURN, gate=ID)
     def charge(self, ctx: HitContext) -> R:
         """Charge Attack."""
-        attack, target = ctx.attack, ctx.defender
-        if attack.ranged or not (attack.attack_action and self.creature.on_own_turn):
-            return R.SKIPPED
-        if not self.run_up.led_to(target):
+        target = ctx.defender
+        if not self.run_up.ended_in(ctx):
             return R.SKIPPED
         feet = min(int(ctx.choices["push"]), 10)
         if feet < CELL_SIZE_FT:

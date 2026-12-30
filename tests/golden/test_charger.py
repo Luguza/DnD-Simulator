@@ -16,17 +16,18 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.dash import Dash
 from dndsim.actions.dodge import Dodge
 from dndsim.actions.move import Move
-from dndsim.actions.unarmed import ShoveDown
+from dndsim.actions.unarmed import ShoveDown, UnarmedStrike
 from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.world import World
 from dndsim.features.feats.charger import Charger
+from dndsim.features.mastery.nick import Nick, NickAttack
 from dndsim.hooks.contexts import TurnContext
 from dndsim.hooks.definitions import ON_TURN_START
 from dndsim.rules.enums import ActionCost, Size
 from golden_harness import ScriptedRngFactory, Strike
-from weapon_fixtures import DAGGER, LONGSWORD
+from weapon_fixtures import DAGGER, LONGSWORD, SHORTSWORD
 
 
 def begin(world: World, hero: Creature, round_number: int = 1) -> None:
@@ -40,13 +41,14 @@ def field(
     away: int = 5,
     *,
     weapon: Weapon = LONGSWORD,
+    off_hand: Weapon | None = None,
     size: Size = Size.MEDIUM,
     declines: bool = False,
     attacks: int = 1,
     **chosen: int,
 ) -> tuple[World, Creature, Creature]:
     """The foe `away` squares off, and the hero's turn begun."""
-    hero = fighter("Hero", weapon, seat=HERO, strength=16)
+    hero = fighter("Hero", *filter(None, (weapon, off_hand)), seat=HERO, strength=16)
     foe = fighter("Foe", cell=away, size=size)
     world = seated([hero], [foe])
     give(hero, world, Charger, declines=declines, **chosen)
@@ -133,24 +135,36 @@ def test_not_after_a_shove_or_another_action(scripted_rng: ScriptedRngFactory) -
     assert hits(world, hero, foe, scripted_rng, 9, 5) == 8
 
 
-def test_a_run_between_two_attacks_counts_unless_one_is_a_shove(
+def test_every_attack_of_the_action_may_end_the_run(
     scripted_rng: ScriptedRngFactory,
 ) -> None:
-    for shoves in (False, True):
-        world, hero, foe = field(attacks=3)
+    # An Unarmed Strike opens the action: 1 + 3 = 4, and 6 more.
+    world, hero, foe = field()
+    run(world, hero, foe, scripted_rng)
+    struck = UnarmedStrike(hero, foe, world=world).execute(rng=scripted_rng([9, 6]))
+    assert struck.damage_dealt == 10
+    # The run is made between two attacks, with one left. That one: 1d6, 4 + 3 = 7,
+    # and 6. Nick's, without the modifier: 1d4, 2, and 6. After a Shove, 7.
+    for ends, dealt in (("attack", 13), ("nick", 8), ("shove", 7)):
+        world, hero, foe = field(weapon=SHORTSWORD, off_hand=DAGGER, attacks=2)
+        hero.attach(Nick(hero))
+        if ends == "shove":
+            hero.economy.allow_attacks(3)
         near = fighter("Near", hp=1)
         near.position = Cell(0, 1)
         world.seat(near, "foes")
         # 1 + 3 = 4 kills it.
         assert hits(world, hero, near, scripted_rng, 9, 1) == 4
         run(world, hero, foe, scripted_rng)
-        if shoves:
+        if ends == "nick":
+            nick = NickAttack(hero, foe, weapon=DAGGER, world=world)
+            struck = nick.execute(rng=scripted_rng([9, 2, 6]))
+            assert struck.damage_dealt == dealt
+            continue
+        if ends == "shove":
             ShoveDown(hero, foe, world=world).execute(rng=scripted_rng([20]))
-            # 5 + 3 = 8.
-            assert hits(world, hero, foe, scripted_rng, 9, 5) == 8
-        else:
-            # And 6: 14.
-            assert hits(world, hero, foe, scripted_rng, 9, 5, 6) == 14
+        faces = (9, 4) if ends == "shove" else (9, 4, 6)
+        assert hits(world, hero, foe, scripted_rng, *faces) == dealt
 
 
 def test_once_on_each_of_the_owner_s_turns(scripted_rng: ScriptedRngFactory) -> None:
