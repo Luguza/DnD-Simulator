@@ -11339,7 +11339,7 @@ All three are the engine's or the importer's, which a batch may not touch, so th
   Assessment are for checks no fight asks for, and Relentless is past the level limit of 12. The dataset's list of options also names five of another
   book's, which `subclass_features()` returns beside the XPHB's; `optional_feature()` refuses them. The row now says which are
   which, and how many a level knows.
-- **`w4h` and `w4b2` have a Builder's part their cells did not name**: Hit Point maximum (Dwarven Toughness, Tough), armor training,
+- **`w4h` and `w4b2` have a Builder's part their cells did not name**: Hit Point maximum (Dwarven Toughness, Tough),
   Medium Armor Master's 3, a Wood Elf's Speed, and the pool of Hit Point Dice that Durable and Healer spend. The pool
   is `w4b2`'s and the rests that spend and refill it are `w6a`'s.
 - **The rows that edit `builds/` or the Builder wait for each other**: `w4d2`, `w4l`, `w4h`, `w4b2`. The one editor of
