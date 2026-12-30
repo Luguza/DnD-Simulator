@@ -97,15 +97,17 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 58 | w4b — fighting styles and martial feats 🚀 | done | #149 |
 | 59 | w4c — Barbarian 🚀 | done | #150 |
 | 60 | w4d — Fighter, Champion, Psi Warrior 🚀 | done | #151 |
-| — | ⏸ plan review | next | |
-| 61 | w4d2 — Battle Master 🚀 | queued | |
-| 62 | w4e — Assassin, Soulknife 🚀 | queued | |
-| 63 | w4f — Monk 🚀 | queued | |
+| — | ⏸ plan review | done | #152 |
+| 61 | w4d2 — Battle Master 🚀 | next | |
+| 62 | w4l — what an attack is made with, and Speed halved 🔒 | queued | |
+| 63 | w4e — Assassin, Soulknife 🚀 | queued | |
 | — | ⏸ plan review | queued | |
-| 64 | w4f2 — Monk subclasses 🚀 | queued | |
-| 65 | w4h — species traits 🚀 | queued | |
-| 66 | w4b2 — general combat feats 🚀 | queued | |
-| 67 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
+| 64 | w4f — Monk 🚀 | queued | |
+| 65 | w4f2 — Monk subclasses 🚀 | queued | |
+| 66 | w4h — species traits 🚀 | queued | |
+| — | ⏸ plan review | queued | |
+| 67 | w4b2 — general combat feats 🚀 | queued | |
+| 68 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
 | — | ⏸ **M3 / W4 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
@@ -148,5 +150,8 @@ Order within W4 is the three rows the canary left first, `w4i` and `w4k` because
 a batch written before them is approximated and then rewritten, `w4j` because
 every batch adds trials. Then the masteries, which the martial classes and feats
 lean on, alone before the first gate; then the classes, with the species and the
-general feats last, since nothing waits for them (`docs/decisions.md` § The M2 / W3
-milestone review).
+general feats last, since no class waits for them, and the feats after the species, whose
+row edits the Builder too (`docs/decisions.md` § The M2 / W3
+milestone review). The plan review after `w4d` put `w4l` before the Soulknife and the Monk,
+which it is for, and a gate more after the species (`docs/decisions.md` § The plan review
+after w4d).
