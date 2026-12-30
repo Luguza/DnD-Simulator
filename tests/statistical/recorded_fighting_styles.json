@@ -1,32 +1,32 @@
 {
   "feat.archery": {
-    "bb7c41cd37dca074b224dfa710a490c7a39771e12eefa8c0baae9351895a7383": []
+    "d914e6de1333f56e21db282d3b7ef27313de6c90cc4e9268c0e18ab21bd2835f": []
   },
   "feat.defense": {
-    "2982ada564f642cd2015b03218ef8ef1733fd283e360df95dff244960171353f": []
+    "831c500345951777d233244e341e709d91f27fc092c235c6bafd3740ebd3f487": []
   },
   "feat.dueling": {
-    "b60f7ec53f9618645e7d2d834d848fda9b6d9689f78b9b949c409365232f3b05": []
+    "61d69ff982e9cce411ede66b44212ab55fb891f2589e7a9c0997ca39b4f9ddd8": []
   },
   "feat.great_weapon_fighting": {
-    "61a089592506301dbdcf935683c216a2822bd1a3eacec1ded5d400bec3ee69bf": []
+    "024e1314f227b4a345281c22f591b6c6977b8906b8506ec156f5d28d9b78751b": []
   },
   "feat.interception": {
-    "d45fdc7703208e78dbedc5ad847eae206bf737de9ba2171d20d3bae899d8b4ea": []
+    "1c0b12552c7237d7212d2a11e690480ff821227de12f8c92bdb5a99bec77b4ce": []
   },
   "feat.protection": {
-    "e21539641c2d0ca56c19d247aa3bea034eef945ee4939951548056ade65d7d1a": []
+    "674ee52f041504f4d71700a1591202458abc77997bd77f38015d6fbc35e63cc9": []
   },
   "feat.savage_attacker": {
-    "744e438fa03e3f25358d2311e4a329437da61774f892416534d281a54d2132f8": []
+    "5859fe13bef39a75f5bd2a61306cd7d1e651f47b6f56d49d1db7387b43af4a31": []
   },
   "feat.tavern_brawler": {
-    "bf92c3cfa883e0239b7cb59c2ae30fe6bafc13316b21505150734ed8a7acb683": []
+    "34bc27abe607992563d8421bb05676218124075fca6f40490ee1a62b8adee41e": []
   },
   "feat.thrown_weapon_fighting": {
-    "70e032a697bb1b1c72358ffc36ec05ec3935cb1a6f5db90fd597baf7febe4494": []
+    "355c8703d4485b6e8545319f710a761afc47e08b33546f2deb27e93d67ca1ae6": []
   },
   "feat.unarmed_fighting": {
-    "0f7783f57a389528a883d3cb8b73d528c008d85bb02898602039380fca7ce0f8": []
+    "086b89d1579dd23bb086fa539af62431e8d8a9d0d49f1d42f2b53fd712e00e95": []
   }
 }

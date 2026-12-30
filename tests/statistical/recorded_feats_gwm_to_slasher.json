@@ -6,5 +6,18 @@
   },
   "feat.piercer": {
     "95bab5aebd0b56a36e46b7b133d1fc49df6bae9d7e19f64d23d0715f8b6e7c62": []
+  },
+  "feat.polearm_master": {
+    "a16ba7d91135def8460a08d6165f3f7d268ada9d72c9e9b21a92f80dd5b8c05c": [
+      "the extra attack's d4 for the weapon's die (the damage our side deals: the profile predicts 64.500 a fight, and it measures 43.349, 33% off)"
+    ]
+  },
+  "feat.sharpshooter": {
+    "e3f40eb76d3ba0e1dc944423a50e4eaf09a13f5c5964d1ab2c7a49ce279b84d0": []
+  },
+  "feat.slasher": {
+    "d7e2a01556793ab7c8c9a2427091b1a94d8280f87875b69b4b941b2e9f249d11": [
+      "it takes a Critical Hit, where Hamstring's effect takes a hit (the damage our side takes: the profile predicts -70.916 a fight, and it measures -55.076, 22% off)"
+    ]
   }
 }
