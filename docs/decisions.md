@@ -10983,7 +10983,7 @@ trials are 39 and 22 seconds.
 
 - **"Immediately after"** ends with the next attack of the Attack action, another action, a walk or the turn
   (`docs/questions.md` #57), for Hew and Pole Strike. Hew needs the weapon in hand: a thrown one has
-  left it.
+  left it. Any action closes them as it starts, and a Grapple or Shove, which resolves no attack, is seen in the attacks left.
 - **"An attack that deals" a type** is read off the damage rolled, so Resistance, Immunity and reductions
   change nothing (`docs/questions.md` #58): Crusher, Piercer, Slasher.
 - **"If you remain within 5 feet"** is over for good once they part (`docs/questions.md` #59).
@@ -10992,7 +10992,9 @@ trials are 39 and 22 seconds.
   back for a Critical Hit.
 - **Puncture rerolls the die with the most to gain**, of any type, if it shows less than its average, and
   after Savage Attacker. The quote limits the attack and not the die. The additional die of Piercer's
-  Enhanced Critical is the largest of the attack's Piercing dice, and a Critical Hit does not double it.
+  Enhanced Critical is the largest of the attack's Piercing dice, and a Critical Hit does not double it. The bag does
+  not say what type a part that names none deals, so it is worked out from the types there; a weapon retyped to a type
+  that one rider names, beside a second rider naming the weapon's, would be read wrong, and nothing makes one.
 - **Great Weapon Fighting's 3 and Tavern Brawler's reroll** are for every damage die of the attack, riders'
   included.
 - **Unarmed Fighting's die and Tavern Brawler's** take each other's place only when larger, and a build with both rerolls 1s on the

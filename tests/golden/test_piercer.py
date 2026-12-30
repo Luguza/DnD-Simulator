@@ -23,7 +23,7 @@ from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import DamageType
 from golden_harness import Strike
 from interaction_fixtures import WEAPON, Flaming
-from weapon_fixtures import BLOWGUN, LONGSWORD, RAPIER
+from weapon_fixtures import BLOWGUN, HEAVY_CROSSBOW, LONGSWORD, RAPIER
 
 PIERCER = Piercer.ID
 
@@ -36,6 +36,17 @@ class Thorned(HookSource):
     @hook("on_hit")
     def prick(self, ctx: HitContext) -> R:
         ctx.damage.add(dice=Dice(1, 10), damage_type=DamageType.PIERCING)
+        return R.APPLIED
+
+
+class Barbed(HookSource):
+    """1d4 Piercing on each hit."""
+
+    ID = "test.barbed"
+
+    @hook("on_hit")
+    def prick(self, ctx: HitContext) -> R:
+        ctx.damage.add(dice=Dice(1, 4), damage_type=DamageType.PIERCING)
         return R.APPLIED
 
 
@@ -95,6 +106,21 @@ def test_the_additional_die_is_the_largest_piercing_one(strike: Strike) -> None:
     # 5 + 6 + 3 = 14, 7 + 8 = 15, and 9, which no d8 shows.
     struck = strike(hero, foe, [20, 5, 6, 7, 8, 9])
     assert struck.parts_by_source == {WEAPON: 14, "test.thorned": 15, PIERCER: 9}
+
+
+def test_the_weapon_s_own_dice_count_beside_a_piercing_rider(strike: Strike) -> None:
+    world, hero, foe = fight(HEAVY_CROSSBOW, cell=4)
+    hero.attach(Flaming(hero))
+    hero.attach(Barbed(hero))
+    # 2d10 + 3, 2d6 Fire and 2d4 Piercing: the largest Piercing die is the d10.
+    # 6 + 7 + 3 = 16, 4 + 5 = 9, 3 + 4 = 7, and 9, which no d4 shows.
+    struck = strike(hero, foe, [20, 6, 7, 4, 5, 3, 4, 9], world=world)
+    assert struck.parts_by_source == {
+        WEAPON: 16,
+        "test.flaming": 9,
+        "test.barbed": 7,
+        PIERCER: 9,
+    }
 
 
 def test_nothing_for_slashing_damage_or_a_weapon_without_a_die(strike: Strike) -> None:

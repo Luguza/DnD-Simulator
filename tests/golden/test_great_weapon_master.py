@@ -20,6 +20,7 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.move import Move
+from dndsim.actions.unarmed import ShoveDown
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import UNARMED_STRIKE, Weapon
 from dndsim.engine.turn import offers, take_turn
@@ -198,6 +199,20 @@ def test_no_hew_without_a_melee_weapon_in_hand(
     strike(hero, one, [19, *damage], world=world)
     assert one.dead
     assert hews(world, hero) == []
+
+
+def test_no_hew_after_a_shove_or_a_second_attack_action(
+    scripted_rng: ScriptedRngFactory,
+) -> None:
+    for again in (False, True):
+        world, hero, one, two = fight()
+        if again:
+            hero.economy.grant(ActionCost.ACTION)
+            attack(world, hero, two).execute(rng=scripted_rng([8]))
+        attack(world, hero, one).execute(rng=scripted_rng([20, 1, 1, 1, 1]))
+        # The shove is the last attack of the action, or the first of another.
+        ShoveDown(hero, two, world=world).execute(rng=scripted_rng([20]))
+        assert hews(world, hero) == []
 
 
 def test_no_hew_from_an_attack_on_another_s_turn(strike: Strike) -> None:

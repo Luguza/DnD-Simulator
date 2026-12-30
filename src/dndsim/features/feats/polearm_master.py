@@ -9,7 +9,7 @@ from dndsim.creatures.stats import Weapon
 from dndsim.engine.query import enemies_of
 from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Feature, Tables
-from dndsim.features.feats.pole_strike import PoleStrike, held_polearm, is_polearm
+from dndsim.features.feats.pole_strike import PoleStrike, held_polearm, swung_polearm
 from dndsim.features.perturbation import Perturbation
 from dndsim.hooks.contexts import (
     ActionContext,
@@ -88,21 +88,24 @@ class PolearmMaster(Feature):
 
     @hook("on_attack_resolved")
     def swing(self, ctx: AttackResolvedContext) -> R:
-        """Remembers the polearm; a thrown one has left the hand."""
-        weapon = ctx.weapon
-        if not (ctx.attack.attack_action and isinstance(weapon, Weapon)):
+        """Remembers the polearm."""
+        weapon = swung_polearm(ctx)
+        if weapon is None:
             return R.SKIPPED
-        if not is_polearm(weapon):
-            return R.SKIPPED
-        self.swung = None if ctx.attack.thrown else weapon
+        self.swung = weapon
         return R.APPLIED
 
-    @hook("on_action_taken")
+    @hook("on_action")
     def act(self, ctx: ActionContext) -> R:
-        """Makes Pole Strike possible after the Attack action, and no longer
-        after any other."""
+        """Another action, Pole Strike included, is what came immediately
+        after."""
+        return self._close()
+
+    @hook("on_action_taken")
+    def struck(self, ctx: ActionContext) -> R:
+        """Makes Pole Strike possible after the Attack action."""
         if ctx.kind is not ActionKind.ATTACK or self.swung is None:
-            return self._close()
+            return R.SKIPPED
         self.pole, self.swung = self.swung, None
         return R.APPLIED
 

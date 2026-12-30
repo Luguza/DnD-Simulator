@@ -15,7 +15,7 @@ from dndsim.hooks.contexts import AttackResolvedContext, HitContext, MissContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import ActionCost, DamageType, WeaponProperty
 
-__all__ = ["OppositeEnd", "PoleStrike", "held_polearm", "is_polearm"]
+__all__ = ["OppositeEnd", "PoleStrike", "held_polearm", "is_polearm", "swung_polearm"]
 
 
 def is_polearm(weapon: Weapon) -> bool:
@@ -28,6 +28,15 @@ def is_polearm(weapon: Weapon) -> bool:
 def held_polearm(creature: Creature) -> Weapon | None:
     """The first weapon in `creature`'s hands that is one."""
     return next(filter(is_polearm, creature.held), None)
+
+
+def swung_polearm(ctx: AttackResolvedContext) -> Weapon | None:
+    """The polearm an attack of the Attack action was made with, but for one
+    thrown, which has left the hand."""
+    weapon, attack = ctx.weapon, ctx.attack
+    if not isinstance(weapon, Weapon) or not is_polearm(weapon):
+        return None
+    return weapon if attack.attack_action and not attack.thrown else None
 
 
 class OppositeEnd(Effect):

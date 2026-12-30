@@ -62,14 +62,27 @@ class Piercer(Feature):
         """Enhanced Critical: the largest of the attack's Piercing dice."""
         if not ctx.is_critical or _PIERCING not in ctx.damage.types:
             return R.SKIPPED
-        parts = ctx.damage.parts
-        # With no part Piercing by its own type, it is the attack's.
-        own = _PIERCING if any(p.damage_type is _PIERCING for p in parts) else None
-        sides = [p.dice.sides for p in parts if p.dice and p.damage_type is own]
+        attack = _inherited(ctx)
+        sides = [
+            part.dice.sides
+            for part in ctx.damage.parts
+            if part.dice and (part.damage_type or attack) is _PIERCING
+        ]
         if not sides:
             return R.SKIPPED
         ctx.damage.add(dice=Dice(1, max(sides)), damage_type=_PIERCING, doubles=False)
         return R.APPLIED
+
+
+def _inherited(ctx: DamageRollContext) -> DamageType | None:
+    """The type of the parts that name none: the one no other part names, or the
+    weapon's when a rider names it too."""
+    types = ctx.damage.types
+    if len(types) > 1:
+        types -= {part.damage_type for part in ctx.damage.parts}
+    if types:
+        return next(iter(types))
+    return None if ctx.weapon is None else ctx.weapon.damage_type
 
 
 def _hit(at: Any) -> float:

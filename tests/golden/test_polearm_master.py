@@ -23,6 +23,7 @@ from dndsim.actions.attack import Attack
 from dndsim.actions.base import Action
 from dndsim.actions.dash import Dash
 from dndsim.actions.move import Move
+from dndsim.actions.unarmed import ShoveDown
 from dndsim.conditions.charmed import Charmed
 from dndsim.core.dice import Dice
 from dndsim.creatures.creature import Creature
@@ -205,6 +206,14 @@ def test_after_a_walk_another_action_or_the_turn_it_is_too_late(
     attack(world, hero, one).execute(rng=scripted_rng([8]))
     hero.economy.grant(ActionCost.ACTION)
     Dash(hero).execute(rng=scripted_rng([]))
+    assert strikes(world, hero) == []
+    world, hero, (one, _) = fight(scripted_rng)
+    hero.economy.allow_attacks(2)
+    for _ in range(2):
+        attack(world, hero, one).execute(rng=scripted_rng([8]))
+    hero.economy.grant(ActionCost.ACTION)
+    # The first attack of a second Attack action.
+    ShoveDown(hero, one, world=world).execute(rng=scripted_rng([20]))
     assert strikes(world, hero) == []
     world, hero, (one, _) = fight(scripted_rng)
     attack(world, hero, one).execute(rng=scripted_rng([8]))
