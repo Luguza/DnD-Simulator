@@ -29,18 +29,15 @@ class EnterRage(Action[None]):
         super().__init__(actor)
         self.rage = rage
 
-    def _active(self) -> Raging | None:
-        return next((e for e in self.actor.effects if type(e) is Raging), None)
-
     def _permits(self) -> bool:
-        if self._active() is not None:
+        if Raging.of(self.actor) is not None:
             return True
         actor = self.actor
         # Heavy armour is the shape with no ability added (`Armour.heavy()`).
         return bool(actor.armour.abilities) and actor.resources.can_spend(self.rage.ID)
 
     def _perform(self, rng: Rng) -> None:
-        active = self._active()
+        active = Raging.of(self.actor)
         if active is not None:
             active.refresh()
             return

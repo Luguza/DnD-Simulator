@@ -37,9 +37,10 @@ class Raging(Effect):
         "the target, you gain a bonus to the damage that increases as you gain "
         "levels as a Barbarian, as shown in the Rage Damage column of the "
         "Barbarian Features table. Strength Advantage. You have Advantage on "
-        "Strength checks and Strength saving throws. Duration. The Rage lasts "
-        "until the end of your next turn, and it ends early if you don Heavy "
-        "armor or have the Incapacitated condition. If your Rage is still "
+        "Strength checks and Strength saving throws. No Concentration or Spells. "
+        "You can't maintain Concentration, and you can't cast spells. Duration. "
+        "The Rage lasts until the end of your next turn, and it ends early if you "
+        "don Heavy armor or have the Incapacitated condition. If your Rage is still "
         "active on your next turn, you can extend the Rage for another round "
         "by doing one of the following: Make an attack roll against an enemy. "
         "Force an enemy to make a saving throw. Take a Bonus Action to extend "
@@ -48,6 +49,7 @@ class Raging(Effect):
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "No Concentration or Spells is not enforced: nothing casts yet (debt #46)",
+        "donning Heavy armor does not end it: no Command puts armour on",
     )
 
     def __init__(self, owner: Creature, *, duration: Duration, bonus: int) -> None:
@@ -55,6 +57,12 @@ class Raging(Effect):
         self.creature = owner
         self.bonus = bonus
         self.limit = Duration.minutes(10).resolve(owner.effects.now)
+
+    @classmethod
+    def of(cls, creature: Creature) -> "Raging | None":
+        """The Rage active on `creature`, or `None`. Each Rage entered is a new
+        object, and one extended stays the same."""
+        return next((e for e in creature.effects if type(e) is cls), None)
 
     def refresh(self) -> None:
         """Duration: until the end of the owner's next turn, and never past 10
