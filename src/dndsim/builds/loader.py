@@ -179,8 +179,10 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         _abilities(spec.background_increases, "ability"),
     )
     builder.skills(_lookup(SKILLS, name, "skill") for name in spec.skills)
+    short: str | None = None
     if spec.subclass is not None:
-        builder.subclass(_lookup(cls.subclasses, spec.subclass, "subclass"))
+        short = _lookup(cls.subclasses, spec.subclass, "subclass")
+        builder.subclass(spec.subclass)
     if spec.fighting_style is not None:
         builder.fighting_style(_lookup(catalogue.feats, spec.fighting_style, "feat"))
     if spec.weapon_mastery:
@@ -221,7 +223,7 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         else _lookup(catalogue.armour, kit.armour, "armour"),
         shield=kit.shield,
     )
-    features = _features(spec)
+    features = _features(spec, short)
     provided = frozenset().union(*(feature.provides() for feature in features))
     params = _params(features)
     apl = (
@@ -240,9 +242,10 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     return build
 
 
-def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
+def _features(spec: BuildSpec, subclass: str | None) -> tuple[type[Feature], ...]:
     """The feature classes `spec` names, each checked against the class and
-    subclass it is written for, and for the Commands it adds to."""
+    the subclass, `subclass` by its short name, it is written for, and for the
+    Commands it adds to."""
     registry = import_features()
     found: list[type[Feature]] = []
     for name in spec.features:
@@ -251,12 +254,12 @@ def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
             raise BuildError(f"{spec.name} names the feature {name!r} twice")
         if feature.CLASS not in (None, spec.class_) or feature.SUBCLASS not in (
             None,
-            spec.subclass,
+            subclass,
         ):
             raise BuildError(
                 f"{name!r} is a {_written(feature.SUBCLASS, feature.CLASS)} "
                 f"feature, and {spec.name} is a "
-                f"{_written(spec.subclass, spec.class_)}"
+                f"{_written(subclass, spec.class_)}"
             )
         if spec.level < feature.LEVEL:
             raise BuildError(

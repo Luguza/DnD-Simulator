@@ -8,7 +8,7 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 863 rows, and 164 are excluded, each with its reason. 186 of
+have 864 rows, and 164 are excluded, each with its reason. 186 of
 the 536 need nothing that is missing; 350 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
@@ -96,9 +96,13 @@ the 536 need nothing that is missing; 350 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 1 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 2 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
+| MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
+| SKILL | structural | 1 | declare | a skill proficiency that a feature lets its owner choose | - |
+| TERRAIN | structural | 1 | declare | a wall to climb and water to swim in | - |
+| UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -132,9 +136,13 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | one feature, Crusher; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | two features, Crusher and Branches of the Tree; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
+| MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
+| SKILL | one feature, Primal Knowledge, and a fight seldom asks for a skill check |
+| TERRAIN | one feature, Aspect of the Wilds; the field is open and dry |
+| UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
 
 ## What a hook hands out
 
@@ -186,12 +194,13 @@ The shape the pass was asked to confirm:
 | barbarian.reckless_attack | on_declare_attack | self | normal | - | own_turn | medium | - | - | gate at first attack roll of the turn; effect grants later Strength attacks Advantage |
 | barbarian.reckless_attack | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | barbarian.primal_knowledge | on_ability_check | self | normal | - | - | medium | structural | CHECK-ABILITY | check's ability cannot be changed to Strength; adding the modifier difference misses other Strength-check riders |
+| barbarian.primal_knowledge | build | - | - | - | - | high | structural | SKILL | proficiency in another skill |
 | barbarian.extra_attack | build | - | - | - | - | high | - | - | - |
 | barbarian.fast_movement | build | - | - | - | - | high | - | - | - |
 | barbarian.feral_instinct | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | barbarian.instinctive_pounce | command | - | - | - | - | medium | structural | RIDER | movement granted inside the Rage Command, which must know the owner has this feature |
 | barbarian.brutal_strike | on_hit | self | normal | - | own_turn | medium | structural | #92 FOLLOW | 1d10 is easy; effect option chosen is unknown, push 15 ft and own half-Speed move are follow-ups |
-| barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
+| barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV UNSEEN-DISADVANTAGE | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
 | barbarian.relentless_rage | on_reduced_to_zero | target | normal | relentless_rage | - | medium | structural | #100 PREVENT-HP | handler cannot roll the owner's Con save; prevent() leaves 1 HP, not twice level |
 | barbarian.improved_brutal_strike | on_hit | self | normal | - | own_turn | high | structural | #92 | which two effect options were chosen is unknown to the handler |
 | barbarian.improved_brutal_strike | on_saving_throw | target | normal | - | - | high | - | - | - |
@@ -209,15 +218,15 @@ The shape the pass was asked to confirm:
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | barbarian.wild_heart.rage_of_the_wilds | command | - | - | bonus_action | - | medium | structural | RIDER | Eagle Dash+Disengage; on activation it is folded into the Rage Command |
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_attack_declared | target | normal | - | - | medium | structural | #90 | Wolf as an effect on each enemy; needs enemy's distance to the Barbarian and attacker's side |
-| barbarian.wild_heart.aspect_of_the_wilds | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision (Owl) is a build fact, but nothing reads it |
+| barbarian.wild_heart.aspect_of_the_wilds | build | - | - | - | - | high | structural | #39 LIGHT TERRAIN | Darkvision (Owl) is a build fact, but nothing reads it |
 | barbarian.wild_heart.power_of_the_wilds | on_hit | self | normal | - | - | medium | structural | COMBATANT WEAPON | Ram: the target's size, and whether a Thrown weapon was used in melee |
 | barbarian.wild_heart.power_of_the_wilds | on_declare_attack | self | normal | - | - | medium | structural | #90 COMBATANT | Lion as an effect on each enemy; needs its distance to the Barbarian, and whether the defender has Lion active |
 | barbarian.wild_heart.power_of_the_wilds | command | - | - | - | - | medium | structural | SPEED | Falcon: Fly Speed gained with the Rage |
 | barbarian.world_tree.vitality_of_the_tree | on_turn_start | self | normal | - | - | high | structural | FOLLOW #90 | rolls Temporary Hit Points for another creature within 10 feet |
 | barbarian.world_tree.vitality_of_the_tree | command | - | - | - | - | medium | structural | RIDER | Vitality Surge given inside the Rage Command |
 | barbarian.world_tree.vitality_of_the_tree | on_effect_expired | self | normal | - | - | medium | - | - | the source holds the other creature, as `Grappling` in `actions/unarmed.py` does, and ends it from here |
-| barbarian.world_tree.branches_of_the_tree | none | - | - | reaction | - | high | additive+structural | OBS-TURN FOLLOW #90 | no hook sees another creature's turn start; then a forced save and teleport within 30 feet |
-| barbarian.world_tree.battering_roots | on_hit | self | normal | - | - | medium | structural | FOLLOW #92 MASTERY | adds Push or Topple to the weapon's own mastery on this hit |
+| barbarian.world_tree.branches_of_the_tree | none | - | - | reaction | - | high | additive+structural | OBS-TURN FOLLOW #90 SQUARE | no hook sees another creature's turn start; then a forced save and teleport within 30 feet |
+| barbarian.world_tree.battering_roots | on_hit | self | normal | - | - | medium | structural | FOLLOW #92 MASTERY MASTERY-LATE | adds Push or Topple to the weapon's own mastery on this hit |
 | barbarian.world_tree.battering_roots | on_turn_start | self | normal | - | - | medium | structural | REACH | reach cannot grow for the owner's turn only |
 | barbarian.world_tree.travel_along_the_tree | command | - | - | bonus_action | - | medium | structural | RIDER | also free inside the Rage Command; long teleport's once-per-Rage budget lives on the Rage effect |
 | barbarian.zealot.divine_fury | on_hit | self | normal | - | own_turn | high | structural | #92 | Necrotic or Radiant is chosen each time |

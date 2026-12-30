@@ -223,3 +223,38 @@ def test_a_build_with_rage_runs_per_seed_in_any_number_of_workers() -> None:
     pooled = run_sim(replace(_config(), seeds=(1, 2, 3), jobs=2))
     assert [seed.seed for seed in alone.per_seed] == [1, 2, 3]
     assert pooled.per_seed == alone.per_seed
+
+
+@pytest.mark.parametrize(
+    ("subclass", "feature"),
+    [
+        ("Path of the Berserker", "barbarian.berserker.frenzy"),
+        ("Path of the World Tree", "barbarian.world_tree.vitality_of_the_tree"),
+        ("Path of the Zealot", "barbarian.zealot.divine_fury"),
+    ],
+)
+def test_a_subclass_s_feature_loads_by_the_name_the_xphb_prints(
+    subclass: str, feature: str
+) -> None:
+    changes = {"level": 3, "features": ["barbarian.rage", feature]}
+    build = load(subclass=subclass, **changes)
+    assert [f.ID for f in build.features] == ["barbarian.rage", feature]
+    with pytest.raises(BuildError, match="Wild Heart Barbarian"):
+        load(subclass="Path of the Wild Heart", **changes)
+
+
+def test_a_wild_heart_s_entry_names_the_animal_and_a_wrong_one_is_refused() -> None:
+    changes: dict[str, Any] = {
+        "level": 3,
+        "subclass": "Path of the Wild Heart",
+        "features": ["barbarian.rage", "barbarian.wild_heart.rage_of_the_wilds"],
+    }
+
+    def raging(**row: Any) -> dict[str, Any]:
+        return {"apl": [{"action": "barbarian.rage", **row}, {"action": "attack"}]}
+
+    load(**changes, **raging(**{"with": {"animal": "wolf"}}))
+    with pytest.raises(AplLoadError, match="did you mean 'bear'"):
+        load(**changes, **raging(**{"with": {"animal": "bearr"}}))
+    with pytest.raises(AplLoadError, match="animal"):
+        load(**changes, **raging())

@@ -37,9 +37,10 @@ class Raging(Effect):
         "the target, you gain a bonus to the damage that increases as you gain "
         "levels as a Barbarian, as shown in the Rage Damage column of the "
         "Barbarian Features table. Strength Advantage. You have Advantage on "
-        "Strength checks and Strength saving throws. Duration. The Rage lasts "
-        "until the end of your next turn, and it ends early if you don Heavy "
-        "armor or have the Incapacitated condition. If your Rage is still "
+        "Strength checks and Strength saving throws. No Concentration or Spells. "
+        "You can't maintain Concentration, and you can't cast spells. Duration. "
+        "The Rage lasts until the end of your next turn, and it ends early if you "
+        "don Heavy armor or have the Incapacitated condition. If your Rage is still "
         "active on your next turn, you can extend the Rage for another round "
         "by doing one of the following: Make an attack roll against an enemy. "
         "Force an enemy to make a saving throw. Take a Bonus Action to extend "
@@ -48,6 +49,7 @@ class Raging(Effect):
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "No Concentration or Spells is not enforced: nothing casts yet (debt #46)",
+        "donning Heavy armor does not end it: no Command puts armour on",
     )
 
     def __init__(self, owner: Creature, *, duration: Duration, bonus: int) -> None:
@@ -105,14 +107,14 @@ class Raging(Effect):
     @hook("on_ability_check")
     def strength_checks(self, ctx: AbilityCheckContext) -> R:
         """Strength Advantage, on a check."""
-        if ctx.ability is not Ability.STRENGTH:
-            return R.SKIPPED
-        ctx.grant_advantage(self.name)
-        return R.APPLIED
+        return self._strength(ctx)
 
     @hook("on_saving_throw")
     def strength_saves(self, ctx: SavingThrowContext) -> R:
         """Strength Advantage, on a save."""
+        return self._strength(ctx)
+
+    def _strength(self, ctx: AbilityCheckContext | SavingThrowContext) -> R:
         if ctx.ability is not Ability.STRENGTH:
             return R.SKIPPED
         ctx.grant_advantage(self.name)

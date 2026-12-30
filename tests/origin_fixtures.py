@@ -52,9 +52,12 @@ FIGHTER: Final = CharacterClass(
     fighting_style_level=1,
     weapon_mastery_level=1,
     weapon_masteries=(3,) * 3 + (4,) * 6 + (5,) * 6 + (6,) * 5,
-    subclasses=frozenset(
-        {"Battle Master", "Champion", "Eldritch Knight", "Psi Warrior"}
-    ),
+    subclasses={
+        "Battle Master": "Battle Master",
+        "Champion": "Champion",
+        "Eldritch Knight": "Eldritch Knight",
+        "Psi Warrior": "Psi Warrior",
+    },
 )
 BARBARIAN: Final = CharacterClass(
     name="Barbarian",
@@ -83,14 +86,12 @@ BARBARIAN: Final = CharacterClass(
     weapon_mastery_level=1,
     weapon_masteries=(2,) * 3 + (3,) * 6 + (4,) * 11,
     masters_ranged=False,
-    subclasses=frozenset(
-        {
-            "Path of the Berserker",
-            "Path of the Wild Heart",
-            "Path of the World Tree",
-            "Path of the Zealot",
-        }
-    ),
+    subclasses={
+        "Path of the Berserker": "Berserker",
+        "Path of the Wild Heart": "Wild Heart",
+        "Path of the World Tree": "World Tree",
+        "Path of the Zealot": "Zealot",
+    },
 )
 BARBARIAN_TABLE: Final = ClassTable(
     "Barbarian",
@@ -137,7 +138,12 @@ ROGUE: Final = CharacterClass(
     fighting_style_level=None,
     weapon_mastery_level=1,
     weapon_masteries=(2,) * 20,
-    subclasses=frozenset({"Arcane Trickster", "Assassin", "Soulknife", "Thief"}),
+    subclasses={
+        "Arcane Trickster": "Arcane Trickster",
+        "Assassin": "Assassin",
+        "Soulknife": "Soulknife",
+        "Thief": "Thief",
+    },
 )
 SOLDIER: Final = Background(
     name="Soldier",

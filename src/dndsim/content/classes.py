@@ -7,7 +7,7 @@ XPHB (2024) "Classes". `docs/decisions.md` § w2a2.
 
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 from typing import Any, Final
@@ -97,7 +97,9 @@ class CharacterClass:
     choice: `ability_score_improvement_levels` is every such level,
     `subclass_level` always exists, and `fighting_style_level` and
     `weapon_mastery_level` are `None` for a class without the feature.
-    `subclasses` holds the XPHB subclasses' names as printed.
+    `subclasses` holds the XPHB subclasses' names as printed, each with the
+    short name its features and table go by ("Path of the Berserker",
+    "Berserker").
     """
 
     name: str
@@ -110,7 +112,7 @@ class CharacterClass:
     subclass_level: int
     fighting_style_level: int | None
     weapon_mastery_level: int | None
-    subclasses: frozenset[str] = frozenset()
+    subclasses: Mapping[str, str] = field(default_factory=dict)
     weapon_masteries: tuple[int, ...] = ()
     """How many kinds of weapon Weapon Mastery is used with, by class level
     from 1; empty for a class without the feature."""
@@ -261,7 +263,7 @@ def _weapon_masteries(
 
 
 def _class(
-    entry: Any, subclasses: frozenset[str], texts: Iterable[Any]
+    entry: Any, subclasses: Mapping[str, str], texts: Iterable[Any]
 ) -> CharacterClass:
     name = entry["name"]
     where = f"class {name!r}"
@@ -307,11 +309,11 @@ def classes(data: Dataset) -> Mapping[str, CharacterClass]:
     otherwise than read, including a weapon training it cannot parse."""
     table: dict[str, CharacterClass] = {}
     for file in class_files(data):
-        subclasses = frozenset(
-            entry["name"]
+        subclasses = {
+            entry["name"]: entry["shortName"]
             for entry in file.get("subclass", [])
             if entry.get("source") == SOURCE and entry.get("classSource") == SOURCE
-        )
+        }
         for entry in file.get("class", []):
             if entry.get("source") == SOURCE:
                 table[entry["name"]] = _class(
