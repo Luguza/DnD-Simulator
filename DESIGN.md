@@ -2389,7 +2389,7 @@ src/dndsim/
   conditions/
   features/   base.py params.py perturbation.py TEMPLATE.py
               classes/<class>/[subclasses/<subclass>/] feats/ mastery/
-              fighting_styles/ species/
+              species/
   actions/    base.py attack.py opportunity_attack.py dash.py dodge.py
               disengage.py stabilize.py pick_up.py move.py cast_spell.py
   spells/     base.py concentration.py templates.py level0..level6/

@@ -235,7 +235,7 @@ def test_the_poison_profile() -> None:
         their_disadvantage=True,
         targets="target",
         duration=Duration.minutes(1),
-        save=Save(Ability.CONSTITUTION, 14),
+        save=Save(Ability.CONSTITUTION, 14),  # 8 + 3 + 3
         repeat=SaveRepeat.TURN_END,
     )
 
@@ -278,7 +278,7 @@ def test_the_trip_profile() -> None:
         advantage_against=True,
         targets="target",
         duration=Duration.until_start_of_next_turn_of(SEAT),
-        save=Save(Ability.DEXTERITY, 14),
+        save=Save(Ability.DEXTERITY, 14),  # 8 + 3 + 3
     )
 
 

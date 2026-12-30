@@ -10906,7 +10906,7 @@ Over the whole wave it is 0.983 for 0.2% more calls, which is above 0.98, under 
 
 ### Seams and contradictions
 
-DESIGN.md § Module layout said `features/masteries/` where `features/mastery/` landed; corrected. Nothing
+DESIGN.md § Module layout said `features/masteries/` where `features/mastery/` landed, and gave Fighting Styles a directory apart, where the 2024 rules make them feats and `w4b` writes them with the rest; both corrected. Nothing
 else that landed contradicts it, and no obligation is left without a row. The one
 feature `w4a` declared, Graze, was read against its quote with the seven it called implemented, and
 none of those drops a clause.
@@ -10916,8 +10916,8 @@ none of those drops a clause.
 - **`w4a`'s three rounds of fixes all had one rule in them**, an expected
   number's arithmetic in a comment: each found it broken in goldens the last had
   not named, and only the first two had anything else. `tests/contract/test_golden_arithmetic.py` now fails a golden that expects a
-  number other than 0 or 1, written in the assertion or bound to a name in it, and holds no comment at all. It would have caught nine tests of `w4a`'s first push;
-  whether the comment is the working is still the reviewer's to say. Eighteen goldens
+  number other than 0 or 1, written in the assertion, in a value built there or bound to a name in it, and holds no comment at all. It would have caught ten tests of `w4a`'s first push;
+  whether the comment is the working is still the reviewer's to say. Twenty goldens
   broke it and have their comment. It is a test and not a rule of `dndsim check`: the
   tools are part of every trial's digest (§ w4j), and an author runs both.
 - **The derivers' workings leave this file.** `w4a`'s were 27,000 characters of its section's

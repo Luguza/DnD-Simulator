@@ -61,10 +61,17 @@ def _bound(module: ast.Module, test: ast.FunctionDef) -> dict[str, list[ast.expr
     return found
 
 
+def _is_class(called: ast.expr) -> bool:
+    """Whether `called` is spelled as a class is."""
+    name = called.attr if isinstance(called, ast.Attribute) else ast.unparse(called)
+    return name[:1].isupper()
+
+
 def _numbers(side: ast.expr, bound: Mapping[str, list[ast.expr]]) -> Iterator[int]:
     """The integers in one side of a comparison, written there or bound to a name
-    there, but for 0 and 1, which are as often a count or "nothing" as a sum. A
-    call's arguments are its input."""
+    there, but for 0 and 1, which are as often a count or "nothing" as a sum. What
+    a class is called with is part of the value expected; what a function is
+    called with is its input. A sum written out is its own working."""
     if isinstance(side, ast.Constant):
         if type(side.value) is int and side.value not in (0, 1):
             yield side.value
@@ -73,6 +80,11 @@ def _numbers(side: ast.expr, bound: Mapping[str, list[ast.expr]]) -> Iterator[in
             yield from _numbers(item, bound)
     elif isinstance(side, ast.Dict):
         for value in side.values:
+            yield from _numbers(value, bound)
+    elif isinstance(side, ast.UnaryOp):
+        yield from _numbers(side.operand, bound)
+    elif isinstance(side, ast.Call) and _is_class(side.func):
+        for value in (*side.args, *(keyword.value for keyword in side.keywords)):
             yield from _numbers(value, bound)
     elif isinstance(side, ast.Name):
         for value in bound.get(side.id, ()):
@@ -150,6 +162,9 @@ def test_bare_in_a_name():
     left = 52
     assert foe.hp == left
 
+def test_bare_in_a_class():
+    assert outcome == FightOutcome(rounds=1, damage=32)
+
 def test_nothing_expected():
     strike([9, 5])
     assert uses == 1 and dealt == 0 and hits(20)
@@ -160,4 +175,5 @@ def test_nothing_expected():
         "test_bare_in_a_case",
         "test_bare_in_a_loop",
         "test_bare_in_a_name",
+        "test_bare_in_a_class",
     ]
