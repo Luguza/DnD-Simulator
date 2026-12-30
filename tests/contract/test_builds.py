@@ -39,6 +39,7 @@ from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
     BARBARIAN,
     BLESSED_WARRIOR,
+    DEFENSE,
     FIGHTER,
     GOLIATH,
     GREAT_WEAPON_FIGHTING,
@@ -83,6 +84,7 @@ CATALOGUE = Catalogue(
         for f in (
             ABILITY_SCORE_IMPROVEMENT,
             BLESSED_WARRIOR,
+            DEFENSE,
             GREAT_WEAPON_FIGHTING,
             GREAT_WEAPON_MASTER,
             HEAVY_ARMOR_MASTER,
@@ -322,6 +324,57 @@ def test_a_fighting_style_is_owed_and_must_be_one() -> None:
     refused(spec(fighting_style=None), "has a Fighting Style")
     refused(spec(fighting_style="Savage Attacker"), "not a Fighting Style feat")
     refused(spec(fighting_style="Blessed Warrior"), "a Paladin's Fighting Style")
+
+
+def champion_l7(**changes: Any) -> dict[str, Any]:
+    asi = {
+        "level": 6,
+        "feat": "Ability Score Improvement",
+        "increases": {"strength": 2},
+    }
+    return spec(level=7, feats=[*spec()["feats"], asi], **changes)
+
+
+def test_a_champion_has_another_fighting_style_from_level_7() -> None:
+    """XPHB 96: "another Fighting Style feat of your choice"."""
+    character = load(champion_l7(additional_fighting_style="Defense")).character(
+        Cell(0, 0)
+    )
+    assert character.feats[:3] == (
+        "Savage Attacker",
+        "Great Weapon Fighting",
+        "Defense",
+    )
+    refused(champion_l7(), "has an additional Fighting Style")
+
+
+@pytest.mark.parametrize(
+    ("written", "fragment"),
+    [
+        (spec(additional_fighting_style="Defense"), "level 5 Champion has no"),
+        (
+            champion_l7(subclass="Psi Warrior", additional_fighting_style="Defense"),
+            "level 7 Psi Warrior has no",
+        ),
+        (
+            champion_l7(additional_fighting_style="Savage Attacker"),
+            "not a Fighting Style feat",
+        ),
+        (
+            champion_l7(additional_fighting_style="Blessed Warrior"),
+            "a Paladin's Fighting Style",
+        ),
+        (
+            champion_l7(additional_fighting_style="Great Weapon Fighting"),
+            "taken twice",
+        ),
+        (champion_l7(additional_fighting_style="Defence"), "'Defense'"),
+    ],
+)
+def test_the_additional_fighting_style_is_checked(
+    written: dict[str, Any], fragment: str
+) -> None:
+    refused(written, fragment)
 
 
 def test_weapon_mastery_is_owed_and_checked() -> None:

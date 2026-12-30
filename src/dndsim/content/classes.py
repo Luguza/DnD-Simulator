@@ -99,7 +99,8 @@ class CharacterClass:
     `weapon_mastery_level` are `None` for a class without the feature.
     `subclasses` holds the XPHB subclasses' names as printed, each with the
     short name its features and table go by ("Path of the Berserker",
-    "Berserker").
+    "Berserker"). `additional_styles` holds the class level at which a
+    subclass, by its name as printed, grants another Fighting Style feat.
     """
 
     name: str
@@ -113,6 +114,7 @@ class CharacterClass:
     fighting_style_level: int | None
     weapon_mastery_level: int | None
     subclasses: Mapping[str, str] = field(default_factory=dict)
+    additional_styles: Mapping[str, int] = field(default_factory=dict)
     weapon_masteries: tuple[int, ...] = ()
     """How many kinds of weapon Weapon Mastery is used with, by class level
     from 1; empty for a class without the feature."""
@@ -133,6 +135,7 @@ _NARROWED: Final = re.compile(
 
 _ASI: Final = "Ability Score Improvement"
 _FIGHTING_STYLE: Final = "Fighting Style"
+_ADDITIONAL_STYLE: Final = "Additional Fighting Style"
 _WEAPON_MASTERY: Final = "Weapon Mastery"
 
 
@@ -262,8 +265,27 @@ def _weapon_masteries(
     return counts, not melee[0]
 
 
+def _additional_styles(
+    subclasses: Mapping[str, str], texts: Iterable[Any], where: str
+) -> dict[str, int]:
+    """The level of each subclass's Additional Fighting Style feature."""
+    names = {short: name for name, short in subclasses.items()}
+    levels: dict[str, int] = {}
+    for text in texts:
+        if text["name"] != _ADDITIONAL_STYLE or text.get("source") != SOURCE:
+            continue
+        short, level = text.get("subclassShortName"), text.get("level")
+        if short not in names or names[short] in levels or not isinstance(level, int):
+            raise ContentError(f"{where}: cannot read {_ADDITIONAL_STYLE} of {short!r}")
+        levels[names[short]] = level
+    return levels
+
+
 def _class(
-    entry: Any, subclasses: Mapping[str, str], texts: Iterable[Any]
+    entry: Any,
+    subclasses: Mapping[str, str],
+    texts: Iterable[Any],
+    subclass_texts: Iterable[Any],
 ) -> CharacterClass:
     name = entry["name"]
     where = f"class {name!r}"
@@ -299,6 +321,7 @@ def _class(
         fighting_style_level=_at_most_one(levels, _FIGHTING_STYLE, where),
         weapon_mastery_level=mastery,
         subclasses=subclasses,
+        additional_styles=_additional_styles(subclasses, subclass_texts, where),
         weapon_masteries=masteries,
         masters_ranged=ranged,
     )
@@ -317,6 +340,9 @@ def classes(data: Dataset) -> Mapping[str, CharacterClass]:
         for entry in file.get("class", []):
             if entry.get("source") == SOURCE:
                 table[entry["name"]] = _class(
-                    entry, subclasses, file.get("classFeature", [])
+                    entry,
+                    subclasses,
+                    file.get("classFeature", []),
+                    file.get("subclassFeature", []),
                 )
     return MappingProxyType(dict(sorted(table.items())))

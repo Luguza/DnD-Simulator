@@ -144,6 +144,7 @@ class CharacterBuilder:
         self._subclass: str | None = None
         self._feats: list[tuple[int, Feat]] = []
         self._fighting_style: Feat | None = None
+        self._additional_style: Feat | None = None
         self._masteries: tuple[Weapon, ...] = ()
         self._feat_masteries: tuple[Weapon, ...] = ()
         self._weapon: Weapon | None = None
@@ -247,11 +248,32 @@ class CharacterBuilder:
                 f"a level {self._level} {self._class.name} has no "
                 "Fighting Style feature"
             )
+        self._check_style(feat)
+        self._fighting_style = feat
+        return self
+
+    def additional_fighting_style(self, feat: Feat) -> Self:
+        """The other Fighting Style feat the subclass grants. Needs the
+        subclass first."""
+        level = self._additional_style_level()
+        if level is None or self._level < level:
+            raise self._fail(
+                f"a level {self._level} {self._subclass or self._class.name} has no "
+                "Additional Fighting Style feature"
+            )
+        self._check_style(feat)
+        self._additional_style = feat
+        return self
+
+    def _additional_style_level(self) -> int | None:
+        if self._subclass is None:
+            return None
+        return self._class.additional_styles.get(self._subclass)
+
+    def _check_style(self, feat: Feat) -> None:
         if feat.category is not FeatCategory.FIGHTING_STYLE:
             raise self._fail(f"{feat.name} is not a Fighting Style feat")
         self._check_style_class(feat)
-        self._fighting_style = feat
-        return self
 
     def _check_style_class(self, feat: Feat) -> None:
         if feat.class_name is not None and feat.class_name != self._class.name:
@@ -371,9 +393,13 @@ class CharacterBuilder:
 
     def _taken(self) -> list[str]:
         names = [] if self._background is None else [self._background.feat]
-        if self._fighting_style is not None:
-            names.append(self._fighting_style.name)
+        names += [style.name for style in self._styles()]
         return names + [feat.name for _, feat in self._feats]
+
+    def _styles(self) -> list[Feat]:
+        """The Fighting Style feats the class and the subclass granted."""
+        styles = (self._fighting_style, self._additional_style)
+        return [style for style in styles if style is not None]
 
     def masteries(self, weapons: Iterable[Weapon]) -> Self:
         """The kinds of weapon the Weapon Mastery feature is used with, as many
@@ -477,6 +503,16 @@ class CharacterBuilder:
         style = cls.fighting_style_level
         if style is not None and self._level >= style and self._fighting_style is None:
             raise self._fail(f"a level {self._level} {cls.name} has a Fighting Style")
+        another = self._additional_style_level()
+        if (
+            another is not None
+            and self._level >= another
+            and self._additional_style is None
+        ):
+            raise self._fail(
+                f"a level {self._level} {self._subclass} has an additional "
+                "Fighting Style"
+            )
         mastery = cls.weapon_mastery_level
         if mastery is not None and self._level >= mastery and not self._masteries:
             raise self._fail(f"a level {self._level} {cls.name} names its masteries")
@@ -522,9 +558,7 @@ class CharacterBuilder:
             mastered_weapons=frozenset(w.name for w in masteries),
         )
         feats = self._taken()
-        records = [feat for _, feat in self._feats]
-        if self._fighting_style is not None:
-            records.append(self._fighting_style)
+        records = [feat for _, feat in self._feats] + self._styles()
         for record in records:
             if not record.repeatable and feats.count(record.name) > 1:
                 raise self._fail(f"{record.name} is taken twice and is not repeatable")

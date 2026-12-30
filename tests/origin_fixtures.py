@@ -58,6 +58,7 @@ FIGHTER: Final = CharacterClass(
         "Eldritch Knight": "Eldritch Knight",
         "Psi Warrior": "Psi Warrior",
     },
+    additional_styles={"Champion": 7},
 )
 BARBARIAN: Final = CharacterClass(
     name="Barbarian",
@@ -161,6 +162,12 @@ SAVAGE_ATTACKER: Final = Feat(
 )
 GREAT_WEAPON_FIGHTING: Final = Feat(
     name="Great Weapon Fighting",
+    category=FeatCategory.FIGHTING_STYLE,
+    prerequisites=(),
+    repeatable=False,
+)
+DEFENSE: Final = Feat(
+    name="Defense",
     category=FeatCategory.FIGHTING_STYLE,
     prerequisites=(),
     repeatable=False,

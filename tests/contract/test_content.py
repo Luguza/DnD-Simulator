@@ -801,6 +801,34 @@ def test_weapon_training_is_a_union_of_its_entries(tmp_path: Path) -> None:
     assert trained == {"Dagger", "Club", "Rapier", "Scimitar"}
 
 
+def _style(subclass: str) -> dict[str, Any]:
+    return {
+        "name": "Additional Fighting Style",
+        "source": "XPHB",
+        "subclassShortName": subclass,
+        "level": 7,
+    }
+
+
+def test_a_subclass_that_grants_a_fighting_style_is_read(tmp_path: Path) -> None:
+    files = _class_file(_class("Rogue"))
+    file = files["class/class-x.json"]
+    file["subclass"] = [
+        {
+            "name": "School of the Thief",
+            "shortName": "Thief",
+            "source": "XPHB",
+            "classSource": "XPHB",
+        }
+    ]
+    file["subclassFeature"] = [_style("Thief")]
+    rogue = classes(_dataset(tmp_path, **files))["Rogue"]
+    assert rogue.additional_styles == {"School of the Thief": 7}
+    file["subclassFeature"] = [_style("Thug")]
+    with pytest.raises(ContentError, match="of 'Thug'"):
+        classes(_dataset(tmp_path, **files))
+
+
 def _column(*cells: int) -> list[Any]:
     counts = [[n] for n in cells]
     return [{"colLabels": ["Weapon Mastery"], "rows": counts}]
