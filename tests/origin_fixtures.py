@@ -164,6 +164,7 @@ GREAT_WEAPON_MASTER: Final = Feat(
     category=FeatCategory.GENERAL,
     prerequisites=(Prerequisite(level=4, abilities=((Ability.STRENGTH, 13),)),),
     repeatable=False,
+    increases=frozenset({Ability.STRENGTH}),
 )
 ABILITY_SCORE_IMPROVEMENT: Final = Feat(
     name="Ability Score Improvement",
@@ -176,12 +177,21 @@ HEAVY_ARMOR_MASTER: Final = Feat(
     category=FeatCategory.GENERAL,
     prerequisites=(Prerequisite(level=4, armour_training=ArmourTraining.HEAVY),),
     repeatable=False,
+    increases=frozenset({Ability.CONSTITUTION, Ability.STRENGTH}),
 )
 WAR_CASTER: Final = Feat(
     name="War Caster",
     category=FeatCategory.GENERAL,
     prerequisites=(Prerequisite(level=4, spellcasting=True),),
     repeatable=False,
+    increases=frozenset({Ability.INTELLIGENCE, Ability.WISDOM, Ability.CHARISMA}),
+)
+WEAPON_MASTER: Final = Feat(
+    name="Weapon Master",
+    category=FeatCategory.GENERAL,
+    prerequisites=(Prerequisite(level=4),),
+    repeatable=False,
+    increases=frozenset({Ability.STRENGTH, Ability.DEXTERITY}),
 )
 BLESSED_WARRIOR: Final = Feat(
     name="Blessed Warrior",
@@ -196,6 +206,7 @@ LIGHTLY_ARMORED: Final = Feat(
     prerequisites=(Prerequisite(level=4),),
     repeatable=False,
     armour_training=frozenset({ArmourTraining.LIGHT, ArmourTraining.SHIELD}),
+    increases=frozenset({Ability.STRENGTH, Ability.DEXTERITY}),
 )
 MODERATELY_ARMORED: Final = Feat(
     name="Moderately Armored",
@@ -203,6 +214,7 @@ MODERATELY_ARMORED: Final = Feat(
     prerequisites=(Prerequisite(level=4, armour_training=ArmourTraining.LIGHT),),
     repeatable=False,
     armour_training=frozenset({ArmourTraining.MEDIUM}),
+    increases=frozenset({Ability.STRENGTH, Ability.DEXTERITY}),
 )
 HEAVILY_ARMORED: Final = Feat(
     name="Heavily Armored",
@@ -210,6 +222,7 @@ HEAVILY_ARMORED: Final = Feat(
     prerequisites=(Prerequisite(level=4, armour_training=ArmourTraining.MEDIUM),),
     repeatable=False,
     armour_training=frozenset({ArmourTraining.HEAVY}),
+    increases=frozenset({Ability.CONSTITUTION, Ability.STRENGTH}),
 )
 MARTIAL_WEAPON_TRAINING: Final = Feat(
     name="Martial Weapon Training",
@@ -217,6 +230,7 @@ MARTIAL_WEAPON_TRAINING: Final = Feat(
     prerequisites=(Prerequisite(level=4),),
     repeatable=False,
     weapon_training=(WeaponTraining(martial=True),),
+    increases=frozenset({Ability.STRENGTH, Ability.DEXTERITY}),
 )
 HUMAN: Final = Species(
     name="Human",

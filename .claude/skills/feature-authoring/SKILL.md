@@ -94,6 +94,14 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 - **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
   is a Melee weapon making a ranged attack. For what `ctx.weapon` does not list
   (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
+- **What type an attack deals** is settled at `on_damage_rolled`: `ctx.thrown.amounts()`,
+  as `feats/slasher.py`. At `on_hit` another feature may still retype it.
+- An entry of `ctx.disadvantage_sources` is `"<source>: <reason>"`, never the bare reason
+  `ctx.ignore_disadvantage()` takes: compare with `endswith()`, as `feats/sharpshooter.py`.
+- **"Immediately after"** is over with the next attack, action or walk, and with the turn:
+  `feats/great_weapon_master.py`. "If you remain within 5 feet" is over for good once the
+  two have parted: `feats/protection.py`. A handler that only keeps such a state returns
+  `R.APPLIED` when it changes it, or `check` takes it for one that never works.
 - **An effect applied in a hook does not act on that same event.** Reckless Attack both
   applies its effect and grants Advantage on the attack at hand.
 - **A context is dead when the handler returns.** Store values, never `ctx` or its bags.
@@ -244,7 +252,9 @@ Resistance is to. The same trial measures the
 profile while it holds, and fails one more than 10% off. If that is because no key can say
 a clause, such as a die of yours the effect costs,
 `lacks={"dealt": "<the clause>"}` (or `taken`, `turns`) reports that comparison instead.
-"Too wide to decide" is answered by more `attacks=`. Add trials, never harness code.
+"Too wide to decide" is answered by more `attacks=`; a feature that waits for a Critical
+Hit puts `Keen` of `trial.py` `beside` it and writes `at.crit`, as `feats/crusher.py`,
+since 1 attack in 20 takes minutes to measure. Add trials, never harness code.
 
 `uv run pytest tests/statistical/test_trials.py --record -k <your ID>` measures the trial
 and, if it passes, records it in `recorded_<class>.json` beside it. Commit that file: the

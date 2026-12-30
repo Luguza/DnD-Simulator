@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 862 rows, and 164 are excluded, each with its reason. 187 of
-the 536 need nothing that is missing; 349 have at least one gap.
+have 863 rows, and 164 are excluded, each with its reason. 186 of
+the 536 need nothing that is missing; 350 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -94,6 +94,11 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken | - |
 | OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning | - |
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
+| COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
+| IMPROVISED | structural | 1 | declare | an improvised weapon | - |
+| SQUARE | structural | 1 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
+| SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -125,6 +130,11 @@ section says why.
 | OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
 | SEAT-SWAP | one feature, one trade of Initiative before the first turn |
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
+| COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
+| IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
+| SQUARE | one feature, Crusher; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
+| SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 
 ## What a hook hands out
 
@@ -947,20 +957,21 @@ The shape the pass was asked to confirm:
 | feat.boon_of_the_night_spirit | command | - | - | bonus_action | - | high | structural | LIGHT | Legal only in Dim Light or Darkness; gives Invisible |
 | feat.boon_of_the_night_spirit | none | - | - | - | - | high | additive | ON-ACTION | Invisible ends right after the owner takes any action, Bonus Action or Reaction |
 | feat.boon_of_truesight | none | - | - | - | - | high | structural | #39 | Truesight 60 ft: seeing Invisible creatures and through magical Darkness |
-| feat.charger | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #40 #92 COMBATANT WEAPON | 1d8 or push: choice, straight-line approach toward target, target's size, and whether part of the Attack action |
+| feat.charger | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #40 #92 COMBATANT WEAPON STRAIGHT | 1d8 or push: choice, straight-line approach toward target, target's size, and whether part of the Attack action |
 | feat.charger | on_move | self | normal | - | - | medium | - | - | Remembers the last route; whether it led toward the target is the on_hit row's gap |
 | feat.charger | none | - | - | - | - | high | additive | ON-ACTION | Dash adds 10 ft; no hook fires when the owner Dashes |
 | feat.chef | command | - | - | bolstering_treat+bonus_action | - | high | structural | GRANT | Owner eating is fine; another creature eating a treat needs a Command on its own turn |
 | feat.crossbow_expert | on_declare_attack | self | normal | - | - | high | structural | ADV | Close-combat Disadvantage is imposed by the engine; no mutator removes one source |
 | feat.crossbow_expert | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
 | feat.crossbow_expert | build | - | - | - | - | high | - | - | - |
-| feat.crusher | on_hit | self | normal | - | turn | high | structural | FOLLOW COMBATANT | Push 5 ft; target's size. The critical-hit effect is applied here and is expressible |
+| feat.crusher | on_hit | self | normal | - | turn | high | structural | FOLLOW COMBATANT SQUARE | Push 5 ft; target's size. The critical-hit effect is applied here and is expressible |
 | feat.crusher | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | feat.defense | build | - | - | - | - | high | - | - | - |
 | feat.defensive_duelist | on_hit_taken | target | late | reaction | - | high | structural | D20 WEAPON | AC bonus after the hit is known may turn it into a miss; missing whether the attack is melee (thrown, spell) |
 | feat.defensive_duelist | on_incoming_attack_declared | target | normal | - | - | high | structural | WEAPON | Lingering AC against melee attacks; missing whether the attack is melee (thrown, spell) |
 | feat.druidic_warrior | build | - | - | - | - | high | - | - | - |
 | feat.dual_wielder | command | - | - | bonus_action | own_turn | medium | - | - | Needs an Attack-action attack with a Light weapon this turn; assumed readable from the owner's own economy |
+| feat.dual_wielder | none | - | - | - | - | high | structural | SWAP | Quick Draw: a second weapon drawn or stowed where one is, neither of them Two-Handed |
 | feat.dueling | on_damage_roll | self | normal | - | - | high | - | - | - |
 | feat.durable | on_death_save | self | normal | - | - | high | - | - | - |
 | feat.durable | command | - | - | hit_die+bonus_action | - | high | - | - | - |
@@ -1014,7 +1025,7 @@ The shape the pass was asked to confirm:
 | feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else |
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
-| feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
+| feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV COVER | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
 | feat.shield_master | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone; missing within 5 ft and whether part of the Attack action |
 | feat.shield_master | on_save_resolved | target | late | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
 | feat.skulker | on_ability_check | self | normal | - | - | high | - | - | - |
@@ -1028,7 +1039,7 @@ The shape the pass was asked to confirm:
 | feat.spell_sniper | build | - | - | - | - | high | - | - | - |
 | feat.tavern_brawler | on_hit | self | normal | - | turn | high | structural | FOLLOW WEAPON | Push 5 ft; missing whether part of the Attack action on the owner's turn |
 | feat.tavern_brawler | on_damage_roll | self | normal | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
-| feat.tavern_brawler | build | - | - | - | - | high | - | - | - |
+| feat.tavern_brawler | build | - | - | - | - | high | structural | IMPROVISED | - |
 | feat.telekinetic | command | - | - | bonus_action | - | high | - | - | - |
 | feat.telekinetic | build | - | - | - | - | high | - | - | - |
 | feat.telepathic | build | - | - | - | - | high | - | - | - |

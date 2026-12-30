@@ -227,7 +227,7 @@ def test_inspect_reports_the_resolved_character() -> None:
     report = api.inspect_build(fighter(), CATALOGUE)
     assert report["class"] == "Fighter"
     assert report["subclass"] == "Champion"
-    assert report["abilities"]["strength"] == {"score": 17, "modifier": 3}
+    assert report["abilities"]["strength"] == {"score": 18, "modifier": 4}
     assert report["armour_class"] == 16
     assert report["held"] == ["Greatsword"]
     assert report["apl"]["entries"] == [

@@ -30,8 +30,11 @@ from dndsim.rules.enums import Ability, CreatureType, Size, WeaponProperty
 __all__ = ["ABILITY_SCORE_IMPROVEMENT", "BuildError", "Character", "CharacterBuilder"]
 
 ABILITY_SCORE_IMPROVEMENT: Final = "Ability Score Improvement"
-"""The one feat whose own choice `CharacterBuilder.feat()` takes
-(`docs/decisions.md` § w2f)."""
+"""The feat that raises one score by 2 or two by 1."""
+
+WEAPON_MASTER: Final = "Weapon Master"
+"""The feat that masters a kind of weapon beside the class's
+(`docs/decisions.md` § w4b)."""
 
 MAX_ABILITY_SCORE: Final = 20
 """XPHB "Feats" -> Ability Score Improvement: "can't increase an ability
@@ -142,6 +145,7 @@ class CharacterBuilder:
         self._feats: list[tuple[int, Feat]] = []
         self._fighting_style: Feat | None = None
         self._masteries: tuple[Weapon, ...] = ()
+        self._feat_masteries: tuple[Weapon, ...] = ()
         self._weapon: Weapon | None = None
         self._off_hand: Weapon | None = None
         self._carried: dict[Weapon, int] = {}
@@ -258,10 +262,15 @@ class CharacterBuilder:
         level: int,
         feat: Feat,
         increases: Mapping[Ability, int] | None = None,
+        mastery: Weapon | None = None,
     ) -> Self:
         """The feat an Ability Score Improvement feature grants at `level`.
-        `increases` is the Ability Score Improvement feat's choice. Call in
-        level order."""
+
+        `increases` is the choice of a feat that offers one: the Ability Score
+        Improvement feat's, or the 1 a feat adds to one of several abilities.
+        `mastery` is the weapon the Weapon Master feat masters; proficiency
+        with it is checked by `build()`. Call in level order.
+        """
         levels = self._class.ability_score_improvement_levels
         if level not in levels or level > self._level:
             due = [n for n in levels if n <= self._level]
@@ -282,13 +291,41 @@ class CharacterBuilder:
                     f"by 1, got {_named(chosen)}"
                 )
             self._increase(chosen, f"level {level} {feat.name}")
-        elif increases:
+        else:
+            self._increase_by_feat(feat, increases)
+        if (mastery is not None) is not (feat.name == WEAPON_MASTER):
             raise self._fail(
-                f"{feat.name} registers no choices, so {_named(increases)} is "
-                "unknown (docs/decisions.md § w2f)"
+                f"{feat.name} names the weapon it masters"
+                if mastery is None
+                else f"{feat.name} masters no weapon, not a {mastery.name}"
             )
+        if mastery is not None:
+            self._check_mastery(mastery)
+            self._feat_masteries += (mastery,)
         self._feats.append((level, feat))
         return self
+
+    def _increase_by_feat(
+        self, feat: Feat, chosen: Mapping[Ability, int] | None
+    ) -> None:
+        """The feat's own increase of 1, to its `maximum`, in the one ability it
+        names or the one `chosen` of several."""
+        options = feat.increases
+        if chosen is None and len(options) <= 1:
+            chosen = dict.fromkeys(options, 1)
+        elif not options:
+            raise self._fail(f"{feat.name} increases no ability score")
+        elif chosen is None or not (
+            len(chosen) == 1
+            and chosen.keys() <= options
+            and set(chosen.values()) == {1}
+        ):
+            raise self._fail(
+                f"{feat.name} increases one of {sorted(a.value for a in options)} "
+                f"by 1, got {_named(chosen or {})}"
+            )
+        for ability in chosen:
+            self._scores[ability] = min(self._scores[ability] + 1, feat.maximum)
 
     def _check_feat(self, level: int, feat: Feat) -> None:
         if feat.category is FeatCategory.FIGHTING_STYLE:
@@ -350,8 +387,7 @@ class CharacterBuilder:
             )
         chosen = tuple(weapons)
         for weapon in chosen:
-            if weapon.mastery is None:
-                raise self._fail(f"{weapon.name} has no mastery property")
+            self._check_mastery(weapon)
             if weapon.ranged and not self._class.masters_ranged:
                 raise self._fail(
                     f"a {self._class.name}'s Weapon Mastery is for Melee weapons, "
@@ -368,6 +404,10 @@ class CharacterBuilder:
             )
         self._masteries = chosen
         return self
+
+    def _check_mastery(self, weapon: Weapon) -> None:
+        if weapon.mastery is None:
+            raise self._fail(f"{weapon.name} has no mastery property")
 
     # -- equipment ------------------------------------------------------------
 
@@ -450,7 +490,8 @@ class CharacterBuilder:
             raise self._fail(f"{self._name} is not trained with {self._armour.name}")
         if self._shield and ArmourTraining.SHIELD not in training:
             raise self._fail(f"{self._name} is not trained with Shields")
-        for weapon in self._masteries:
+        masteries = self._masteries + self._feat_masteries
+        for weapon in masteries:
             if not self._trained_with(weapon):
                 raise self._fail(f"{self._name} is not proficient with {weapon.name}")
 
@@ -478,7 +519,7 @@ class CharacterBuilder:
             trained_weapons=frozenset(
                 w.name for w in self._armoury if self._trained_with(w)
             ),
-            mastered_weapons=frozenset(w.name for w in self._masteries),
+            mastered_weapons=frozenset(w.name for w in masteries),
         )
         feats = self._taken()
         records = [feat for _, feat in self._feats]

@@ -79,6 +79,12 @@ class Feat:
     """The armour training the feat grants outright."""
     weapon_training: tuple[WeaponTraining, ...] = ()
     """The weapon categories the feat grants proficiency with outright."""
+    increases: frozenset[Ability] = frozenset()
+    """The abilities one of which the feat raises by 1; empty for a feat that
+    raises none, and for the Ability Score Improvement feat, whose choice is
+    another shape."""
+    maximum: int = 20
+    """The score `increases` stops at: 30 for an Epic Boon."""
 
 
 # Tavern Brawler's improvised weapons: no imported `Weapon` is one.
@@ -99,6 +105,29 @@ def _granted(raw: Any, where: str) -> list[str]:
             raise ContentError(f"{where}: cannot read the grant {entry!r}")
         keys.extend(entry)
     return keys
+
+
+def _increases(raw: Any, where: str) -> tuple[frozenset[Ability], int]:
+    """The abilities a feat's own increase of 1 is chosen from, and the score it
+    stops at."""
+    # The Ability Score Improvement feat's two entries alone are hidden.
+    entries = [entry for entry in raw or () if not entry.get("hidden")]
+    if not entries:
+        return frozenset(), 20
+    (entry,) = entries
+    maximum = entry.get("max", 20)
+    choice = entry.get("choose")
+    if choice is None:
+        ((code, amount),) = ((k, v) for k, v in entry.items() if k != "max")
+        codes = [code]
+    else:
+        unknown = choice.keys() - {"from", "amount", "entry"}
+        if unknown:
+            raise ContentError(f"{where}: cannot read the increase {sorted(unknown)}")
+        codes, amount = choice["from"], choice.get("amount", 1)
+    if amount != 1:
+        raise ContentError(f"{where}: an increase of {amount!r}, not 1")
+    return frozenset(map(Ability, codes)), maximum
 
 
 def _alternatives(raw: Any, category: FeatCategory, where: str) -> list[Prerequisite]:
@@ -169,7 +198,8 @@ def _feat(entry: Any) -> Feat:
             for key in _granted(entry.get("weaponProficiencies"), where)
             if key not in _UNREAD_WEAPON_GRANTS
         )
-    except (KeyError, TypeError, ValueError) as error:
+        increases, maximum = _increases(entry.get("ability"), where)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
         raise ContentError(f"{where} is not shaped as read: {error!r}") from error
     return Feat(
         name=name,
@@ -180,6 +210,8 @@ def _feat(entry: Any) -> Feat:
         options=options,
         armour_training=armour,
         weapon_training=weapon_training,
+        increases=increases,
+        maximum=maximum,
     )
 
 

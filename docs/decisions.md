@@ -10938,3 +10938,135 @@ none of those drops a clause.
 Sources: `ROADMAP.md` `w4b`, `w4b2`, `w4c`, `w4d`, `w4g`, `w5g`, `w8a2`, § The W0 debt register #113, #114, § Task
 packet template; `docs/feature-hook-map.md` § feat; DESIGN.md § Module layout, § The perturbation vocabulary
 is closed and CI-guarded; PRs #143, #145–#147; § w2i2, § w3f, § w3l, § w3o, § w4a, § w4j, § w4k.
+
+## w4b — fighting styles and martial feats
+
+The row is the contract. Twenty-two features in `features/feats/`, written by three subagents
+from packets on disjoint files (`docs/workflow.md` § A batch row): the first's drafts were cut off by a usage limit and
+finished in the session that took the pull request over. The Builder's part, `loads_freely` and the
+harness are the session's own.
+
+### A feat's own increase (debt #71)
+
+- **Every feat's is applied, and not only this row's.** `Feat.increases` is read from the import
+  the same way for all of them, so `w4b2` and `w5g` inherit it. What is left of #71 is
+  Resilient, whose choice depends on the saves its taker has.
+- **One ability named is applied unasked; a choice is asked for**, and a build that omits it is
+  refused. It stops at `Feat.maximum`, 20 or an Epic Boon's 30, where the Ability Score Improvement
+  feat's increase past 20 is refused: that one's text gives points to spend elsewhere,
+  and a feat's own is part of a feat worth taking without it.
+- **`fighter_gwm_l5.yaml` has Strength 18 and not 17**, so the M1 golden deals 35 and not 32.
+- **The increase's sentence is in each `SOURCE_REF` as the import's `ability` field spells it
+  out**: the dataset has the field and not the sentence, but for Resilient's.
+- **Weapon Master has no module.** Its mastery is `weapon_mastery` on the feat's entry in
+  the build, beside the class's count (§ w4a) and checked for proficiency alone.
+
+### Loading freely
+
+`Creature.loads_freely` names weapons, as `trained_weapons` does. It answers both of Crossbow
+Expert's first sentences, the Loading property and the free hand, which the feat gives together
+and for the same three weapons.
+
+`LightAttack` now remembers the weapon of the Attack action when its own draw stows it, as every other attack
+did. Nothing could tell before Dual Wielder, whose extra attack comes after the Light property's
+and asks which weapon it may not be made with.
+
+### A trial that waits for a Critical Hit
+
+Crusher and Slasher leave an effect after 1 attack in 20. Known to 5%, theirs took five million attacks
+and three (145 seconds on four cores for Slasher's), and every run draws two trials to measure
+again (§ w4j). `Keen`, in `tests/statistical/trial.py`, gives the owner Critical Hits on 11 to 20, with
+the feature and without it, and `Inputs.crit` is that chance, so the declared form is the same and the
+trials are 39 and 22 seconds.
+
+### Rulings
+
+- **"Immediately after"** ends with the next attack of the Attack action, another action, a walk or the turn
+  (`docs/questions.md` #57), for Hew and Pole Strike. Hew needs the weapon in hand: a thrown one has
+  left it. Any action closes them as it starts, and a Grapple or Shove, which resolves no attack, is seen in the attacks left.
+  Charger's run, "immediately before", is lost to the same things; any attack of the action may end it, Nick's and an
+  Unarmed Strike too, so it hears a Grapple or Shove by the save it forces and counts nothing.
+- **"An attack that deals" a type** is read off the damage rolled, so Resistance, Immunity and reductions
+  change nothing (`docs/questions.md` #58): Crusher, Piercer, Slasher.
+- **"If you remain within 5 feet"** is over for good once they part (`docs/questions.md` #59).
+- **What is gated.** Whatever spends a Reaction, moves somebody or is a choice of two. Puncture and
+  Hamstring cost nothing and are taken on the turn's first hit they fit; so is Savage Attacker, which is not held
+  back for a Critical Hit.
+- **Puncture rerolls the die with the most to gain**, of any type, if it shows less than its average, and
+  after Savage Attacker. The quote limits the attack and not the die. The additional die of Piercer's
+  Enhanced Critical is the largest of the attack's Piercing dice, and a Critical Hit does not double it. The bag does
+  not say what type a part that names none deals, so it is worked out from the types there; a weapon retyped to a type
+  that one rider names, beside a second rider naming the weapon's, would be read wrong, and nothing makes one.
+- **Great Weapon Fighting's 3 and Tavern Brawler's reroll** are for every damage die of the attack, riders'
+  included.
+- **Unarmed Fighting's die and Tavern Brawler's** take each other's place only when larger, and a build with both rerolls 1s on the
+  larger.
+- **Dual Wielder's extra attack is beside the Light property's**: Nick and it are two in a turn. It comes of a
+  Light weapon, so Two-Weapon Fighting adds the modifier.
+- **Interception, Protection and Reactive Strike** take the text's "creature" as an ally, an ally and an enemy.
+- **Charger's straight line** is two squares that each come 5 feet nearer (`STRAIGHT`).
+- **Six have no trial or a part no trial shows**: Blind Fighting, Charger, Dual Wielder and Two-Weapon Fighting say why
+  as text; Hamstring's Speed and Unarmed Fighting's 1d4 are their goldens' alone.
+
+`actions/attack.py` and `creatures/creature.py` are not in the list of `ROADMAP.md` § Sequencing principles,
+10, and what they gained is asked of a Loading weapon, a one-handed Ammunition weapon or a Light
+attack, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Archery, Blind Fighting, Dueling, Great Weapon Fighting, Interception, Protection, Thrown Weapon Fighting, Two-Weapon Fighting, Unarmed Fighting | implemented |
+| Crossbow Expert, Grappler, Great Weapon Master, Piercer, Polearm Master, Savage Attacker, Slasher | implemented |
+| Defense | approximated: natural armour counts as worn, as for Rage |
+| Charger | approximated: a run may bend by 45 degrees (`STRAIGHT`) |
+| Crusher | approximated: the push is straight away (`SQUARE`) |
+| Dual Wielder | approximated: Quick Draw's second weapon comes after the attack, and may be Two-Handed (`SWAP`) |
+| Sharpshooter | needs_hook for Bypass Cover (`COVER`), the rest implemented |
+| Tavern Brawler | needs_hook for Improvised Weaponry (`IMPROVISED`), the rest implemented |
+
+`dndsim check`: no findings. With a packet it names the files of the other two and of the session's
+own part, all three being in one diff; the only authored files in no allowlist are `protected.py`
+and `run_up.py`, which the session split off for the line limit.
+
+### Reviewer pass — the feats
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_archery.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_blind_fighting.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_charger.py` | 26 | 26 | 0 | 0 | 0 |
+| `test_crossbow_expert.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_crusher.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_defense.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_dual_wielder.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_dueling.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_grappler.py` | 28 | 27 | 0 | 0 | 1 |
+| `test_great_weapon_fighting.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_great_weapon_master.py` | 31 | 30 | 0 | 0 | 1 |
+| `test_interception.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_piercer.py` | 15 | 14 | 0 | 0 | 1 |
+| `test_polearm_master.py` | 38 | 38 | 0 | 0 | 0 |
+| `test_protection.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_savage_attacker.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_sharpshooter.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_slasher.py` | 22 | 21 | 0 | 0 | 1 |
+| `test_tavern_brawler.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_thrown_weapon_fighting.py` | 4 | 4 | 0 | 0 | 0 |
+| `test_two_weapon_fighting.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_unarmed_fighting.py` | 15 | 15 | 0 | 0 | 0 |
+
+A value a deriver gave as a formula of the shared fight's numbers, or a profile it described without
+the vocabulary, counts as agreeing when the numbers and the keys make it the golden's.
+
+**Unsettled**, each ruled above: which die Puncture rerolls; whether a thrown weapon can hew; whether
+an attack reduced to nothing deals its type. Grappler's profile lasts one minute, which is the longest a
+fight is measured for: a grapple lasts until it is escaped, and no key says that.
+
+One test of Dual Wielder's was added after the pass, for the stowed weapon; it expects no number.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4b.md`](reviewer-pass/w4b.md).
+
+Sources: `ROADMAP.md` `w4b`, § The W0 debt register #71; `docs/feature-hook-map.md` § feat, § Declared gaps;
+`docs/questions.md` #57–#59; XPHB "Feats"; § w2f, § w2k, § w3l, § w3v, § w4a, § w4j, § w4k.

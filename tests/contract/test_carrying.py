@@ -264,6 +264,33 @@ def test_a_one_handed_weapon_loads_only_with_a_hand_it_can_free(
     assert Attack(shooter, goblin, world=world).is_legal() is legal
 
 
+def test_a_weapon_loaded_freely_needs_no_hand_to_load() -> None:
+    """The Shield stays held, and the exemption is that one weapon's."""
+    shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, shield=True)
+    world, shooter, goblin = duel(shooter, FAR)
+    shooter.loads_freely = frozenset({"Light Crossbow"})
+    assert not Attack(shooter, goblin, world=world).is_legal()
+    shooter.loads_freely = frozenset({HAND_CROSSBOW.name})
+    assert Attack(shooter, goblin, world=world).is_legal()
+
+
+@pytest.mark.parametrize(("freely", "shots"), [(False, 1), (True, 2)])
+def test_a_loading_weapon_fires_once_an_action_unless_loaded_freely(
+    freely: bool, shots: int
+) -> None:
+    """XPHB "Loading": one piece of ammunition for the Action, however many
+    attacks it has: here two."""
+    shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20})
+    world, shooter, goblin = duel(shooter, FAR)
+    shooter.economy.allow_attacks(2)
+    if freely:
+        shooter.loads_freely = frozenset({HAND_CROSSBOW.name})
+    for _ in range(shots):
+        Attack(shooter, goblin, world=world).execute(rng=ScriptedRng([1]))
+    assert shooter.ammunition("Bolt") == 20 - shots
+    assert not Attack(shooter, goblin, world=world).is_legal()
+
+
 def test_a_hand_crossbow_fires_one_bolt_when_the_action_is_one_attack() -> None:
     """One bolt with the Attack action and no second shot from the Hand
     Crossbow that turn: the Light attack needs a different Light weapon

@@ -188,11 +188,12 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
             _lookup(catalogue.weapons, name, "weapon") for name in spec.weapon_mastery
         )
     for choice in spec.feats:
-        increases = choice.increases
+        increases, mastery = choice.increases, choice.weapon_mastery
         builder.feat(
             choice.level,
             _lookup(catalogue.feats, choice.feat, "feat"),
             None if increases is None else _abilities(increases, "ability"),
+            None if mastery is None else _lookup(catalogue.weapons, mastery, "weapon"),
         )
     kit = spec.equipment
     carried: dict[Weapon, int] = {}

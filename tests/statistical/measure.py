@@ -764,6 +764,7 @@ def _inputs(trial: Trial) -> Inputs:
         foe_dice=FOE_DICE.count,
         foe_flat=FOE_FLAT,
         foe_saves={ability.name.lower(): n for ability, n in FOE_SAVES.items()},
+        crit=(21 - owner.crit_threshold) / 20,
     )
 
 
