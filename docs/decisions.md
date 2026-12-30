@@ -11202,3 +11202,109 @@ Clauses neither implemented nor declared: none. The derivers' workings:
 
 Sources: `ROADMAP.md` `w4c`, § The W0 debt register #91; `docs/feature-hook-map.md` § barbarian, § Declared gaps;
 `docs/questions.md` #60; XPHB "Barbarian"; § The `w2f` spec correction, § w3d, § w3u, § w4a, § w4b, § w4j.
+
+## w4d — the Fighter, the Champion and the Psi Warrior, levels 1 to 12
+
+The row is the contract. Eighteen features in `features/classes/fighter/`, written by two subagents from
+packets on disjoint files, each in a work tree of its own (`docs/workflow.md` § A batch row): the class and the
+Champion, and the Psi Warrior. The Builder's part is the session's own. Weapon Mastery is the Builder's (§ w4a).
+
+### A subclass grants a Fighting Style
+
+A Champion of level 7 has a second Fighting Style feat, and a build had one key for one. `CharacterClass.additional_styles`
+gives the level by subclass, read from the subclass's features as the class's own level is, and
+`additional_fighting_style:` names the feat. It is owed from that level, as the first is. Four files of the
+Builder's were not in the row's cell.
+
+### Heroic Inspiration is an effect with gates
+
+A Champion, a Human and a Musician all give it, so it has a module of its own, `features/heroic_inspiration.py`. It
+is an `Effect` and no `Feature`: a registered feature needs an XPHB entry in the map. Each kind of roll has a gate,
+since a build that keeps it for a saving throw is another policy than one that spends it on an attack, and the
+feature that gives it adds the gates to its `provides()`.
+
+### Rulings
+
+- **Inspiration goes on a roll that failed**, on an Initiative d20 of 10 or less, and on the damage die furthest below its
+  average. On an attack that is before the defender's Reactions, "immediately after rolling it".
+- **Of two answers to one failure, Inspiration comes first**, then Tactical Mind or Indomitable if it still fails.
+  Inspiration is back next turn, for a Champion.
+- **Tactical Mind has nothing to answer in Initiative**, which has no DC to fail. Its use is spent once the check has succeeded.
+- **Indomitable rerolls a Death Saving Throw too**, which is a saving throw.
+- **Tactical Master leaves the Nick that makes the attack part of the Attack action** (`docs/questions.md` #61).
+- **Second Wind may be used at full hit points**, for Tactical Shift.
+- **Remarkable Athlete's walk follows a Critical Hit on anybody's turn**: the text names none.
+- **Two Extra Attacks' profile is one attack more than Extra Attack's**, which a Fighter of its level has and which
+  declares the other.
+- **Psionic Strike needs a weapon**, so an Unarmed Strike has none, and is damage of its own that no Critical Hit
+  doubles. It is spent only when its die is, and never on a target the hit has killed.
+- **Telekinetic Thrust asks whether the Strike took hit points**, temporary ones included. Force damage a target
+  is immune to, or that is reduced to 0, forces no save.
+- **Protective Field reduces before Resistance** (§ w1e), and spends nothing on damage its target is immune to. It
+  protects whomever the policy names, not allies alone.
+- **Telekinetic Movement moves an ally**, which is willing; one at 0 hit points too. Being transported is no walk,
+  so Speed 0 does not stop it.
+- **Psi-Powered Leap follows Speed** as it changes during the turn.
+- **Guarded Mind** ends every effect giving either condition for one die, after the saves repeated as the turn starts.
+
+### Trials
+
+- **Improved Critical's takes 2,000,000 attacks**: it changes one d20 in twenty.
+- **Action Surge's is one round**, the one its use is in, and Telekinetic Thrust's is at level 17, as Topple's.
+- **Seven have none** and say why as text: movement, checks, saves and the pool of dice.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Second Wind, Action Surge, Tactical Mind, Tactical Shift, Indomitable, Tactical Master | implemented |
+| Remarkable Athlete, Heroic Warrior | implemented |
+| Psionic Power, Protective Field, Psionic Strike, Guarded Mind | implemented |
+| Extra Attack, Two Extra Attacks | approximated: an Attack action on another's turn would have as many; nothing takes one there |
+| Improved Critical | approximated: a spell's attack without a weapon crits on 19 too (`CRIT-WEAPON`) |
+| Psi-Powered Leap | approximated: the flight has no height (`SPEED`) |
+| Telekinetic Thrust | approximated: the player does not choose the space (`SQUARE`) |
+| Telekinetic Movement | needs_hook for objects (`OBJECT`); approximated: the player does not choose the space (`SQUARE`) |
+| Heroic Inspiration, which Heroic Warrior gives | needs_hook: healing dice and dice added to a roll (`ANY-DIE`), and giving a second away (`PLAYER`) |
+
+`ANY-DIE`, `PLAYER` and `CRIT-WEAPON` are new codes of the map, all to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Fighter
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_action_surge.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_fighter_extra_attack.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_guarded_mind.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_heroic_inspiration.py` | 42 | 40 | 0 | 0 | 2 |
+| `test_heroic_warrior.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_improved_critical.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_indomitable.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_protective_field.py` | 35 | 34 | 0 | 0 | 1 |
+| `test_psi_powered_leap.py` | 27 | 27 | 0 | 0 | 0 |
+| `test_psionic_power.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_psionic_strike.py` | 23 | 22 | 0 | 0 | 1 |
+| `test_remarkable_athlete.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_second_wind.py` | 21 | 21 | 0 | 0 | 0 |
+| `test_tactical_master.py` | 24 | 23 | 0 | 0 | 1 |
+| `test_tactical_mind.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_tactical_shift.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_telekinetic_movement.py` | 36 | 36 | 0 | 0 | 0 |
+| `test_telekinetic_thrust.py` | 21 | 21 | 0 | 0 | 0 |
+
+Values the golden puts in rather than expects, and a profile's spelling, count as agreeing when they fit. Seven
+derivers took the eighteen goldens between them.
+
+**Discrepancies**: none.
+
+**Unsettled**, each ruled above but the last: which damage die Inspiration goes on; what Two Extra Attacks'
+profile counts from; the Strike on a target already dead; Nick under Tactical Master; and whom Protective Field's
+one profile names, which is an ally, the owner's own use standing in a comment beside it.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4d.md`](reviewer-pass/w4d.md).
+
+Sources: `ROADMAP.md` `w4d`, `w4b2`, `w4h`; `docs/feature-hook-map.md` § fighter, § Declared gaps;
+`docs/questions.md` #61; XPHB "Fighter", "Heroic Inspiration"; § w1e, § w4a, § w4b, § w4c, § w4k.

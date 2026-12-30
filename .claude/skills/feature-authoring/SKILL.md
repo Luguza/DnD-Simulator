@@ -254,7 +254,8 @@ a clause, such as a die of yours the effect costs,
 `lacks={"dealt": "<the clause>"}` (or `taken`, `turns`) reports that comparison instead.
 "Too wide to decide" is answered by more `attacks=`; a feature that waits for a Critical
 Hit puts `Keen` of `trial.py` `beside` it and writes `at.crit`, as `feats/crusher.py`,
-since 1 attack in 20 takes minutes to measure. Add trials, never harness code.
+since 1 attack in 20 takes minutes to measure. One that spends a pool sets `rounds=` no longer
+than the pool lasts. Add trials, never harness code.
 
 `uv run pytest tests/statistical/test_trials.py --record -k <your ID>` measures the trial
 and, if it passes, records it in `recorded_<class>.json` beside it. Commit that file: the
@@ -271,6 +272,11 @@ Both are successes, and tuples with one entry per clause:
   the lossy version is nearer the rule than leaving the clause out.
 
 A feature that is nothing but `NEEDS_HOOK` has no golden.
+
+A state several features give, each with choices of its own, is an `Effect` in a module of its
+own whose handlers have their own `gate=` ids; the feature that gives it adds them to its
+`provides()`, as `classes/fighter/champion/heroic_warrior.py` does with
+`heroic_inspiration.py`.
 
 Name the gap where `TEMPLATE.py` writes `(#n)`: by the `(#n)` the map gives, or by its code
 if the map still has it to `declare`. One neither covers is `(#new)`, and goes in your
@@ -300,6 +306,7 @@ exact integers written out, never computed from one of the test's inputs:
   before the effect is applied, then `world.clock.expire_before(TimeKey(...))`, as
   `test_rage.py`. A repeat save is rolled by `take_turn()` (`engine/turn.py`). A new
   turn's budgets are `creature.dispatcher.resets.turn_started(own=...)`.
+- `parametrize` cases are written out in the decorator, not in a name it reads.
 - Cover: it applies; it does not when its condition fails; a Critical Hit, if it deals
   damage; the budget or use runs out; the state ends when the text says; the profile, read
   with `.of(feature)`.

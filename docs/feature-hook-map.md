@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 864 rows, and 164 are excluded, each with its reason. 186 of
-the 536 need nothing that is missing; 350 have at least one gap.
+have 864 rows, and 164 are excluded, each with its reason. 183 of
+the 536 need nothing that is missing; 353 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -82,7 +82,7 @@ the 536 need nothing that is missing; 350 have at least one gap.
 | TOOL | structural | 5 | declare | a tool carried, proficiency with one, and a check that uses one | - |
 | VULN | structural | 1 | declare | damage that Vulnerability does not double | - |
 | HIDE | structural | 3 | declare | the Hide action | - |
-| OBJECT | structural | 1 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
+| OBJECT | structural | 2 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
 | BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn | - |
 | BY-TYPE | structural | 1 | declare | damage taken split by type | - |
 | CHECK-ABILITY | structural | 1 | declare | a check made with another ability | - |
@@ -96,13 +96,16 @@ the 536 need nothing that is missing; 350 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 2 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 4 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
 | SKILL | structural | 1 | declare | a skill proficiency that a feature lets its owner choose | - |
 | TERRAIN | structural | 1 | declare | a wall to climb and water to swim in | - |
 | UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
+| ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
+| PLAYER | structural | 3 | declare | whether another creature is a player character | - |
+| CRIT-WEAPON | structural | 2 | declare | a wider range for Critical Hits limited to weapons and Unarmed Strikes | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -125,7 +128,7 @@ section says why.
 | GRANT | two features; a Command belongs to the creature whose feature offers it |
 | TOOL | nothing in a fight makes a check with a tool; a kit the text asks for is taken as carried, which is an `APPROXIMATED` entry |
 | HIDE | the field is open and evenly lit, so nobody on it is Heavily Obscured or behind cover, which the action asks for (`docs/questions.md` #55). Only a Halfling behind a larger creature could take it |
-| OBJECT | one feature; no object is on the field, and magic items are out of scope |
+| OBJECT | two features, Fast Hands and Telekinetic Movement; no object is on the field, and magic items are out of scope |
 | BEHAVIOUR | one feature, Turn Undead's flight; the policy chooses every turn, and an effect that overrides it is a second policy |
 | BY-TYPE | one feature, Thought Shield's reflected damage |
 | CHECK-ABILITY | one feature, on checks a fight seldom asks for |
@@ -136,12 +139,15 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | two features, Crusher and Branches of the Tree; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | four features, Crusher, Branches of the Tree, Telekinetic Movement and Telekinetic Thrust; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
 | SKILL | one feature, Primal Knowledge, and a fight seldom asks for a skill check |
 | TERRAIN | one feature, Aspect of the Wilds; the field is open and dry |
+| ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
+| PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
+| CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
 | UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
 
 ## What a hook hands out
@@ -423,14 +429,14 @@ The shape the pass was asked to confirm:
 | fighter.battle_master.improved_combat_superiority | build | - | - | - | - | high | - | - | - |
 | fighter.battle_master.relentless | on_resource_spent | self | normal | - | turn | medium | structural | RESTORE | replaces the die spent with a free d8; hook sees the spend only afterwards, cannot change the roll |
 | fighter.battle_master.ultimate_combat_superiority | build | - | - | - | - | high | - | - | - |
-| fighter.champion.improved_critical | build | - | - | - | - | high | - | - | - |
+| fighter.champion.improved_critical | build | - | - | - | - | high | structural | CRIT-WEAPON | - |
 | fighter.champion.remarkable_athlete | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | fighter.champion.remarkable_athlete | on_attack_resolved | self | normal | - | - | high | structural | FOLLOW | half-Speed non-provoking move after a Critical Hit |
 | fighter.champion.remarkable_athlete | on_ability_check | self | normal | - | - | high | - | - | - |
-| fighter.champion.heroic_warrior | on_turn_start | self | normal | - | - | medium | structural | RESTORE | gains Heroic Inspiration when without it |
-| fighter.champion.heroic_warrior | on_attack_rolled | self | late | heroic_inspiration | - | medium | structural | D20 | spending Inspiration rerolls the die |
+| fighter.champion.heroic_warrior | on_turn_start | self | normal | - | - | medium | structural | RESTORE PLAYER | gains Heroic Inspiration when without it |
+| fighter.champion.heroic_warrior | on_attack_rolled | self | late | heroic_inspiration | - | medium | structural | D20 ANY-DIE | spending Inspiration rerolls the die |
 | fighter.champion.heroic_warrior | on_save_resolved | target | late | heroic_inspiration | - | medium | structural | D20 | spending Inspiration rerolls the die |
-| fighter.champion.superior_critical | build | - | - | - | - | high | - | - | - |
+| fighter.champion.superior_critical | build | - | - | - | - | high | structural | CRIT-WEAPON | - |
 | fighter.champion.survivor | on_turn_start | self | normal | - | - | high | structural | FOLLOW | handler cannot heal its owner |
 | fighter.champion.survivor | on_save_resolved | target | normal | - | - | high | structural | D20 | an 18-20 on a death save counts as a 20 |
 | fighter.champion.survivor | on_death_save | self | normal | - | - | high | - | - | the Advantage |
@@ -445,9 +451,9 @@ The shape the pass was asked to confirm:
 | fighter.psi_warrior.protective_field | on_incoming_damage | target | normal | reaction+psionic_energy_die | - | high | - | - | - |
 | fighter.psi_warrior.protective_field | none | - | - | reaction+psionic_energy_die | - | high | additive+structural | OBS-ATTACK #90 | reducing another creature's damage within 30 feet, whatever its source |
 | fighter.psi_warrior.psionic_strike | on_attack_resolved | self | normal | psionic_energy_die | own_turn | high | structural | FOLLOW #40 | separate Force damage after damage is dealt; within 30 feet |
-| fighter.psi_warrior.telekinetic_movement | command | - | - | action+telekinetic_movement | - | high | - | - | - |
+| fighter.psi_warrior.telekinetic_movement | command | - | - | action+telekinetic_movement | - | high | structural | OBJECT SQUARE | - |
 | fighter.psi_warrior.psi_powered_leap | command | - | - | bonus_action+psi_powered_leap | - | high | structural | SPEED | Fly Speed of twice Speed until the end of the turn |
-| fighter.psi_warrior.telekinetic_thrust | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 | forced Strength save, then Prone or a 10-foot move, chosen by the policy |
+| fighter.psi_warrior.telekinetic_thrust | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 SQUARE | forced Strength save, then Prone or a 10-foot move, chosen by the policy |
 | fighter.psi_warrior.guarded_mind | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | fighter.psi_warrior.guarded_mind | on_turn_start | self | normal | psionic_energy_die | - | medium | - | - | removes the owner's own Charmed/Frightened effects through its effect store |
 | fighter.psi_warrior.bulwark_of_force | command | - | - | bonus_action+bulwark_of_force | - | high | structural | DUR | Half Cover for 1 minute |
@@ -1018,7 +1024,7 @@ The shape the pass was asked to confirm:
 | feat.mounted_combatant | none | - | - | - | - | high | structural | COMPANION | Mount's Dexterity saves and redirecting hits from mount to rider |
 | feat.musician | on_short_rest | self | normal | - | - | high | structural | #90 | Heroic Inspiration to allies, who are not participants in the rest event |
 | feat.musician | on_long_rest | self | normal | - | - | high | structural | #90 | Same as on_short_rest |
-| feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
+| feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE ANY-DIE PLAYER | Heroic Inspiration rerolls any die just rolled |
 | feat.piercer | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
 | feat.piercer | on_hit | self | normal | - | - | high | structural | BAG | One additional die on a critical hit; any dice added to the bag are doubled |
 | feat.poisoner | command | - | - | poison_dose+bonus_action | - | high | structural | DUR TOOL | Coating lasts 1 minute or until it deals damage |
@@ -1119,7 +1125,7 @@ The shape the pass was asked to confirm:
 | species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 | Initiative too; concentration and death saves arrive as saves |
 | species.halfling.naturally_stealthy | none | - | - | - | - | medium | structural | #39 #90 COMBATANT HIDE | Hiding behind a larger creature: who obscures whom, and its size |
 | species.human.resourceful | on_long_rest | self | normal | - | - | high | - | - | - |
-| species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
+| species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE ANY-DIE PLAYER | Heroic Inspiration rerolls any die just rolled |
 | species.orc.adrenaline_rush | command | - | - | adrenaline_rush+bonus_action | - | high | - | - | - |
 | species.orc.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.orc.relentless_endurance | on_reduced_to_zero | target | normal | relentless_endurance | long_rest | high | - | - | - |
