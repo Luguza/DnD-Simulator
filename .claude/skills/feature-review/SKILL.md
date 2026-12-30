@@ -101,7 +101,7 @@ both workings, and which side is wrong — or "None found.">
 <per finding: the clause, the feature — or "None.">
 ```
 
-Put it in the decision record of the task that ran the pass, with the
-derivers' full workings collapsed under it, and link it from the batch's PR.
-The workings are evidence and belong in the record, not in chat or a PR body
-alone.
+Put it in the decision record of the task that ran the pass, and link it from
+the batch's PR. The derivers' full workings are evidence, and nobody reads them
+to write the next feature: they go in `docs/reviewer-pass/<task>.md`, which the
+record links.

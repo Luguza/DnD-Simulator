@@ -50,6 +50,7 @@ def test_a_creature_larger_than_large_stays(
 
 
 def test_no_push_on_a_miss_unmastered_or_not_wanted(strike: Strike) -> None:
+    # 8 + 6 = 14 misses, and the others hit; all still stand 5 feet apart.
     hero, foe = pair()
     strike(hero, foe, [8])
     assert hero.distance_to(foe) == 5

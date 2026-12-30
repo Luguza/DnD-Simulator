@@ -110,6 +110,7 @@ def test_a_refused_gate_takes_the_hit_whole(strike: Strike) -> None:
 
 
 def test_without_a_reaction_the_hit_is_taken_whole(strike: Strike) -> None:
+    # 3 + 4 + 4 = 11, not halved.
     target = rogue(Policy(allows=True))
     target.economy.spend(ActionCost.REACTION)
     struck = strike(fighter(), target, [10, 3, 4])
@@ -135,6 +136,7 @@ def test_a_misss_damage_is_not_dodged(strike: Strike) -> None:
 
 
 def test_damage_that_is_no_attacks_hit_is_not_dodged() -> None:
+    # All 9, not halved.
     attacker, target = fighter(), rogue(Policy(allows=True))
     taken = resolve_damage(
         target, {DamageType.FIRE: 9}, rng=ScriptedRng([]), attacker=attacker

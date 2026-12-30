@@ -57,6 +57,7 @@ def test_the_m1_fighter_kills_the_dummy(scripted_rng: ScriptedRngFactory) -> Non
 
     outcome = fight(load(scenario), rng=rng, log=log)
 
+    # 6 + 5 + 3 = 14, 2 + 3 + 4 + 1 + 3 = 13 and 1 + 1 + 3 = 5: 32 in all.
     assert outcome == FightOutcome(
         rounds=4,
         winner=PARTY,

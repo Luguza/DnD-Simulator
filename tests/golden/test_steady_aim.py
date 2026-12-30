@@ -72,6 +72,7 @@ def test_the_speed_is_0_until_the_turn_ends_whatever_the_attack_used_up(
     assert rogue.speed_ft == 0
     assert rogue.economy.movement_ft == 0
     world.clock.expire_after(TimeKey(1, SEAT, TurnPhase.END))
+    # The Speed it had.
     assert rogue.speed_ft == 30
 
 

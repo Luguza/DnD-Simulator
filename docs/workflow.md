@@ -124,7 +124,9 @@ A 🚀 row is run by one session, which writes no feature itself
    `declare` code in the map. The batch never edits `hooks/`, `engine/` or
    `core/` to close one.
 5. What the row asks for beside the features, such as a debt in `creatures/` or a
-   key of `builds/`, is the session's own work, in commits of its own.
+   key of `builds/`, is the session's own work, in commits of its own. What it changes
+   in `src/dndsim/` outside `features/` it changes before step 2: that makes the record
+   of every trial there is stale, and they are measured again once, at the end.
 
 ## The review loop
 
