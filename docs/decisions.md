@@ -11342,6 +11342,8 @@ All three are the engine's or the importer's, which a batch may not touch, so th
 - **`w4h` and `w4b2` have a Builder's part their cells did not name**: Hit Point maximum (Dwarven Toughness, Tough), armor training,
   Medium Armor Master's 3, a Wood Elf's Speed, and the pool of Hit Point Dice that Durable and Healer spend. The pool
   is `w4b2`'s and the rests that spend and refill it are `w6a`'s.
+- **The rows that edit `builds/` or the Builder wait for each other**: `w4d2`, `w4l`, `w4h`, `w4b2`. The one editor of
+  `builds/schema.py` that § The `w2f` spec correction asks for is kept by their Depends.
 - **A Human's Origin feat has no key in a build.** The map excludes Versatile, Skillful and Keen Senses as build choices, and
   no build can make them. They are `w4h`'s.
 
