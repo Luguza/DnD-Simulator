@@ -1,12 +1,12 @@
 {
   "feat.crossbow_expert": {
-    "b82cf03b840169f15a6bdcb1c276893a395257adf94d2a11e47d681ec6155cc1": []
+    "b14e26dc79a73d1c61b644dff2ce4ea139f7d64c9b1d6ca6780415481cb68dbc": []
   },
   "feat.crusher": {
-    "6856c99d9aeb42ceab57484f8b82fb94f8cbf0e85d1bee8c0ab6dfcf3430b678": []
+    "8a767b0bb8487af03b96ea3dde67904d6369d22f7046973e1222076f319658d9": []
   },
   "feat.grappler": {
-    "65713fc8b215a221a0373adec43551ede990f2c793817f6bf9d7af8df4af56d8": [
+    "352c4d15a98b869764c8d1fb75857b64d19f330522f9ccc2297d5b5a4698999f": [
       "speed: what lost Speed is worth is where everyone ends up, and nobody in the trial moves",
       "Disadvantage against others than the grappler alone (the damage our side takes changes by -41.848 a fight, and the profile predicts no change)"
     ]

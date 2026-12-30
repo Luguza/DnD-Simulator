@@ -185,6 +185,10 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         builder.subclass(spec.subclass)
     if spec.fighting_style is not None:
         builder.fighting_style(_lookup(catalogue.feats, spec.fighting_style, "feat"))
+    if spec.additional_fighting_style is not None:
+        builder.additional_fighting_style(
+            _lookup(catalogue.feats, spec.additional_fighting_style, "feat")
+        )
     if spec.weapon_mastery:
         builder.masteries(
             _lookup(catalogue.weapons, name, "weapon") for name in spec.weapon_mastery
