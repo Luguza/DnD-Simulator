@@ -32,11 +32,13 @@ class Equipment(_Spec):
 
 class FeatChoice(_Spec):
     """The feat taken at one Ability Score Improvement level. `increases` is
-    the Ability Score Improvement feat's choice, by ability name."""
+    the choice of a feat that offers one, by ability name, and `weapon_mastery`
+    the weapon the Weapon Master feat masters."""
 
     level: int
     feat: str
     increases: dict[str, int] | None = None
+    weapon_mastery: str | None = None
 
 
 class BuildSpec(_Spec):

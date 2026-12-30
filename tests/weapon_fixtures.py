@@ -133,6 +133,34 @@ GREATCLUB: Final = Weapon(
     properties=frozenset({WeaponProperty.TWO_HANDED}),
     mastery=Mastery.PUSH,
 )
+QUARTERSTAFF: Final = Weapon(
+    name="Quarterstaff",
+    damage=Dice(1, 6),
+    damage_type=DamageType.BLUDGEONING,
+    properties=frozenset({WeaponProperty.VERSATILE}),
+    mastery=Mastery.TOPPLE,
+    versatile_damage=Dice(1, 8),
+)
+SPEAR: Final = Weapon(
+    name="Spear",
+    damage=Dice(1, 6),
+    damage_type=DamageType.PIERCING,
+    properties=frozenset({WeaponProperty.THROWN, WeaponProperty.VERSATILE}),
+    mastery=Mastery.SAP,
+    range_ft=(20, 60),
+    versatile_damage=Dice(1, 8),
+)
+HEAVY_CROSSBOW: Final = Weapon(
+    name="Heavy Crossbow",
+    damage=Dice(1, 10),
+    damage_type=DamageType.PIERCING,
+    properties=_HEAVY_TWO_HANDED | {WeaponProperty.AMMUNITION, WeaponProperty.LOADING},
+    mastery=Mastery.PUSH,
+    range_ft=(100, 400),
+    ranged=True,
+    martial=True,
+    ammunition="Bolt",
+)
 CHAIN_MAIL: Final = Armour.heavy("Chain Mail", 16, strength_requirement=13)
 PLATE_ARMOR: Final = Armour.heavy("Plate Armor", 18, strength_requirement=15)
 BREASTPLATE: Final = Armour.medium("Breastplate", 14)

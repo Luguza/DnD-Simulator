@@ -97,6 +97,7 @@ class Creature:
         "effects",
         "hp",
         "initiative",
+        "loads_freely",
         "name",
         "off_hand",
         "player_character",
@@ -162,6 +163,10 @@ class Creature:
         # one that lasts a while is an effect's (`docs/decisions.md` § w3p).
         self.blindsight_ft = 0
         self.sees_invisible_ft = 0
+        # The weapons, by name, whose Loading property it ignores and which it
+        # loads without a free hand; a feature adds to it here
+        # (`docs/decisions.md` § w4b).
+        self.loads_freely: frozenset[str] = frozenset()
         # How many Unconscious effects are attached, which the Shield's bonus
         # lapses under (`docs/decisions.md` § w2j).
         self._unconscious = 0

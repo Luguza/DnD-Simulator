@@ -60,9 +60,10 @@ class Attack(Action[AttackResult]):
     weapon is drawn as part of its throw, leaves the hand, and the next carried
     of its name is drawn;
     an Ammunition weapon spends a piece and needs a hand free to load when it
-    is one-handed (`docs/decisions.md` § w2k). `contexts`, `trigger`, `log`
-    and `world` are handed to `resolve_attack()`, which a ranged attack cannot
-    be resolved without a `world` for (`docs/decisions.md` § w2f2).
+    is one-handed, unless `actor` loads it freely (`docs/decisions.md` § w2k,
+    § w4b). `contexts`, `trigger`, `log` and `world` are handed to
+    `resolve_attack()`, which a ranged attack cannot be resolved without a
+    `world` for (`docs/decisions.md` § w2f2).
     """
 
     __slots__ = (
@@ -119,9 +120,14 @@ class Attack(Action[AttackResult]):
 
     def _once(self) -> tuple[str, ...]:
         """With the Loading weapon it fires, one piece of whose ammunition is
-        all an action fires (XPHB "Loading")."""
+        all an action fires (XPHB "Loading"), unless its owner
+        `loads_freely`."""
         weapon = self._wielding()
-        if weapon is None or _LOADING not in weapon.properties:
+        if (
+            weapon is None
+            or _LOADING not in weapon.properties
+            or weapon.name in self.actor.loads_freely
+        ):
             return super()._once()
         return (*super()._once(), weapon.name)
 
@@ -144,7 +150,13 @@ class Attack(Action[AttackResult]):
         if kind is not None and actor.ammunition(kind) < 1:
             return None
         # Loading a one-handed weapon needs the other hand (XPHB "Ammunition").
-        loads = 1 if kind is not None and hands_for(weapon) == 1 else 0
+        loads = (
+            1
+            if kind is not None
+            and hands_for(weapon) == 1
+            and weapon.name not in actor.loads_freely
+            else 0
+        )
         held = (actor.weapon, actor.off_hand)
         for hand in self._hands():
             holding = held[hand]
