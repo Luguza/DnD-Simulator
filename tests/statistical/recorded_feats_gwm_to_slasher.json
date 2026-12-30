@@ -3,5 +3,21 @@
     "e0d1102086105ac996d7453b94babd55b76e5db616376005c07980254880fc54": [
       "Hew's attack after a Critical Hit (attack 2 of the Owner on the Foe: the profile predicts 0.000 a fight, and it measures 0.358)"
     ]
+  },
+  "feat.piercer": {
+    "f4238cd325b55719101380e51b7c845b82b3ab34ab187ac835bb7e76661313ce": []
+  },
+  "feat.polearm_master": {
+    "d9572b452263c4b0bb6576987f1f3908a13497e0ce1f6c741534b7122d2d37ab": [
+      "the extra attack's d4 for the weapon's die (the damage our side deals: the profile predicts 64.500 a fight, and it measures 43.349, 33% off)"
+    ]
+  },
+  "feat.sharpshooter": {
+    "6e438e4f53977244a3580abae19ab5f001d239698d9ac029eada968cfd6b6cd0": []
+  },
+  "feat.slasher": {
+    "ef9c31163793867585c5a837185e39a8ec705db4e908b631adf25575b535d6a8": [
+      "it takes a Critical Hit, where Hamstring's effect takes a hit (the damage our side takes: the profile predicts -70.916 a fight, and it measures -55.076, 22% off)"
+    ]
   }
 }
