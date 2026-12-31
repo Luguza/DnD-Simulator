@@ -48,6 +48,7 @@ from origin_fixtures import (
     HEAVY_ARMOR_MASTER,
     HUMAN,
     LIGHTLY_ARMORED,
+    MANEUVERS,
     MARTIAL_WEAPON_TRAINING,
     MODERATELY_ARMORED,
     ROGUE,
@@ -114,6 +115,7 @@ CATALOGUE = Catalogue(
     },
     armour={a.name: a for a in (BREASTPLATE, CHAIN_MAIL, LEATHER_ARMOR, PLATE_ARMOR)},
     ammunition=frozenset({"Arrow", "Bolt"}),
+    maneuvers=MANEUVERS,
 )
 
 
@@ -375,6 +377,56 @@ def test_the_additional_fighting_style_is_checked(
     written: dict[str, Any], fragment: str
 ) -> None:
     refused(written, fragment)
+
+
+THREE = ["Trip Attack", "Commander's Strike", "Riposte"]
+
+
+def battle_master(maneuvers: list[str] | None, **changes: Any) -> dict[str, Any]:
+    """The level 5 fighter as a Battle Master, which knows three."""
+    return spec(subclass="Battle Master", maneuvers=maneuvers, **changes)
+
+
+def test_a_battle_master_attaches_the_maneuvers_it_knows() -> None:
+    """XPHB 93: "You learn three maneuvers of your choice"."""
+    features = ["fighter.battle_master.combat_superiority"]
+    features += ["maneuver.trip_attack", "maneuver.commanders_strike"]
+    build = load(battle_master(THREE, features=features))
+    assert [feature.ID for feature in build.features] == features
+
+
+@pytest.mark.parametrize(
+    ("written", "fragment"),
+    [
+        (battle_master(None), "level 5 Battle Master names its maneuvers"),
+        (battle_master(THREE[:2]), "knows 3 different maneuvers"),
+        (battle_master([*THREE[:2], THREE[0]]), "knows 3 different maneuvers"),
+        (battle_master([*THREE, "Parry"]), "knows 3 different maneuvers"),
+        (battle_master([*THREE[:2], "Trip Atack"]), "'Trip Attack'"),
+        (battle_master([*THREE[:2], "Mortal Strike"]), "unknown maneuver"),
+        (spec(maneuvers=THREE), "level 5 Champion knows 0"),
+        (
+            battle_master(THREE, features=["maneuver.parry"]),
+            "'maneuver.parry' is a maneuver Fighter (GWM) does not know",
+        ),
+    ],
+)
+def test_the_maneuvers_are_checked(written: dict[str, Any], fragment: str) -> None:
+    refused(written, fragment)
+
+
+# "You learn two additional maneuvers of your choice when you reach Fighter levels
+# 7, 10, and 15": 3 at levels 3 to 6, 5 at 7 to 9, 7 from 10.
+@pytest.mark.parametrize(("level", "known"), [(3, 3), (6, 3), (7, 5), (9, 5), (10, 7)])
+def test_a_battle_master_learns_two_more_at_levels_7_and_10(
+    level: int, known: int
+) -> None:
+    builder = CharacterBuilder("Gareth", FIGHTER, level, dict.fromkeys(Ability, 10))
+    builder.subclass("Battle Master")
+    names = sorted(MANEUVERS)
+    builder.maneuvers(names[:known])
+    with pytest.raises(BuildError, match=f"knows {known} different"):
+        builder.maneuvers(names[: known + 1])
 
 
 def test_weapon_mastery_is_owed_and_checked() -> None:

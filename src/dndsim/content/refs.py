@@ -15,6 +15,7 @@ from dndsim.content.loader import SOURCE, ContentError, Dataset, FeatureText, pl
 __all__ = [
     "class_features",
     "class_files",
+    "maneuvers",
     "optional_feature",
     "prose",
     "subclass_features",
@@ -22,6 +23,8 @@ __all__ = [
 
 CLASS_INDEX: Final = "class/index.json"
 OPTIONAL: Final = "optionalfeatures.json"
+MANEUVER: Final = "MV:B"
+"""The `featureType` of a Battle Master maneuver."""
 
 _REF_KEYS: Final = {
     "refClassFeature": "classFeature",
@@ -196,3 +199,12 @@ def optional_feature(data: Dataset, name: str) -> FeatureText:
     index = _Index(data)
     feature = index.get(_optional_key(ref), ref)
     return _features([feature], index)[0]
+
+
+def maneuvers(data: Dataset) -> frozenset[str]:
+    """The name of every XPHB maneuver."""
+    return frozenset(
+        plain(entry["name"])
+        for entry in data.read(OPTIONAL).get("optionalfeature", [])
+        if entry.get("source") == SOURCE and MANEUVER in entry.get("featureType", ())
+    )
