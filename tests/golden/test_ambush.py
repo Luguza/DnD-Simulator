@@ -53,6 +53,7 @@ def test_the_die_on_a_stealth_check() -> None:
 def test_no_other_check_has_it(ability: Ability, skill: str) -> None:
     _, hero, _ = fight(Ambush)
     rng = ScriptedRng([12])
+    # The d20 alone is rolled, and all 4 dice are left.
     ability_check(hero, ability, skill=skill, dc=10, rng=rng)
     assert rng.exhausted
     assert dice(hero) == 4
@@ -69,6 +70,7 @@ def test_not_while_incapacitated() -> None:
 def test_not_without_a_die_nor_when_not_wanted() -> None:
     _, spent, _ = fight(Ambush)
     spent.resources.spend(SUPERIORITY, 4)
+    # 12 + 0 = 12, with 4 - 4 = 0 dice left, and with all 4 kept.
     assert initiative(spent, 12) == 12
     _, hero, _ = fight(Ambush, entries=[])
     assert initiative(hero, 12) == 12

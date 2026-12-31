@@ -121,6 +121,7 @@ def test_not_when_the_policy_declines(strike: Strike) -> None:
     second = one("Second")
     second.position = Cell(1, 1)
     _, hero, foe = fight(SweepingAttack, foes=[one("Foe"), second], entries=[])
+    # 5 + 3 = 8 to the first, and none of the 60 from the second.
     strike(hero, foe, [9, 5])
     assert second.hp == 60
     assert dice(hero) == 4

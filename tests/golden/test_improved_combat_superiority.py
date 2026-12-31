@@ -42,4 +42,5 @@ def test_in_whichever_order_a_build_names_them() -> None:
     hero.attach(ImprovedCombatSuperiority(hero))
     hero.attach(CombatSuperiority(hero))
     assert superiority_die(hero) == Dice(1, 10)
+    # Four, and one more from level 7: 4 + 1 = 5.
     assert dice(hero) == 5

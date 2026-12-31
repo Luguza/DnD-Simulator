@@ -111,6 +111,7 @@ def test_an_ally_must_see_or_hear(
         ally.effects.apply(Blinded(ally))
     if deaf:
         ally.effects.apply(Deafened(ally))
+    # The walk away starts in cell 2, where whoever neither sees nor hears stays.
     strike(hero, foe, [9, 5, 4])
     assert (ally.position != Cell(2, 0)) is moves
 
