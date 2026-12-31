@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 864 rows, and 164 are excluded, each with its reason. 182 of
-the 536 need nothing that is missing; 354 have at least one gap.
+have 864 rows, and 164 are excluded, each with its reason. 180 of
+the 536 need nothing that is missing; 356 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -98,7 +98,7 @@ the 536 need nothing that is missing; 354 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 5 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 6 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
@@ -108,6 +108,7 @@ the 536 need nothing that is missing; 354 have at least one gap.
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
 | PLAYER | structural | 3 | declare | whether another creature is a player character | - |
 | CRIT-WEAPON | structural | 2 | declare | a wider range for Critical Hits limited to weapons and Unarmed Strikes | - |
+| SOCIAL | structural | 1 | declare | a voice or a hand imitated, and anyone to be taken in by it | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -143,7 +144,7 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | five features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | six features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
@@ -152,6 +153,7 @@ section says why.
 | ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
 | PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
 | CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
+| SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
 | UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
 
 ## What a hook hands out
@@ -698,7 +700,7 @@ The shape the pass was asked to confirm:
 | rogue.assassin.assassinate | on_hit | self | normal | - | turn | high | - | - | - |
 | rogue.assassin.assassinate | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | rogue.assassin.assassinate | on_round_start | global | normal | - | - | high | - | - | - |
-| rogue.assassin.infiltration_expertise | build | - | - | - | - | medium | - | - | Steady Aim's command reads whether Roving Aim is owned |
+| rogue.assassin.infiltration_expertise | build | - | - | - | - | medium | structural | SOCIAL | Steady Aim's command reads whether Roving Aim is owned |
 | rogue.assassin.envenom_weapons | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 PIERCE | Damage on the failed Poison save, unaffected by Resistance |
 | rogue.assassin.envenom_weapons | on_turn_end | self | normal | - | - | medium | structural | FOLLOW PIERCE | Read as applying to each failed repeat save too |
 | rogue.assassin.death_strike | on_hit | self | normal | - | turn | high | structural | FOLLOW BAG | Attacker cannot multiply an attack's total damage; bag only adds |
@@ -709,7 +711,7 @@ The shape the pass was asked to confirm:
 | rogue.soulknife.psychic_blades | command | - | - | bonus_action | own_turn | high | - | - | - |
 | rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | late | psionic_energy_die | - | high | structural | D20 TOOL | Added after failure is known |
 | rogue.soulknife.homing_strikes | on_miss | self | late | psionic_energy_die | - | high | structural | D20 | Turns a miss into a hit; die spent only if it works |
-| rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | - | - | - |
+| rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | structural | SQUARE | Lands on the line away from or toward a creature |
 | rogue.soulknife.psychic_veil | command | - | - | psychic_veil+psionic_energy_die+action | - | high | - | - | - |
 | rogue.soulknife.psychic_veil | on_attack_resolved | self | normal | - | - | high | additive | SPELLDMG | Non-attack damage the owner deals is not seen |
 | rogue.soulknife.psychic_veil | on_forced_save | self | normal | - | - | high | - | - | - |

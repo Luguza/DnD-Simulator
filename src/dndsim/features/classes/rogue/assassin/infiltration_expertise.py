@@ -26,7 +26,7 @@ class InfiltrationExpertise(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "nobody in a fight listens to a voice or reads a hand, nor is anybody "
-        "studied for an hour before it: Masterful Mimicry (#new)",
+        "studied for an hour before it: Masterful Mimicry (SOCIAL)",
     )
     # No profile of its own: Steady Aim's says what Speed is left.
     EXPECTATION = "Speed: nobody moves in a trial"
