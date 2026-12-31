@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 864 rows, and 164 are excluded, each with its reason. 183 of
-the 536 need nothing that is missing; 353 have at least one gap.
+have 864 rows, and 164 are excluded, each with its reason. 182 of
+the 536 need nothing that is missing; 354 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -92,6 +92,7 @@ the 536 need nothing that is missing; 353 have at least one gap.
 | DISPEL | structural | 1 | w5a | an effect does not record the spell, or the level, that made it | - |
 | EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round | - |
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken | - |
+| AGAIN | structural | 1 | declare | a policy reading that a Command which costs no action was taken this turn | - |
 | OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning | - |
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
@@ -133,7 +134,8 @@ section says why.
 | BY-TYPE | one feature, Thought Shield's reflected damage |
 | CHECK-ABILITY | one feature, on checks a fight seldom asks for |
 | EXTRA-TURN | one feature, in the first round alone; the turn loop seats a creature once |
-| NO-DISARM | one feature; nothing in the simulator disarms |
+| NO-DISARM | one feature; no foe disarms, since Disarming Attack is a Battle Master's |
+| AGAIN | one feature, Bait and Switch; it costs no action, so a policy that cannot read that it was used would switch until the dice are gone |
 | OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
 | SEAT-SWAP | one feature, one trade of Initiative before the first turn |
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
@@ -897,7 +899,7 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | maneuver.ambush | on_initiative_roll | self | normal | superiority_die | - | high | - | - | - |
 | maneuver.ambush | on_ability_check | self | normal | superiority_die | - | high | - | - | - |
-| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | - | - | swapping places as non-provoking movement is assumed within a Command's reach |
+| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | structural | AGAIN | a second switch in one turn is not offered |
 | maneuver.bait_and_switch | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | maneuver.commanders_strike | command | - | - | superiority_die | - | high | structural | ACTION | replaces one attack of the Attack action; the ally's attack spends its Reaction |
 | maneuver.disarming_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW | die is expressible; the Strength save and the forced drop are not |

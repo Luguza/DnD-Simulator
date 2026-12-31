@@ -56,7 +56,7 @@ class BaitAndSwitch(Feature):
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "once a turn, though the text sets no limit: it takes no action, and no "
         "policy can read that it was used, so one would switch until the dice are "
-        "gone (#new)",
+        "gone (AGAIN)",
     )
     # The owner or the ally. No key says where a creature stands.
     BUFF_PROFILE = Perturbation(
