@@ -57,6 +57,9 @@ class BaitAndSwitch(Feature):
         "once a turn, though the text sets no limit: it takes no action, and no "
         "policy can read that it was used, so one would switch until the dice are "
         "gone (AGAIN)",
+        "two of different sizes only trade the low corners of their spaces, and do "
+        "not switch when that does not fit, instead of choosing among the spaces that "
+        "would: no `Param` names a square (SQUARE)",
     )
     # The owner or the ally. No key says where a creature stands.
     BUFF_PROFILE = Perturbation(

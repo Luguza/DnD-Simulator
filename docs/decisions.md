@@ -11371,3 +11371,120 @@ None found in DESIGN.md. Its count of 20 maneuvers is the XPHB's and stands. The
 
 Sources: `ROADMAP.md` `w4l`, `w4d2`, `w4e`, `w4f`, `w4h`, `w4b2`, `w6a`, `w8a2`, § The W0 debt register #102, #115;
 `docs/feature-hook-map.md` § monk, § rogue, § maneuver, § Excluded; XPHB "Monk", "Soulknife", "Battle Master"; PRs #149–#151; § w3v, § w4b, § w4c, § w4d.
+
+## w4d2 — the Battle Master, levels 1 to 12
+
+The row is the contract. Combat Superiority, Improved Combat Superiority and the 18 maneuvers of the map, in
+`features/classes/fighter/battle_master/`, written by two subagents from packets on disjoint files, each in a work tree of
+its own (`docs/workflow.md` § A batch row). The second started from the first's pool and Trip Attack. The Builder's part is
+the session's own.
+
+### The maneuvers of a build
+
+`maneuvers:` names what the character knows, as the XPHB prints it. `CharacterClass.maneuvers` gives how many by subclass and level,
+read from the subclass's own progression in the dataset, and `Catalogue.maneuvers` is the XPHB's 20. The Builder counts
+them, and they are owed as a Fighting Style is. A build may name the two no fight asks for, Commanding
+Presence and Tactical Assessment: they count, and have no feature. A `maneuver.` id under `features:` has to be of one the
+character knows, matched by its printed name, so that no feature declares its name a second time.
+
+Student of War's skill is a choice no build can make. It is `w4h`'s, with the three others of that kind.
+
+### One maneuver per attack
+
+Combat Superiority keeps whether the attack under way has had its one, and each maneuver on an attack asks it. The
+first the build names that can be used gets it. A die paid before its attack is that attack's one too: a feint's,
+a lunge's and a riposte's (`docs/questions.md` #62).
+
+### Rulings
+
+- **The save DC takes the better of Strength and Dexterity**, and so does Parry.
+- **A Critical Hit doubles a die added to the attack's damage**, and not Sweeping Attack's, which is damage of its own.
+- **A target larger than Large takes Trip's and Pushing's die**, and makes no save.
+- **Precision Attack is spent only where the die can make the attack hit**, which reads the target's Armor Class as Heroic
+  Inspiration does (§ w4d).
+- **Sweeping Attack's die is spent when the roll would miss the second creature**: it is chosen first.
+- **Disarming Attack drops a weapon**: a Shield is worn, not held (§ w2b), and nothing else is in a hand. Its owner may pick the weapon up on its own turn.
+- **An ally is willing**, and nobody else. An Unconscious one neither sees nor hears its commander.
+- **Commander's Strike is not the ally's maneuver**, so an ally that is a Battle Master may use one of its own. A pair that cannot
+  attack costs the attack given up, but neither the die nor the Reaction: the Attack action is paid before a Command reads its `with:`,
+  and one refunded would be chosen for ever.
+- **Rally's or a feint's Bonus Action is lost** the same way on a creature out of range, and the die kept. Bait and Switch,
+  which has no action to lose, is over for the turn.
+- **Parry answers damage dealt on a miss** (`docs/questions.md` #63), and spends nothing on damage its owner is immune to.
+- **Riposte waits until the attack is over**, since another feature may still turn the miss into a hit. It answers enemies, and
+  is never a throw. Its die ends with an attack that is no riposte, when that one was prevented.
+- **A lunge's move is any walk of the owner's own**, of one square or more, with nothing done between it and the hit.
+- **Bait and Switch is a move of the owner's and none of the ally's.** It costs 10 feet to one that crawls, and neither may end
+  nearer to what it fears.
+
+### Found in the session's own reading
+
+- **Ambush asked for the skill `Stealth`** where every skill is written in lower case, so half of it could never have fired.
+  Its golden wrote the same capital, so it passed: a golden that supplies the word the feature compares with cannot catch the
+  feature's being wrong. Nothing checks `skill=` against `SKILLS`.
+- **A prevented riposte left its die** for the next attack of that turn.
+- **The weapon a disarmed creature kept** moved to its main hand.
+
+### Trials
+
+- **Four have none**: Ambush, Sweeping Attack, Lunging Attack and Rally say why as text.
+- **Bait and Switch's puts the ally on its owner's square**, the one place within the owner's reach of the foe that is within 5 feet.
+  It measures the bonus to AC; the goldens have the switch.
+- **All 52 records there were are measured again**, for the Builder's change.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Combat Superiority, Improved Combat Superiority | implemented |
+| Ambush, Disarming Attack, Distracting Strike, Goading Attack, Maneuvering Attack, Menacing Attack, Precision Attack, Pushing Attack, Trip Attack | implemented |
+| Commander's Strike, Evasive Footwork, Feinting Attack, Lunging Attack, Parry, Rally, Riposte | implemented |
+| Bait and Switch | approximated: once a turn (`AGAIN`); two of different sizes trade the low corners of their spaces, or do not switch (`SQUARE`) |
+| Sweeping Attack | approximated: the second creature's Armor Class is without what is added only as it is attacked (`DECLARED-AC`) |
+
+`AGAIN` and `DECLARED-AC` are new codes of the map, both to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Battle Master
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_ambush.py` | 13 | 13 | 0 | 0 | 0 |
+| `test_bait_and_switch.py` | 47 | 40 | 0 | 0 | 7 |
+| `test_combat_superiority.py` | 34 | 34 | 0 | 0 | 0 |
+| `test_commanders_strike.py` | 44 | 42 | 2 | 0 | 0 |
+| `test_disarming_attack.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_distracting_strike.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_evasive_footwork.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_feinting_attack.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_goading_attack.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_improved_combat_superiority.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_lunging_attack.py` | 29 | 29 | 0 | 0 | 0 |
+| `test_maneuvering_attack.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_menacing_attack.py` | 14 | 14 | 0 | 0 | 0 |
+| `test_parry.py` | 32 | 32 | 0 | 0 | 0 |
+| `test_precision_attack.py` | 22 | 22 | 0 | 0 | 0 |
+| `test_pushing_attack.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_rally.py` | 24 | 22 | 0 | 0 | 2 |
+| `test_riposte.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_sweeping_attack.py` | 18 | 17 | 0 | 0 | 1 |
+| `test_trip_attack.py` | 26 | 25 | 0 | 0 | 1 |
+
+Values the golden puts in rather than expects count as agreeing when they fit, and so do two spellings of one value. Five
+derivers took the twenty goldens between them. One of them saw the first lines of three profiles of `features/mastery/` in a
+search that ranged too wide, so the three profiles it derived (Distracting, Goading and Menacing) are not fully blind.
+
+**Discrepancies**: two, both of `test_commanders_strike.py` and of a ruling above that its deriver was not given. A pair that
+cannot attack costs the attack given up, where it read the Command as refused; and a Reaction refused keeps the die, where it read
+the die as spent on the order. The goldens stand on the ruling.
+
+**Unsettled**, each ruled above or declared: what a policy that names a creature too far away pays (Bait and Switch and Rally,
+five values); how two of different sizes switch (three); Sweeping Attack's die on a roll that would miss; how long Trip's Prone
+is said to last in its profile; and whom Bait and Switch's one profile names, which is the ally or the owner.
+
+Clauses neither implemented nor declared: the space two of different sizes switch to, since declared. The derivers' workings:
+[`docs/reviewer-pass/w4d2.md`](reviewer-pass/w4d2.md).
+
+Sources: `ROADMAP.md` `w4d2`, `w4h`; `docs/feature-hook-map.md` § maneuver, § Declared gaps; `docs/questions.md` #62, #63;
+XPHB "Battle Master"; § w1e, § w2b, § w4a, § w4d, § w4j.

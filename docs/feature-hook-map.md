@@ -98,7 +98,7 @@ the 536 need nothing that is missing; 354 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 4 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 5 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
@@ -143,7 +143,7 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | four features, Crusher, Branches of the Tree, Telekinetic Movement and Telekinetic Thrust; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | five features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
@@ -901,7 +901,7 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | maneuver.ambush | on_initiative_roll | self | normal | superiority_die | - | high | - | - | - |
 | maneuver.ambush | on_ability_check | self | normal | superiority_die | - | high | - | - | - |
-| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | structural | AGAIN | a second switch in one turn is not offered |
+| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | structural | AGAIN SQUARE | a second switch in one turn is not offered; nor a choice of spaces between two sizes |
 | maneuver.bait_and_switch | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | maneuver.commanders_strike | command | - | - | superiority_die | - | high | structural | ACTION | replaces one attack of the Attack action; the ally's attack spends its Reaction |
 | maneuver.disarming_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW | die is expressible; the Strength save and the forced drop are not |
