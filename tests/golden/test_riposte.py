@@ -12,13 +12,16 @@ from collections.abc import Iterable
 
 import pytest
 from battle_master_fixtures import battle_master, dice, fight, one
-from mastery_fixtures import FOES, LATER, at
+from mastery_fixtures import FOES, HERO, LATER, at
 
+from dndsim.actions.attack import Attack
 from dndsim.apl.apl import Entry
+from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.world import World
 from dndsim.features.base import Feature
+from dndsim.features.classes.fighter.battle_master.aimed_die import AimedDie
 from dndsim.features.classes.fighter.battle_master.combat_superiority import (
     SUPERIORITY,
 )
@@ -75,6 +78,16 @@ def test_the_die_is_spent_on_a_riposte_that_misses(strike: Strike) -> None:
     assert (foe.hp, dice(hero)) == (60, 3)
     # And over with it: 5 + 3 = 8.
     assert strike(hero, foe, [9, 5], world=world).damage_dealt == 8
+
+
+def test_the_die_of_a_riposte_that_was_prevented_goes_on_no_other_attack() -> None:
+    world, hero, foe = riposting()
+    at(world, 1, HERO)
+    hero.effects.apply(AimedDie(hero, foe))
+    # 9 + 6 = 15 hits for 5 + 3 = 8, of the Attack action and with no die to roll.
+    struck = Attack(hero, foe, world=world).execute(rng=ScriptedRng([9, 5]))
+    assert struck.damage_dealt == 8
+    assert foe.hp == 52
 
 
 def test_a_hit_is_not_answered(strike: Strike) -> None:

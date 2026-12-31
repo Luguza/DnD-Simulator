@@ -57,7 +57,12 @@ class AimedDie(Effect):
 
     @hook("on_declare_attack")
     def claim(self, ctx: AttackDeclaredContext) -> R:
-        """Makes it that attack's one maneuver."""
+        """Makes it that attack's one maneuver. A riposte's die ends instead with an
+        attack that is no riposte: that one was prevented."""
+        another = ctx.attack_action or ctx.opportunity or ctx.light
+        if not self.feinted and (another or ctx.defender is not self.target):
+            self.creature.effects.remove(self)
+            return R.APPLIED
         self.claimed = ctx.defender is self.target and mark_maneuver(self.creature)
         return R.APPLIED if self.claimed else R.SKIPPED
 

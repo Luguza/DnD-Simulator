@@ -93,6 +93,7 @@ the 536 need nothing that is missing; 354 have at least one gap.
 | EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round | - |
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken | - |
 | AGAIN | structural | 1 | declare | a policy reading that a Command which costs no action was taken this turn | - |
+| DECLARED-AC | structural | 1 | declare | the bonus an effect gives to Armor Class only as its owner is attacked, for a roll made against another | - |
 | OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning | - |
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
@@ -136,6 +137,7 @@ section says why.
 | EXTRA-TURN | one feature, in the first round alone; the turn loop seats a creature once |
 | NO-DISARM | one feature; no foe disarms, since Disarming Attack is a Battle Master's |
 | AGAIN | one feature, Bait and Switch; it costs no action, so a policy that cannot read that it was used would switch until the dice are gone |
+| DECLARED-AC | one feature, Sweeping Attack, against a second creature whose Armor Class an effect raises |
 | OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
 | SEAT-SWAP | one feature, one trade of Initiative before the first turn |
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
@@ -922,7 +924,7 @@ The shape the pass was asked to confirm:
 | maneuver.pushing_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW COMBATANT | save and push are follow-ups; target's size missing |
 | maneuver.rally | command | - | - | bonus_action+superiority_die | - | high | - | - | - |
 | maneuver.riposte | none | - | - | reaction+superiority_die | - | high | additive+structural | OBS-ATTACK FOLLOW | no hook tells the defender it was missed; then makes an attack |
-| maneuver.sweeping_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW #90 COMBATANT #92 | damages a second creature near the target; needs the attack total, its AC, and which creature |
+| maneuver.sweeping_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW #90 COMBATANT #92 DECLARED-AC | damages a second creature near the target; needs the attack total, its AC, and which creature |
 | maneuver.trip_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW COMBATANT | save before Prone is a follow-up; target's size missing |
 
 ### metamagic

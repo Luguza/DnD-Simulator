@@ -1,5 +1,7 @@
 """Sweeping Attack, a Battle Master maneuver (XPHB 95)."""
 
+from typing import ClassVar
+
 from dndsim.core.dice import Dice
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Weapon
@@ -51,6 +53,10 @@ class SweepingAttack(Feature):
         "Superiority Die. The damage is of the same type dealt by the original "
         "attack. Combat Superiority. You can use only one maneuver per attack. You "
         "have four Superiority Dice, which are d8.",
+    )
+    APPROXIMATED: ClassVar[tuple[str, ...]] = (
+        "the second creature's Armor Class is without what is added only as it is "
+        "attacked, such as another maneuver's die: nobody attacks it (DECLARED-AC)",
     )
     # No profile: damage after one hit, to another creature.
     EXPECTATION = "The die is a second enemy's to take: a trial has one foe"

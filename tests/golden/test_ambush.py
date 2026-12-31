@@ -40,7 +40,7 @@ def test_the_die_on_a_stealth_check() -> None:
     _, hero, _ = fight(Ambush)
     rng = ScriptedRng([5, 12])
     # 12 + 5 = 17 meets 17.
-    check = ability_check(hero, Ability.DEXTERITY, skill="Stealth", dc=17, rng=rng)
+    check = ability_check(hero, Ability.DEXTERITY, skill="stealth", dc=17, rng=rng)
     assert check.succeeded
     assert check.total == 17
     assert dice(hero) == 3
@@ -48,7 +48,7 @@ def test_the_die_on_a_stealth_check() -> None:
 
 @pytest.mark.parametrize(
     ("ability", "skill"),
-    [(Ability.DEXTERITY, "Acrobatics"), (Ability.STRENGTH, "Stealth")],
+    [(Ability.DEXTERITY, "acrobatics"), (Ability.STRENGTH, "stealth")],
 )
 def test_no_other_check_has_it(ability: Ability, skill: str) -> None:
     _, hero, _ = fight(Ambush)

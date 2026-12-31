@@ -41,7 +41,7 @@ class Ambush(Feature):
     @hook("on_ability_check", gate=ID)
     def stealth(self, ctx: AbilityCheckContext) -> R:
         """Adds it to a Dexterity (Stealth) check."""
-        if ctx.ability is not Ability.DEXTERITY or ctx.skill != "Stealth":
+        if ctx.ability is not Ability.DEXTERITY or ctx.skill != "stealth":
             return R.SKIPPED
         return self._add(ctx)
 
