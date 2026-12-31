@@ -99,8 +99,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 60 | w4d — Fighter, Champion, Psi Warrior 🚀 | done | #151 |
 | — | ⏸ plan review | done | #152 |
 | 61 | w4d2 — Battle Master 🚀 | done | #153 |
-| 62 | w4l — what an attack is made with, and Speed halved 🔒 | next | |
-| 63 | w4e — Assassin, Soulknife 🚀 | queued | |
+| 62 | w4l — what an attack is made with, and Speed halved 🔒 | done | #154 |
+| 63 | w4e — Assassin, Soulknife 🚀 | next | |
 | — | ⏸ plan review | queued | |
 | 64 | w4f — Monk 🚀 | queued | |
 | 65 | w4f2 — Monk subclasses 🚀 | queued | |

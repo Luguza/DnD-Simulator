@@ -36,6 +36,7 @@ from dndsim.hooks.contexts import AttackResolvedContext, HitContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost
+from interaction_fixtures import Policy
 from weapon_fixtures import (
     DAGGER,
     GREATSWORD,
@@ -275,6 +276,7 @@ def test_which_weapon_an_opportunity_attack_is_made_with(
 def test_a_creature_that_walks_away_is_struck_with_a_blade() -> None:
     """1d6 (4) + 3 = 7, on the Reaction."""
     world, hero, foe = duel()
+    hero.dispatcher.bind(gate=Policy())
     hero.attach(OpportunityAttacks(hero, world=world, rng=ScriptedRng([15, 4])))
     foe.economy.turn_started(foe.speed_ft)
     walk_provoking(foe, (Cell(2, 0),), world)

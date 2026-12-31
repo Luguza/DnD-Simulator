@@ -359,11 +359,12 @@ def endings(world: World, actor: Creature) -> list[EscapeGrapple | ReleaseGrappl
 
 def grips(grappler: Creature) -> list[Grappling]:
     """The grapples `grappler` holds whose target is still Grappled by it."""
-    return [
-        effect
-        for effect in grappler.effects
-        if isinstance(effect, Grappling) and effect.hands_filled
-    ]
+    held: list[Grappling] = []
+    # A loop, for the hot path (`docs/decisions.md` § w4l).
+    for effect in grappler.effects:
+        if isinstance(effect, Grappling) and effect.hands_filled:
+            held.append(effect)
+    return held
 
 
 def end_grapple(grappler: Creature, target: Creature) -> None:

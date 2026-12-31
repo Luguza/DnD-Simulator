@@ -317,6 +317,7 @@ there is local to a module.
 | `features/classes/barbarian/`, an active Rage, Reckless Attack, a subclass's short name in a build | § w4c |
 | `features/classes/fighter/`, Heroic Inspiration, a subclass's Fighting Style in a build | § w4d |
 | `features/classes/fighter/battle_master/`, a maneuver, Superiority Dice, `maneuvers:` in a build | § w4d2 |
+| `Creature.dexterous_with`, `unarmed_dc()`, a weapon made for one attack (`Creature.makes`, `Feature.MAKES`), Speed halved or doubled | § w4l |
 | `features/mastery/`, a weapon mastery, `uses()`, `StatBlock.mastered_weapons` | § w4a |
 | `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review; its record, § w4j |
 | `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b, § The M2 / W3 milestone review |
