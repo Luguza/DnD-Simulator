@@ -1,24 +1,24 @@
 {
   "rogue.poison": {
-    "9f0b8b2d857c152936ed08c04a0dc76abe1c5d5a691e4a93eefc665d8589ce1e": [
+    "d64734b4a653f7aa2d15830c9788b8ff01970a09f277b9f26456ac3a9d390a33": [
       "the Sneak Attack die it costs (the damage our side deals changes by -3.555 a fight, and the profile predicts no change)"
     ]
   },
   "rogue.sneak_attack": {
-    "802bbf9b738792435a4a1a73d464291507ff605935e651561fe8a546b0fb6bf1": []
+    "8f2fbf04e8515e015db1310111b2a29c73cd2f40e678e5a0aa08a3fcf983f97c": []
   },
   "rogue.steady_aim": {
-    "8ecd17c952680482c840981ca3e22c9919de8b0dd9857d36dc5d1fb12b7a2fd0": [
+    "a9f6295ab10354a551d8c6af4fbd312aab1c5a459b9f42f1deb9c901ae1818bf": [
       "speed: what lost Speed is worth is where everyone ends up, and nobody in the trial moves"
     ]
   },
   "rogue.trip": {
-    "4a4fb70b80ef3a6a7a5b4ac6c89682d4e883f87312e4bde08bd141a7bf0c3251": []
+    "7806c0c2d8e5a19d274b5124a62423c4bf80dee7ed583d7e7cd7d5cdb71c641c": []
   },
   "rogue.uncanny_dodge": {
-    "9d38e123e287831eaea62a3655fa02eddbc28faf2a2fb7bdec8a862ae873b2b6": []
+    "68e1f916b61eb6663e8d826304fba8c2cf1f0befe5a38bed894b1a13d860d3ec": []
   },
   "rogue.withdraw": {
-    "23a144eb232cad58a07e8e60a9126a904e2bdae84aca3cae3ffa2a5b106fd7e6": []
+    "c8489bcc3b21660e26ecd5a941d52aadd80783b0b1e633ffb1d81cab7a65441e": []
   }
 }

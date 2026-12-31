@@ -59,6 +59,31 @@ FIGHTER: Final = CharacterClass(
         "Psi Warrior": "Psi Warrior",
     },
     additional_styles={"Champion": 7},
+    maneuvers={"Battle Master": (0,) * 2 + (3,) * 4 + (5,) * 3 + (7,) * 5 + (9,) * 6},
+)
+MANEUVERS: Final = frozenset(
+    {
+        "Ambush",
+        "Bait and Switch",
+        "Commander's Strike",
+        "Commanding Presence",
+        "Disarming Attack",
+        "Distracting Strike",
+        "Evasive Footwork",
+        "Feinting Attack",
+        "Goading Attack",
+        "Lunging Attack",
+        "Maneuvering Attack",
+        "Menacing Attack",
+        "Parry",
+        "Precision Attack",
+        "Pushing Attack",
+        "Rally",
+        "Riposte",
+        "Sweeping Attack",
+        "Tactical Assessment",
+        "Trip Attack",
+    }
 )
 BARBARIAN: Final = CharacterClass(
     name="Barbarian",

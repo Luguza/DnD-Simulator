@@ -16,7 +16,12 @@ from dndsim.content.backgrounds import backgrounds
 from dndsim.content.classes import ArmourTraining, SkillChoice, classes
 from dndsim.content.feats import FeatCategory, Prerequisite, feats
 from dndsim.content.loader import ContentError, Dataset, FeatureText, plain
-from dndsim.content.refs import class_features, optional_feature, subclass_features
+from dndsim.content.refs import (
+    class_features,
+    maneuvers,
+    optional_feature,
+    subclass_features,
+)
 from dndsim.content.species import species
 from dndsim.content.tables import class_tables, table_value
 from dndsim.content.weapons import ammunition, armour, masteries, weapons
@@ -827,6 +832,35 @@ def test_a_subclass_that_grants_a_fighting_style_is_read(tmp_path: Path) -> None
     file["subclassFeature"] = [_style("Thug")]
     with pytest.raises(ContentError, match="of 'Thug'"):
         classes(_dataset(tmp_path, **files))
+
+
+def test_the_maneuvers_a_subclass_knows_are_its_progression(tmp_path: Path) -> None:
+    files = _class_file(_class("Rogue"))
+    learned = {"name": "Maneuvers", "featureType": ["MV:B"]}
+    files["class/class-x.json"]["subclass"] = [
+        {
+            "name": "School of the Duelist",
+            "shortName": "Duelist",
+            "source": "XPHB",
+            "classSource": "XPHB",
+            "optionalfeatureProgression": [
+                {**learned, "progression": {"3": 3, "7": 5}}
+            ],
+        }
+    ]
+    rogue = classes(_dataset(tmp_path, **files))["Rogue"]
+    counts = (0, 0, 3, 3, 3, 3) + (5,) * 14
+    assert rogue.maneuvers == {"School of the Duelist": counts}
+
+
+def test_another_books_maneuver_is_not_one(tmp_path: Path) -> None:
+    entries = [
+        {"name": "Parry", "source": "XPHB", "featureType": ["MV:B"]},
+        {"name": "Mortal Strike", "source": "TCE", "featureType": ["MV:B"]},
+        *OPTIONAL,
+    ]
+    override = {"optionalfeatures.json": {"optionalfeature": entries}}
+    assert maneuvers(_dataset(tmp_path, **override)) == {"Parry"}
 
 
 def _column(*cells: int) -> list[Any]:

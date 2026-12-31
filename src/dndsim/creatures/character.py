@@ -145,6 +145,7 @@ class CharacterBuilder:
         self._feats: list[tuple[int, Feat]] = []
         self._fighting_style: Feat | None = None
         self._additional_style: Feat | None = None
+        self._maneuvers: tuple[str, ...] = ()
         self._masteries: tuple[Weapon, ...] = ()
         self._feat_masteries: tuple[Weapon, ...] = ()
         self._weapon: Weapon | None = None
@@ -269,6 +270,22 @@ class CharacterBuilder:
         if self._subclass is None:
             return None
         return self._class.additional_styles.get(self._subclass)
+
+    def maneuvers(self, chosen: Iterable[str]) -> Self:
+        """The maneuvers the subclass knows, as many as it has learned by this
+        level. Needs the subclass first."""
+        names, owed = tuple(chosen), self._maneuvers_owed()
+        if len(set(names)) != len(names) or len(names) != owed:
+            raise self._fail(
+                f"a level {self._level} {self._subclass or self._class.name} knows "
+                f"{owed} different maneuvers, got {list(names)}"
+            )
+        self._maneuvers = names
+        return self
+
+    def _maneuvers_owed(self) -> int:
+        counts = self._class.maneuvers.get(self._subclass or "")
+        return 0 if counts is None else counts[self._level - 1]
 
     def _check_style(self, feat: Feat) -> None:
         if feat.category is not FeatCategory.FIGHTING_STYLE:
@@ -512,6 +529,10 @@ class CharacterBuilder:
             raise self._fail(
                 f"a level {self._level} {self._subclass} has an additional "
                 "Fighting Style"
+            )
+        if self._maneuvers_owed() and not self._maneuvers:
+            raise self._fail(
+                f"a level {self._level} {self._subclass} names its maneuvers"
             )
         mastery = cls.weapon_mastery_level
         if mastery is not None and self._level >= mastery and not self._masteries:

@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 864 rows, and 164 are excluded, each with its reason. 183 of
-the 536 need nothing that is missing; 353 have at least one gap.
+have 864 rows, and 164 are excluded, each with its reason. 182 of
+the 536 need nothing that is missing; 354 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -92,11 +92,13 @@ the 536 need nothing that is missing; 353 have at least one gap.
 | DISPEL | structural | 1 | w5a | an effect does not record the spell, or the level, that made it | - |
 | EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round | - |
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken | - |
+| AGAIN | structural | 1 | declare | a policy reading that a Command which costs no action was taken this turn | - |
+| DECLARED-AC | structural | 1 | declare | the bonus an effect gives to Armor Class only as its owner is attacked, for a roll made against another | - |
 | OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning | - |
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 4 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 5 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
@@ -133,13 +135,15 @@ section says why.
 | BY-TYPE | one feature, Thought Shield's reflected damage |
 | CHECK-ABILITY | one feature, on checks a fight seldom asks for |
 | EXTRA-TURN | one feature, in the first round alone; the turn loop seats a creature once |
-| NO-DISARM | one feature; nothing in the simulator disarms |
+| NO-DISARM | one feature; no foe disarms, since Disarming Attack is a Battle Master's |
+| AGAIN | one feature, Bait and Switch; it costs no action, so a policy that cannot read that it was used would switch until the dice are gone |
+| DECLARED-AC | one feature, Sweeping Attack, against a second creature whose Armor Class an effect raises |
 | OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
 | SEAT-SWAP | one feature, one trade of Initiative before the first turn |
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | four features, Crusher, Branches of the Tree, Telekinetic Movement and Telekinetic Thrust; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | five features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
@@ -897,7 +901,7 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | maneuver.ambush | on_initiative_roll | self | normal | superiority_die | - | high | - | - | - |
 | maneuver.ambush | on_ability_check | self | normal | superiority_die | - | high | - | - | - |
-| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | - | - | swapping places as non-provoking movement is assumed within a Command's reach |
+| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | structural | AGAIN SQUARE | a second switch in one turn is not offered; nor a choice of spaces between two sizes |
 | maneuver.bait_and_switch | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | maneuver.commanders_strike | command | - | - | superiority_die | - | high | structural | ACTION | replaces one attack of the Attack action; the ally's attack spends its Reaction |
 | maneuver.disarming_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW | die is expressible; the Strength save and the forced drop are not |
@@ -920,7 +924,7 @@ The shape the pass was asked to confirm:
 | maneuver.pushing_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW COMBATANT | save and push are follow-ups; target's size missing |
 | maneuver.rally | command | - | - | bonus_action+superiority_die | - | high | - | - | - |
 | maneuver.riposte | none | - | - | reaction+superiority_die | - | high | additive+structural | OBS-ATTACK FOLLOW | no hook tells the defender it was missed; then makes an attack |
-| maneuver.sweeping_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW #90 COMBATANT #92 | damages a second creature near the target; needs the attack total, its AC, and which creature |
+| maneuver.sweeping_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW #90 COMBATANT #92 DECLARED-AC | damages a second creature near the target; needs the attack total, its AC, and which creature |
 | maneuver.trip_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW COMBATANT | save before Prone is a follow-up; target's size missing |
 
 ### metamagic

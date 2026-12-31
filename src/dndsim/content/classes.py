@@ -13,7 +13,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from dndsim.content.loader import SOURCE, ContentError, Dataset
-from dndsim.content.refs import class_files
+from dndsim.content.refs import MANEUVER, class_files
 from dndsim.content.tables import class_table
 from dndsim.content.weapons import CATEGORIES
 from dndsim.core.dice import Dice
@@ -100,7 +100,8 @@ class CharacterClass:
     `subclasses` holds the XPHB subclasses' names as printed, each with the
     short name its features and table go by ("Path of the Berserker",
     "Berserker"). `additional_styles` holds the class level at which a
-    subclass, by its name as printed, grants another Fighting Style feat.
+    subclass, by its name as printed, grants another Fighting Style feat, and
+    `maneuvers` how many maneuvers one knows, by class level from 1.
     """
 
     name: str
@@ -115,6 +116,7 @@ class CharacterClass:
     weapon_mastery_level: int | None
     subclasses: Mapping[str, str] = field(default_factory=dict)
     additional_styles: Mapping[str, int] = field(default_factory=dict)
+    maneuvers: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     weapon_masteries: tuple[int, ...] = ()
     """How many kinds of weapon Weapon Mastery is used with, by class level
     from 1; empty for a class without the feature."""
@@ -281,9 +283,29 @@ def _additional_styles(
     return levels
 
 
+def _maneuvers(entry: Any) -> tuple[int, ...] | None:
+    """How many maneuvers a subclass's `entry` knows at each class level from 1,
+    or `None` for one that learns none."""
+    found = [
+        progression["progression"]
+        for progression in entry.get("optionalfeatureProgression", ())
+        if MANEUVER in progression["featureType"]
+    ]
+    if not found:
+        return None
+    if len(found) > 1 or not isinstance(found[0], dict):
+        raise ContentError(f"cannot read the maneuvers of {entry['name']!r}")
+    known, counts = 0, []
+    for level in range(1, MAX_CHARACTER_LEVEL + 1):
+        known = found[0].get(str(level), known)
+        counts.append(known)
+    return tuple(counts)
+
+
 def _class(
     entry: Any,
     subclasses: Mapping[str, str],
+    known: Mapping[str, tuple[int, ...]],
     texts: Iterable[Any],
     subclass_texts: Iterable[Any],
 ) -> CharacterClass:
@@ -322,6 +344,7 @@ def _class(
         weapon_mastery_level=mastery,
         subclasses=subclasses,
         additional_styles=_additional_styles(subclasses, subclass_texts, where),
+        maneuvers=known,
         weapon_masteries=masteries,
         masters_ranged=ranged,
     )
@@ -332,16 +355,23 @@ def classes(data: Dataset) -> Mapping[str, CharacterClass]:
     otherwise than read, including a weapon training it cannot parse."""
     table: dict[str, CharacterClass] = {}
     for file in class_files(data):
-        subclasses = {
-            entry["name"]: entry["shortName"]
+        printed = [
+            entry
             for entry in file.get("subclass", [])
             if entry.get("source") == SOURCE and entry.get("classSource") == SOURCE
+        ]
+        subclasses = {entry["name"]: entry["shortName"] for entry in printed}
+        known = {
+            entry["name"]: counts
+            for entry in printed
+            if (counts := _maneuvers(entry)) is not None
         }
         for entry in file.get("class", []):
             if entry.get("source") == SOURCE:
                 table[entry["name"]] = _class(
                     entry,
                     subclasses,
+                    known,
                     file.get("classFeature", []),
                     file.get("subclassFeature", []),
                 )

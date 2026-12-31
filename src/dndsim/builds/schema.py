@@ -47,9 +47,9 @@ class BuildSpec(_Spec):
     `abilities` are the scores before the background's increases, by
     ability name. `skills` are the class's choices; the background's are its
     own. `additional_fighting_style` is the one a subclass grants beside the
-    class's. `features` are the ids of the features the character has, attached
-    in the order written. `apl` is the action priority list's rows, `None`
-    for the default policy.
+    class's, and `maneuvers` those a Battle Master knows. `features` are the
+    ids of the features the character has, attached in the order written. `apl`
+    is the action priority list's rows, `None` for the default policy.
     """
 
     name: str
@@ -64,6 +64,7 @@ class BuildSpec(_Spec):
     skills: list[str]
     fighting_style: str | None = None
     additional_fighting_style: str | None = None
+    maneuvers: list[str] = []
     weapon_mastery: list[str] = []
     feats: list[FeatChoice] = []
     equipment: Equipment = Equipment()

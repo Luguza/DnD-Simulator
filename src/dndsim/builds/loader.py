@@ -7,6 +7,7 @@ skills and ability names — and an unknown one fails with suggestions
 """
 
 import difflib
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,6 +26,7 @@ from dndsim.content.backgrounds import Background, backgrounds
 from dndsim.content.classes import SKILLS, CharacterClass, classes
 from dndsim.content.feats import Feat, feats
 from dndsim.content.loader import Dataset
+from dndsim.content.refs import maneuvers
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables
 from dndsim.content.weapons import ammunition, armour, weapons
@@ -66,6 +68,7 @@ class Catalogue:
     weapons: Mapping[str, Weapon]
     armour: Mapping[str, Armour]
     ammunition: frozenset[str] = frozenset()
+    maneuvers: frozenset[str] = frozenset()
     tables: Tables = field(default_factory=dict)
     """Each class's and subclass's table, which a feature reads its scaling
     numbers from."""
@@ -84,6 +87,7 @@ class Catalogue:
             weapons=weapons(data),
             armour=armour(data),
             ammunition=ammunition(data),
+            maneuvers=maneuvers(data),
             tables=dict(class_tables(data)),
             version=data.version,
         )
@@ -189,6 +193,10 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         builder.additional_fighting_style(
             _lookup(catalogue.feats, spec.additional_fighting_style, "feat")
         )
+    if spec.maneuvers:
+        builder.maneuvers(
+            _lookup(catalogue.maneuvers, name, "maneuver") for name in spec.maneuvers
+        )
     if spec.weapon_mastery:
         builder.masteries(
             _lookup(catalogue.weapons, name, "weapon") for name in spec.weapon_mastery
@@ -246,11 +254,21 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     return build
 
 
+_MANEUVER = "maneuver."
+
+
+def _maneuver_id(name: str) -> str:
+    """The feature id of the maneuver printed as `name`."""
+    words = re.sub("['’]", "", name.lower())
+    return _MANEUVER + re.sub("[^a-z]+", "_", words)
+
+
 def _features(spec: BuildSpec, subclass: str | None) -> tuple[type[Feature], ...]:
     """The feature classes `spec` names, each checked against the class and
-    the subclass, `subclass` by its short name, it is written for, and for the
-    Commands it adds to."""
+    the subclass, `subclass` by its short name, it is written for, against the
+    maneuvers the character knows, and for the Commands it adds to."""
     registry = import_features()
+    known = {_maneuver_id(name) for name in spec.maneuvers}
     found: list[type[Feature]] = []
     for name in spec.features:
         feature: type[Feature] = _lookup(registry, name, "feature")
@@ -269,6 +287,11 @@ def _features(spec: BuildSpec, subclass: str | None) -> tuple[type[Feature], ...
             raise BuildError(
                 f"{name!r} is had from level {feature.LEVEL}, and {spec.name} "
                 f"is level {spec.level}"
+            )
+        if name.startswith(_MANEUVER) and name not in known:
+            raise BuildError(
+                f"{name!r} is a maneuver {spec.name} does not know; it knows "
+                f"{spec.maneuvers}"
             )
         found.append(feature)
     commands = {

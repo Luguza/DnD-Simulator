@@ -17,7 +17,12 @@ from dndsim.content.classes import CharacterClass, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
 from dndsim.content.fetch import PINNED
 from dndsim.content.loader import SOURCE, Dataset, plain
-from dndsim.content.refs import class_features, class_files, subclass_features
+from dndsim.content.refs import (
+    class_features,
+    class_files,
+    maneuvers,
+    subclass_features,
+)
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables, table_value
 from dndsim.content.weapons import NOT_IMPORTED, armour, masteries, weapons
@@ -39,6 +44,7 @@ from origin_fixtures import (
     HEAVY_ARMOR_MASTER,
     HUMAN,
     LIGHTLY_ARMORED,
+    MANEUVERS,
     MARTIAL_WEAPON_TRAINING,
     MODERATELY_ARMORED,
     ROGUE,
@@ -288,6 +294,11 @@ def test_each_origin_fixture_is_its_imported_entry(
         assert backgrounds(data)[fixture.name] == fixture
     else:
         assert feats(data)[fixture.name] == fixture
+
+
+def test_the_maneuver_fixture_is_the_imported_twenty(data: Dataset) -> None:
+    """The five of another book are not among them (`docs/decisions.md` § w4d2)."""
+    assert maneuvers(data) == MANEUVERS
 
 
 def test_the_example_builds_load_against_the_import(data: Dataset) -> None:

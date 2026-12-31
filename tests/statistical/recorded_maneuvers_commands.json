@@ -1,0 +1,20 @@
+{
+  "maneuver.bait_and_switch": {
+    "d2b627803fbc7fbef69221f070ae268aba7082d145b86da7233fb64f9d39a4f5": []
+  },
+  "maneuver.commanders_strike": {
+    "095e063290cbb97c010a3de6f8ad569f582a8305447cfaa44e8f8305bf094f3e": []
+  },
+  "maneuver.evasive_footwork": {
+    "a9560d7934862a49de790bba2b40974ea0bdbb397ec96309ab6f19f933ea30db": []
+  },
+  "maneuver.feinting_attack": {
+    "2d4fd41dcabc92ebca0ad2c3e1a8b4a021b96fe9931906ec0d2051c46e73fb76": []
+  },
+  "maneuver.parry": {
+    "9e4c808b81a35208ddb45a98ce123dd9af3ca579baac16d6b53b53e2034142f3": []
+  },
+  "maneuver.riposte": {
+    "3381fd4f36be372cf31faa42a36a856fc8c86fe1b5ce3ab502b8f16d8c785e23": []
+  }
+}
