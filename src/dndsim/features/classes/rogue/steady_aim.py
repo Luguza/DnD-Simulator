@@ -10,6 +10,7 @@ from dndsim.creatures.creature import Creature
 from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.features.classes.rogue.aiming import Aiming, Planted
+from dndsim.features.classes.rogue.assassin.infiltration_expertise import roves
 from dndsim.features.perturbation import Perturbation
 from dndsim.hooks.contexts import MoveContext
 from dndsim.hooks.decorator import R, hook
@@ -36,7 +37,8 @@ class TakeAim(Action[None]):
     def _perform(self, rng: Rng) -> None:
         actor, rest = self.actor, Duration.until_end_of_current_turn()
         actor.effects.apply(Aiming(actor, duration=rest, charges=1))
-        actor.effects.apply(Planted(actor, duration=rest))
+        if not roves(actor):
+            actor.effects.apply(Planted(actor, duration=rest))
 
 
 class SteadyAim(Feature):
@@ -56,9 +58,11 @@ class SteadyAim(Feature):
         "the current turn.",
     )
     # "your next attack roll" is one roll; no key counts them, and a Rogue's
-    # Attack action is one attack.
+    # Attack action is one attack. With Roving Aim the Speed left is the owner's.
     BUFF_PROFILE = Perturbation(
-        advantage=True, speed=0, duration=Duration.until_end_of_current_turn()
+        advantage=True,
+        speed=lambda f: f.creature.speed_ft if roves(f.creature) else 0,
+        duration=Duration.until_end_of_current_turn(),
     )
     EXPECTATION = {
         # Two d20s for one: a hit is missed only if both miss.
