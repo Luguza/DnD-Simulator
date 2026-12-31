@@ -6644,7 +6644,7 @@ Grapple or Shove made as an opportunity attack is declared in
 
 ### Grapple and Shove are one save under one base
 
-The DC is `save_dc(actor, Ability.STRENGTH)`, which is 8 plus the Proficiency
+The DC is `save_dc(actor, Ability.STRENGTH)` (`unarmed_dc()` since § w4l), which is 8 plus the Proficiency
 Bonus plus the Strength modifier, the text's number exactly. The save is the
 one with the better `save_bonus()`, `max()` keeping the first of equals, so
 Strength wins a tie (`docs/questions.md` #28).
@@ -9415,8 +9415,8 @@ which switching handlers off has to go through, `engine/follow_ups.py` and
   no movement left and has its unspent feet back when it is free, so escaping a
   grapple now leaves the rest of the turn's movement. A reaction can slow a walk
   under way, so the walk asks again before each step what it can still pay for.
-- **`speed_change_ft` is signed and additive.** Halving and doubling wait for the
-  spell that needs them (Slow, Haste: `w5a`, debt #102).
+- **`speed_change_ft` is signed and additive.** Halving and doubling are
+  § w4l's.
 - **A Fly Speed is more ground and nothing else** (`docs/questions.md` #52). `pace_ft`
   is the better of the two. A crawling creature is not flying, so Prone hides it.
   **A Swim Speed is reported and moves nobody**: no field has water.
@@ -11488,3 +11488,79 @@ Clauses neither implemented nor declared: the space two of different sizes switc
 
 Sources: `ROADMAP.md` `w4d2`, `w4h`; `docs/feature-hook-map.md` § maneuver, § Declared gaps; `docs/questions.md` #62, #63;
 XPHB "Battle Master"; § w1e, § w2b, § w4a, § w4d, § w4j.
+
+## w4l — what an attack is made with, and Speed halved
+
+Debt #102. The row is the contract; this is why the answers have the shape they do.
+
+**The row's Produces cell omitted** `creatures/character.py`, where proficiency and mastery are settled, `engine/turn.py`,
+which offers the attacks, and `features/base.py`, where a feature says what it makes. It is corrected in the same diff, with three
+features that read what changed: `strike_with()`, Grappler and Soaring, each below.
+
+### Dexterity is asked of the creature, at each attack
+
+- **`dexterous_with` is a question and not a set of names**, as `loads_freely` is (§ w4b). Martial Arts holds "while you are
+  unarmed or wielding only Monk weapons and you aren't wearing armor or wielding a Shield", and what a Monk wields changes in a fight.
+- **It cannot take a Ranged weapon's Dexterity away**, so the feature does not have to say no to one.
+- **`unarmed_dc()` asks `attack_ability()`** of the Unarmed Strike, so the DC and the attack cannot part. Grapple, Shove, the
+  Opportunity Attack's three, Grappler's Punch and Grab, and an escape from a grapple nobody's hand holds all call it.
+- **`strike_with()` took the Dexterity out again.** Dice in the place of an Unarmed Strike's damage are written "plus your Strength
+  modifier", and the Monk's rule puts Dexterity in the place of that. It now adds the modifier the creature's
+  Unarmed Strike has.
+
+Rejected: a feature that adds the difference of the two modifiers (§ The plan review after w4d).
+
+### A made weapon is in the hand for the attack alone
+
+- **`Creature.makes` lists them**, beside what is held and what is carried. `offers()` reads it, so
+  `with: weapon:` names one as it names any other.
+- **It is held while the attack is made**, since "in your free hand" is what Dueling and its like ask about, and gone before
+  what the attack started happens. Unconscious in the middle of the attack, its maker drops nothing.
+- **A made weapon is known by its name**, not by being equal: the second Psychic Blade has another die.
+- **A free hand is one with neither an item nor a grappled creature in it.** `hands_filled` on the effect tells the
+  `Creature` so, which may not import `actions/`. A weapon drawn still does not ask about a grapple, as before.
+- **The Attack action's own unequip may free the hand**, as it does for a weapon drawn (§ w3v); an Opportunity Attack has none.
+- **An Opportunity Attack takes it before the fist and after a weapon held.** No policy names the weapon of an
+  Opportunity Attack yet, and which is better between a Shortsword and a blade is nothing the engine should judge.
+- **`reach_ft` does not read it**: the one there is reaches as far as a fist, and no effect lengthens the one
+  without the other.
+- **What a feature makes at another cost is a subclass of `Attack`**, which needed nothing more.
+
+### Its traits are imported, and the build hands them over
+
+- **`items.json` is fetched for one entry.** `made_weapons()` takes each XPHB weapon in it, today the Psychic Blade.
+  They are a table of their own in the `Catalogue`, so no build can be equipped with one. Data fetched
+  before has to be fetched again, and the error says so. CI's cache is keyed by the file that lists them.
+- **A feature names what it makes in `MAKES`**, and the loader gives the Builder the weapon. The feature
+  could not look it up itself: it is handed the class tables and nothing else.
+- **Its mastery comes with it.** The dataset's entry says it "doesn't count against the number of properties you can use with Weapon
+  Mastery", so the Builder adds it beside the ones chosen. Proficiency is by category, as for any weapon.
+
+### Speed is scaled last, and rounded once
+
+- **Added first, then doubled and halved**, whichever effect began first. The text gives no order (`docs/questions.md` #64).
+- **Two flags and not a factor**, since the texts have these two and the freeze is of what they have.
+- **One rounding.** Halving twice and rounding each time comes to the same, but halving 35 and doubling it would give 34.
+- **Every special speed is halved with it** (XPHB "Speed", Changes to Your Speeds), and movement left follows, since it
+  is read from the Speed now (§ w3v).
+- **Soaring's Fly Speed is `FLIES_TIMES_SPEED`**, twice the Speed now, taken once that is settled. Written in feet, as § w4d had it, it
+  would be halved a second time, or come out one foot over twice an odd Speed's half.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `cb26a4c`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,118,422 to 2,118,422 (0.0%) | 1.008 (0.977–1.019) |
+| Default | 4,047,291 to 4,047,291 (0.0%) | 1.001 (0.993–1.018) |
+
+Of what the path runs, `attack_ability()`, `_pace_now()`, `_plan()` and `_swung()` read an attribute or two more, and `grips()` one
+property for each grapple held. The first cut made `grips()` a list comprehension, which on Python 3.11 is a call each time:
+19,491 calls on the default configuration, 0.5% of it. It is a loop again.
+
+`builds/barbarian_l2.yaml` and `builds/fighter_gwm_l5.yaml` give the same results seed by seed as `cb26a4c`, over 200 seeds;
+so does `builds/rogue_l3.yaml` with an `apl:` that attacks, without which it is refused (debt #99).
+
+Sources: `ROADMAP.md` `w4l`, `w4e`, `w4f`; `docs/questions.md` #64; XPHB "Monk", "Soulknife", "Speed", "Unarmed Strike",
+"Attack"; § w2j, § w2k, § w3v, § w4b, § The plan review after w4d.

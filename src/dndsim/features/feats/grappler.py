@@ -2,13 +2,13 @@
 
 from typing import Any, ClassVar
 
-from dndsim.actions.unarmed import Grappling, grips
+from dndsim.actions.unarmed import Grappling, grips, unarmed_dc
 from dndsim.conditions.grappled import Grappled
 from dndsim.core.timeline import Duration, Reset
-from dndsim.creatures.creature import HANDS, Creature
+from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.creatures.stats import UNARMED_STRIKE
-from dndsim.engine.saves import save_bonus, save_dc
+from dndsim.engine.saves import save_bonus
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.features.perturbation import Perturbation, Save
 from dndsim.hooks.contexts import (
@@ -75,7 +75,7 @@ class Grappler(Feature):
         speed=0,
         targets="target",
         duration=Duration.minutes(1),
-        save=lambda f: Save(Ability.STRENGTH, save_dc(f.creature, Ability.STRENGTH)),
+        save=lambda f: Save(Ability.STRENGTH, unarmed_dc(f.creature)),
     )
     EXPECTATION = {
         "foe_save_failed": lambda at: _fail(at),
@@ -116,7 +116,7 @@ class Grappler(Feature):
         me = self.creature
         return (
             SIZE_ORDER[target.size] <= SIZE_ORDER[me.size] + 1
-            and me.hands_held + len(grips(me)) < HANDS
+            and me.free_hands > 0
             and me.distance_to(target) <= me.reach_with(UNARMED_STRIKE)
             and not self._holds(target)
         )
@@ -130,7 +130,7 @@ class Grappler(Feature):
         on_my_turn = attack.attack_action and wrestler.on_own_turn
         if not (on_my_turn and self._can_grab(target)):
             return R.SKIPPED
-        dc = save_dc(wrestler, Ability.STRENGTH)
+        dc = unarmed_dc(wrestler)
 
         def seize(_: Combatant) -> tuple[GiveEffect, ...]:
             # Something else the hit started may have moved it away.

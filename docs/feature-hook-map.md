@@ -54,7 +54,7 @@ the 536 need nothing that is missing; 354 have at least one gap.
 | ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed | a subclass of the Command with its own `ID` and `COST` for another price; `ATTACKS` and `ONCE_PER_ATTACK_ACTION` for one that replaces attacks; `fold()` for one carried out inside another; `economy.grant()` with `barred` for an extra action |
 | RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest | `self.creature.resources.restore()`, and `self.creature.resources.spells.restore()` for a slot |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change | - |
-| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`. Halving or doubling Speed, a jump and height are not there: `NEEDS_HOOK` |
+| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`, `SPEED_HALVED`, `SPEED_DOUBLED`, `FLIES_TIMES_SPEED`. A jump and height are not there: `NEEDS_HOOK` |
 | WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack | on `ctx.attack`, or on `ctx` itself at the declaration: `ranged`, `thrown`, `attack_action`, `opportunity`, `light`, `spell`; the grip is `ctx.weapon.two_handed` |
 | COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions | on the other creature, as `ctx.defender.size`: `size`, `creature_type`, `armour_class`, `level`, `conditions`, `has_condition()`, `has_taken_turn` |
 | SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect | `ctx.against.conditions`, `ctx.against.effect`, `ctx.against.spell` |
@@ -472,7 +472,7 @@ The shape the pass was asked to confirm:
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
 | monk.bonus_unarmed_strike | command | - | - | bonus_action | - | high | - | - | - |
-| monk.dexterous_attacks | build | - | - | - | - | high | - | - | - |
+| monk.dexterous_attacks | build | - | - | - | - | high | - | - | `Creature.dexterous_with` |
 | monk.martial_arts | build | - | - | - | - | medium | - | - | Only its own rule is the no-armour, Monk-weapon gate on three listed benefits |
 | monk.martial_arts_die | build | - | - | - | - | high | - | - | - |
 | monk.unarmored_defense | build | - | - | - | - | high | - | - | - |
@@ -705,7 +705,7 @@ The shape the pass was asked to confirm:
 | rogue.assassin.death_strike | on_round_start | global | normal | - | - | high | - | - | - |
 | rogue.soulknife.psionic_power | build | - | - | psionic_energy_die | - | high | - | - | - |
 | rogue.soulknife.psionic_power | on_short_rest | self | normal | - | - | medium | - | - | - |
-| rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon; its traits table is missing from the text |
+| rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon: `MAKES`; its traits are imported |
 | rogue.soulknife.psychic_blades | command | - | - | bonus_action | own_turn | high | - | - | - |
 | rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | late | psionic_energy_die | - | high | structural | D20 TOOL | Added after failure is known |
 | rogue.soulknife.homing_strikes | on_miss | self | late | psionic_energy_die | - | high | structural | D20 | Turns a miss into a hit; die spent only if it works |

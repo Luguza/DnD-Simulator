@@ -159,7 +159,8 @@ def offers(world: World, actor: Creature) -> list[Action[Any]]:
     """Every Command `actor` could take now and pay for, in a fixed order.
 
     Built from the Commands in `actions/` against the roster — an attack
-    and a Light attack against each enemy with each weapon held or carried,
+    and a Light attack against each enemy with each weapon held, carried or
+    made for the attack,
     the Unarmed Strike's options against each enemy, an escape from each
     grapple `actor` is held in and a release of each it holds, a pick-up of
     each weapon dropped, and a target dummy's scripted `Routine` — and from
@@ -211,8 +212,8 @@ def _distinct(weapons: Iterable[Weapon]) -> list[Weapon]:
 
 
 def _arms(actor: Creature) -> list[Weapon]:
-    """Each weapon `actor` holds or carries, once, the held ones first."""
-    return _distinct((*actor.held, *actor.stowed))
+    """Each weapon `actor` holds, carries or can make, once, in that order."""
+    return _distinct((*actor.held, *actor.stowed, *actor.makes))
 
 
 def take_turn(

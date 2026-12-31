@@ -28,7 +28,7 @@ from dndsim.features.classes.rogue.sneak_attack import SneakAttack
 from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
 from dndsim.rules.enums import ActionCost
 from origin_fixtures import BARBARIAN, BARBARIAN_TABLE, FIGHTER, HUMAN, SOLDIER
-from weapon_fixtures import BREASTPLATE, CHAIN_MAIL, GREATSWORD, HANDAXE
+from weapon_fixtures import BREASTPLATE, CHAIN_MAIL, GREATSWORD, HANDAXE, PSYCHIC_BLADE
 
 BUILDS: Final = Path(__file__).parents[2] / "builds"
 WRITTEN: Final[dict[str, Any]] = yaml.safe_load(
@@ -41,6 +41,7 @@ CATALOGUE: Final = Catalogue(
     feats={},
     weapons={w.name: w for w in (GREATSWORD, HANDAXE)},
     armour={a.name: a for a in (BREASTPLATE, CHAIN_MAIL)},
+    made={PSYCHIC_BLADE.name: PSYCHIC_BLADE},
     tables={("Barbarian", None): BARBARIAN_TABLE},
 )
 DUMMY: Final = DummySpec(ac=12, hp=60)
@@ -65,6 +66,12 @@ class _Later(Feature):
     ID = "test.builds_later"
     SOURCE_REF = ("test", "At level 3, you gain this.")
     LEVEL = 3
+
+
+class _Makes(Feature):
+    ID = "test.builds_makes"
+    SOURCE_REF = ("test", "You can make the attack with a Psychic Blade.")
+    MAKES: ClassVar[tuple[str, ...]] = ("Psychic Blade",)
 
 
 class _Wait(Action[None]):
@@ -109,6 +116,36 @@ def test_features_attach_in_the_order_written() -> None:
     character = load(features=names).character(Cell(0, 0))
     attached = [s.ID for s in character.dispatcher.sources()]
     assert [i for i in attached if i in names] == names
+
+
+BLADE_APL: Final = [{"action": "attack", "with": {"weapon": "Psychic Blade"}}]
+
+
+def test_a_feature_s_weapon_is_its_character_s_to_make() -> None:
+    """A Barbarian is trained with Simple weapons, which the blade is; its
+    mastery is its owner's to use, beside the ones the build chose."""
+    build = load(features=["test.builds_makes"], apl=BLADE_APL)
+    character = build.character(Cell(0, 0))
+    assert character.makes == (PSYCHIC_BLADE,)
+    trained, mastered = (
+        character.stats.trained_weapons,
+        character.stats.mastered_weapons,
+    )
+    assert trained is not None and "Psychic Blade" in trained
+    assert mastered == {*WRITTEN["weapon_mastery"], "Psychic Blade"}
+
+
+def test_a_weapon_no_feature_of_the_build_makes_is_refused() -> None:
+    with pytest.raises(AplLoadError, match="'Psychic Blade'"):
+        load(features=[], apl=BLADE_APL)
+    with pytest.raises(BuildError, match="unknown item 'Psychic Blade'"):
+        kit = {**WRITTEN["equipment"], "carried": {"Psychic Blade": 1}}
+        load(equipment=kit)
+    with pytest.raises(BuildError, match="unknown weapon a feature makes"):
+        load_build(
+            parse_build(yaml.safe_dump({**WRITTEN, "features": ["test.builds_makes"]})),
+            replace(CATALOGUE, made={}),
+        )
 
 
 def test_an_unknown_feature_is_refused_with_the_closest_name() -> None:

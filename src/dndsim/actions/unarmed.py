@@ -18,10 +18,10 @@ from dndsim.conditions.grappled import Grappled
 from dndsim.conditions.prone import Prone
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
-from dndsim.creatures.creature import HANDS, Creature
+from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect, Stacking, one_event
 from dndsim.creatures.stats import UNARMED_STRIKE
-from dndsim.engine.attack import within_reach
+from dndsim.engine.attack import attack_ability, within_reach
 from dndsim.engine.d20 import ability_check, check_bonus
 from dndsim.engine.forced_movement import push, square_beyond
 from dndsim.engine.saves import force_save, save_bonus, save_dc
@@ -40,6 +40,7 @@ __all__ = [
     "ShovePush",
     "UnarmedStrike",
     "endings",
+    "unarmed_dc",
     "unarmed_options",
     "grips",
     "loosen_grapples",
@@ -87,6 +88,16 @@ class Grappling(Effect):
         self.target = target
         self.escape_dc = escape_dc
 
+    @property
+    def hands_filled(self) -> int:
+        """One, while its target is still Grappled by it."""
+        return int(
+            any(
+                isinstance(other, Grappled) and other.caster is self._creature
+                for other in self.target.effects
+            )
+        )
+
     @hook("on_condition_gained")
     def let_go(self, ctx: ConditionContext) -> R:
         """Ends the grapple once the grappler is Incapacitated (XPHB
@@ -102,11 +113,16 @@ class Grappling(Effect):
         end_grapple(self._creature, self.target)
 
 
+def unarmed_dc(creature: Creature) -> int:
+    """The DC of the save against `creature`'s Grapple or Shove: 8 plus its
+    Proficiency Bonus and the modifier its Unarmed Strike is made with."""
+    return save_dc(creature, attack_ability(creature, UNARMED_STRIKE))
+
+
 class _Option(Action[SaveOutcome | None]):
     """A Grapple or a Shove: `target`, within the actor's reach and no more than one
-    size larger, saves with Strength or Dexterity against 8 plus the actor's
-    Strength modifier and Proficiency Bonus. `execute()` returns how the save
-    went."""
+    size larger, saves with Strength or Dexterity against the actor's
+    `unarmed_dc()`. `execute()` returns how the save went."""
 
     __slots__ = ("log", "target", "world")
 
@@ -131,7 +147,7 @@ class _Option(Action[SaveOutcome | None]):
 
     def _perform(self, rng: Rng) -> SaveOutcome | None:
         actor, target = self.actor, self.target
-        dc = save_dc(actor, Ability.STRENGTH)
+        dc = unarmed_dc(actor)
         # `max` keeps the first of equals: a tie goes to Strength
         # (`docs/questions.md` #28).
         ability = max(
@@ -174,9 +190,8 @@ class Grapple(_Option):
 
     def _own(self) -> bool:
         actor, target = self.actor, self.target
-        held = grips(actor)
-        return actor.hands_held + len(held) < HANDS and not any(
-            grip.target is target for grip in held
+        return actor.free_hands > 0 and not any(
+            grip.target is target for grip in grips(actor)
         )
 
     def _land(self, dc: int) -> None:
@@ -250,7 +265,7 @@ class EscapeGrapple(Action[bool]):
             (grip for grip in grips(grappler) if grip.target is actor),
             None,
         )
-        dc = save_dc(grappler, Ability.STRENGTH) if hold is None else hold.escape_dc
+        dc = unarmed_dc(grappler) if hold is None else hold.escape_dc
         ability, skill = max(_ESCAPE_SKILLS, key=lambda pair: check_bonus(actor, *pair))
         with one_event(actor):
             check = ability_check(
@@ -344,11 +359,9 @@ def endings(world: World, actor: Creature) -> list[EscapeGrapple | ReleaseGrappl
 def grips(grappler: Creature) -> list[Grappling]:
     """The grapples `grappler` holds whose target is still Grappled by it."""
     held: list[Grappling] = []
+    # A loop, for the hot path (`docs/decisions.md` § w4l).
     for effect in grappler.effects:
-        if isinstance(effect, Grappling) and any(
-            isinstance(other, Grappled) and other.caster is grappler
-            for other in effect.target.effects
-        ):
+        if isinstance(effect, Grappling) and effect.hands_filled:
             held.append(effect)
     return held
 

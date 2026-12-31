@@ -6,7 +6,6 @@ from typing import ClassVar
 from dndsim.actions.base import Action
 from dndsim.core.rng import Rng
 from dndsim.core.timeline import Duration
-from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect
 from dndsim.features.classes.fighter.psi_warrior.restore_use import RestoreUse
 from dndsim.rules.enums import ActionCost
@@ -17,7 +16,7 @@ __all__ = ["Leap", "RestoreLeap", "Soaring"]
 class Soaring(Effect):
     """A Fly Speed of twice its owner's Speed, whatever that is now."""
 
-    __slots__ = ("creature",)
+    __slots__ = ()
 
     ID = "fighter.psi_warrior.soaring"
     SOURCE_REF: ClassVar[tuple[str, str]] = (
@@ -26,15 +25,7 @@ class Soaring(Effect):
         "turn.",
     )
 
-    def __init__(self, owner: Creature, *, duration: Duration) -> None:
-        super().__init__(owner, duration=duration)
-        self.creature = owner
-
-    @property
-    def fly_speed_ft(self) -> int:
-        """What changes Speed is added to this as well, once: the stat block's Speed
-        and the Speed now come to twice the Speed now with it."""
-        return self.creature.stats.speed_ft + self.creature.speed_ft
+    FLIES_TIMES_SPEED = 2
 
 
 class Leap(Action[None]):

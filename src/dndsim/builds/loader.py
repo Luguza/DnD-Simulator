@@ -29,7 +29,7 @@ from dndsim.content.loader import Dataset
 from dndsim.content.refs import maneuvers
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables
-from dndsim.content.weapons import ammunition, armour, weapons
+from dndsim.content.weapons import ammunition, armour, made_weapons, weapons
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import Rng
 from dndsim.creatures.character import BuildError, Character, CharacterBuilder
@@ -69,6 +69,9 @@ class Catalogue:
     armour: Mapping[str, Armour]
     ammunition: frozenset[str] = frozenset()
     maneuvers: frozenset[str] = frozenset()
+    made: Mapping[str, Weapon] = field(default_factory=dict)
+    """The weapons a feature makes for an attack, which no build is equipped
+    with."""
     tables: Tables = field(default_factory=dict)
     """Each class's and subclass's table, which a feature reads its scaling
     numbers from."""
@@ -88,6 +91,7 @@ class Catalogue:
             armour=armour(data),
             ammunition=ammunition(data),
             maneuvers=maneuvers(data),
+            made=made_weapons(data),
             tables=dict(class_tables(data)),
             version=data.version,
         )
@@ -127,7 +131,7 @@ class Build:
         features' parameters, in place of its own. Raises `AplLoadError`
         for an entry whose action no Command and none of this build's
         features provides, or attacking with a weapon the build neither
-        holds nor carries."""
+        holds nor carries nor makes."""
         _check_actions(self.spec.name, apl, self.provides)
         apl = Apl(apl.entries, actions=self.provides, params=self.params)
         _check_weapons(self.spec.name, apl, self.character(Cell(0, 0)))
@@ -236,6 +240,11 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         shield=kit.shield,
     )
     features = _features(spec, short)
+    builder.makes(
+        _lookup(catalogue.made, name, "weapon a feature makes")
+        for feature in features
+        for name in feature.MAKES
+    )
     provided = frozenset().union(*(feature.provides() for feature in features))
     params = _params(features)
     apl = (
@@ -347,11 +356,12 @@ def _check_actions(name: str, apl: Apl, provided: frozenset[str]) -> None:
 
 
 def _check_weapons(name: str, apl: Apl, character: Character) -> None:
-    held = {weapon.name for weapon in (*character.held, *character.stowed)}
+    arms = (*character.held, *character.stowed, *character.makes)
+    held = {weapon.name for weapon in arms}
     for weapon in apl.weapons - held:
         raise AplLoadError(
             f"an APL entry attacks with {weapon!r}, which {name} neither "
-            f"holds nor carries; it has {sorted(held)}"
+            f"holds nor carries nor makes; it has {sorted(held)}"
         )
 
 

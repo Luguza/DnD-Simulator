@@ -33,14 +33,16 @@ _LEFT_THE_HAND = -1
 class _Plan(NamedTuple):
     """How the weapon comes to hand for one attack: the hand it is held in,
     `None` to draw it; whether it is thrown; the hands to stow first; how many
-    of the Attack action's equips and unequips that takes; and whether it takes
-    the turn's object interaction too."""
+    of the Attack action's equips and unequips that takes; whether it takes
+    the turn's object interaction too; and whether it is made for the attack
+    and gone after it."""
 
     hand: int | None
     thrown: bool
     stow: tuple[int, ...] = ()
     swaps: int = 0
     interacts: bool = False
+    made: bool = False
 
 
 _UNARMED = _Plan(None, False)
@@ -61,9 +63,10 @@ class Attack(Action[AttackResult]):
     of its name is drawn;
     an Ammunition weapon spends a piece and needs a hand free to load when it
     is one-handed, unless `actor` loads it freely (`docs/decisions.md` § w2k,
-    § w4b). `contexts`, `trigger`, `log` and `world` are handed to
-    `resolve_attack()`, which a ranged attack cannot be resolved without a
-    `world` for (`docs/decisions.md` § w2f2).
+    § w4b). A weapon `actor` makes takes a hand that holds nothing, and is gone
+    once the attack is made (`docs/decisions.md` § w4l). `contexts`, `trigger`,
+    `log` and `world` are handed to `resolve_attack()`, which a ranged attack
+    cannot be resolved without a `world` for (`docs/decisions.md` § w2f2).
     """
 
     __slots__ = (
@@ -158,7 +161,8 @@ class Attack(Action[AttackResult]):
             else 0
         )
         held = (actor.weapon, actor.off_hand)
-        for hand in self._hands():
+        made = bool(actor.makes) and actor.makes_weapon(weapon)
+        for hand in () if made else self._hands():
             holding = held[hand]
             if holding is weapon or holding == weapon:
                 if loads and actor.hands_held + loads > HANDS:
@@ -167,35 +171,40 @@ class Attack(Action[AttackResult]):
                         return None
                     return self._priced(hand, thrown, (other,))
                 return _Plan(hand, thrown)
-        if actor.stowed.get(weapon, 0) < 1:
+        if not made and actor.stowed.get(weapon, 0) < 1:
             return None
-        free = HANDS - actor.hands_held
+        free = actor.free_hands if made else HANDS - actor.hands_held
         need = hands_for(weapon) + loads
         if free >= need:
-            return self._priced(None, thrown, ())
+            return self._priced(None, thrown, (), made)
         for stow in _STOWS:
             freed = free + sum(hands_for(held[hand]) for hand in stow)
             if freed >= need and all(held[hand] is not None for hand in stow):
-                return self._priced(None, thrown, stow)
+                return self._priced(None, thrown, stow, made)
         return None
 
     def _priced(
-        self, hand: int | None, thrown: bool, stow: tuple[int, ...]
+        self,
+        hand: int | None,
+        thrown: bool,
+        stow: tuple[int, ...],
+        made: bool = False,
     ) -> _Plan | None:
-        """The plan with what it takes to draw the weapon, unless it is held or
-        thrown, and to stow `stow`; `None` when that is more than is left."""
+        """The plan with what it takes to draw the weapon, unless it is held,
+        thrown or `made`, and to stow `stow`; `None` when that is more than is
+        left."""
         economy = self.actor.economy
-        draws = 0 if thrown or hand is not None else 1
+        draws = 0 if thrown or made or hand is not None else 1
         needed = draws + len(stow)
         left = economy.swaps + (1 if self.attack_action else 0)
         if needed <= left:
-            return _Plan(hand, thrown, stow, needed)
+            return _Plan(hand, thrown, stow, needed, made=made)
         # The interaction stows one weapon and draws none. It may be one an
         # earlier attack's swap stowed, which leaves that swap to draw with.
         stows = stow or economy.swap_stowed
         if not stows or needed > left + 1 or not economy.can_interact():
             return None
-        return _Plan(hand, thrown, stow, left, True)
+        return _Plan(hand, thrown, stow, left, True, made)
 
     def _perform(self, rng: Rng) -> AttackResult:
         actor = self.actor
@@ -229,13 +238,15 @@ class Attack(Action[AttackResult]):
             actor.stow(each)
         drawn = hand is None
         if hand is None:
-            hand = actor.draw(weapon)
+            hand = actor.make(weapon) if plan.made else actor.draw(weapon)
         result = self._resolve(rng, weapon)
         if result is PREVENTED:
             if self._done is not None:
                 # No piece was fired, so the action may still fire one.
                 self._done.discard(weapon.name)
-            if drawn:
+            if plan.made:
+                self._vanish(weapon, hand)
+            elif drawn:
                 actor.stow(hand)
             for each in plan.stow:
                 stowed = held[each]
@@ -267,7 +278,9 @@ class Attack(Action[AttackResult]):
             economy.light_stowed = None
         elif economy.light_stowed is None and economy.light_attack in plan.stow:
             economy.light_stowed = held[economy.light_attack]
-        if plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
+        if plan.made:
+            self._vanish(weapon, hand)
+        elif plan.thrown and (actor.weapon, actor.off_hand)[hand] == weapon:
             actor.let_go(hand)
             # By name: a Versatile weapon held in two hands is not equal to
             # the one-handed copies carried (`docs/decisions.md` § w2k).
@@ -282,6 +295,12 @@ class Attack(Action[AttackResult]):
             if spare is not None:
                 actor.draw(spare)
         return result
+
+    def _vanish(self, weapon: Weapon, hand: int) -> None:
+        """End `weapon`, made in `hand`, unless something already has."""
+        actor = self.actor
+        if (actor.weapon, actor.off_hand)[hand] == weapon:
+            actor.let_go(hand)
 
     def _another(self, weapon: Weapon, plan: _Plan) -> bool:
         """Whether `weapon`, brought to hand by `plan`, is another than the one

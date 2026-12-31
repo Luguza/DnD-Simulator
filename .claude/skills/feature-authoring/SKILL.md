@@ -94,6 +94,17 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 - **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
   is a Melee weapon making a ranged attack. For what `ctx.weapon` does not list
   (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
+- **Dexterity in the place of Strength** for Unarmed Strikes and some weapons is
+  `owner.dexterous_with = self._dexterous` in `__init__`: a method that takes the `Weapon`
+  and answers for now ("while you aren't wearing armor"). It covers the attack, its damage
+  and the DC of a Grapple or Shove, which is `unarmed_dc(creature)` (`actions/unarmed.py`).
+- **A weapon the text makes for one attack**, as the Psychic Blade, is
+  `MAKES = ("Psychic Blade",)`, and the build does the rest: its owner attacks with it
+  in the Attack action and as an Opportunity Attack, with a free hand, and may use its
+  mastery. An attack with one at another cost is a subclass of `Attack` whose `weapon` is
+  taken from `self.creature.makes`; `dataclasses.replace(blade, damage=...)` gives it another
+  die. A golden or a trial has no build: give the `Creature` `makes=(PSYCHIC_BLADE,)`, from
+  `weapon_fixtures.py`, and its name in `mastered_weapons`.
 - **What type an attack deals** is settled at `on_damage_rolled`: `ctx.thrown.amounts()`,
   as `feats/slasher.py`. At `on_hit` another feature may still retype it.
 - An entry of `ctx.disadvantage_sources` is `"<source>: <reason>"`, never the bare reason
@@ -133,6 +144,8 @@ condition from `src/dndsim/conditions/`. It ends by itself:
   since a miss uses it up too.
 - `caster=` is who made it, `repeat_save=RepeatSave(ability, dc, SaveRepeat.TURN_END)`
   rolls "repeats the save at the end of each of its turns" and ends it.
+- `SPEED_HALVED = True` halves its holder's Speed and `SPEED_DOUBLED = True` doubles it, after
+  every `speed_change_ft`.
 - `STACKING` is what a second application does: `REFRESH` (the default) restarts the
   first, `UNIQUE_PER_SOURCE` holds one for each `caster`, `STACK` holds both, `REJECT`
   ignores the second. Refreshing keeps the *first* object and its fields, so for "until

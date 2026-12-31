@@ -28,6 +28,7 @@ PINNED: Final = "59e39dfbedd660ddaa044eed05972fe52c1b1f0c"
 
 FILES: Final = (
     "items-base.json",
+    "items.json",
     "races.json",
     "backgrounds.json",
     "feats.json",

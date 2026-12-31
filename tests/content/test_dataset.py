@@ -25,7 +25,13 @@ from dndsim.content.refs import (
 )
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables, table_value
-from dndsim.content.weapons import NOT_IMPORTED, armour, masteries, weapons
+from dndsim.content.weapons import (
+    NOT_IMPORTED,
+    armour,
+    made_weapons,
+    masteries,
+    weapons,
+)
 from dndsim.core.dice import Dice
 from dndsim.core.geometry import Cell
 from dndsim.creatures.stats import Armour, Weapon
@@ -67,6 +73,7 @@ from weapon_fixtures import (
     LONGSWORD,
     MAUL,
     PLATE_ARMOR,
+    PSYCHIC_BLADE,
     RAPIER,
     SHORTSWORD,
 )
@@ -153,6 +160,11 @@ def test_each_armour_fixture_is_its_imported_entry(
     data: Dataset, fixture: Armour
 ) -> None:
     assert armour(data)[fixture.name] == fixture
+
+
+def test_the_psychic_blade_is_the_one_weapon_off_the_table(data: Dataset) -> None:
+    assert dict(made_weapons(data)) == {"Psychic Blade": PSYCHIC_BLADE}
+    assert "Psychic Blade" not in weapons(data)
 
 
 def test_heavy_armour_carries_the_printed_strength(data: Dataset) -> None:

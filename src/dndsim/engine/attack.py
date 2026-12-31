@@ -672,10 +672,14 @@ def attack_ability(attacker: Creature, weapon: Weapon) -> Ability:
     """Which ability score this attack is made with.
 
     Strength for a Melee weapon and Dexterity for a Ranged one, or the better
-    of the two for a Finesse weapon. A Thrown melee weapon keeps its melee
-    ability when thrown (`docs/decisions.md` § w1f, § w2f2).
+    of the two for a Finesse weapon and for a Melee one the attacker is
+    `dexterous_with`. A Thrown melee weapon keeps its melee
+    ability when thrown (`docs/decisions.md` § w1f, § w2f2, § w4l).
     """
-    if WeaponProperty.FINESSE in weapon.properties:
+    dexterous = attacker.dexterous_with
+    if WeaponProperty.FINESSE in weapon.properties or (
+        dexterous is not None and not weapon.ranged and dexterous(weapon)
+    ):
         dexterity = attacker.modifier(Ability.DEXTERITY)
         strength = attacker.modifier(Ability.STRENGTH)
         return Ability.DEXTERITY if dexterity > strength else Ability.STRENGTH
