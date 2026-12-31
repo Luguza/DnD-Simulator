@@ -104,7 +104,9 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
   mastery. An attack with one at another cost is a subclass of `Attack` whose `weapon` is
   taken from `self.creature.makes`; `dataclasses.replace(blade, damage=...)` gives it another
   die. A golden or a trial has no build: give the `Creature` `makes=(PSYCHIC_BLADE,)`, from
-  `weapon_fixtures.py`, and its name in `mastered_weapons`.
+  `weapon_fixtures.py`, and its name in `mastered_weapons`. A bare `attack` row uses only
+  what is held: a policy names the blade, `with: {weapon: Psychic Blade}`, and a trial puts
+  `EmptyHanded` of `trials_rogue_soulknife.py` `beside`.
 - **What type an attack deals** is settled at `on_damage_rolled`: `ctx.thrown.amounts()`,
   as `feats/slasher.py`. At `on_hit` another feature may still retype it.
 - An entry of `ctx.disadvantage_sources` is `"<source>: <reason>"`, never the bare reason

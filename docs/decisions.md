@@ -11564,3 +11564,78 @@ so does `builds/rogue_l3.yaml` with an `apl:` that attacks, without which it is 
 
 Sources: `ROADMAP.md` `w4l`, `w4e`, `w4f`; `docs/questions.md` #64; XPHB "Monk", "Soulknife", "Speed", "Unarmed Strike",
 "Attack"; § w2j, § w2k, § w3v, § w4b, § The plan review after w4d.
+
+## w4e — the Assassin and the Soulknife, levels 1 to 12
+
+The row is the contract. Seven features, in `features/classes/rogue/assassin/` and `features/classes/rogue/soulknife/`, written
+by one subagent from a packet (`docs/workflow.md` § A batch row). The `build` rows of the map needed nothing new of the
+Builder: the blade is § w4l's, and the Soulknife's dice are in the imported tables. Steady Aim changed, since Roving Aim is
+a clause about it.
+
+### Rulings
+
+- **A creature has taken a turn once its first has begun** (`docs/questions.md` #65).
+- **The Assassin's extra damage goes with the Sneak Attack dealt**, also on another's turn and when Cunning Strike gave up dice.
+  It is a number, so no Critical Hit doubles it.
+- **The second blade needs a hand other than the first's, free now.** The hand that made the first is remembered, since it may
+  have taken something up. A creature grappled is taken to be in the other hand: the engine does not say which holds it.
+- **"After you attack with the blade on your turn"** is any attack with it there, an Opportunity Attack included, hit or miss.
+- **Homing Strikes and Psi-Bolstered Knack roll no die that none of its faces could make enough.** The die would be kept, so the
+  player loses nothing by it.
+- **A teleport goes as far as the roll allows.** The player throws after rolling and the policy names its feet before, so a low roll
+  lands short of them. With no free space on the line at the highest face, the Bonus Action is lost and the die kept; with one
+  only the roll fell short of, the die is expended and nobody moves.
+- **Toward a creature ends beside it**, and passes over whoever is between.
+- **A Blinded Soulknife sees as far as its Blindsight.** One that sees no space cannot throw, and keeps its Bonus Action.
+- **Steady Aim's profile gives a Rogue with Roving Aim the Speed it has**: `speed` is what the creature is left with.
+
+### A policy names the blade
+
+An `attack` row with no `with: weapon:` uses what is held (§ w2k), so a Soulknife with empty hands makes no attack by one. That is
+right for the row, and an author found it only as a trial of 0 damage: the authoring skill says it now. A trial's owner has a weapon in
+hand and no field for one it makes, so `EmptyHanded` in the trials file takes its place, as `Keen` does for Critical Hits,
+and no other trial's record went stale.
+
+### Trials
+
+- **Assassinate's is two rounds**, one with it and one without.
+- **Homing Strikes' is eight**, as long as its dice last.
+- **Four have none**: Infiltration Expertise, Psionic Power, Psi-Bolstered Knack and Psychic Teleportation say why as text.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Assassinate, Psionic Power, Psychic Blades, Homing Strikes | implemented |
+| Infiltration Expertise | needs_hook: Masterful Mimicry (`SOCIAL`); Roving Aim is implemented |
+| Psi-Bolstered Knack | needs_hook: a check with a tool (`TOOL`) |
+| Psychic Teleportation | approximated: the player does not choose the space (`SQUARE`) |
+
+`SOCIAL` is a new code of the map, to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Assassin and the Soulknife
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_assassinate.py` | 20 | 19 | 0 | 0 | 1 |
+| `test_homing_strikes.py` | 26 | 26 | 0 | 0 | 0 |
+| `test_infiltration_expertise.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_psi_bolstered_knack.py` | 18 | 18 | 0 | 0 | 0 |
+| `test_psychic_blades.py` | 32 | 32 | 0 | 0 | 0 |
+| `test_psychic_teleportation.py` | 51 | 51 | 0 | 0 | 0 |
+| `test_soulknife_psionic_power.py` | 19 | 19 | 0 | 0 | 0 |
+
+Values the golden puts in rather than expects count as agreeing when they fit. Two derivers took the seven goldens between them.
+
+**Discrepancies**: none.
+
+**Unsettled**, both a profile's spelling: whether Assassinate's extra damage is a `damage_per_hit`, which it is not, being a
+rider on a Sneak Attack (its trial's `lacks` says so); and whether Steady Aim with Roving Aim gives `speed` or leaves it out, ruled above.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4e.md`](reviewer-pass/w4e.md).
+
+Sources: `ROADMAP.md` `w4e`; `docs/feature-hook-map.md` § rogue, § Declared gaps; `docs/questions.md` #65; XPHB "Assassin",
+"Soulknife"; § w2k, § w3v, § w4d, § w4l.
