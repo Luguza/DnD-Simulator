@@ -18,7 +18,7 @@ from dndsim.conditions.grappled import Grappled
 from dndsim.conditions.prone import Prone
 from dndsim.core.log import EventLog
 from dndsim.core.rng import Rng
-from dndsim.creatures.creature import HANDS, Creature
+from dndsim.creatures.creature import Creature
 from dndsim.creatures.effects import Effect, Stacking, one_event
 from dndsim.creatures.stats import UNARMED_STRIKE
 from dndsim.engine.attack import attack_ability, within_reach
@@ -190,9 +190,8 @@ class Grapple(_Option):
 
     def _own(self) -> bool:
         actor, target = self.actor, self.target
-        held = grips(actor)
-        return actor.hands_held + len(held) < HANDS and not any(
-            grip.target is target for grip in held
+        return actor.free_hands > 0 and not any(
+            grip.target is target for grip in grips(actor)
         )
 
     def _land(self, dc: int) -> None:

@@ -11543,7 +11543,8 @@ Rejected: a feature that adds the difference of the two modifiers (§ The plan r
 - **One rounding.** Halving twice and rounding each time comes to the same, but halving 35 and doubling it would give 34.
 - **Every special speed is halved with it** (XPHB "Speed", Changes to Your Speeds), and movement left follows, since it
   is read from the Speed now (§ w3v).
-- **Soaring reads the Speed before it is scaled**, or the half would be taken twice.
+- **Soaring's Fly Speed is `FLIES_TIMES_SPEED`**, twice the Speed now, taken once that is settled. Written in feet, as § w4d had it, it
+  would be halved a second time, or come out one foot over twice an odd Speed's half.
 
 ### What it cost the benchmark
 
@@ -11551,8 +11552,8 @@ Rejected: a feature that adds the difference of the two modifiers (§ The plan r
 
 | Configuration | Calls | Rate (quartiles) |
 |---|---|---|
-| `--no-provoking` | 2,118,422 to 2,118,422 (0.0%) | 0.999 (0.989–1.011) |
-| Default | 4,047,291 to 4,047,291 (0.0%) | 1.001 (0.992–1.012) |
+| `--no-provoking` | 2,118,422 to 2,118,422 (0.0%) | 1.008 (0.977–1.019) |
+| Default | 4,047,291 to 4,047,291 (0.0%) | 1.001 (0.993–1.018) |
 
 Of what the path runs, `attack_ability()`, `_pace_now()`, `_plan()` and `_swung()` read an attribute or two more, and `grips()` one
 property for each grapple held. The first cut made `grips()` a list comprehension, which on Python 3.11 is a call each time:

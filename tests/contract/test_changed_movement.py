@@ -185,7 +185,7 @@ def test_what_is_added_is_halved_too(halved_first: bool) -> None:
     for change in changes if halved_first else reversed(changes):
         give(change)
     assert (hero.speed_ft, hero.fly_speed_ft, hero.swim_speed_ft) == (20, 35, 15)
-    assert (hero.pace_ft, hero.unscaled_speed_ft) == (35, 40)
+    assert hero.pace_ft == 35
 
 
 def test_a_speed_of_nothing_is_not_doubled() -> None:

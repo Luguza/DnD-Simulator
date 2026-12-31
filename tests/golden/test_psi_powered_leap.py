@@ -51,12 +51,13 @@ class Slowed(Hurried):
 
 
 class Halved(Hurried):
-    """10 feet more Speed, and then half of it."""
+    """5 feet more Speed, and then half of it."""
 
     __slots__ = ()
 
     ID = "test.halved"
     SPEED_HALVED = True
+    FEET = 5
 
 
 def fight(*, powered: bool = True) -> tuple[World, Creature]:
@@ -95,8 +96,9 @@ def test_feet_already_walked_are_spent() -> None:
 
 @pytest.mark.parametrize(
     ("change", "feet"),
-    # 2 x (30 + 10) = 80, 2 x (30 - 10) = 40, and 2 x (30 + 10) / 2 = 40.
-    [(Hurried, 80), (Slowed, 40), (Halved, 40)],
+    # 2 x (30 + 10) = 80, 2 x (30 - 10) = 40, and 2 x 17, half of
+    # 30 + 5 rounded down, = 34.
+    [(Hurried, 80), (Slowed, 40), (Halved, 34)],
 )
 def test_twice_the_speed_as_it_is_now(change: type[Effect], feet: int) -> None:
     world, hero = fight()

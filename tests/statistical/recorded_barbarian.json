@@ -1,23 +1,23 @@
 {
   "barbarian.berserker.frenzy": {
-    "8c3a9ffaf302d8a54eb47fe1ec8191c7f3ae1cba864563428edba127e284a85a": []
+    "a0a8a50af757eca660b42461e41477ec2743c9d911a7333f1285def6b2c6c141": []
   },
   "barbarian.berserker.retaliation": {
-    "5804d5458dd17524fb9385995346af3068a2f932cb333e65fdf47cbc155785fb": []
+    "f42582927374e5cb22dfae32b8c3e9af8355a5dcd1c1af09fbd1fead5ab945b3": []
   },
   "barbarian.brutal_strike": {
-    "f45788201df7b17935dd0af8f19912ed5c520efe3c31ca7ad4bc91ec4a5b6b08": []
+    "4d59b8e1707d453644f6a99ecf74bcf4a2cc70f5670b89b2f4fae0d736f70587": []
   },
   "barbarian.extra_attack": {
-    "22b02a26c4f5c2bca49a35d7140725f604ecf6d741232029336262ea286b23ef": []
+    "75540810d941dc1c4a43bec00fc5ec5b4781c7807cdb2bebcb1960f4432127d3": []
   },
   "barbarian.rage": {
-    "1cad9d162db574b130e3360eadff46a071a283340c9d253ecf8af0e04a13c58b": []
+    "f228f35775ab7bcbccf0f83bbf788dccd3ffc05bdb8a7a4ab1e88d0f02040225": []
   },
   "barbarian.reckless_attack": {
-    "3e29bd5c22f4f8de476b3d1be441daac1b1c458fbeb66614a68d3c697a865f1d": []
+    "8df31cf9f32404f6cc526a915071a4900dbe805ed50349c2c89815da72f5fa62": []
   },
   "barbarian.unarmored_defense": {
-    "fd44da558dd0926f0a5db7f54487d7f8876328ebbbf64a945b6c54ef684bb1ee": []
+    "fd1a6bb119a9118eba7d6ae573a02d5a3d2a341592b3035aa309e74808c297ac": []
   }
 }

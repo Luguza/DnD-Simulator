@@ -1,22 +1,22 @@
 {
   "feat.great_weapon_master": {
-    "a766e95a249a3d68c42fc94f5354c2c4b9213a7d5ce8fa1291e49294ab75f227": [
+    "24c2fe1f2ac8fd0c53de5aa5420beb630965a36ce24cdff270125c2dd2c45bf3": [
       "Hew's attack after a Critical Hit (attack 2 of the Owner on the Foe: the profile predicts 0.000 a fight, and it measures 0.358)"
     ]
   },
   "feat.piercer": {
-    "c6b9f6df8a3fd1826131c6e89e70f17e0188d52f824a33798b56d0857a3960ec": []
+    "d13f4e31c7c1271acdb11b6a3718b3cfa9d609da6a07b6140ceda7a0b71c2fa8": []
   },
   "feat.polearm_master": {
-    "40d22cfff9aa37dfdb0c88aa533d20d7ab82d82c4703eee39c2db97f58281124": [
+    "053f71bbafdacbff2af6903a9c6e39e49cbc0444a788251279b7ef199ef1df1d": [
       "the extra attack's d4 for the weapon's die (the damage our side deals: the profile predicts 64.500 a fight, and it measures 43.349, 33% off)"
     ]
   },
   "feat.sharpshooter": {
-    "53a74ad12b69b1487d08b6de502ce5239920cbb4402ec1e630118e63748a617e": []
+    "697acf9017eeeb39b2674cb84e5be65b837bf089dbcd714019b8d2aaf91ff722": []
   },
   "feat.slasher": {
-    "f463bddd2d5a767a4e7afb03d7bbd15fa0a9c741b8fe8d8633f036f29f6a279f": [
+    "f2625e7406b2161500424b85db2947dd632c0e235873c03fcce7b02af680acef": [
       "it takes a Critical Hit, where Hamstring's effect takes a hit (the damage our side takes: the profile predicts -70.916 a fight, and it measures -55.076, 22% off)"
     ]
   }

@@ -221,6 +221,10 @@ class Effect(HookSource):
     SPEED_DOUBLED: ClassVar[bool] = False
     """Whether holding it doubles them, as `SPEED_HALVED` halves them."""
 
+    FLIES_TIMES_SPEED: ClassVar[int] = 0
+    """How many times its Speed now is the Fly Speed holding it gives; 0 for
+    one that gives none, or one in feet, as `fly_speed_ft` does."""
+
     CRAWLS: ClassVar[bool] = False
     """Whether holding it makes every foot of movement cost an extra foot."""
 
@@ -248,6 +252,7 @@ class Effect(HookSource):
             cls.SPEED_ZERO
             or cls.SPEED_HALVED
             or cls.SPEED_DOUBLED
+            or cls.FLIES_TIMES_SPEED > 0
             or cls.CRAWLS
             or cls.speed_change_ft is not Effect.speed_change_ft
             or cls.fly_speed_ft is not Effect.fly_speed_ft

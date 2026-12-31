@@ -1,20 +1,20 @@
 {
   "maneuver.bait_and_switch": {
-    "22b7ed06feecc0ccbed49b0ea5f1322bc6c0b39f76c00635b68e7778183c96c6": []
+    "61defe295dfbde34ae07575c838d26ae5c6c0777afcc792350e7332a5b07403d": []
   },
   "maneuver.commanders_strike": {
-    "5a6671810bae4ee5736167e9bd39f4ca293b38c70e3a93d1d7127c957cef73e3": []
+    "cb8246be4b123b6e8b423ae74d641dbb0e28c0f36b6f40f3f4a535ab15bbf8ec": []
   },
   "maneuver.evasive_footwork": {
-    "faff134beaad49fe822a9532e2a46a2328757e3ab310bcce1cf2e9e43d90d0da": []
+    "768411f9b40be4efa64a8a69570db6cfaf7008da085d33d30d48d5b28971f1f1": []
   },
   "maneuver.feinting_attack": {
-    "42edead92caeda360896b031369d32dcd0ddb78afc859cfabbc86c5fd7cd393a": []
+    "09bea166c542b5cc16178bd819abfee9f015b501f3e7e216eb8cfaae8a8224af": []
   },
   "maneuver.parry": {
-    "3a5cbd32d38331a72abc7602ddf1560861f34cd3c389111432b786bb3dc7dcd4": []
+    "29bc0a5655b003503f317d2819603805bb320ea15142ecdd33a05119c6698b97": []
   },
   "maneuver.riposte": {
-    "e92748705c14169e3a37739f3b699b02f81658ad6723108c8e70ed373ac243a0": []
+    "ca54ea0de96a0744741f7634f688170e7a13fe7d7e79a21aff13d7d19f198bc9": []
   }
 }

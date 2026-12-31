@@ -229,17 +229,12 @@ class Creature:
         return self._changed(speed) if self.effects._pacing else speed
 
     @property
-    def unscaled_speed_ft(self) -> int:
-        """Speed with what effects add to it and take off it alone: before one
-        doubles it, halves it or sets it to 0."""
-        change = sum(effect.speed_change_ft for effect in self.effects.pacing)
-        return max(self._stats.speed_ft + change, 0)
-
-    @property
     def fly_speed_ft(self) -> int:
         """The Fly Speed an effect gives, changed as Speed is; 0 for none."""
-        base = max((effect.fly_speed_ft for effect in self.effects.pacing), default=0)
-        return self._changed(base) if base else 0
+        pacing = self.effects.pacing
+        base = max((effect.fly_speed_ft for effect in pacing), default=0)
+        times = max((effect.FLIES_TIMES_SPEED for effect in pacing), default=0)
+        return max(self._changed(base) if base else 0, times * self.speed_ft)
 
     @property
     def swim_speed_ft(self) -> int:
@@ -260,18 +255,22 @@ class Creature:
         effects = self.effects
         if not effects._pacing:
             return speed
-        fly = change = doubled = halved = 0
+        fly = times = change = doubled = halved = 0
         crawls = False
         for effect in effects.pacing:
             if effect.SPEED_ZERO:
                 return 0
             change += effect.speed_change_ft
             fly = max(fly, effect.fly_speed_ft)
+            times = max(times, effect.FLIES_TIMES_SPEED)
             crawls = crawls or effect.CRAWLS
             doubled += effect.SPEED_DOUBLED
             halved += effect.SPEED_HALVED
-        pace = max((speed if crawls else max(speed, fly)) + change, 0)
-        return pace << doubled >> halved
+        walk = max(speed + change, 0) << doubled >> halved
+        if crawls:
+            return walk
+        flight = max(fly + change, 0) << doubled >> halved if fly else 0
+        return max(walk, flight, times * walk)
 
     def _changed(self, speed: int) -> int:
         """`speed`, one of its speeds, as the effects held change it."""
