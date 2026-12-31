@@ -11551,8 +11551,8 @@ Rejected: a feature that adds the difference of the two modifiers (§ The plan r
 
 | Configuration | Calls | Rate (quartiles) |
 |---|---|---|
-| `--no-provoking` | @A |
-| Default | @B |
+| `--no-provoking` | 2,118,422 to 2,118,422 (0.0%) | 0.999 (0.989–1.011) |
+| Default | 4,047,291 to 4,047,291 (0.0%) | 1.001 (0.992–1.012) |
 
 Of what the path runs, `attack_ability()`, `_pace_now()`, `_plan()` and `_swung()` read an attribute or two more, and `grips()` one
 property for each grapple held. The first cut made `grips()` a list comprehension, which on Python 3.11 is a call each time:
