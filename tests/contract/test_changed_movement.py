@@ -134,7 +134,78 @@ class Rooted(Effect):
     SPEED_ZERO = True
 
 
+class Halved(Effect):
+    __slots__ = ()
+
+    ID = "test.halved"
+    STACKING = Stacking.STACK
+    SPEED_HALVED = True
+
+
+class Doubled(Effect):
+    __slots__ = ()
+
+    ID = "test.doubled"
+    SPEED_DOUBLED = True
+
+
 # --- Speed --------------------------------------------------------------------
+
+
+def test_speed_is_halved_or_doubled_rounding_down() -> None:
+    """35 / 2 = 17.5, down to 17; 35 / 4 = 8.75, down to 8; 35 x 2 = 70."""
+    hero = creature(speed=35)
+    slow = Halved(hero)
+    give(slow)
+    assert (hero.speed_ft, hero.pace_ft) == (17, 17)
+    again = Halved(hero)
+    give(again)
+    assert (hero.speed_ft, hero.pace_ft) == (8, 8)
+    end(slow)
+    end(again)
+    give(Doubled(hero))
+    assert (hero.speed_ft, hero.pace_ft) == (70, 70)
+
+
+@pytest.mark.parametrize("doubled_first", [True, False])
+def test_halved_and_doubled_is_as_it_was(doubled_first: bool) -> None:
+    hero = creature(speed=35)
+    changes: list[Effect] = [Doubled(hero), Halved(hero)]
+    for change in changes if doubled_first else reversed(changes):
+        give(change)
+    assert (hero.speed_ft, hero.pace_ft) == (35, 35)
+
+
+@pytest.mark.parametrize("halved_first", [True, False])
+def test_what_is_added_is_halved_too(halved_first: bool) -> None:
+    """(30 + 10) / 2 = 20, and the Fly Speed of 60 is (60 + 10) / 2 = 35;
+    the Swim Speed of 20 is (20 + 10) / 2 = 15."""
+    hero = creature()
+    changes: list[Effect] = [Halved(hero), Gait(hero, 10, fly=60, swim=20)]
+    for change in changes if halved_first else reversed(changes):
+        give(change)
+    assert (hero.speed_ft, hero.fly_speed_ft, hero.swim_speed_ft) == (20, 35, 15)
+    assert (hero.pace_ft, hero.unscaled_speed_ft) == (35, 40)
+
+
+def test_a_speed_of_nothing_is_not_doubled() -> None:
+    """Speed 0, and 30 - 40, which is 0 before it is doubled."""
+    for stopped in (Rooted, lambda hero: Gait(hero, -40)):
+        hero = creature()
+        give(stopped(hero))
+        give(Doubled(hero))
+        assert (hero.speed_ft, hero.pace_ft) == (0, 0)
+
+
+def test_speed_halved_mid_turn_leaves_half_less_what_is_walked() -> None:
+    """30 / 2 - 10 = 5 feet; free again, 30 - 10 = 20."""
+    hero = ready(creature())
+    hero.economy.move(10)
+    slow = Halved(hero)
+    give(slow)
+    assert left(hero) == 5
+    end(slow)
+    assert left(hero) == 20
 
 
 def test_speed_raised_mid_turn_gives_the_difference_and_takes_it_back() -> None:

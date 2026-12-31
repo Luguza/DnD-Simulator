@@ -24,7 +24,7 @@ from dndsim.content.refs import (
 )
 from dndsim.content.species import species
 from dndsim.content.tables import class_tables, table_value
-from dndsim.content.weapons import ammunition, armour, masteries, weapons
+from dndsim.content.weapons import ammunition, armour, made_weapons, masteries, weapons
 from dndsim.core.dice import Dice
 from dndsim.creatures.stats import Armour
 from dndsim.rules.constants import FULL_CASTER_SLOTS, PACT_MAGIC_SLOTS
@@ -36,6 +36,7 @@ from dndsim.rules.enums import (
     Size,
     WeaponProperty,
 )
+from weapon_fixtures import PSYCHIC_BLADE
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 
@@ -440,6 +441,26 @@ def test_the_melee_ranged_column_is_kept(tmp_path: Path) -> None:
     assert table["Longbow"].ranged
     assert table["Blowgun"].ranged
     assert not table["Glaive"].ranged
+
+
+def test_a_weapon_a_feature_makes_is_read_apart_from_the_table(tmp_path: Path) -> None:
+    """XPHB 136, Psychic Blade, beside an item that is no weapon and a weapon of
+    another book."""
+    blade = {
+        "name": "Psychic Blade",
+        "source": "XPHB",
+        "type": "M",
+        "weaponCategory": "simple",
+        "property": ["F|XPHB", "T|XPHB"],
+        "mastery": [{"uid": "Vex|XPHB", "note": "you can use this property"}],
+        "range": "60/120",
+        "dmg1": "1d6",
+        "dmgType": "Y",
+    }
+    others = [{"name": "Rope", "source": "XPHB"}, {**blade, "source": "XDMG"}]
+    data = _dataset(tmp_path, **{"items.json": {"item": [*others, blade]}})
+    assert dict(made_weapons(data)) == {"Psychic Blade": PSYCHIC_BLADE}
+    assert "Psychic Blade" not in weapons(data)
 
 
 def test_a_bare_number_imports_as_a_flat_damage(tmp_path: Path) -> None:
@@ -1168,6 +1189,7 @@ def _upstream(files: dict[str, Any], seen: list[str]) -> fetch_module.Download:
 
 UPSTREAM = {
     "items-base.json": {},
+    "items.json": {},
     "races.json": {},
     "backgrounds.json": {},
     "feats.json": {},

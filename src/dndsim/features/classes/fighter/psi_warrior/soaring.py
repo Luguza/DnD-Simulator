@@ -32,9 +32,10 @@ class Soaring(Effect):
 
     @property
     def fly_speed_ft(self) -> int:
-        """What changes Speed is added to this as well, once: the stat block's Speed
-        and the Speed now come to twice the Speed now with it."""
-        return self.creature.stats.speed_ft + self.creature.speed_ft
+        """What changes Speed changes this as well, once: the stat block's Speed
+        and the Speed before it is doubled or halved come to twice the Speed now
+        with it."""
+        return self.creature.stats.speed_ft + self.creature.unscaled_speed_ft
 
 
 class Leap(Action[None]):

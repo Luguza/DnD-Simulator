@@ -76,6 +76,10 @@ class Feature(Rider):
     LEVEL: ClassVar[int] = 1
     """The level of `CLASS` (or `SUBCLASS`) at which a character has it."""
 
+    MAKES: ClassVar[tuple[str, ...]] = ()
+    """The weapons it lets its owner make for one attack, by the name the XPHB
+    prints; a build puts them in `Creature.makes`."""
+
     PARAMS: ClassVar[tuple[Param, ...]] = ()
     """The `with:` parameters an APL entry may pass this feature: under its own
     ids, where `ctx.choices` or the Command's `choices` holds them, and under

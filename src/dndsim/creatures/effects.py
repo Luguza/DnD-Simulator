@@ -214,6 +214,13 @@ class Effect(HookSource):
     SPEED_ZERO: ClassVar[bool] = False
     """Whether holding it sets Speed to 0, ahead of every adjustment."""
 
+    SPEED_HALVED: ClassVar[bool] = False
+    """Whether holding it halves Speed and every special speed, after what is
+    added to them (`docs/decisions.md` § w4l)."""
+
+    SPEED_DOUBLED: ClassVar[bool] = False
+    """Whether holding it doubles them, as `SPEED_HALVED` halves them."""
+
     CRAWLS: ClassVar[bool] = False
     """Whether holding it makes every foot of movement cost an extra foot."""
 
@@ -239,6 +246,8 @@ class Effect(HookSource):
         cls.LENGTHENS_REACH = cls.reach_bonus_ft is not Effect.reach_bonus_ft
         cls.CHANGES_PACE = (
             cls.SPEED_ZERO
+            or cls.SPEED_HALVED
+            or cls.SPEED_DOUBLED
             or cls.CRAWLS
             or cls.speed_change_ft is not Effect.speed_change_ft
             or cls.fly_speed_ft is not Effect.fly_speed_ft
@@ -309,6 +318,11 @@ class Effect(HookSource):
     @property
     def swim_speed_ft(self) -> int:
         """The Swim Speed holding it gives, as `fly_speed_ft` is given."""
+        return 0
+
+    @property
+    def hands_filled(self) -> int:
+        """How many of its holder's hands it fills; 0 unless overridden."""
         return 0
 
     def reach_bonus_ft(self, weapon: Weapon) -> int:

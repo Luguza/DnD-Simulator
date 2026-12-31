@@ -9,7 +9,7 @@ are plain attributes with no damage arithmetic here (`docs/decisions.md`
 § w0g2, § w1a).
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Final
 
 from dndsim.core.geometry import Cell, distance_ft, in_reach
@@ -92,12 +92,14 @@ class Creature:
         "_stable",
         "_unconscious",
         "blindsight_ft",
+        "dexterous_with",
         "dispatcher",
         "economy",
         "effects",
         "hp",
         "initiative",
         "loads_freely",
+        "makes",
         "name",
         "off_hand",
         "player_character",
@@ -118,6 +120,7 @@ class Creature:
         off_hand: Weapon | None = None,
         carried: Mapping[Weapon, int] | None = None,
         ammunition: Mapping[str, int] | None = None,
+        makes: Iterable[Weapon] = (),
         armour: Armour = UNARMOURED,
         shield: bool = False,
         initiative: InitiativeKey = UNSEATED,
@@ -137,6 +140,9 @@ class Creature:
             kind: n for kind, n in (ammunition or {}).items() if n > 0
         }
         self._dropped: list[tuple[Weapon, Cell]] = []
+        # The weapons it can make for one attack, in a free hand, which are gone
+        # after it (`docs/decisions.md` § w4l).
+        self.makes: tuple[Weapon, ...] = tuple(makes)
         self._armour = armour
         self._shield = shield
         if self.hands_held > HANDS:
@@ -167,6 +173,10 @@ class Creature:
         # loads without a free hand; a feature adds to it here
         # (`docs/decisions.md` § w4b).
         self.loads_freely: frozenset[str] = frozenset()
+        # Says of a Melee weapon, `UNARMED_STRIKE` among them, whether it may use
+        # Dexterity for Strength with it now; a feature sets it here
+        # (`docs/decisions.md` § w4l).
+        self.dexterous_with: Callable[[Weapon], bool] | None = None
         # How many Unconscious effects are attached, which the Shield's bonus
         # lapses under (`docs/decisions.md` § w2j).
         self._unconscious = 0
@@ -213,10 +223,17 @@ class Creature:
     @property
     def speed_ft(self) -> int:
         """Speed now: 0 while an effect sets it so, otherwise the stat block's
-        with what effects add to it and take off it, never below 0
-        (`docs/decisions.md` § w2c, § w3v)."""
+        with what effects add to it and take off it, never below 0, and
+        then doubled and halved (`docs/decisions.md` § w2c, § w3v, § w4l)."""
         speed = self._stats.speed_ft
         return self._changed(speed) if self.effects._pacing else speed
+
+    @property
+    def unscaled_speed_ft(self) -> int:
+        """Speed with what effects add to it and take off it alone: before one
+        doubles it, halves it or sets it to 0."""
+        change = sum(effect.speed_change_ft for effect in self.effects.pacing)
+        return max(self._stats.speed_ft + change, 0)
 
     @property
     def fly_speed_ft(self) -> int:
@@ -243,7 +260,7 @@ class Creature:
         effects = self.effects
         if not effects._pacing:
             return speed
-        fly = change = 0
+        fly = change = doubled = halved = 0
         crawls = False
         for effect in effects.pacing:
             if effect.SPEED_ZERO:
@@ -251,18 +268,25 @@ class Creature:
             change += effect.speed_change_ft
             fly = max(fly, effect.fly_speed_ft)
             crawls = crawls or effect.CRAWLS
-        return max((speed if crawls else max(speed, fly)) + change, 0)
+            doubled += effect.SPEED_DOUBLED
+            halved += effect.SPEED_HALVED
+        pace = max((speed if crawls else max(speed, fly)) + change, 0)
+        return pace << doubled >> halved
 
     def _changed(self, speed: int) -> int:
         """`speed`, one of its speeds, as the effects held change it."""
         effects = self.effects
         if not effects._pacing:
             return speed
+        doubled = halved = 0
         for effect in effects.pacing:
             if effect.SPEED_ZERO:
                 return 0
             speed += effect.speed_change_ft
-        return max(speed, 0)
+            doubled += effect.SPEED_DOUBLED
+            halved += effect.SPEED_HALVED
+        # One rounding, down and last, so the order they began in is nothing.
+        return max(speed, 0) << doubled >> halved
 
     @property
     def movement_rules(self) -> frozenset[MovementRule]:
@@ -467,6 +491,12 @@ class Creature:
         return held + 1 if self._shield else held
 
     @property
+    def free_hands(self) -> int:
+        """How many hands hold neither an item nor a creature it grapples."""
+        grappling = sum(effect.hands_filled for effect in self.effects)
+        return HANDS - self.hands_held - grappling
+
+    @property
     def held(self) -> tuple[Weapon, ...]:
         """The weapons in this creature's hands, the main hand's first."""
         return tuple(w for w in (self.weapon, self.off_hand) if w is not None)
@@ -502,6 +532,23 @@ class Creature:
             del self._stowed[weapon]
         else:
             self._stowed[weapon] = left - 1
+        self._hold(hand, weapon)
+        return hand
+
+    def makes_weapon(self, weapon: Weapon) -> bool:
+        """Whether `weapon` is one it can make for an attack: by name, since a
+        feature may make one with another die."""
+        return any(made.name == weapon.name for made in self.makes)
+
+    def make(self, weapon: Weapon) -> int:
+        """Make `weapon` in a free hand, the main hand first, and return which:
+        0 the main, 1 the other. `let_go()` ends it.
+
+        Raises `ValueError` when it cannot make one or the hands are full.
+        """
+        if not self.makes_weapon(weapon):
+            raise ValueError(f"{self.name} cannot make a {weapon.name}")
+        hand = self._free_hand(weapon)
         self._hold(hand, weapon)
         return hand
 
@@ -547,10 +594,12 @@ class Creature:
     def drop_held(self) -> None:
         """Drop every weapon held where this creature stands. Holding nothing
         drops nothing; a Shield is worn, not held (`docs/decisions.md` § w2b).
+        One it made is gone and lies nowhere.
         """
         for hand, weapon in ((0, self.weapon), (1, self.off_hand)):
             if weapon is not None:
-                self._dropped.append((weapon, self.position))
+                if not self.makes_weapon(weapon):
+                    self._dropped.append((weapon, self.position))
                 self._hold(hand, None)
 
     def within_grasp(self, weapon: Weapon | None = None) -> int | None:

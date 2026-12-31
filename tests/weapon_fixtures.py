@@ -150,6 +150,15 @@ SPEAR: Final = Weapon(
     range_ft=(20, 60),
     versatile_damage=Dice(1, 8),
 )
+PSYCHIC_BLADE: Final = Weapon(
+    name="Psychic Blade",
+    damage=Dice(1, 6),
+    damage_type=DamageType.PSYCHIC,
+    properties=frozenset({WeaponProperty.FINESSE, WeaponProperty.THROWN}),
+    mastery=Mastery.VEX,
+    range_ft=(60, 120),
+)
+"""Made by a Soulknife, and on no table of weapons."""
 HEAVY_CROSSBOW: Final = Weapon(
     name="Heavy Crossbow",
     damage=Dice(1, 10),

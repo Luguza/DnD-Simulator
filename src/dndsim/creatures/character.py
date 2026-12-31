@@ -83,6 +83,7 @@ class Character(Creature):
         off_hand: Weapon | None = None,
         carried: Mapping[Weapon, int] | None = None,
         ammunition: Mapping[str, int] | None = None,
+        makes: Iterable[Weapon] = (),
         armour: Armour = UNARMOURED,
         shield: bool = False,
     ) -> None:
@@ -94,6 +95,7 @@ class Character(Creature):
             off_hand=off_hand,
             carried=carried,
             ammunition=ammunition,
+            makes=makes,
             armour=armour,
             shield=shield,
             player_character=True,
@@ -155,6 +157,7 @@ class CharacterBuilder:
         self._armour: Armour = UNARMOURED
         self._shield = False
         self._armoury: tuple[Weapon, ...] = ()
+        self._makes: tuple[Weapon, ...] = ()
 
     def _fail(self, message: str) -> BuildError:
         return BuildError(f"{self._name}: {message}")
@@ -504,6 +507,12 @@ class CharacterBuilder:
         self._shield = shield
         return self
 
+    def makes(self, weapons: Iterable[Weapon]) -> Self:
+        """The weapons its features make for an attack. It may use the mastery
+        property of each, beside those it chose (XPHB 136, Psychic Blade)."""
+        self._makes = tuple(weapons)
+        return self
+
     # -- the character --------------------------------------------------------
 
     def build(self, position: Cell) -> Character:
@@ -574,9 +583,9 @@ class CharacterBuilder:
             saving_throws=cls.saving_throws,
             skills=background.skills | self._skills,
             trained_weapons=frozenset(
-                w.name for w in self._armoury if self._trained_with(w)
+                w.name for w in (*self._armoury, *self._makes) if self._trained_with(w)
             ),
-            mastered_weapons=frozenset(w.name for w in masteries),
+            mastered_weapons=frozenset(w.name for w in (*masteries, *self._makes)),
         )
         feats = self._taken()
         records = [feat for _, feat in self._feats] + self._styles()
@@ -596,6 +605,7 @@ class CharacterBuilder:
             off_hand=self._off_hand,
             carried=self._carried,
             ammunition=self._ammunition,
+            makes=self._makes,
             armour=self._armour,
             shield=self._shield,
         )
