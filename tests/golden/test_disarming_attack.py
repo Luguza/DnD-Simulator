@@ -58,6 +58,14 @@ def test_one_weapon_falls_and_the_other_stays(
     assert foe.held == (stays,)
 
 
+def test_the_weapon_that_stays_keeps_its_hand(strike: Strike) -> None:
+    armed = one("Foe", weapon=SHORTSWORD)
+    armed.off_hand = DAGGER
+    _, hero, foe = fight(DisarmingAttack, rolls=[13], foes=[armed])
+    strike(hero, foe, [9, 5, 4])
+    assert (foe.weapon, foe.off_hand) == (None, DAGGER)
+
+
 def test_an_empty_hand_chosen_leaves_the_other_s(strike: Strike) -> None:
     entry = Entry(DisarmingAttack.ID, with_=(("drops", "other"),))
     armed = one("Foe", weapon=DAGGER)

@@ -77,12 +77,15 @@ class DisarmingAttack(Feature):
 def _drop(target: Combatant, *, main: bool) -> tuple[FollowUp, ...]:
     """Drop one weapon `target` holds: the main hand's, or the other's."""
     if isinstance(target, Creature):
-        kept = target.off_hand if main else target.weapon
-        both = len(target.held) == 2
-        target.drop_held()
-        if both:
-            # It never left the hand.
-            target.pick_up_weapon(kept)
+        other = 1 if main else 0
+        kept = (target.weapon, target.off_hand)[other]
+        if kept is None or len(target.held) < 2:
+            target.drop_held()
+        else:
+            # `drop_held()` empties both hands.
+            target.stow(other)
+            target.drop_held()
+            target.draw(kept, other)
     return ()
 
 
