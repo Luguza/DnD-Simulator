@@ -58,6 +58,7 @@ def test_the_first_the_policy_names_that_is_near_enough() -> None:
 
 
 def test_the_die_is_kept_when_whom_the_policy_names_is_too_far() -> None:
+    # The one named is 35 feet away: all four dice are left.
     world, hero, (far, near) = rallying(7, 3)
     assert take(world, hero, Rally, creature="farthest of allies")
     assert (far.temp_hp, near.temp_hp) == (0, 0)

@@ -112,6 +112,7 @@ def test_what_a_miss_deals_is_dealt_with_the_attack_roll_too(strike: Strike) -> 
 
 
 def test_not_damage_that_no_attack_roll_deals() -> None:
+    # All 7 of the 60: 53, and four dice.
     _, hero, foe = parrying()
     fire = resolve_damage(hero, {DamageType.FIRE: 7}, rng=ScriptedRng([]), attacker=foe)
     assert (fire, hero.hp) == (7, 53)
@@ -119,6 +120,7 @@ def test_not_damage_that_no_attack_roll_deals() -> None:
 
 
 def test_not_against_damage_it_is_immune_to(strike: Strike) -> None:
+    # 11 Slashing, of which it takes none: all four dice are left.
     world, hero, foe = parrying()
     hero.attach(Immune(hero, DamageType.SLASHING))
     assert strike(foe, hero, [7, 6], world=world).damage_dealt == 0
@@ -141,12 +143,14 @@ def test_the_least_damage_worth_a_die_is_the_policy_s(
 
 
 def test_not_when_the_policy_declines(strike: Strike) -> None:
+    # 6 + 5 = 11, whole, and four dice.
     world, hero, foe = parrying(entries=[])
     assert strike(foe, hero, [7, 6], world=world).damage_dealt == 11
     assert dice(hero) == 4
 
 
 def test_not_without_a_die(strike: Strike) -> None:
+    # 6 + 5 = 11, whole.
     world, hero, foe = parrying()
     hero.resources.spend(SUPERIORITY, 4)
     assert strike(foe, hero, [7, 6], world=world).damage_dealt == 11

@@ -177,6 +177,7 @@ def test_an_ally_that_cannot_attack_gives_way_to_one_that_can() -> None:
 
 
 def test_an_ally_that_neither_sees_nor_hears() -> None:
+    # Nothing is taken, so all four dice are left.
     world, hero, ally, _ = commanding()
     ally.effects.apply(Deafened(ally))
     ally.effects.apply(Blinded(ally))
@@ -191,6 +192,7 @@ def test_an_incapacitated_ally() -> None:
 
 
 def test_a_reaction_refused_costs_neither_it_nor_the_die() -> None:
+    # No attack: 60 hit points and all four dice are left.
     world, hero, ally, foe = commanding()
     ally.attach(NoReaction(ally))
     assert take(world, hero, CommandersStrike)

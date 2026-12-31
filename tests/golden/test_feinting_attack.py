@@ -82,12 +82,14 @@ def test_only_this_turn(strike: Strike) -> None:
 
 
 def test_nobody_within_5_feet() -> None:
+    # The foe is 10 feet away: all four dice are left.
     world, hero, _ = fight(FeintingAttack, foes=[one("Foe", cell=2)])
     assert not take(world, hero, FeintingAttack)
     assert dice(hero) == 4
 
 
 def test_the_die_is_kept_when_whom_the_policy_names_is_too_far() -> None:
+    # The one named is 15 feet away: all four dice are left.
     foes = [one("Foe"), one("Far", cell=3)]
     world, hero, _ = fight(FeintingAttack, foes=foes)
     assert take(world, hero, FeintingAttack, creature="farthest of enemies")
@@ -95,6 +97,7 @@ def test_the_die_is_kept_when_whom_the_policy_names_is_too_far() -> None:
 
 
 def test_the_profile() -> None:
+    # Level 5's d8.
     _, hero, _ = fight(FeintingAttack)
     assert FeintingAttack.BUFF_PROFILE is not None
     assert FeintingAttack.BUFF_PROFILE.of(FeintingAttack(hero)) == Perturbation(

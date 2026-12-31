@@ -100,6 +100,7 @@ def test_not_without_a_move() -> None:
 
 
 def test_a_move_before_the_dash_does_not_count() -> None:
+    # 5 + 3 = 8, with no die.
     world, hero, foe = fight(LungingAttack, foes=[one("Foe", cell=2)])
     walks(world, hero, foe)
     assert take(world, hero, LungingAttack)
@@ -178,6 +179,7 @@ def test_it_is_the_attack_s_one_maneuver_ahead_of_any_other() -> None:
 
 
 def test_only_on_this_turn() -> None:
+    # 5 + 3 = 8, with no die.
     world, hero, foe = lunging()
     walks(world, hero, foe)
     at(world, 1, HERO, TurnPhase.END)

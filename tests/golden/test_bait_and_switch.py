@@ -124,6 +124,7 @@ def test_once_a_turn() -> None:
 
 
 def test_not_with_a_foe_nor_an_ally_10_feet_away() -> None:
+    # The foe is beside it and the ally two squares off: all four dice are left.
     world, hero, ally, _ = beside((-2, 0))
     assert not take(world, hero, BaitAndSwitch)
     assert dice(hero) == 4
@@ -212,6 +213,7 @@ def test_not_without_a_die() -> None:
 
 
 def test_the_profile() -> None:
+    # Level 5's d8, on one of the two within 5 feet.
     _, hero, _, _ = beside()
     assert BaitAndSwitch.BUFF_PROFILE is not None
     assert BaitAndSwitch.BUFF_PROFILE.of(BaitAndSwitch(hero)) == Perturbation(

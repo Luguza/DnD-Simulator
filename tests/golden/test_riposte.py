@@ -78,6 +78,7 @@ def test_the_die_is_spent_on_a_riposte_that_misses(strike: Strike) -> None:
 
 
 def test_a_hit_is_not_answered(strike: Strike) -> None:
+    # 12 + 3 = 15 hits: all four dice are left.
     world, hero, foe = riposting()
     strike(foe, hero, [12, 4], world=world)
     assert dice(hero) == 4
@@ -92,6 +93,7 @@ def test_nor_a_miss_with_a_ranged_attack(strike: Strike) -> None:
 
 
 def test_nor_a_miss_against_an_ally(strike: Strike) -> None:
+    # 11 + 3 = 14 misses the ally: all four dice are left.
     world, hero, foe = riposting()
     ally = one("Ally", seat=LATER)
     world.seat(ally, "heroes")
@@ -141,6 +143,7 @@ def test_not_without_a_die(strike: Strike) -> None:
 
 
 def test_not_when_the_policy_declines(strike: Strike) -> None:
+    # 11 + 3 = 14 misses: 60 hit points and all four dice are left.
     world, hero, foe = riposting(entries=[])
     strike(foe, hero, [11], world=world)
     assert (foe.hp, dice(hero)) == (60, 4)

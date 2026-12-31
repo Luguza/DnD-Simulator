@@ -51,6 +51,7 @@ def test_a_bonus_action_that_is_the_disengage_action() -> None:
 
 
 def test_four_times_and_no_more() -> None:
+    # Four dice at level 5, one each time.
     world, hero, _ = fight(EvasiveFootwork)
     for left in (3, 2, 1, 0):
         assert take(world, hero, EvasiveFootwork, rolls=[1])
@@ -69,6 +70,7 @@ def test_a_d10_from_level_10(strike: Strike) -> None:
 
 
 def test_the_profile() -> None:
+    # Level 5's d8.
     _, hero, _ = fight(EvasiveFootwork)
     assert EvasiveFootwork.BUFF_PROFILE is not None
     assert EvasiveFootwork.BUFF_PROFILE.of(EvasiveFootwork(hero)) == Perturbation(
