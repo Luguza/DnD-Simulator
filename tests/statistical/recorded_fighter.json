@@ -1,23 +1,23 @@
 {
   "fighter.action_surge": {
-    "4ae1930d4211715967ab4fc2cfcc9e376688f30d7047bc5c64ece2383ca617b8": []
+    "737b0f021cf59b7dece3e337dced169b75d61f4a6b5ee9419c450ae4bd9a033d": []
   },
   "fighter.champion.heroic_warrior": {
-    "44d2e07423dcf8918ec9c823c547581b96b218d910132e8cae66a1f11f5ecbfd": []
+    "d235e2d8bd066914cba3c09d0c83eddc9b05222e084814089fd79f335a18192d": []
   },
   "fighter.champion.improved_critical": {
-    "3747d20d056b670fb855f6b8b80034fec6049fc22ed7ff2709565fd4cf45bc9c": []
+    "ed3399ea1ed5efd5dabdf2ab67da01c5eee16093b3590d968ae83114ae2cc51e": []
   },
   "fighter.extra_attack": {
-    "4da8edad86b7e81a0fdfed6d3b6f0ad0061ac9ef727375fab1cfa684bd915a0e": []
+    "3a02d4a59c22e1f138269e8d5d32b3caf82384b7db563e7299b0ee1a66603a74": []
   },
   "fighter.second_wind": {
-    "23fffc0f62b85d4cc0b5ff135a904dfde39b508a3284864841cb8a2003f1286e": []
+    "7a2f5bb091ed345625404fadeb0cd13831c42320ae7256d96198ae99cd73220f": []
   },
   "fighter.tactical_master": {
-    "8df2a41240b77f1153f89999c2f891ffc7db8727a32d48c8e1bdad65be1f2785": []
+    "bb548be4281603605fc14f9efbf70b9382f198241b6856411f8b473b3292666d": []
   },
   "fighter.two_extra_attacks": {
-    "88e09c1aa3d503b7cd93c1d71a16a9f4c97fc9f3a05fd90a86a9822a4dbc0194": []
+    "8bde3ca9521536b306dfaf90cbd017eabca575bac1cce5dc20aea7ffe06edd47": []
   }
 }

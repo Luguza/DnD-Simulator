@@ -1,36 +1,36 @@
 {
   "fighter.battle_master.improved_combat_superiority": {
-    "75237f766b8f3a0ffc1cba01364a3f552050ed02f834e0ccb1b33292b2bd0e79": []
+    "20a2d084ab9af662962e2554b04576541f069d9080cb6c22c79390f3fecf7f94": []
   },
   "maneuver.disarming_attack": {
-    "9572e9e16fbdb6b470f4d3a54e8bd840d5cfddfdb0c887d952480a222c430ed7": []
+    "10ed1c191700a62cf5ec7def351a1b0244a9782aad56ef7cad8ea27fec8d0456": []
   },
   "maneuver.distracting_strike": {
-    "e40ca1304333a55e9e577085bec3708feb0567f41ab8b3d0a44ce6ebc3253fa3": [
+    "4af2002f4b8d62a51f1e7bcd98a3e12b2bab0900ba7031ceac4f3ebac94863e3": [
       "one attack ends it (the turns a use lasts: the profile predicts 2.598 a fight, and it measures 0.000, 100% off)"
     ]
   },
   "maneuver.goading_attack": {
-    "5cabe8f003e2d6acf2cf5d2dacc620a6d9c8deae2ee8f6184e58a652a835b79b": [
+    "2602f1d02aa87b180f9a3bc85de1e1a751499d853efd361631968c6c3a166c2a": [
       "the Superiority Die on the hit (the damage our side deals changes by 4.641 a fight, and the profile predicts no change)",
       "the foe's attacks on the owner are spared (the damage our side takes: the profile predicts -16.437 a fight, and it measures -10.355, 37% off)"
     ]
   },
   "maneuver.maneuvering_attack": {
-    "5ae04c43ab9cea0336f06d6dabcb5e44ef6dc1830b8aebb4edd97eafe1f144c0": []
+    "9ff07ed0aae049434cbedebd033280d69d6bbd19cdbe0719b282c2b4d656d1ce": []
   },
   "maneuver.menacing_attack": {
-    "cf9f7decf3c61c79663be7dcef98793b98ebe52dad7384eb21e2f1742e2c1c78": [
+    "2648fc9dc790cfc88e31e7e99efd7fdd754d4ca9e06cf21620663eba78d3b8c7": [
       "the Superiority Die on the hit (the damage our side deals changes by 4.641 a fight, and the profile predicts no change)"
     ]
   },
   "maneuver.precision_attack": {
-    "b4032b911f27c4f562b1276d4b1e1c1e473b69a0f77788b5f9927a057afd8c34": []
+    "b23bc7a3156bc74dae2ae0a5701a69dd0425954f48d117c7898347b7bbd41736": []
   },
   "maneuver.pushing_attack": {
-    "2da457ec0127a83c6744eda7d8d82cb61664d0e82ef7b9b579ed35f84c893f84": []
+    "7a829137b0ae18aa583b9aeaa8f9f193840927fd235147579da296e161452b7d": []
   },
   "maneuver.trip_attack": {
-    "097d2d429e43739d10cf8029d7394fe504ffe96ad158da422ebdb7cbceb8b7dd": []
+    "c89037b487a5ea8030370d8bf71ae2b5989b5641764415c1b826e11c1cce3c9d": []
   }
 }
