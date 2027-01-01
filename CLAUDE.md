@@ -318,7 +318,8 @@ there is local to a module.
 | `features/classes/fighter/`, Heroic Inspiration, a subclass's Fighting Style in a build | § w4d |
 | `features/classes/fighter/battle_master/`, a maneuver, Superiority Dice, `maneuvers:` in a build | § w4d2 |
 | `features/classes/rogue/assassin/`, `features/classes/rogue/soulknife/`, a policy or a trial that attacks with a made weapon | § w4e |
-| `features/classes/monk/`, Focus Points, a Bonus Action of Unarmed Strikes, a willing creature | § w4f |
+| `features/classes/monk/`, Focus Points, a Bonus Action of Unarmed Strikes, a willing creature | § w4f, § w4f2 |
+| `features/areas.py`, who stands in an area of effect | § w4f2 |
 | `Creature.dexterous_with`, `unarmed_dc()`, a weapon made for one attack (`Creature.makes`, `Feature.MAKES`), Speed halved or doubled | § w4l |
 | `features/mastery/`, a weapon mastery, `uses()`, `StatBlock.mastered_weapons` | § w4a |
 | `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review; its record, § w4j |
