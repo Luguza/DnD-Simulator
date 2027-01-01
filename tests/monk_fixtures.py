@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
+from dndsim.actions.base import LINEAGE
 from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.apl.apl import Apl, Entry
 from dndsim.content.tables import ClassTable
@@ -166,10 +167,14 @@ def fight(
 
 
 def _params(hero: Creature) -> Mapping[str, tuple[Param, ...]]:
+    """As `builds/loader.py`: what a Command subclasses gives it its parameters too."""
     held = [each for each in hero.dispatcher.sources() if isinstance(each, Feature)]
     return {
         name: tuple(
-            p for g in held if name in {*g.provides(), *g.RIDES} for p in g.PARAMS
+            p
+            for g in held
+            if not {name, *LINEAGE.get(name, ())}.isdisjoint((*g.provides(), *g.RIDES))
+            for p in g.PARAMS
         )
         for f in held
         for name in sorted(f.provides())
