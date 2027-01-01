@@ -9,7 +9,12 @@ from dndsim.creatures.creature import Creature
 from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.features.classes.monk.step_of_the_wind import FocusedStep, StepDash
-from dndsim.hooks.contexts import ActionContext, MoveContext, TurnContext
+from dndsim.hooks.contexts import (
+    ActionContext,
+    AttackDeclaredContext,
+    MoveContext,
+    TurnContext,
+)
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.enums import ActionCost
 
@@ -91,6 +96,11 @@ class FleetStep(Feature):
     @hook("on_action")
     def act(self, ctx: ActionContext) -> R:
         """Any action is what came immediately after."""
+        return self._close()
+
+    @hook("on_declare_attack")
+    def attack(self, ctx: AttackDeclaredContext) -> R:
+        """So is an attack, one that is no action included."""
         return self._close()
 
     @hook("on_move")

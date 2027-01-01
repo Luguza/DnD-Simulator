@@ -39,6 +39,7 @@ from dndsim.features.classes.monk.step_of_the_wind import (
     StepOfTheWind,
 )
 from dndsim.rules.enums import ActionCost
+from golden_harness import Strike
 from monk_fixtures import ALLIES, fight, monk, one, points, take
 
 ALL = (
@@ -108,13 +109,16 @@ def test_not_for_an_action_or_nothing() -> None:
     assert not take(world, hero, FleetDash.ID)
 
 
-@pytest.mark.parametrize("case", ["action", "attack", "walk", "turn"])
-def test_only_immediately_after(case: str) -> None:
+@pytest.mark.parametrize("case", ["action", "attack", "free attack", "walk", "turn"])
+def test_only_immediately_after(case: str, strike: Strike) -> None:
     world, hero, foe = striking()
     if case == "action":
         Dodge(hero).execute(rng=ScriptedRng([]))
     elif case == "attack":
         attack(hero, foe)
+    elif case == "free attack":
+        # One that costs nothing, as the extra attack of a weapon with Nick.
+        strike(hero, foe, [1], weapon=UNARMED_STRIKE)
     elif case == "walk":
         Retreat(hero, foe, world=world).execute(rng=ScriptedRng([]))
     else:
