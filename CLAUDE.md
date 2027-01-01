@@ -309,7 +309,7 @@ there is local to a module.
 | `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
-| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
+| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f, § w4h; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k, § The plan review after w4a |
 | `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review, § The plan review after w4a |
@@ -320,6 +320,7 @@ there is local to a module.
 | `features/classes/rogue/assassin/`, `features/classes/rogue/soulknife/`, a policy or a trial that attacks with a made weapon | § w4e |
 | `features/classes/monk/`, Focus Points, a Bonus Action of Unarmed Strikes, a willing creature | § w4f, § w4f2 |
 | `features/areas.py`, who stands in an area of effect | § w4f2 |
+| `features/species/`, `lineage:`, a choice or a number a species gives a build, `Feature.LINEAGES`, which features a build may name | § w4h |
 | `Creature.dexterous_with`, `unarmed_dc()`, a weapon made for one attack (`Creature.makes`, `Feature.MAKES`), Speed halved or doubled | § w4l |
 | `features/mastery/`, a weapon mastery, `uses()`, `StatBlock.mastered_weapons` | § w4a |
 | `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review; its record, § w4j |

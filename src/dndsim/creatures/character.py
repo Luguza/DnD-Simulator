@@ -4,7 +4,7 @@ the imported class, species, background and feats.
 The Builder holds every rule a build's choices are checked against and
 derives the numbers: ability scores, hit points, speed, size, proficiencies
 and the equipment's AC. It takes records, never names. `docs/decisions.md`
-§ w2f.
+§ w2f, § w4h.
 
 XPHB (2024) "Creating a Character" (Steps 2-5), "Hit Points" (Fixed Hit
 Points by Class), "Equipment" (Armor Training, Weapon Proficiency, Versatile),
@@ -17,7 +17,7 @@ from types import MappingProxyType
 from typing import Final, Self
 
 from dndsim.content.backgrounds import Background
-from dndsim.content.classes import SKILLS, ArmourTraining, CharacterClass
+from dndsim.content.classes import SKILLS, ArmourTraining, CharacterClass, SkillChoice
 from dndsim.content.feats import Feat, FeatCategory, Prerequisite
 from dndsim.content.species import Species
 from dndsim.core.errors import DndSimError
@@ -105,7 +105,7 @@ class Character(Creature):
         self.species = species
         self.background = background
         self.feats = feats
-        """Every feat the character has, its Origin feat first, then by the
+        """Every feat the character has, its Origin feats first, then by the
         level it was taken at."""
 
 
@@ -141,9 +141,13 @@ class CharacterBuilder:
         self._scores = dict(abilities)
         self._species: Species | None = None
         self._size: Size | None = None
+        self._lineage: str | None = None
+        self._species_skill: str | None = None
+        self._origin_feat: Feat | None = None
         self._background: Background | None = None
         self._skills: frozenset[str] | None = None
         self._subclass: str | None = None
+        self._subclass_skill: str | None = None
         self._feats: list[tuple[int, Feat]] = []
         self._fighting_style: Feat | None = None
         self._additional_style: Feat | None = None
@@ -187,6 +191,58 @@ class CharacterBuilder:
         self._species = species
         self._size = size
         return self
+
+    def lineage(self, name: str) -> Self:
+        """The option the species offers. Needs the species first."""
+        species = self._chosen_species()
+        if name not in species.lineages:
+            raise self._fail(
+                f"a {species.name} chooses from {list(species.lineages)}, not {name!r}"
+            )
+        self._lineage = name
+        return self
+
+    def species_skill(self, chosen: str) -> Self:
+        """The skill the species lets its member choose. Needs the species and
+        the class skills first."""
+        species = self._chosen_species()
+        self._check_skill(chosen, species.skills, species.name)
+        self._species_skill = chosen
+        return self
+
+    def origin_feat(self, feat: Feat) -> Self:
+        """The Origin feat the species grants beside the background's. Needs the
+        species first."""
+        species = self._chosen_species()
+        if not species.origin_feat:
+            raise self._fail(f"a {species.name} chooses no Origin feat")
+        if feat.category is not FeatCategory.ORIGIN:
+            raise self._fail(f"{feat.name} is not an Origin feat")
+        self._origin_feat = feat
+        return self
+
+    def _chosen_species(self) -> Species:
+        if self._species is None:
+            raise self._fail("choose the species first")
+        return self._species
+
+    def _check_skill(self, chosen: str, choice: SkillChoice | None, whose: str) -> None:
+        if choice is None:
+            raise self._fail(f"a {whose} chooses no skill")
+        options = SKILLS if choice.options is None else choice.options
+        if chosen not in options:
+            raise self._fail(f"a {whose} chooses from {sorted(options)}, not {chosen}")
+        if chosen in self._known_skills():
+            raise self._fail(f"{self._name} is already proficient in {chosen}")
+
+    def _known_skills(self) -> frozenset[str]:
+        """Every skill proficiency chosen or granted so far."""
+        single = (self._species_skill, self._subclass_skill)
+        return frozenset(skill for skill in single if skill is not None).union(
+            () if self._background is None else self._background.skills,
+            self._skills or (),
+            self._class.subclass_skills.get(self._subclass or "", ()),
+        )
 
     def background(
         self, background: Background, increases: Mapping[Ability, int]
@@ -242,6 +298,14 @@ class CharacterBuilder:
         if name not in self._class.subclasses:
             raise self._fail(f"{self._class.name} has no subclass {name!r}")
         self._subclass = name
+        return self
+
+    def subclass_skill(self, chosen: str) -> Self:
+        """The skill the subclass lets its character choose. Needs the subclass
+        and every other skill first."""
+        name = self._subclass or self._class.name
+        self._check_skill(chosen, self._class.subclass_skill_choices.get(name), name)
+        self._subclass_skill = chosen
         return self
 
     def fighting_style(self, feat: Feat) -> Self:
@@ -382,7 +446,7 @@ class CharacterBuilder:
             self._meets(level, p) for p in feat.prerequisites
         ):
             raise self._fail(f"level {level}: {feat.name}'s prerequisite is not met")
-        if not feat.repeatable and feat.name in self._taken():
+        if not feat.repeatable and feat.name in self.feats:
             raise self._fail(f"{feat.name} is taken twice and is not repeatable")
 
     def _meets(self, level: int, prerequisite: Prerequisite) -> bool:
@@ -411,8 +475,12 @@ class CharacterBuilder:
             for entry in feat.weapon_training
         )
 
-    def _taken(self) -> list[str]:
+    @property
+    def feats(self) -> list[str]:
+        """The name of every feat chosen or granted so far, the Origin feats
+        first."""
         names = [] if self._background is None else [self._background.feat]
+        names += [] if self._origin_feat is None else [self._origin_feat.name]
         names += [style.name for style in self._styles()]
         return names + [feat.name for _, feat in self._feats]
 
@@ -526,6 +594,12 @@ class CharacterBuilder:
             raise self._fail(f"a {cls.name} chooses {cls.skills.count} skills")
         if self._level >= cls.subclass_level and self._subclass is None:
             raise self._fail(f"a level {self._level} {cls.name} has a subclass")
+        self._check_species_choices(species)
+        if (
+            self._subclass in cls.subclass_skill_choices
+            and self._subclass_skill is None
+        ):
+            raise self._fail(f"a {self._subclass} chooses a skill")
         style = cls.fighting_style_level
         if style is not None and self._level >= style and self._fighting_style is None:
             raise self._fail(f"a level {self._level} {cls.name} has a Fighting Style")
@@ -568,7 +642,8 @@ class CharacterBuilder:
         max_hp = (
             faces + constitution + (self._level - 1) * (faces // 2 + 1 + constitution)
         )
-        speed = species.speed_ft
+        max_hp += self._level * species.hit_points_per_level
+        speed = species.lineage_speeds.get(self._lineage or "", species.speed_ft)
         needed = self._armour.strength_requirement
         if needed is not None and scores[Ability.STRENGTH] < needed:
             speed -= HEAVY_ARMOUR_SPEED_PENALTY_FT
@@ -581,14 +656,15 @@ class CharacterBuilder:
             # XPHB "Species Descriptions" -> Creature Type; `docs/decisions.md` § w3p.
             creature_type=CreatureType.HUMANOID,
             saving_throws=cls.saving_throws,
-            skills=background.skills | self._skills,
+            skills=self._known_skills(),
             trained_weapons=frozenset(
                 w.name for w in (*self._armoury, *self._makes) if self._trained_with(w)
             ),
             mastered_weapons=frozenset(w.name for w in (*masteries, *self._makes)),
         )
-        feats = self._taken()
+        feats = self.feats
         records = [feat for _, feat in self._feats] + self._styles()
+        records += [] if self._origin_feat is None else [self._origin_feat]
         for record in records:
             if not record.repeatable and feats.count(record.name) > 1:
                 raise self._fail(f"{record.name} is taken twice and is not repeatable")
@@ -609,6 +685,16 @@ class CharacterBuilder:
             armour=self._armour,
             shield=self._shield,
         )
+
+    def _check_species_choices(self, species: Species) -> None:
+        if species.lineages and self._lineage is None:
+            raise self._fail(
+                f"a {species.name} chooses its lineage from {list(species.lineages)}"
+            )
+        if species.skills is not None and self._species_skill is None:
+            raise self._fail(f"a {species.name} chooses a skill")
+        if species.origin_feat and self._origin_feat is None:
+            raise self._fail(f"a {species.name} chooses an Origin feat")
 
 
 def _named(increases: Mapping[Ability, int]) -> dict[str, int]:

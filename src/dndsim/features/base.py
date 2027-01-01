@@ -61,7 +61,7 @@ class Feature(Rider):
     `FeatureDeclarationError` is raised at class creation otherwise.
     """
 
-    __slots__ = ("creature", "tables")
+    __slots__ = ("creature", "lineage", "tables")
 
     SOURCE_REF: ClassVar[SourceRef]
     """Where the rule is written, and the rules text itself, quoted."""
@@ -75,6 +75,11 @@ class Feature(Rider):
 
     LEVEL: ClassVar[int] = 1
     """The level of `CLASS` (or `SUBCLASS`) at which a character has it."""
+
+    LINEAGES: ClassVar[tuple[str, ...]] = ()
+    """The options of its species, by the name the XPHB prints, that give a
+    character this feature; `lineage` is the one chosen. Empty for a feature
+    that asks for none."""
 
     MAKES: ClassVar[tuple[str, ...]] = ()
     """The weapons it lets its owner make for one attack, by the name the XPHB
@@ -107,10 +112,27 @@ class Feature(Rider):
     COMMANDS: ClassVar[tuple[str, ...]] = ()
     """The action ids of the Commands `commands()` offers."""
 
-    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+    def __init__(
+        self,
+        owner: Creature,
+        *,
+        tables: Tables = NO_TABLES,
+        lineage: str = "",
+    ) -> None:
         super().__init__(owner)
         self.creature = owner
         self.tables = tables
+        self.lineage = lineage
+
+    @classmethod
+    def for_owner(
+        cls, owner: Creature, *, tables: Tables, lineage: str = ""
+    ) -> "Feature":
+        """This feature for `owner`, which is handed the `lineage` only if it asks
+        for one."""
+        if cls.LINEAGES:
+            return cls(owner, tables=tables, lineage=lineage)
+        return cls(owner, tables=tables)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)

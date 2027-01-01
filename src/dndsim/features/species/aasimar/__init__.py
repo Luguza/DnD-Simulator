@@ -1,0 +1,1 @@
+"""The Aasimar's traits."""

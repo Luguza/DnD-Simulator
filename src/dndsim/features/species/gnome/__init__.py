@@ -1,0 +1,1 @@
+"""The Gnome's traits."""

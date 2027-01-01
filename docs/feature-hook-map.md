@@ -6,10 +6,10 @@ Which hook each XPHB feature plugs into, and what the closed registry
 `w3p`–`w3w` closed the gaps a W3 row owned; a W4 task packet cites the rows of
 its batch.
 
-It covers the 700 class, subclass and optional features, feats, weapon
-masteries and species traits, at every level: 534 matter in a fight and
-have 862 rows, and 166 are excluded, each with its reason. 174 of
-the 534 need nothing that is missing; 360 have at least one gap.
+It covers the 706 class, subclass and optional features, feats, weapon
+masteries and species traits, a Giant Ancestry's six boons among them, at every
+level: 540 matter in a fight and have 865 rows, and 166 are excluded, each with
+its reason. 173 of the 540 need nothing that is missing; 367 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -45,7 +45,7 @@ the 534 need nothing that is missing; 360 have at least one gap.
 | #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius | `on_enter_radius`, on a source that overrides `radius_ft` |
 | OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending | `on_observed_turn_start`, `on_observed_turn_end` |
 | OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting | `on_observed_cast`, which does not fire until there is a spell engine |
-| FOLLOW | structural | 94 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `MoveUpTo`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. `MoveUpTo` is "you can move up to half your Speed without provoking Opportunity Attacks", on anybody's turn. Feet for the rest of the turn are no follow-up: `self.creature.economy.grant_movement()` |
+| FOLLOW | structural | 96 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `MoveUpTo`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. `MoveUpTo` is "you can move up to half your Speed without provoking Opportunity Attacks", on anybody's turn. Feet for the rest of the turn are no follow-up: `self.creature.economy.grant_movement()` |
 | #90 | structural | 57 | w3p | who stands near whom, and on which side | `ctx.defender.within(10)`, then `is_ally_of()` or `is_enemy_of()` of `self.owner`; `distance_to()` for one creature. An aura is an `Effect` each creature it can reach carries from `on_encounter_start`, whose handlers skip while its `caster` is too far |
 | #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler | a `Param` in `PARAMS`, read in the gated handler as `ctx.choices` and in a Command as `self.choices` |
 | DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes | `Duration.rounds()`, `Duration.minutes()`; a save that ends it is `RepeatSave`, passed as `repeat_save` |
@@ -54,11 +54,11 @@ the 534 need nothing that is missing; 360 have at least one gap.
 | ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed | a subclass of the Command with its own `ID` and `COST` for another price; `ATTACKS` and `ONCE_PER_ATTACK_ACTION` for one that replaces attacks; `fold()` for one carried out inside another; `economy.grant()` with `barred` for an extra action |
 | RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest | `self.creature.resources.restore()`, and `self.creature.resources.spells.restore()` for a slot |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change | - |
-| SPEED | structural | 27 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`, `SPEED_HALVED`, `SPEED_DOUBLED`, `FLIES_TIMES_SPEED`. A jump and height are not there: `NEEDS_HOOK` |
+| SPEED | structural | 28 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`, `SPEED_HALVED`, `SPEED_DOUBLED`, `FLIES_TIMES_SPEED`. A jump and height are not there: `NEEDS_HOOK` |
 | WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack | on `ctx.attack`, or on `ctx` itself at the declaration: `ranged`, `thrown`, `attack_action`, `opportunity`, `light`, `spell`; the grip is `ctx.weapon.two_handed` |
 | COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions | on the other creature, as `ctx.defender.size`: `size`, `creature_type`, `armour_class`, `level`, `conditions`, `has_condition()`, `has_taken_turn` |
 | SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect | `ctx.against.conditions`, `ctx.against.effect`, `ctx.against.spell` |
-| LIGHT | structural | 17 | declare | Bright Light, Dim Light and Darkness | - |
+| LIGHT | structural | 20 | declare | Bright Light, Dim Light and Darkness | - |
 | COMPANION | structural | 15 | declare | another creature joins the fight or is commanded | - |
 | #40 | structural | 13 | w3q | a hit cannot be made critical, and no attack context carries the distance | `ctx.make_critical()` at `on_declare_attack` or `on_incoming_attack_declared`; `ctx.attack.distance_ft` |
 | DICE | structural | 13 | w3s | a damage or healing die cannot be rerolled, floored or maximised | `ctx.damage.reroll_dice()`, `ctx.damage.floor_dice()`, `ctx.damage.maximise_dice()` before the throw; `ctx.thrown.reroll()`, `ctx.thrown.roll_twice()` at `on_damage_rolled`; the same three rules on `ctx.healing` |
@@ -68,7 +68,7 @@ the 534 need nothing that is missing; 360 have at least one gap.
 | FORM | structural | 10 | declare | the stat block changes mid-fight | - |
 | ADV | structural | 7 | w3r | Advantage and Disadvantage can only be added: neither forgone, forbidden, nor one source of it removed; and `on_forced_save` can add none | `ctx.forbid_advantage()`, `ctx.forbid_disadvantage()`, `ctx.ignore_advantage()`, `ctx.ignore_disadvantage()`; at `on_forced_save`, `ctx.grant_advantage()` and `ctx.impose_disadvantage()` take the target too |
 | PLACED | structural | 7 | declare | a movable thing or lasting area on the grid that is not a creature | - |
-| ROLL | structural | 7 | w3t | a handler cannot roll a die and read it | `ctx.roll_dice()` |
+| ROLL | structural | 8 | w3t | a handler cannot roll a die and read it | `ctx.roll_dice()` |
 | HALFSAVE | structural | 6 | w3r | a save does not say it halves damage, and no result can change the fraction | `ctx.halves_damage`; at `on_save_resolved`, `ctx.take_none_on_success()` and `ctx.take_half_on_failure()` |
 | PIERCE | structural | 5 | w3s | damage cannot ignore Resistance or Immunity | `ctx.damage.ignore_resistance()`, `ctx.damage.ignore_immunity()` |
 | ABSORB | structural | 2 | w3s | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them | a `ResourceSpec` with `absorbs=True`, offered at `on_incoming_damage` or `on_observed_damage` with `ctx.absorb()` |
@@ -98,12 +98,12 @@ the 534 need nothing that is missing; 360 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 9 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 10 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
 | SKILL | structural | 1 | declare | a skill proficiency that a feature lets its owner choose | - |
-| TERRAIN | structural | 2 | declare | a wall to climb and water to swim in | - |
+| TERRAIN | structural | 3 | declare | a wall to climb, water to swim in and stone to stand on | - |
 | UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
 | PLAYER | structural | 3 | declare | whether another creature is a player character | - |
@@ -111,7 +111,9 @@ the 534 need nothing that is missing; 360 have at least one gap.
 | SOCIAL | structural | 1 | declare | a voice or a hand imitated, and anyone to be taken in by it | - |
 | STEPS | structural | 1 | declare | a choice made between two attacks of one Command, once the first has landed | - |
 | DAYS | structural | 1 | declare | days that pass without food or drink | - |
-| DEALT | structural | 1 | declare | damage added to an attack on condition that the attack deals some | - |
+| DEALT | structural | 4 | declare | damage added to an attack on condition that the attack deals some | - |
+| WEIGHT | structural | 1 | declare | what is carried and worn has a weight, and a creature a limit to it | - |
+| REROLLED | structural | 1 | declare | whose reroll the d20 now showing came from | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -147,19 +149,21 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | nine features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation, Heightened Focus, Improved Shadow Step, the point an Elemental Burst is centred on and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | ten features, Cloud's Jaunt, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation, Heightened Focus, Improved Shadow Step, the point an Elemental Burst is centred on and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
 | SKILL | one feature, Primal Knowledge, and a fight seldom asks for a skill check |
-| TERRAIN | two features, Aspect of the Wilds and Stride of the Elements; the field is open and dry |
+| TERRAIN | three features, Aspect of the Wilds, Stride of the Elements and Stonecunning; the field is open and dry, and not said to be stone (`docs/questions.md` #69) |
 | ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
 | PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
 | CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
 | SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
 | STEPS | one feature, Flurry of Blows, with the third strike Heightened Focus gives it; a policy chooses once for a Command, and whatever a strike can no longer do becomes damage to an enemy in reach |
 | DAYS | one clause, Self-Restoration's; no fight lasts for days |
-| DEALT | one feature, Hand of Harm; its damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
+| DEALT | four features, Hand of Harm, Fire's Burn, Frost's Chill and Celestial Revelation; the damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
+| WEIGHT | one clause, Powerful Build's; a build's equipment is checked by hands and not by pounds |
+| REROLLED | one feature, a Halfling's Luck, when another feature's reroll turns up a 1, and may not be rolled by Luck again |
 | UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
 
 ## What a hook hands out
@@ -1099,11 +1103,11 @@ The shape the pass was asked to confirm:
 | species.aasimar.celestial_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.aasimar.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.aasimar.healing_hands | command | - | - | healing_hands+action | long_rest | high | - | - | - |
-| species.aasimar.light_bearer | build | - | - | - | - | high | - | - | - |
-| species.aasimar.celestial_revelation | command | - | - | celestial_revelation+bonus_action | long_rest | high | structural | DUR SPEED | Lasts 1 minute; Heavenly Wings grants a Fly Speed. Necrotic Shroud's save fits the Command |
-| species.aasimar.celestial_revelation | on_hit | self | normal | - | own_turn | high | additive | SPELLDMG | Extra damage equal to proficiency; damage from the owner's save spells is not seen |
+| species.aasimar.light_bearer | build | - | - | - | - | high | structural | LIGHT | - |
+| species.aasimar.celestial_revelation | command | - | - | celestial_revelation+bonus_action | long_rest | high | structural | DUR SPEED LIGHT | Lasts 1 minute; Heavenly Wings grants a Fly Speed. Necrotic Shroud's save fits the Command |
+| species.aasimar.celestial_revelation | on_attack_resolved | self | normal | - | own_turn | high | additive+structural | SPELLDMG FOLLOW DEALT | Extra damage equal to proficiency; damage from the owner's save spells is not seen |
 | species.aasimar.celestial_revelation | on_turn_end | self | normal | - | - | high | structural | FOLLOW #90 | Inner Radiance damages every creature within 10 ft |
-| species.dragonborn.draconic_ancestry | build | - | - | - | - | high | - | - | - |
+| species.dragonborn.draconic_ancestry | build | - | - | - | - | high | - | - | `lineage:` in a build |
 | species.dragonborn.breath_weapon | command | - | - | breath_weapon+action | - | high | structural | ACTION | Replaces one attack of the Attack action |
 | species.dragonborn.damage_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.dragonborn.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
@@ -1112,27 +1116,30 @@ The shape the pass was asked to confirm:
 | species.dwarf.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.dwarf.dwarven_resilience | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.dwarf.dwarven_resilience | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Poisoned |
-| species.dwarf.dwarven_toughness | build | - | - | - | - | high | - | - | - |
-| species.dwarf.stonecunning | command | - | - | stonecunning+bonus_action | - | medium | structural | #39 DUR | Tremorsense matters only for unseen creatures, and only on a stone surface |
+| species.dwarf.dwarven_toughness | build | - | - | - | - | high | - | - | The Builder's |
+| species.dwarf.stonecunning | command | - | - | stonecunning+bonus_action | - | medium | structural | #39 DUR TERRAIN | Tremorsense matters only for unseen creatures, and only on a stone surface |
 | species.elf.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
-| species.elf.elven_lineage | build | - | - | - | - | high | - | - | - |
+| species.elf.elven_lineage | build | - | - | - | - | high | structural | LIGHT | The Speed is the Builder's; the spells are debt #117 |
 | species.elf.fey_ancestry | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Charmed |
 | species.elf.trance | on_effect_applied | self | early | - | - | medium | - | - | magical sleep, recognised by the arriving effect; no such effect exists yet |
 | species.gnome.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.gnome.gnomish_cunning | on_saving_throw | target | normal | - | - | high | - | - | - |
-| species.gnome.gnomish_lineage | build | - | - | - | - | high | - | - | - |
-| species.goliath.giant_ancestry | on_hit | self | normal | giant_ancestry | - | high | structural | COMBATANT | Fire, Frost and Hill riders fit; Hill's Tumble needs the target's size |
-| species.goliath.giant_ancestry | command | - | - | giant_ancestry+bonus_action | - | high | - | - | - |
-| species.goliath.giant_ancestry | on_incoming_damage | target | normal | giant_ancestry+reaction | - | high | - | - | - |
-| species.goliath.giant_ancestry | on_damage_taken | target | normal | giant_ancestry+reaction | - | high | structural | FOLLOW #40 | Storm's Thunder deals 1d8 to the attacker, if within 60 ft |
+| species.gnome.gnomish_lineage | build | - | - | - | - | high | - | - | The spells are debt #117 |
+| species.goliath.giant_ancestry | build | - | - | giant_ancestry | - | high | - | - | The uses; each boon is a feature of its own |
+| species.goliath.clouds_jaunt | command | - | - | giant_ancestry+bonus_action | - | high | structural | SQUARE | - |
+| species.goliath.fires_burn | on_attack_resolved | self | normal | giant_ancestry | - | high | structural | FOLLOW DEALT | Only after a hit that dealt damage |
+| species.goliath.frosts_chill | on_attack_resolved | self | normal | giant_ancestry | - | high | structural | FOLLOW SPEED DEALT | Only after a hit that dealt damage |
+| species.goliath.hills_tumble | on_attack_resolved | self | normal | giant_ancestry | - | high | structural | COMBATANT | Needs the target's size; only after a hit that dealt damage |
+| species.goliath.stones_endurance | on_incoming_damage | target | normal | giant_ancestry+reaction | - | high | structural | ROLL | - |
+| species.goliath.storms_thunder | on_damage_taken | target | normal | giant_ancestry+reaction | - | high | structural | FOLLOW #40 | Deals 1d8 to the attacker, if within 60 ft |
 | species.goliath.large_form | command | - | - | large_form+bonus_action | long_rest | high | structural | FORM SPEED DUR | Size becomes Large and Speed rises by 10 ft |
 | species.goliath.large_form | on_ability_check | self | normal | - | - | high | - | - | - |
-| species.goliath.powerful_build | on_ability_check | self | normal | - | - | high | structural | SAVEWHY | Only checks to end Grappled |
+| species.goliath.powerful_build | on_ability_check | self | normal | - | - | high | structural | SAVEWHY WEIGHT | Only checks to end Grappled |
 | species.halfling.brave | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Frightened |
-| species.halfling.halfling_nimbleness | none | - | - | - | - | high | structural | SPEED | Moving through a larger creature's space |
-| species.halfling.luck | on_attack_rolled | self | normal | - | - | high | structural | D20 | Rerolls a natural 1 |
-| species.halfling.luck | on_save_resolved | target | normal | - | - | high | structural | D20 | rerolls a natural 1 |
-| species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 | Initiative too; concentration and death saves arrive as saves |
+| species.halfling.halfling_nimbleness | build | - | - | - | - | high | structural | SPEED | An effect with the movement rule `PASSES_LARGER` |
+| species.halfling.luck | on_attack_rolled | self | normal | - | - | high | structural | D20 REROLLED | Rerolls a natural 1 |
+| species.halfling.luck | on_save_resolved | target | normal | - | - | high | structural | D20 REROLLED | rerolls a natural 1 |
+| species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 REROLLED | Initiative too; concentration and death saves arrive as saves |
 | species.halfling.naturally_stealthy | none | - | - | - | - | medium | structural | #39 #90 COMBATANT HIDE | Hiding behind a larger creature: who obscures whom, and its size |
 | species.human.resourceful | on_long_rest | self | normal | - | - | high | - | - | - |
 | species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE ANY-DIE PLAYER | Heroic Inspiration rerolls any die just rolled |
@@ -1142,7 +1149,7 @@ The shape the pass was asked to confirm:
 | species.tiefling.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.tiefling.fiendish_legacy | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.tiefling.fiendish_legacy | build | - | - | - | - | high | - | - | - |
-| species.tiefling.otherworldly_presence | build | - | - | - | - | high | - | - | - |
+| species.tiefling.otherworldly_presence | build | - | - | - | - | high | - | - | The cantrip is debt #117 |
 
 ## Excluded
 

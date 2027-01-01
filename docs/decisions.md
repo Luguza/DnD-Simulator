@@ -11875,3 +11875,117 @@ Clauses neither implemented nor declared: none. The derivers' workings:
 
 Sources: `ROADMAP.md` `w4f2`, `w4h`, § The W0 debt register #117; `docs/feature-hook-map.md` § monk, § Declared gaps; `docs/questions.md`
 #68; XPHB "Monk", Rules Glossary "Area of Effect", "Sphere", "Cone", "Line"; § w1d, § w4f.
+
+## w4h — the traits of the ten species, levels 1 to 12
+
+The row is the contract. 33 of the 35 traits are features in `features/species/`, and a Giant Ancestry's six boons are six more, written by two subagents from packets on disjoint files (`docs/workflow.md` § A batch row). Dwarven Toughness and Draconic
+Ancestry are facts of the build and have none. The Builder's part, the loader's and the import's are the session's own, and came first.
+
+### What a build chooses of its species
+
+- **`lineage:` is one key for the five choices**: a Dragonborn's dragon, an Elf's or a Gnome's lineage, a Goliath's giant, a Tiefling's legacy.
+  No species has two. Its options are imported from the versions the dataset prints a species in, so a choice is checked whether or not a feature
+  reads it, and no feature holds the list the build is held against. A `content` test holds each feature's `LINEAGES` to that list.
+- **`species_skill:`, `origin_feat:` and `subclass_skill:`** are owed as a Fighting Style is: a build without one does not load. The three
+  example builds are Human, and choose a skill and Alert. A chosen skill the character has already is refused, as the class's are.
+- **Implements of Mercy is no choice**: its two skills are granted, and a Monk may have either of them already.
+- **A Wood Elf's Speed and a Dwarf's Hit Points are imported numbers**, read by the Builder off the `Species`, and no feature's.
+- **The skills a Bard of Lore and a Fey Wanderer choose** are of the same kind, and are not read: they come with their classes.
+- **Skilled, an Origin feat a Human may now choose, gives no skill** (debt #118, `w4b2`'s). A background gives it as silently since `w2f`.
+
+### A feature its character does not have
+
+Debt #116 is closed. The loader reads the kind of a feature off its id, as it did a maneuver's: `feat.` has to be of a feat the
+character has, from its background, its species, a Fighting Style or a level, and `species.` of its species. `LINEAGES` does the rest: a Fire Giant's
+descendant is refused Cloud's Jaunt. **Each boon is a feature of its own**, and not an option of one, since each is chosen once for good, and
+so has a profile and an `EXPECTATION` that are its own (debt #115 is about features that cannot).
+
+`Feature.for_owner()` hands a feature its `lineage` only if it asks for one. Rejected: the argument for every feature, which 120 of them
+would have to pass on, and `Character.lineage`, since a golden and a trial have a bare `Creature`.
+
+### Rulings
+
+- **Stonecunning does nothing**: an open field is not said to be stone (`docs/questions.md` #69).
+- **Luck rerolls a 1 on either die of a roll with Advantage**, as "Interactions with Rerolls" lets a player choose the die.
+- **A Human starts a fight with Heroic Inspiration**, as every pool starts it full.
+- **A boon's damage is followed by no second use**: none is spent on a target the attack killed, on one already Prone, or for a jaunt that gets nowhere,
+  where the Bonus Action is gone and the use is not, as § w4f2 rules for a Command that helps nobody.
+- **Of several spaces as near, Cloud's Jaunt takes the one nearest to where it starts.**
+- **The dice of Fire's Burn and Frost's Chill double on a Critical Hit**, as Hand of Harm's do. Two chills take 10 feet between them; Slow's 10 are beside it.
+- **Storm's Thunder never answers an ally**, and a Goliath at 0 Hit Points answers nobody.
+- **Inner Radiance burns allies and leaves its owner out**, so there is a Command that ends the transformation. Necrotic Shroud is the default.
+- **Breath Weapon is used once in an Attack action** ("one of your attacks"), catches allies, and is not offered when neither shape reaches an enemy.
+- **Adrenaline Rush can be taken at Speed 0**, for the Temporary Hit Points.
+- **Relentless Endurance waits** for whatever else keeps its owner up.
+- **Hill's Tumble's profile is Topple's**: a target stands up before it attacks.
+
+### Trials
+
+None needed `lacks=`. Celestial Revelation's is Necrotic Shroud, the option its profile is of. Every record there was is measured again,
+for the change to `features/base.py` and the Builder. No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+Each species, with each lineage, was also loaded against the imported content with all its features, and fought for 40 seeds.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Celestial Resistance, Healing Hands; Breath Weapon, Damage Resistance; Dwarven Resilience; Fey Ancestry; Gnomish Cunning | implemented |
+| Giant Ancestry, Hill's Tumble, Stone's Endurance, Storm's Thunder; Brave, Halfling Nimbleness; Resourceful; Adrenaline Rush, Relentless Endurance | implemented |
+| Dwarven Toughness, Draconic Ancestry | facts of the build |
+| Celestial Revelation | approximated: the extra damage follows the attack's (`DEALT`), and its wings have no height (`SPEED`); needs_hook: its light (`LIGHT`), and a save spell's extra damage (`SPELLDMG`) |
+| Draconic Flight | approximated: no height, and so nothing to retract the wings for (`SPEED`) |
+| Cloud's Jaunt | approximated: toward or away from a creature (`SQUARE`) |
+| Fire's Burn, Frost's Chill | approximated: the damage follows the attack's (`DEALT`) |
+| Luck | approximated: a 1 that another feature's reroll turns up stands (`REROLLED`) |
+| Large Form | needs_hook: the size, and ending it (`FORM`); the Speed and the Advantage are implemented |
+| Powerful Build | needs_hook: carrying capacity (`WEIGHT`); the escape is implemented |
+| Fiendish Legacy | needs_hook: its spells (#117); the Resistance is implemented |
+| Darkvision, of seven species | needs_hook: `LIGHT` |
+| Light Bearer (`LIGHT`), Elven Lineage (#117, `LIGHT`), Gnomish Lineage, Otherworldly Presence (#117), Trance (#96), Stonecunning (`TERRAIN`), Naturally Stealthy (`HIDE`) | needs_hook |
+
+`WEIGHT` and `REROLLED` are new codes of the map, both to declare. `dndsim check`: nothing but the files the session itself changed, which are not in
+a packet's allowlist.
+
+### Reviewer pass — the species
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_species_aasimar_celestial_resistance.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_species_aasimar_celestial_revelation.py` | 36 | 35 | 0 | 0 | 1 |
+| `test_species_aasimar_healing_hands.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_species_dragonborn_breath_weapon.py` | 26 | 26 | 0 | 0 | 0 |
+| `test_species_dragonborn_damage_resistance.py` | 3 | 3 | 0 | 0 | 0 |
+| `test_species_dragonborn_draconic_flight.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_species_dwarf_dwarven_resilience.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_species_elf_fey_ancestry.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_species_gnome_gnomish_cunning.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_species_goliath_clouds_jaunt.py` | 16 | 13 | 0 | 0 | 3 |
+| `test_species_goliath_fires_burn.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_species_goliath_frosts_chill.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_species_goliath_giant_ancestry.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_species_goliath_hills_tumble.py` | 8 | 7 | 0 | 0 | 1 |
+| `test_species_goliath_large_form.py` | 15 | 15 | 0 | 0 | 0 |
+| `test_species_goliath_powerful_build.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_species_goliath_stones_endurance.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_species_goliath_storms_thunder.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_species_halfling_brave.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_species_halfling_halfling_nimbleness.py` | 3 | 3 | 0 | 0 | 0 |
+| `test_species_halfling_luck.py` | 21 | 20 | 1 | 0 | 0 |
+| `test_species_human_resourceful.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_species_orc_adrenaline_rush.py` | 15 | 15 | 0 | 0 | 0 |
+| `test_species_orc_relentless_endurance.py` | 15 | 14 | 0 | 0 | 1 |
+| `test_species_tiefling_fiendish_legacy.py` | 6 | 6 | 0 | 0 | 0 |
+
+Four derivers took the 25 goldens between them. A value the golden puts in counts as agreeing when it fits.
+
+**Discrepancies**: one, of the feature and its golden. Luck left alone the 1 on the die a roll with Advantage does not use, and its deriver found that
+the rule lets a Halfling roll it again. The feature, its quote and the golden are changed, which now has that reroll turn a miss into a hit.
+
+**Unsettled**, each ruled above: whether Inner Radiance burns its owner; where Cloud's Jaunt lands among spaces as near (two values), and a jaunt to nowhere,
+which is taken and does nothing where the deriver read it as refused; the Disadvantage of a Prone target in Hill's Tumble's profile; and whether Relentless
+Endurance is spent where something else keeps its owner up.
+
+Clauses neither implemented nor declared: none. The derivers' workings: [`docs/reviewer-pass/w4h.md`](reviewer-pass/w4h.md).
+
+Sources: `ROADMAP.md` `w4h`, `w4b2`, § The W0 debt register #115, #116, #117, #118; `docs/feature-hook-map.md` § species, § Declared gaps;
+`docs/questions.md` #69; XPHB "Character Origins", "Advantage/Disadvantage", "Battle Master", "Warrior of Mercy"; § w2f, § w3o, § w4d2, § w4f2.

@@ -44,12 +44,16 @@ class FeatChoice(_Spec):
 class BuildSpec(_Spec):
     """One single-classed character, levels 1-12.
 
+    `lineage` is the option a species offers, as the XPHB prints it: a dragon,
+    a giant, an Elf's or a Gnome's lineage, a legacy. `species_skill` is the
+    skill it lets its member choose, and `origin_feat` the feat.
     `abilities` are the scores before the background's increases, by
     ability name. `skills` are the class's choices; the background's are its
-    own. `additional_fighting_style` is the one a subclass grants beside the
-    class's, and `maneuvers` those a Battle Master knows. `features` are the
-    ids of the features the character has, attached in the order written. `apl`
-    is the action priority list's rows, `None` for the default policy.
+    own, and `subclass_skill` is the one a subclass offers. `additional_fighting_style`
+    is the one a subclass grants beside the class's, and `maneuvers` those a Battle
+    Master knows. `features` are the ids of the features the character has,
+    attached in the order written. `apl` is the action priority list's rows,
+    `None` for the default policy.
     """
 
     name: str
@@ -58,10 +62,14 @@ class BuildSpec(_Spec):
     subclass: str | None = None
     species: str
     size: str | None = None
+    lineage: str | None = None
+    species_skill: str | None = None
+    origin_feat: str | None = None
     background: str
     abilities: dict[str, int]
     background_increases: dict[str, int]
     skills: list[str]
+    subclass_skill: str | None = None
     fighting_style: str | None = None
     additional_fighting_style: str | None = None
     maneuvers: list[str] = []

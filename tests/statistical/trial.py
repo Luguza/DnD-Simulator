@@ -102,6 +102,7 @@ HP: Final = 10**6
 class Trial:
     """How one feature is measured.
 
+    `lineage` is the option of its species a feature asks for, in the XPHB's words.
     `entries` are the APL rows that use it, by default one for each id it
     provides, and come before the attack every turn ends with. `beside` are
     features the owner has with it or without it, used the same way.
@@ -115,6 +116,7 @@ class Trial:
 
     feature: type[Feature]
     tables: Tables = field(default_factory=dict)
+    lineage: str = ""
     level: int = 5
     abilities: Mapping[Ability, int] = field(default_factory=dict)
     weapon: Weapon = LONGSWORD
@@ -382,7 +384,10 @@ def set_stage(
         one.attach(marks(one, log, rng))
         # Room to heal in, and too much to lose.
         one.hp = HP * 9 // 10
-    held = tuple(kind(owner, tables=trial.tables) for kind in features)
+    held = tuple(
+        kind.for_owner(owner, tables=trial.tables, lineage=trial.lineage)
+        for kind in features
+    )
     for feature in held:
         owner.attach(feature)
     policies = encounter.policy

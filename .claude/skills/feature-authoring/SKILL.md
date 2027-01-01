@@ -43,7 +43,12 @@ heading, with both pages in the citation: `"XPHB 103, 101"`.
 
 A class feature sets `CLASS`, `LEVEL` and, for a subclass's, `SUBCLASS` (the short name,
 `"Berserker"`) even when it reads no table: a build is checked against them. A feat or a
-species trait sets none of the three, or every other class's build is refused.
+species trait sets neither `CLASS` nor `SUBCLASS`, or every other class's build is refused;
+"when you reach character level 5" is its `LEVEL`.
+
+What a character chose of its species (a dragon, a giant, a legacy) is `self.lineage`, for
+a feature that names in `LINEAGES` the choices it is for, as the XPHB prints them; one of
+any other is refused it. A golden passes `lineage="Red"` to the feature, a trial to its `Trial`.
 
 ## 2. Pick the hook, not the `if`
 
@@ -116,6 +121,8 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
   as `feats/slasher.py`. At `on_hit` another feature may still retype it.
 - An entry of `ctx.disadvantage_sources` is `"<source>: <reason>"`, never the bare reason
   `ctx.ignore_disadvantage()` takes: compare with `endswith()`, as `feats/sharpshooter.py`.
+- **Of two d20s, the one that does not count may be rerolled too**: a feature that answers a
+  face on the table asks `ctx.roll.dice`, not `ctx.roll.natural`, as `species/halfling/luck.py`.
 - **"Immediately after"** is over with the next attack, action or walk, and with the turn:
   `feats/great_weapon_master.py`. "If you remain within 5 feet" is over for good once the
   two have parted: `feats/protection.py`. A handler that only keeps such a state returns

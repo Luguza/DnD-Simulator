@@ -12,7 +12,7 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Any, Final
 
-from dndsim.content.loader import SOURCE, ContentError, Dataset
+from dndsim.content.loader import SOURCE, ContentError, Dataset, plain
 from dndsim.content.refs import MANEUVER, class_files
 from dndsim.content.tables import class_table
 from dndsim.content.weapons import CATEGORIES
@@ -102,6 +102,8 @@ class CharacterClass:
     "Berserker"). `additional_styles` holds the class level at which a
     subclass, by its name as printed, grants another Fighting Style feat, and
     `maneuvers` how many maneuvers one knows, by class level from 1.
+    `subclass_skills` holds the skills one is proficient in from
+    `subclass_level` on, and `subclass_skill_choices` the choice one has then.
     """
 
     name: str
@@ -117,6 +119,8 @@ class CharacterClass:
     subclasses: Mapping[str, str] = field(default_factory=dict)
     additional_styles: Mapping[str, int] = field(default_factory=dict)
     maneuvers: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
+    subclass_skills: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    subclass_skill_choices: Mapping[str, SkillChoice] = field(default_factory=dict)
     weapon_masteries: tuple[int, ...] = ()
     """How many kinds of weapon Weapon Mastery is used with, by class level
     from 1; empty for a class without the feature."""
@@ -283,6 +287,34 @@ def _additional_styles(
     return levels
 
 
+_TAUGHT: Final = re.compile(r"You gain proficiency in the (.+?) and (.+?) skills")
+_STUDENT: Final = re.compile(
+    r"gain proficiency in one skill of your choice from the skills available to"
+)
+
+
+def _subclass_skills(
+    subclasses: Mapping[str, str], texts: Iterable[Any], chosen: SkillChoice, where: str
+) -> tuple[dict[str, frozenset[str]], dict[str, SkillChoice]]:
+    """The two skills each subclass teaches outright, and the one each lets its
+    character choose from those the class offers (`docs/decisions.md` § w4h)."""
+    names = {short: name for name, short in subclasses.items()}
+    taught: dict[str, frozenset[str]] = {}
+    choices: dict[str, SkillChoice] = {}
+    for text in texts:
+        name = names.get(text.get("subclassShortName"))
+        if name is None or text.get("source") != SOURCE:
+            continue
+        lines = [e for e in text.get("entries", ()) if isinstance(e, str)]
+        printed = " ".join(map(plain, lines))
+        match = _TAUGHT.search(printed)
+        if match is not None:
+            taught[name] = frozenset(skill(s.lower(), where) for s in match.groups())
+        if _STUDENT.search(printed):
+            choices[name] = SkillChoice(1, chosen.options)
+    return taught, choices
+
+
 def _maneuvers(entry: Any) -> tuple[int, ...] | None:
     """How many maneuvers a subclass's `entry` knows at each class level from 1,
     or `None` for one that learns none."""
@@ -331,6 +363,7 @@ def _class(
         raise ContentError(f"{where}: no {name} Subclass feature")
     mastery = _at_most_one(levels, _WEAPON_MASTERY, where)
     masteries, ranged = _weapon_masteries(entry, texts, mastery, where)
+    taught, choices = _subclass_skills(subclasses, subclass_texts, skills, where)
     return CharacterClass(
         name=name,
         hit_die=hit_die,
@@ -345,6 +378,8 @@ def _class(
         subclasses=subclasses,
         additional_styles=_additional_styles(subclasses, subclass_texts, where),
         maneuvers=known,
+        subclass_skills=taught,
+        subclass_skill_choices=choices,
         weapon_masteries=masteries,
         masters_ranged=ranged,
     )

@@ -674,6 +674,73 @@ def test_species_carry_size_speed_darkvision_and_traits(tmp_path: Path) -> None:
     assert table["Human"].darkvision_ft == 0
 
 
+def test_a_species_carries_its_choices_and_the_numbers_they_set(
+    tmp_path: Path,
+) -> None:
+    def version(name: str, text: str) -> dict[str, Any]:
+        items = {"type": "entries", "name": "Elven Lineage", "entries": [text]}
+        mod = {"mode": "replaceArr", "replace": "Elven Lineage", "items": items}
+        return {"name": name, "_mod": {"entries": mod}}
+
+    faster = "Your {@variantrule Speed|XPHB} increases to 35 feet."
+    elf = {
+        **HUMAN,
+        "name": "Elf",
+        "skillProficiencies": [{"choose": {"from": ["insight", "survival"]}}],
+        "_versions": [
+            version("Elf; Drow Lineage", "You see far."),
+            version("Elf; Wood Elf Lineage", faster),
+        ],
+    }
+    dragonborn = {
+        **HUMAN,
+        "name": "Dragonborn",
+        "_versions": [
+            {
+                "_abstract": {"name": "Dragonborn ({{color}})"},
+                "_implementations": [{"_variables": {"color": "Red"}}],
+            }
+        ],
+    }
+    tough = (
+        "Your Hit Point maximum increases by 1, and it increases by 1 again "
+        "whenever you gain a level."
+    )
+    trait = {"type": "entries", "name": "Dwarven Toughness", "entries": [tough]}
+    dwarf = {**HUMAN, "name": "Dwarf", "entries": [trait]}
+    human = {
+        **HUMAN,
+        "skillProficiencies": [{"any": 1}],
+        "feats": [{"anyFromCategory": {"category": ["O"], "count": 1}}],
+    }
+    races = {"race": [elf, dragonborn, dwarf, human]}
+    table = species(_dataset(tmp_path, **{"races.json": races}))
+    assert table["Elf"].lineages == ("Drow", "Wood Elf")
+    assert table["Elf"].lineage_speeds == {"Wood Elf": 35}
+    assert table["Elf"].skills == SkillChoice(1, frozenset({"insight", "survival"}))
+    assert not table["Elf"].origin_feat
+    assert table["Dragonborn"].lineages == ("Red",)
+    assert table["Dwarf"].hit_points_per_level == 1
+    assert table["Human"].skills == SkillChoice(1, None)
+    assert table["Human"].origin_feat
+
+
+@pytest.mark.parametrize(
+    "odd",
+    [
+        {"_versions": [{"name": "Odd (Blue)", "_mod": {}}]},
+        {"feats": [{"any": 2}]},
+        {"skillProficiencies": [{"choose": {"from": ["luck"]}}]},
+    ],
+)
+def test_a_species_choice_it_cannot_read_is_refused(
+    tmp_path: Path, odd: dict[str, Any]
+) -> None:
+    races = {"race": [{**HUMAN, "name": "Odd", **odd}]}
+    with pytest.raises(ContentError, match="Odd"):
+        species(_dataset(tmp_path, **{"races.json": races}))
+
+
 def test_a_copied_species_is_refused(tmp_path: Path) -> None:
     races = {"race": [{**ORC, "_copy": {"name": "Orc", "source": "PHB"}}]}
     with pytest.raises(ContentError, match="copy"):
