@@ -29,7 +29,8 @@ class ElementalBurst(Feature):
     PARAMS = (
         Param(
             "at",
-            "on whom to centre it, 20 feet around whom everybody is caught, you too",
+            "on whom to centre it, or else any enemy; everybody within 20 feet of "
+            "them is caught, you too",
             selects=True,
             default="farthest of enemies",
         ),

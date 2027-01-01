@@ -61,7 +61,7 @@ class ImprovedShadowStep(Feature):
     PARAMS = (
         Param(
             "beside",
-            "whom to appear beside, `nearest` being nearest to you",
+            "whom to appear beside, or else any enemy; `nearest` is nearest to you",
             selects=True,
             default="nearest of enemies",
         ),

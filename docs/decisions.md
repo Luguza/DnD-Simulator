@@ -11780,3 +11780,98 @@ Clauses neither implemented nor declared: none. The derivers' workings:
 
 Sources: `ROADMAP.md` `w4f`; `docs/feature-hook-map.md` § monk, § Declared gaps; `docs/questions.md` #66, #67; XPHB "Monk", "Attack",
 "Unarmed Strike", "Dodge"; § w4d, § w4l.
+
+## w4f2 — the Monk's four subclasses, levels 1 to 12
+
+The row is the contract. Fourteen features in `features/classes/monk/`'s `mercy/`, `elements/`, `open_hand/` and `shadow/`, written by one
+subagent from a packet (`docs/workflow.md` § A batch row), after `features/areas.py`, which the session wrote.
+
+### An area of effect
+
+- **A creature is in an area that covers one of its squares.** The glossary does not say how much of a Large creature has to be inside, and one
+  square is what reach and every other distance here ask (§ w1d).
+- **All three are aimed from the nearest pair of squares.** A Sphere's centre is then within range exactly when the creature is.
+- **A Sphere holds its caster and its caster's allies**, as "each creature in the Sphere" says. A Cone and a Line leave out who makes
+  them, whose space is their point of origin.
+- **A Cone or a Line can miss the creature it points at**, since each takes one of eight directions (§ w1d).
+
+### What the map had wrong
+
+- **Manipulate Elements and Shadowy Figments are excluded.** Each is one cantrip, Elementalism and Minor Illusion, that nobody casts for
+  its effect on a fight. The map called them facts of the build, and no build holds a cantrip.
+- **Implements of Mercy is no choice**: it is proficiency in Insight and Medicine, which no build can have. It joins Student of War in `w4h`.
+- Hand of Harm asks whether the strike dealt damage, so it is at `on_attack_resolved` and not `on_hit`.
+
+### Rulings
+
+- **One use of Flurry of Healing and Harm covers all the strikes replaced in one Flurry**, beyond the one Hand of Healing replaces for nothing
+  (`docs/questions.md` #68). A free Hand of Harm takes a use of its own.
+- **A strike of a Flurry is known by the feature that makes it**: `FlurryOfBlows.striking`, asked by `of_a_flurry()`. Heightened Focus's third
+  strike is one, and an Opportunity Attack is not.
+- **The Flurry that heals is a Command of its own.** It needs no enemy within reach, and a bare `monk.flurry_of_blows` row must
+  not begin to pay for a Flurry against nobody.
+- **A Command whose `Param`s name nobody it can help is taken and does nothing**: its action is gone, its Focus Point is not. What a
+  policy chose is not known while it is asked whether it may choose (`_permits()`).
+- **Hand of Harm follows the strike** (`DEALT`). Added at `on_hit` it would be halved with the strike and roll for Concentration once, as the
+  rule has it, but would expend a point on a strike that turns out to deal nothing. The player decides after the damage.
+- **An element wins over Force** when a policy has both Elemental Strikes and Empowered Strikes.
+- **Nothing is paid for what would do nothing**: Elemental Attunement while it lasts, Wholeness of Body at full Hit Points.
+- **Shadow Step cannot be used**, since no square is in Dim Light (`LIGHT`). Improved Shadow Step removes the requirement, so the teleport
+  and the Advantage are built there. Its Advantage waits through a Grapple or a Shove, which is no attack roll.
+- **"Immediately after" a Bonus Action ends with the next attack, action, walk or turn**, as for Great Weapon Master.
+
+### Trials
+
+One `lacks=`: Improved Shadow Step's one attack with Advantage, which no profile key says, reads 30% low. Its `EXPECTATION` holds.
+Open Hand Technique's profile is Topple's.
+
+`recorded_monk.json` was measured again where `Flurry` changed. No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the
+row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Hand of Healing, Physician's Touch, Flurry of Healing and Harm, Elemental Attunement, Open Hand Technique, Wholeness of Body | implemented |
+| Hand of Harm | approximated: its damage follows the strike's (`DEALT`) |
+| Elemental Burst | approximated: centred on a creature (`SQUARE`) |
+| Improved Shadow Step | approximated: the space is the nearest one beside a creature (`SQUARE`) |
+| Stride of the Elements | approximated: it flies along the ground (`SPEED`); needs_hook: water (`TERRAIN`) |
+| Fleet Step | needs_hook: the doubled jump (`SPEED`); the rest is implemented |
+| Darkness | needs_hook: the spell, its area and the dark (`LIGHT`, `PLACED`, debt #117) |
+| Darkvision, Shadow Step | needs_hook: `LIGHT` |
+
+`DEALT` is a new code of the map, to declare. `dndsim check`: nothing but the files the session itself changed, which are not in the
+packet's allowlist.
+
+### Reviewer pass — the Monk's subclasses
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_monk_elements_elemental_attunement.py` | 22 | 20 | 0 | 0 | 2 |
+| `test_monk_elements_elemental_burst.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_monk_elements_stride_of_the_elements.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_monk_mercy_flurry_of_healing_and_harm.py` | 14 | 13 | 0 | 0 | 1 |
+| `test_monk_mercy_hand_of_harm.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_monk_mercy_hand_of_healing.py` | 39 | 37 | 0 | 0 | 2 |
+| `test_monk_mercy_physicians_touch.py` | 24 | 23 | 0 | 0 | 1 |
+| `test_monk_open_hand_fleet_step.py` | 22 | 22 | 0 | 0 | 0 |
+| `test_monk_open_hand_technique.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_monk_open_hand_wholeness_of_body.py` | 13 | 12 | 0 | 0 | 1 |
+| `test_monk_shadow_improved_shadow_step.py` | 26 | 23 | 0 | 0 | 3 |
+
+Three derivers took the eleven goldens between them. A value the golden puts in counts as agreeing when it fits.
+
+**Discrepancies**: none.
+
+**Unsettled**, each ruled above or here: a second Attunement, and Thunder against Force; how many uses three healings take, where the deriver
+counted two and the golden one (#68); the two healing Commands taken for nobody; which condition ends when the one named is not there (the
+first the creature has, in the order of the `Param`); Topple's profile, which leaves out the Disadvantage on the target's own attacks, since it stands
+up first; Wholeness of Body at full Hit Points; the creature beside which Improved Shadow Step lands when the one named is too far, which its
+`Param` now says; and its profile, without the Advantage.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4f2.md`](reviewer-pass/w4f2.md).
+
+Sources: `ROADMAP.md` `w4f2`, `w4h`, § The W0 debt register #117; `docs/feature-hook-map.md` § monk, § Declared gaps; `docs/questions.md`
+#68; XPHB "Monk", Rules Glossary "Area of Effect", "Sphere", "Cone", "Line"; § w1d, § w4f.
