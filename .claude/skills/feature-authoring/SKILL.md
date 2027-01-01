@@ -199,6 +199,10 @@ for the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`
 handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
 after it. "You can replace one of your attacks" is one, with `ATTACKS = 1`.
 
+Several attacks or actions in one Command are each carried out with `self.fold()`, as
+`monk/strikes.py`; an attack in it is given its `trigger` there, or a policy's `trigger.crit`
+reads the attack before.
+
 A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, with each
 rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
 (Recovery(RecoveryTrigger.LONG_REST, ALL),))`. Another feature's pool is keyed by *its*
@@ -270,7 +274,9 @@ a clause, such as a die of yours the effect costs,
 "Too wide to decide" is answered by more `attacks=`; a feature that waits for a Critical
 Hit puts `Keen` of `trial.py` `beside` it and writes `at.crit`, as `feats/crusher.py`,
 since 1 attack in 20 takes minutes to measure. One that spends a pool sets `rounds=` no longer
-than the pool lasts. Add trials, never harness code.
+than the pool lasts. A trial takes any effect of yours on the foe for the profile's, one a
+*successful* save leaves too, and gives no `PARAMS` to a Command its feature only `RIDES`:
+`Spared` and `ThirdStrike` of `trials_monk.py` answer the two. Add trials, never harness code.
 
 `uv run pytest tests/statistical/test_trials.py --record -k <your ID>` measures the trial
 and, if it passes, records it in `recorded_<class>.json` beside it. Commit that file: the
