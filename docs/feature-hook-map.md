@@ -526,7 +526,7 @@ The shape the pass was asked to confirm:
 | monk.mercy.physicians_touch | on_attack_resolved | self | normal | - | turn | high | - | - | rides on Hand of Harm |
 | monk.mercy.physicians_touch | command | - | - | - | - | medium | structural | RIDER | - |
 | monk.mercy.flurry_of_healing_and_harm | command | - | - | flurry_of_healing_and_harm+focus_point+bonus_action | - | high | structural | ACTION | Replaces any Flurry strikes with heals |
-| monk.mercy.flurry_of_healing_and_harm | on_hit | self | normal | flurry_of_healing_and_harm | turn | high | structural | WEAPON | Hit does not say the strike came from Flurry of Blows |
+| monk.mercy.flurry_of_healing_and_harm | on_attack_resolved | self | normal | flurry_of_healing_and_harm | turn | high | structural | WEAPON | Hit does not say the strike came from Flurry of Blows |
 | monk.mercy.hand_of_ultimate_mercy | command | - | - | focus_point+action | long_rest | medium | - | - | `Creature.revive()`, then `heal()` |
 | monk.open_hand.open_hand_technique | on_hit | self | normal | - | - | high | structural | FOLLOW #92 WEAPON | Saves for push or Prone; hit does not say it came from Flurry of Blows |
 | monk.open_hand.open_hand_technique | on_leave_reach | observer | early | - | - | high | - | - | Addle: an effect on the target vetoes its own Opportunity Attack; each watcher is dispatched to separately |
