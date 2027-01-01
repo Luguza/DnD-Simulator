@@ -1,0 +1,1 @@
+"""The Elf's traits."""

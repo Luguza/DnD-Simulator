@@ -121,6 +121,8 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
   as `feats/slasher.py`. At `on_hit` another feature may still retype it.
 - An entry of `ctx.disadvantage_sources` is `"<source>: <reason>"`, never the bare reason
   `ctx.ignore_disadvantage()` takes: compare with `endswith()`, as `feats/sharpshooter.py`.
+- **Of two d20s, the one that does not count may be rerolled too**: a feature that answers a
+  face on the table asks `ctx.roll.dice`, not `ctx.roll.natural`, as `species/halfling/luck.py`.
 - **"Immediately after"** is over with the next attack, action or walk, and with the turn:
   `feats/great_weapon_master.py`. "If you remain within 5 feet" is over for good once the
   two have parted: `feats/protection.py`. A handler that only keeps such a state returns

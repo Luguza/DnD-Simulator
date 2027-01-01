@@ -374,6 +374,13 @@ def _feature_ids(data: Dataset) -> set[str]:
     ids.update(f"mastery.{mastery.value}" for mastery in masteries(data))
     for one in species(data).values():
         ids.update(f"species.{slug(one.name)}.{slug(t.name)}" for t in one.traits)
+    boons = [
+        boon
+        for trait in species(data)["Goliath"].traits
+        for boon in re.findall(r"^(.+) \(\w+ Giant\)\.", trait.text, re.MULTILINE)
+    ]
+    assert len(boons) == 6
+    ids.update(f"species.goliath.{slug(boon)}" for boon in boons)
     return ids
 
 

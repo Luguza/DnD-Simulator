@@ -288,6 +288,7 @@ def test_a_relative_import_is_refused_and_not_missed(tree: Path) -> None:
 CHANGED: Final[Mapping[str, Sequence[Any]]] = {
     "feature": (Beta,),
     "tables": ({("Rogue", None): 1}, {("Rogue", None): 2}),
+    "lineage": ("Red",),
     "level": (6,),
     "abilities": ({Ability.STRENGTH: 18}, {Ability.DEXTERITY: 18}),
     "weapon": (
