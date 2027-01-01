@@ -11639,3 +11639,58 @@ Clauses neither implemented nor declared: none. The derivers' workings:
 
 Sources: `ROADMAP.md` `w4e`; `docs/feature-hook-map.md` § rogue, § Declared gaps; `docs/questions.md` #65; XPHB "Assassin",
 "Soulknife"; § w2k, § w3v, § w4d, § w4l.
+
+## The plan review after w4e
+
+Over `w4d2`, `w4l` and `w4e` (PRs #153–#155): 27 features, and the engine's part of the Monk and the Soulknife. The five
+questions, then the retro.
+
+### No number moved
+
+`w4l` is the one of the three that changed a priced file, and its ratios are 1.008 and 1.001 (§ w4l). The spike was not run again.
+
+### What the next rows had wrong
+
+The XPHB text of the Monk, of the ten species and of `w4b2`'s feats was read against the map and the code.
+
+- **`w4f` stands as it is.** What its `build` rows need is there: `dexterous_with`, `Armour.unarmoured()`, a Speed as Fast Movement has
+  it, and the class table. A Flurry is Unarmed Strikes folded into one Command.
+- **Nothing says who stands in an area of effect.** Elemental Burst (`w4f2`) and Breath Weapon (`w4h`) are the first features with
+  one. `core/geometry.py` gives the squares, and no code outside it asks for them. Two authors would each write it, and a Large creature half
+  inside is where they would differ. `w4f2`'s session writes it once, and `w4h` now waits for `w4f2`. It is in `features/` since a batch
+  may not touch `engine/`; `w5a` may move it when spells need it. Rejected: a 🔒 row of its own, for one
+  function that changes nothing the engine does.
+- **A build is not refused a feature its character does not have** (debt #116). Tried on `builds/fighter_gwm_l5.yaml` with its feat changed to an
+  Ability Score Improvement: `feat.great_weapon_master`, `feat.sharpshooter` and `feat.polearm_master` all loaded. § w3o chose a written
+  list so that a feature can be left out of a comparison, which is no reason to let one in. It is `w4h`'s, which edits the loader and brings the first
+  features of a species. #114 is the other direction, and is reported, not refused.
+- **A trait's choice has no way to the feature.** A build key for a Dragonborn's ancestry needs more than the schema and the loader:
+  `Feature` is handed its owner and the tables. `w4h` names `features/base.py` now.
+- **Savage Attacks is no trait of the XPHB's**: its Orc has Adrenaline Rush in that place. DESIGN.md and `w4h` named it, and DESIGN.md counted
+  18 traits where the map has 35.
+- **Large Form was said to fit the feature API.** Its Speed and its Advantage do. Its size does not, since a creature's footprint is its
+  stat block's. It is declared, with `FORM`.
+
+### Two debts opened
+
+**#116**, above. **#117, the combat spells a trait or a Monk's subclass gives.** `w5f` writes spells and `w5g` gives them to two subclasses and to
+feats, and no row gave a Tiefling its Fire Bolt or the Warrior of Shadow its Darkness. They are `w5g`'s.
+
+### Seams
+
+None found uncut.
+
+### Retro
+
+- **A skill's name is checked** (`tests/contract/test_skill_names.py`). § w4d2 found Ambush comparing with `Stealth`, which no skill is
+  called, and its golden had the same capital. The test reads what each feature compares with a `.skill` or `.skills`.
+- **#153 stood mergeable for two hours.** Its clean verdict came at 02:27, its CI turned green at 02:30, and it was merged at 04:34, as the
+  watchdog's next firing began. `docs/workflow.md` § When the loop is stuck and `/next-task` step 5 now say that a session which reads a
+  clean verdict while CI runs waits for the run.
+- **The reviewer found nothing in the three**, in five reviews. What was wrong in them the sessions found in their own reading, or the derivers did. No standard changes.
+- **Every claim turns `human-merge-required` red**, since its commit changes no file and the job refuses an empty diff. The next push
+  clears it. No workflow edit is proposed.
+
+Sources: `ROADMAP.md` `w4f`, `w4f2`, `w4h`, `w5g`, § The W0 debt register #114, #116, #117; `docs/feature-hook-map.md` § monk, § species,
+§ Declared gaps; DESIGN.md § Settled decisions; XPHB "Monk", "Warrior of the Elements", "Dragonborn", "Goliath", "Orc", "Tiefling"; PRs #153–#155;
+§ w1d, § w3o, § w4d2, § w4l, § w4e.
