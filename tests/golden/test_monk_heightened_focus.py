@@ -93,8 +93,11 @@ def walk(world: World, hero: Creature) -> None:
     Move(hero, foe, world=world).execute(rng=ScriptedRng([]))
 
 
-def test_step_of_the_wind_takes_a_companion_along() -> None:
+@pytest.mark.parametrize("unconscious", [False, True])
+def test_step_of_the_wind_takes_a_companion_along(unconscious: bool) -> None:
     ally = one("Ally", cell=Cell(-1, 0), seat=ALLIES)
+    if unconscious:
+        ally.effects.apply(Unconscious(ally))
     foe, guard = one("Foe", cell=Cell(10, 0)), one("Guard", cell=Cell(-2, 0))
     world, hero, _ = heightened(allies=[ally], foes=[foe, guard])
     watch = Watch(guard)
@@ -117,7 +120,7 @@ def test_only_until_the_end_of_the_turn() -> None:
     assert ally.position == Cell(-1, 0)
 
 
-@pytest.mark.parametrize("case", ["nobody", "far", "huge", "foe", "unconscious"])
+@pytest.mark.parametrize("case", ["nobody", "far", "huge", "foe"])
 def test_whom_it_does_not_take(case: str) -> None:
     size = Size.HUGE if case == "huge" else Size.MEDIUM
     cell = {"far": Cell(-2, 0), "huge": Cell(-3, 0)}.get(case, Cell(-1, 0))
@@ -126,8 +129,6 @@ def test_whom_it_does_not_take(case: str) -> None:
     sides["foes" if case == "foe" else "allies"] = [*sides["foes"], other]
     if case != "foe":
         sides["allies"] = [other]
-    if case == "unconscious":
-        other.effects.apply(Unconscious(other))
     world, hero, _ = heightened(**sides)
     chosen = {
         "nobody": "allies.within(0)",

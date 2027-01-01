@@ -48,8 +48,8 @@ class FlurryOfBlows(Feature):
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "the options and the targets of all the strikes are chosen at once, and not "
-        "each after the one before has landed, and nobody walks between two of them: "
-        "one Command is one choice of the policy's (#new STEPS)",
+        "each after the one before has landed: one Command is one choice of the "
+        "policy's (STEPS)",
     )
     # For a Focus Point and a Bonus Action, and Unarmed Strikes whatever is wielded,
     # which no key says.

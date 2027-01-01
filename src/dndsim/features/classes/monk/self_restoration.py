@@ -41,7 +41,7 @@ class SelfRestoration(Feature):
     )
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "no fight lasts for days, and nobody goes hungry in one: no Exhaustion from "
-        "forgoing food and drink (#new DAYS)",
+        "forgoing food and drink (DAYS)",
     )
     # No profile: no key is a condition ended.
     EXPECTATION = "Charmed, Frightened and Poisoned: nobody gives any in a trial"

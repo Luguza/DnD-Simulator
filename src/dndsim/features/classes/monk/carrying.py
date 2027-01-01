@@ -9,7 +9,7 @@ from dndsim.features.classes.barbarian.world_tree.entwined import space_beside
 from dndsim.hooks.contexts import MoveContext, Teleport
 from dndsim.hooks.decorator import R, hook
 from dndsim.rules.constants import SIZE_ORDER
-from dndsim.rules.enums import Condition, Size
+from dndsim.rules.enums import Size
 
 __all__ = ["Carrying", "can_carry"]
 
@@ -43,12 +43,11 @@ class Carrying(Effect):
 
 
 def can_carry(me: Creature, other: Creature) -> bool:
-    """Whether `other` is within 5 feet, Large or smaller, and willing, as an ally is
-    that is not Unconscious."""
+    """Whether `other` is within 5 feet, Large or smaller, and willing, as an ally is,
+    also at 0 hit points (`docs/decisions.md` § w4d)."""
     return (
         other.is_ally_of(me)
         and not other.dead
-        and not other.has_condition(Condition.UNCONSCIOUS)
         and SIZE_ORDER[other.size] <= SIZE_ORDER[Size.LARGE]
         and me.distance_to(other) <= 5
     )
