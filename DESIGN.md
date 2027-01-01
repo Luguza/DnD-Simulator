@@ -88,10 +88,10 @@ table at all:
   weapon, and comparisons are between unequipped builds only. This is worth
   re-examining at M4, because it is the most common question a sim gets asked.
 
-**Species are in.** Relentless Endurance, Breath Weapon, Savage Attacks and
-Large Form are combat-relevant, fit the existing feature API with no new
-machinery, and are roughly 18 implementations — small enough to batch alongside
-the martial grind. They live in `features/species/` and arrive through the same
+**Species are in.** Relentless Endurance, Breath Weapon and Adrenaline Rush are
+combat-relevant and fit the existing feature API, and the 35 traits are small
+enough to batch alongside the martial grind. Large Form's change of size is the
+one that does not fit: nothing changes a creature's footprint in a fight. They live in `features/species/` and arrive through the same
 content ACL as everything else, off 5etools' `races.json`.
 
 ## Reconnaissance (done, against live data)

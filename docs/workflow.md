@@ -361,6 +361,9 @@ loop's own work:
 - **No verdict, or no check run, on the head commit.** Look for the conflict
   first; if there is none, re-run the workflow run that failed or was
   cancelled. Never an empty commit or a close-and-reopen to kick it.
+- **A clean verdict that came before CI had finished.** Nothing may wake a session
+  for a run that turns green, so the one that reads the verdict waits for the
+  run with a background command, and merges when it is green.
 - **A verdict or red CI nobody answered.** The session that opened the PR has
   died or been archived. Adopt the PR: subscribe to it and take it through
   `/next-task` steps 5 and 6, counting the PR's verdicts, not your own

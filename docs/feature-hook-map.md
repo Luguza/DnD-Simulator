@@ -126,7 +126,7 @@ section says why.
 |---|---|
 | LIGHT | the field is lit evenly: a light level for each square, and a policy that seeks the dark, would serve these features alone |
 | COMPANION | a second creature needs a stat block, which `w7b` imports, and a policy of its own |
-| FORM | the Beast stat blocks are `w7b`'s (debt #70), which gives Wild Shape its forms |
+| FORM | the Beast stat blocks are `w7b`'s (debt #70), which gives Wild Shape its forms. Large Form waits on none of them: what it lacks is a size that changes in a fight, for one feature |
 | PLACED | seven features; they need a store of lasting areas on the grid, which no W3 row was given |
 | GRANT | two features; a Command belongs to the creature whose feature offers it |
 | TOOL | nothing in a fight makes a check with a tool; a kit the text asks for is taken as carried, which is an `APPROXIMATED` entry |
