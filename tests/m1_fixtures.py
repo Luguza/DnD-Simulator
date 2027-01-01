@@ -7,6 +7,7 @@ from typing import Final
 from dndsim.builds.loader import Catalogue, parse_build
 from dndsim.builds.schema import BuildSpec
 from origin_fixtures import (
+    ALERT,
     FIGHTER,
     GREAT_WEAPON_FIGHTING,
     GREAT_WEAPON_MASTER,
@@ -21,7 +22,7 @@ CATALOGUE: Final = Catalogue(
     classes={FIGHTER.name: FIGHTER},
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
-    feats={f.name: f for f in (GREAT_WEAPON_FIGHTING, GREAT_WEAPON_MASTER)},
+    feats={f.name: f for f in (ALERT, GREAT_WEAPON_FIGHTING, GREAT_WEAPON_MASTER)},
     weapons={w.name: w for w in (GREATSWORD, HALBERD, LONGBOW, MAUL)},
     armour={CHAIN_MAIL.name: CHAIN_MAIL},
 )

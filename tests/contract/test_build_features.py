@@ -27,7 +27,15 @@ from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.features.classes.rogue.sneak_attack import SneakAttack
 from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
 from dndsim.rules.enums import ActionCost
-from origin_fixtures import BARBARIAN, BARBARIAN_TABLE, FIGHTER, HUMAN, SOLDIER
+from origin_fixtures import (
+    ALERT,
+    BARBARIAN,
+    BARBARIAN_TABLE,
+    DRAGONBORN,
+    FIGHTER,
+    HUMAN,
+    SOLDIER,
+)
 from weapon_fixtures import BREASTPLATE, CHAIN_MAIL, GREATSWORD, HANDAXE, PSYCHIC_BLADE
 
 BUILDS: Final = Path(__file__).parents[2] / "builds"
@@ -38,7 +46,7 @@ CATALOGUE: Final = Catalogue(
     classes={c.name: c for c in (BARBARIAN, FIGHTER)},
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
-    feats={},
+    feats={ALERT.name: ALERT},
     weapons={w.name: w for w in (GREATSWORD, HANDAXE)},
     armour={a.name: a for a in (BREASTPLATE, CHAIN_MAIL)},
     made={PSYCHIC_BLADE.name: PSYCHIC_BLADE},
@@ -166,6 +174,51 @@ def test_a_feature_of_another_class_is_refused() -> None:
 def test_a_feature_above_the_build_s_level_is_refused() -> None:
     with pytest.raises(BuildError, match="from level 3, and Barbarian is level 2"):
         load(features=["test.builds_later"])
+
+
+class _Dragon(Feature):
+    ID = "species.dragonborn.test_builds_dragon"
+    SOURCE_REF = ("test", "Your choice affects this.")
+    LINEAGES: ClassVar[tuple[str, ...]] = ("Black", "Red")
+
+
+DRAGON: Final[dict[str, Any]] = {
+    "species": "Dragonborn",
+    "features": [_Dragon.ID],
+    "apl": [{"action": "attack"}],
+}
+
+
+def _dragonborn(**changes: Any) -> Build:
+    human = ("size", "species_skill", "origin_feat")
+    written = {k: v for k, v in WRITTEN.items() if k not in human}
+    catalogue = replace(CATALOGUE, species={DRAGONBORN.name: DRAGONBORN})
+    spec = parse_build(yaml.safe_dump({**written, **DRAGON, **changes}))
+    return load_build(spec, catalogue)
+
+
+def test_a_feature_is_handed_the_lineage_it_asks_for() -> None:
+    character = _dragonborn(lineage="Red").character(Cell(0, 0))
+    (dragon,) = [s for s in character.dispatcher.sources() if isinstance(s, _Dragon)]
+    assert dragon.lineage == "Red"
+
+
+def test_a_feature_of_another_lineage_is_refused() -> None:
+    with pytest.raises(BuildError, match="is for Black or Red, and the lineage of"):
+        _dragonborn(lineage="Gold")
+
+
+def test_a_feature_of_another_species_is_refused() -> None:
+    with pytest.raises(BuildError, match="of a species Barbarian does not have"):
+        load(features=[_Dragon.ID])
+
+
+def test_a_feature_of_a_feat_not_taken_is_refused() -> None:
+    """The background's feat is had, and the Origin feat a Human chose is too."""
+    with pytest.raises(BuildError, match="of a feat Barbarian does not have"):
+        load(features=["barbarian.rage", "feat.great_weapon_master"])
+    had = load(features=["barbarian.rage", "feat.savage_attacker"])
+    assert [feature.ID for feature in had.features][1] == "feat.savage_attacker"
 
 
 def test_an_apl_entry_no_attached_feature_provides_is_refused() -> None:

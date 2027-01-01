@@ -5,6 +5,8 @@ level: 5
 subclass: Champion
 species: Human
 size: medium
+species_skill: insight
+origin_feat: Alert
 background: Soldier
 abilities: {strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 12, charisma: 10}
 background_increases: {strength: 2, constitution: 1}

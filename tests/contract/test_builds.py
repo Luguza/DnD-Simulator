@@ -37,9 +37,13 @@ from dndsim.engine.world import World
 from dndsim.rules.enums import Ability, CreatureType, Outcome, Size
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    ALERT,
     BARBARIAN,
     BLESSED_WARRIOR,
     DEFENSE,
+    DRAGONBORN,
+    DWARF,
+    ELF,
     FIGHTER,
     GOLIATH,
     GREAT_WEAPON_FIGHTING,
@@ -78,12 +82,13 @@ BUILDS = Path(__file__).parents[2] / "builds"
 
 CATALOGUE = Catalogue(
     classes={c.name: c for c in (FIGHTER, ROGUE)},
-    species={s.name: s for s in (HUMAN, GOLIATH)},
+    species={s.name: s for s in (DRAGONBORN, DWARF, ELF, GOLIATH, HUMAN)},
     backgrounds={SOLDIER.name: SOLDIER},
     feats={
         f.name: f
         for f in (
             ABILITY_SCORE_IMPROVEMENT,
+            ALERT,
             BLESSED_WARRIOR,
             DEFENSE,
             GREAT_WEAPON_FIGHTING,
@@ -146,6 +151,19 @@ def refused(written: dict[str, Any], *fragments: str) -> None:
         assert fragment in str(raised.value)
 
 
+def of(species: str) -> dict[str, Any]:
+    """The changes that make a build of one size a `species`, its own choices
+    left to make."""
+    return {
+        "species": species,
+        "size": None,
+        "species_skill": None,
+        "origin_feat": None,
+    }
+
+
+GOLIATH_CHOICES = {**of("Goliath"), "lineage": "Stone Giant"}
+
 ROGUE_L3: dict[str, Any] = yaml.safe_load((BUILDS / "rogue_l3.yaml").read_text())
 
 
@@ -173,12 +191,14 @@ def test_the_example_fighter_falls_out_of_its_choices() -> None:
     assert character.player_character
     assert character.feats == (
         "Savage Attacker",
+        "Alert",
         "Great Weapon Fighting",
         "Great Weapon Master",
     )
     assert character.stats.saving_throws == FIGHTER.saving_throws
     assert character.stats.skills == {
         "athletics",
+        "insight",
         "intimidation",
         "perception",
         "survival",
@@ -197,9 +217,9 @@ def test_the_example_rogue_takes_the_default_policy() -> None:
     assert [entry.action for entry in build.apl.entries] == [BEST_SCORED]
 
 
-@pytest.mark.parametrize("species", ["Human", "Goliath"])
-def test_a_character_is_a_humanoid(species: str) -> None:
-    character = rogue(species=species, size="medium")
+@pytest.mark.parametrize("written", [spec(), spec(**GOLIATH_CHOICES)])
+def test_a_character_is_a_humanoid(written: dict[str, Any]) -> None:
+    character = load(written).character(Cell(0, 0))
     assert character.creature_type is CreatureType.HUMANOID
 
 
@@ -269,8 +289,54 @@ def test_a_species_of_two_sizes_needs_one_chosen() -> None:
 
 
 def test_a_species_of_one_size_takes_it_and_its_speed() -> None:
-    character = fighter(species="Goliath", size=None)
+    character = fighter(**GOLIATH_CHOICES)
     assert (character.size, character.speed_ft) == (Size.MEDIUM, 35)
+
+
+def test_a_wood_elf_walks_at_35_feet_and_no_other_elf() -> None:
+    """XPHB 189: "Your Speed increases to 35 feet"."""
+    elf = {**of("Elf"), "species_skill": "insight"}
+    assert fighter(**{**elf, "lineage": "Wood Elf"}).speed_ft == 35
+    assert fighter(**{**elf, "lineage": "Drow"}).speed_ft == 30
+
+
+def test_a_dwarf_has_a_hit_point_more_for_each_level() -> None:
+    """XPHB 188: "increases by 1, and it increases by 1 again whenever you gain a
+    level". Level 5: the Human's 44 + 5 = 49."""
+    assert fighter(**of("Dwarf")).max_hp == 49
+
+
+def test_a_species_skill_is_one_more_proficiency() -> None:
+    elf = {**of("Elf"), "lineage": "High Elf", "species_skill": "insight"}
+    assert "insight" in fighter(**elf).stats.skills
+
+
+@pytest.mark.parametrize(
+    ("changes", "fragment"),
+    [
+        ({"species_skill": None}, "a Human chooses a skill"),
+        ({"species_skill": "insigt"}, "did you mean 'insight'"),
+        ({"species_skill": "athletics"}, "already proficient in athletics"),
+        ({"species_skill": "survival"}, "already proficient in survival"),
+        ({"origin_feat": None}, "a Human chooses an Origin feat"),
+        ({"origin_feat": "Alrt"}, "did you mean 'Alert'"),
+        ({"origin_feat": "Great Weapon Master"}, "is not an Origin feat"),
+        ({"origin_feat": "Savage Attacker"}, "taken twice and is not repeatable"),
+        ({"lineage": "Drow"}, "unknown lineage 'Drow'"),
+        (of("Goliath"), "a Goliath chooses its lineage"),
+        ({**of("Goliath"), "lineage": "Fire Gaint"}, "did you mean 'Fire Giant'"),
+        ({**of("Dwarf"), "origin_feat": "Alert"}, "a Dwarf chooses no Origin feat"),
+        ({**of("Dwarf"), "species_skill": "insight"}, "a Dwarf chooses no skill"),
+        (
+            {**of("Elf"), "lineage": "Drow", "species_skill": "history"},
+            "a Elf chooses from ['insight', 'perception', 'survival']",
+        ),
+    ],
+)
+def test_the_choices_of_a_species_are_checked(
+    changes: dict[str, Any], fragment: str
+) -> None:
+    refused(spec(**changes), fragment)
 
 
 @pytest.mark.parametrize(
@@ -342,8 +408,9 @@ def test_a_champion_has_another_fighting_style_from_level_7() -> None:
     character = load(champion_l7(additional_fighting_style="Defense")).character(
         Cell(0, 0)
     )
-    assert character.feats[:3] == (
+    assert character.feats[:4] == (
         "Savage Attacker",
+        "Alert",
         "Great Weapon Fighting",
         "Defense",
     )
@@ -384,7 +451,41 @@ THREE = ["Trip Attack", "Commander's Strike", "Riposte"]
 
 def battle_master(maneuvers: list[str] | None, **changes: Any) -> dict[str, Any]:
     """The level 5 fighter as a Battle Master, which knows three."""
-    return spec(subclass="Battle Master", maneuvers=maneuvers, **changes)
+    written = {"subclass_skill": "history", **changes}
+    return spec(subclass="Battle Master", maneuvers=maneuvers, **written)
+
+
+def test_a_battle_master_is_proficient_in_one_more_skill() -> None:
+    """XPHB 93: "one skill of your choice from the skills available to Fighters at
+    level 1"."""
+    character = load(battle_master(THREE)).character(Cell(0, 0))
+    assert "history" in character.stats.skills
+
+
+@pytest.mark.parametrize(
+    ("written", "fragment"),
+    [
+        (battle_master(THREE, subclass_skill=None), "a Battle Master chooses a skill"),
+        (battle_master(THREE, subclass_skill="stealth"), "a Battle Master chooses"),
+        (battle_master(THREE, subclass_skill="insight"), "already proficient"),
+        (spec(subclass_skill="history"), "a Champion chooses no skill"),
+    ],
+)
+def test_the_subclass_skill_is_checked(written: dict[str, Any], fragment: str) -> None:
+    refused(written, fragment)
+
+
+def test_a_subclass_teaches_its_skills_from_its_level() -> None:
+    """As Implements of Mercy does: "proficiency in the Insight and Medicine
+    skills", whatever the character has of the two already."""
+    taught = replace(
+        FIGHTER, subclass_skills={"Champion": frozenset({"insight", "medicine"})}
+    )
+    catalogue = replace(CATALOGUE, classes={"Fighter": taught})
+    written = spec(skills=["insight", "survival"], species_skill="perception")
+    build = load_build(parse_build(yaml.safe_dump(written)), catalogue)
+    skills = build.character(Cell(0, 0)).stats.skills
+    assert {"insight", "medicine"} <= skills
 
 
 def test_a_battle_master_attaches_the_maneuvers_it_knows() -> None:
@@ -407,7 +508,7 @@ def test_a_battle_master_attaches_the_maneuvers_it_knows() -> None:
         (spec(maneuvers=THREE), "level 5 Champion knows 0"),
         (
             battle_master(THREE, features=["maneuver.parry"]),
-            "'maneuver.parry' is a maneuver Fighter (GWM) does not know",
+            "'maneuver.parry' is of a maneuver Fighter (GWM) does not have",
         ),
     ],
 )
@@ -531,6 +632,7 @@ def test_a_fighting_style_is_not_taken_again_in_either_order() -> None:
     builder.species(HUMAN, Size.MEDIUM)
     builder.background(SOLDIER, {Ability.STRENGTH: 2, Ability.CONSTITUTION: 1})
     builder.skills(["perception", "survival"])
+    builder.species_skill("insight").origin_feat(ALERT)
     builder.subclass("Champion").masteries([GREATSWORD, MAUL, LONGBOW, DAGGER])
     builder.feat(4, GREAT_WEAPON_FIGHTING).fighting_style(GREAT_WEAPON_FIGHTING)
     with pytest.raises(BuildError, match="taken twice"):

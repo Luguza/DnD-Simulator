@@ -24,6 +24,19 @@ from dndsim.core.dice import Dice
 from dndsim.rules.enums import Ability, Size, WeaponProperty
 
 _SIMPLE: Final = WeaponTraining(martial=False)
+_FIGHTER_SKILLS: Final = frozenset(
+    {
+        "acrobatics",
+        "animal handling",
+        "athletics",
+        "history",
+        "insight",
+        "intimidation",
+        "persuasion",
+        "perception",
+        "survival",
+    }
+)
 
 FIGHTER: Final = CharacterClass(
     name="Fighter",
@@ -33,19 +46,7 @@ FIGHTER: Final = CharacterClass(
     armour_training=frozenset(ArmourTraining),
     skills=SkillChoice(
         2,
-        frozenset(
-            {
-                "acrobatics",
-                "animal handling",
-                "athletics",
-                "history",
-                "insight",
-                "intimidation",
-                "persuasion",
-                "perception",
-                "survival",
-            }
-        ),
+        _FIGHTER_SKILLS,
     ),
     ability_score_improvement_levels=(4, 6, 8, 12, 14, 16),
     subclass_level=3,
@@ -59,6 +60,7 @@ FIGHTER: Final = CharacterClass(
         "Psi Warrior": "Psi Warrior",
     },
     additional_styles={"Champion": 7},
+    subclass_skill_choices={"Battle Master": SkillChoice(1, _FIGHTER_SKILLS)},
     maneuvers={"Battle Master": (0,) * 2 + (3,) * 4 + (5,) * 3 + (7,) * 5 + (9,) * 6},
 )
 MANEUVERS: Final = frozenset(
@@ -185,6 +187,12 @@ SAVAGE_ATTACKER: Final = Feat(
     prerequisites=(),
     repeatable=False,
 )
+ALERT: Final = Feat(
+    name="Alert",
+    category=FeatCategory.ORIGIN,
+    prerequisites=(),
+    repeatable=False,
+)
 GREAT_WEAPON_FIGHTING: Final = Feat(
     name="Great Weapon Fighting",
     category=FeatCategory.FIGHTING_STYLE,
@@ -276,6 +284,8 @@ HUMAN: Final = Species(
     speed_ft=30,
     darkvision_ft=0,
     traits=(),
+    skills=SkillChoice(1, None),
+    origin_feat=True,
 )
 GOLIATH: Final = Species(
     name="Goliath",
@@ -283,4 +293,49 @@ GOLIATH: Final = Species(
     speed_ft=35,
     darkvision_ft=0,
     traits=(),
+    lineages=(
+        "Cloud Giant",
+        "Fire Giant",
+        "Frost Giant",
+        "Hill Giant",
+        "Stone Giant",
+        "Storm Giant",
+    ),
+)
+DRAGONBORN: Final = Species(
+    name="Dragonborn",
+    sizes=frozenset({Size.MEDIUM}),
+    speed_ft=30,
+    darkvision_ft=60,
+    traits=(),
+    lineages=(
+        "Black",
+        "Blue",
+        "Brass",
+        "Bronze",
+        "Copper",
+        "Gold",
+        "Green",
+        "Red",
+        "Silver",
+        "White",
+    ),
+)
+DWARF: Final = Species(
+    name="Dwarf",
+    sizes=frozenset({Size.MEDIUM}),
+    speed_ft=30,
+    darkvision_ft=120,
+    traits=(),
+    hit_points_per_level=1,
+)
+ELF: Final = Species(
+    name="Elf",
+    sizes=frozenset({Size.MEDIUM}),
+    speed_ft=30,
+    darkvision_ft=60,
+    traits=(),
+    lineages=("Drow", "High Elf", "Wood Elf"),
+    lineage_speeds={"Wood Elf": 35},
+    skills=SkillChoice(1, frozenset({"insight", "perception", "survival"})),
 )

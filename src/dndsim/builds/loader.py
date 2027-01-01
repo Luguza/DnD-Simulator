@@ -123,7 +123,11 @@ class Build:
         attached in the order the build names them."""
         character = self._builder.build(position)
         for feature in self.features:
-            character.attach(feature(character, tables=self.tables))
+            character.attach(
+                feature.for_owner(
+                    character, tables=self.tables, lineage=self.spec.lineage or ""
+                )
+            )
         return character
 
     def with_apl(self, apl: Apl) -> "Build":
@@ -181,16 +185,25 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         spec.name, cls, spec.level, _abilities(spec.abilities, "ability")
     )
     size = None if spec.size is None else _lookup(_SIZES, spec.size, "size")
-    builder.species(_lookup(catalogue.species, spec.species, "species"), size)
+    people = _lookup(catalogue.species, spec.species, "species")
+    builder.species(people, size)
     builder.background(
         _lookup(catalogue.backgrounds, spec.background, "background"),
         _abilities(spec.background_increases, "ability"),
     )
+    if spec.lineage is not None:
+        builder.lineage(_lookup(people.lineages, spec.lineage, "lineage"))
+    if spec.origin_feat is not None:
+        builder.origin_feat(_lookup(catalogue.feats, spec.origin_feat, "feat"))
     builder.skills(_lookup(SKILLS, name, "skill") for name in spec.skills)
+    if spec.species_skill is not None:
+        builder.species_skill(_lookup(SKILLS, spec.species_skill, "skill"))
     short: str | None = None
     if spec.subclass is not None:
         short = _lookup(cls.subclasses, spec.subclass, "subclass")
         builder.subclass(spec.subclass)
+    if spec.subclass_skill is not None:
+        builder.subclass_skill(_lookup(SKILLS, spec.subclass_skill, "skill"))
     if spec.fighting_style is not None:
         builder.fighting_style(_lookup(catalogue.feats, spec.fighting_style, "feat"))
     if spec.additional_fighting_style is not None:
@@ -239,7 +252,7 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         else _lookup(catalogue.armour, kit.armour, "armour"),
         shield=kit.shield,
     )
-    features = _features(spec, short)
+    features = _features(spec, short, builder.feats)
     builder.makes(
         _lookup(catalogue.made, name, "weapon a feature makes")
         for feature in features
@@ -263,21 +276,35 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     return build
 
 
-_MANEUVER = "maneuver."
+def _word(name: str) -> str:
+    """`name`, as the XPHB prints it, as a part of a feature id."""
+    return re.sub("[^a-z]+", "_", re.sub("['’]", "", name.lower()))
 
 
-def _maneuver_id(name: str) -> str:
-    """The feature id of the maneuver printed as `name`."""
-    words = re.sub("['’]", "", name.lower())
-    return _MANEUVER + re.sub("[^a-z]+", "_", words)
+def _check_had(name: str, spec: BuildSpec, had: Mapping[str, Iterable[str]]) -> None:
+    """Refuse the feature `name` if it is of a maneuver, a feat or a species that
+    is not among those of its kind the character has, `had` by kind."""
+    kind, _, rest = name.partition(".")
+    if kind not in had or rest.partition(".")[0] in map(_word, had[kind]):
+        return
+    raise BuildError(
+        f"{name!r} is of a {kind} {spec.name} does not have; it has {list(had[kind])}"
+    )
 
 
-def _features(spec: BuildSpec, subclass: str | None) -> tuple[type[Feature], ...]:
+def _features(
+    spec: BuildSpec, subclass: str | None, feats: Iterable[str]
+) -> tuple[type[Feature], ...]:
     """The feature classes `spec` names, each checked against the class and
     the subclass, `subclass` by its short name, it is written for, against the
-    maneuvers the character knows, and for the Commands it adds to."""
+    maneuvers, the `feats` and the species the character has, and for the Commands
+    it adds to."""
     registry = import_features()
-    known = {_maneuver_id(name) for name in spec.maneuvers}
+    had = {
+        "maneuver": spec.maneuvers,
+        "feat": tuple(feats),
+        "species": (spec.species,),
+    }
     found: list[type[Feature]] = []
     for name in spec.features:
         feature: type[Feature] = _lookup(registry, name, "feature")
@@ -297,10 +324,11 @@ def _features(spec: BuildSpec, subclass: str | None) -> tuple[type[Feature], ...
                 f"{name!r} is had from level {feature.LEVEL}, and {spec.name} "
                 f"is level {spec.level}"
             )
-        if name.startswith(_MANEUVER) and name not in known:
+        _check_had(name, spec, had)
+        if feature.LINEAGES and spec.lineage not in feature.LINEAGES:
             raise BuildError(
-                f"{name!r} is a maneuver {spec.name} does not know; it knows "
-                f"{spec.maneuvers}"
+                f"{name!r} is for {' or '.join(feature.LINEAGES)}, and the lineage "
+                f"of {spec.name} is {spec.lineage}"
             )
         found.append(feature)
     commands = {

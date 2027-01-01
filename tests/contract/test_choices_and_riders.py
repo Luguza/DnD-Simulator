@@ -52,7 +52,7 @@ from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, ActionCost
 from interaction_fixtures import TABLES, creature, raging
-from origin_fixtures import BARBARIAN, BARBARIAN_TABLE, HUMAN, SOLDIER
+from origin_fixtures import ALERT, BARBARIAN, BARBARIAN_TABLE, HUMAN, SOLDIER
 from weapon_fixtures import BREASTPLATE, GREATSWORD, HANDAXE
 
 HIT: Final = (15, 3, 4)
@@ -65,7 +65,7 @@ CATALOGUE: Final = Catalogue(
     classes={BARBARIAN.name: BARBARIAN},
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
-    feats={},
+    feats={ALERT.name: ALERT},
     weapons={w.name: w for w in (GREATSWORD, HANDAXE)},
     armour={BREASTPLATE.name: BREASTPLATE},
     tables={("Barbarian", None): BARBARIAN_TABLE},
