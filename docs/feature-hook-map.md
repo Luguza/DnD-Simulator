@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 534 matter in a fight and
-have 862 rows, and 166 are excluded, each with its reason. 177 of
-the 534 need nothing that is missing; 357 have at least one gap.
+have 862 rows, and 166 are excluded, each with its reason. 174 of
+the 534 need nothing that is missing; 360 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -45,7 +45,7 @@ the 534 need nothing that is missing; 357 have at least one gap.
 | #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius | `on_enter_radius`, on a source that overrides `radius_ft` |
 | OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending | `on_observed_turn_start`, `on_observed_turn_end` |
 | OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting | `on_observed_cast`, which does not fire until there is a spell engine |
-| FOLLOW | structural | 93 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `MoveUpTo`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. `MoveUpTo` is "you can move up to half your Speed without provoking Opportunity Attacks", on anybody's turn. Feet for the rest of the turn are no follow-up: `self.creature.economy.grant_movement()` |
+| FOLLOW | structural | 94 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `MoveUpTo`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. `MoveUpTo` is "you can move up to half your Speed without provoking Opportunity Attacks", on anybody's turn. Feet for the rest of the turn are no follow-up: `self.creature.economy.grant_movement()` |
 | #90 | structural | 57 | w3p | who stands near whom, and on which side | `ctx.defender.within(10)`, then `is_ally_of()` or `is_enemy_of()` of `self.owner`; `distance_to()` for one creature. An aura is an `Effect` each creature it can reach carries from `on_encounter_start`, whose handlers skip while its `caster` is too far |
 | #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler | a `Param` in `PARAMS`, read in the gated handler as `ctx.choices` and in a Command as `self.choices` |
 | DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes | `Duration.rounds()`, `Duration.minutes()`; a save that ends it is `RepeatSave`, passed as `repeat_save` |
@@ -54,11 +54,11 @@ the 534 need nothing that is missing; 357 have at least one gap.
 | ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed | a subclass of the Command with its own `ID` and `COST` for another price; `ATTACKS` and `ONCE_PER_ATTACK_ACTION` for one that replaces attacks; `fold()` for one carried out inside another; `economy.grant()` with `barred` for an extra action |
 | RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest | `self.creature.resources.restore()`, and `self.creature.resources.spells.restore()` for a slot |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change | - |
-| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`, `SPEED_HALVED`, `SPEED_DOUBLED`, `FLIES_TIMES_SPEED`. A jump and height are not there: `NEEDS_HOOK` |
+| SPEED | structural | 27 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`, `SPEED_HALVED`, `SPEED_DOUBLED`, `FLIES_TIMES_SPEED`. A jump and height are not there: `NEEDS_HOOK` |
 | WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack | on `ctx.attack`, or on `ctx` itself at the declaration: `ranged`, `thrown`, `attack_action`, `opportunity`, `light`, `spell`; the grip is `ctx.weapon.two_handed` |
 | COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions | on the other creature, as `ctx.defender.size`: `size`, `creature_type`, `armour_class`, `level`, `conditions`, `has_condition()`, `has_taken_turn` |
 | SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect | `ctx.against.conditions`, `ctx.against.effect`, `ctx.against.spell` |
-| LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness | - |
+| LIGHT | structural | 17 | declare | Bright Light, Dim Light and Darkness | - |
 | COMPANION | structural | 15 | declare | another creature joins the fight or is commanded | - |
 | #40 | structural | 13 | w3q | a hit cannot be made critical, and no attack context carries the distance | `ctx.make_critical()` at `on_declare_attack` or `on_incoming_attack_declared`; `ctx.attack.distance_ft` |
 | DICE | structural | 13 | w3s | a damage or healing die cannot be rerolled, floored or maximised | `ctx.damage.reroll_dice()`, `ctx.damage.floor_dice()`, `ctx.damage.maximise_dice()` before the throw; `ctx.thrown.reroll()`, `ctx.thrown.roll_twice()` at `on_damage_rolled`; the same three rules on `ctx.healing` |
@@ -98,12 +98,12 @@ the 534 need nothing that is missing; 357 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 7 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 9 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
 | SKILL | structural | 1 | declare | a skill proficiency that a feature lets its owner choose | - |
-| TERRAIN | structural | 1 | declare | a wall to climb and water to swim in | - |
+| TERRAIN | structural | 2 | declare | a wall to climb and water to swim in | - |
 | UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
 | PLAYER | structural | 3 | declare | whether another creature is a player character | - |
@@ -111,6 +111,7 @@ the 534 need nothing that is missing; 357 have at least one gap.
 | SOCIAL | structural | 1 | declare | a voice or a hand imitated, and anyone to be taken in by it | - |
 | STEPS | structural | 1 | declare | a choice made between two attacks of one Command, once the first has landed | - |
 | DAYS | structural | 1 | declare | days that pass without food or drink | - |
+| DEALT | structural | 1 | declare | damage added to an attack on condition that the attack deals some | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -146,18 +147,19 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | seven features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation, Heightened Focus and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | nine features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation, Heightened Focus, Improved Shadow Step, the point an Elemental Burst is centred on and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
 | SKILL | one feature, Primal Knowledge, and a fight seldom asks for a skill check |
-| TERRAIN | one feature, Aspect of the Wilds; the field is open and dry |
+| TERRAIN | two features, Aspect of the Wilds and Stride of the Elements; the field is open and dry |
 | ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
 | PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
 | CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
 | SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
 | STEPS | one feature, Flurry of Blows, with the third strike Heightened Focus gives it; a policy chooses once for a Command, and whatever a strike can no longer do becomes damage to an enemy in reach |
 | DAYS | one clause, Self-Restoration's; no fight lasts for days |
+| DEALT | one feature, Hand of Harm; its damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
 | UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
 
 ## What a hook hands out
@@ -511,17 +513,17 @@ The shape the pass was asked to confirm:
 | monk.elements.elemental_attunement | on_turn_start | self | normal | focus_point | - | high | structural | DUR | - |
 | monk.elements.elemental_attunement | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.elements.elemental_attunement | none | - | - | - | - | medium | structural | REACH | An effect cannot lengthen its owner's attack reach mid-fight |
-| monk.elements.elemental_burst | command | - | - | focus_point+action | - | high | - | - | - |
-| monk.elements.stride_of_the_elements | none | - | - | - | - | high | structural | SPEED | Fly and Swim Speed only while an effect is active |
+| monk.elements.elemental_burst | command | - | - | focus_point+action | - | high | structural | SQUARE | Centred on a creature |
+| monk.elements.stride_of_the_elements | none | - | - | - | - | high | structural | SPEED TERRAIN | Fly and Swim Speed only while an effect is active |
 | monk.elements.elemental_epitome | on_hit | self | normal | - | own_turn | high | - | - | - |
 | monk.elements.elemental_epitome | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | monk.elements.elemental_epitome | on_turn_start | self | normal | - | own_turn | high | structural | #92 | Which damage type to resist |
 | monk.elements.elemental_epitome | on_move | self | normal | - | - | medium | structural | FOLLOW #90 #92 | Damages each chosen creature passed within 5 ft; limit is per creature per turn |
 | monk.elements.elemental_epitome | command | - | - | bonus_action | - | medium | structural | SPEED RIDER | Step of the Wind adds 20 ft of Speed until end of turn |
-| monk.mercy.hand_of_harm | on_hit | self | normal | focus_point | turn | high | - | - | - |
+| monk.mercy.hand_of_harm | on_attack_resolved | self | normal | focus_point | turn | high | structural | FOLLOW DEALT | Only after a strike that dealt damage |
 | monk.mercy.hand_of_healing | command | - | - | focus_point+action | - | high | - | - | - |
 | monk.mercy.hand_of_healing | command | - | - | focus_point+bonus_action | - | medium | structural | ACTION | Replaces one Flurry of Blows strike with the heal |
-| monk.mercy.physicians_touch | on_hit | self | normal | - | turn | high | - | - | rides on Hand of Harm |
+| monk.mercy.physicians_touch | on_attack_resolved | self | normal | - | turn | high | - | - | rides on Hand of Harm |
 | monk.mercy.physicians_touch | command | - | - | - | - | medium | structural | RIDER | - |
 | monk.mercy.flurry_of_healing_and_harm | command | - | - | flurry_of_healing_and_harm+focus_point+bonus_action | - | high | structural | ACTION | Replaces any Flurry strikes with heals |
 | monk.mercy.flurry_of_healing_and_harm | on_hit | self | normal | flurry_of_healing_and_harm | turn | high | structural | WEAPON | Hit does not say the strike came from Flurry of Blows |
@@ -529,15 +531,15 @@ The shape the pass was asked to confirm:
 | monk.open_hand.open_hand_technique | on_hit | self | normal | - | - | high | structural | FOLLOW #92 WEAPON | Saves for push or Prone; hit does not say it came from Flurry of Blows |
 | monk.open_hand.open_hand_technique | on_leave_reach | observer | early | - | - | high | - | - | Addle: an effect on the target vetoes its own Opportunity Attack; each watcher is dispatched to separately |
 | monk.open_hand.wholeness_of_body | command | - | - | wholeness_of_body+bonus_action | - | high | - | - | - |
-| monk.open_hand.fleet_step | command | - | - | focus_point | own_turn | medium | structural | ACTION | Step of the Wind without its Bonus Action, straight after another Bonus Action |
+| monk.open_hand.fleet_step | command | - | - | focus_point | own_turn | medium | structural | ACTION SPEED | Step of the Wind without its Bonus Action, straight after another Bonus Action |
 | monk.open_hand.quivering_palm | on_hit | self | normal | focus_point | - | high | - | - | - |
 | monk.open_hand.quivering_palm | command | - | - | action | - | high | structural | ACTION | Can also replace one attack of the Attack action |
-| monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 PLACED | No lasting area on the grid; darkness needs who-sees-whom |
+| monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 LIGHT PLACED | No lasting area on the grid; darkness needs who-sees-whom. The spell is debt #117 |
 | monk.shadow.darkness | on_turn_start | self | normal | - | own_turn | medium | structural | PLACED #92 | Moves the area; a handler has no World |
 | monk.shadow.darkvision | build | - | - | - | - | medium | structural | #39 LIGHT | Sense is a build fact, but nothing reads it |
 | monk.shadow.shadow_step | command | - | - | bonus_action | - | high | structural | LIGHT | No light level on the grid |
 | monk.shadow.shadow_step | on_declare_attack | self | normal | - | - | high | structural | WEAPON | Melee attack only: a thrown melee weapon is not marked |
-| monk.shadow.improved_shadow_step | command | - | - | focus_point+bonus_action | - | high | - | - | - |
+| monk.shadow.improved_shadow_step | command | - | - | focus_point+bonus_action | - | high | structural | SQUARE | Beside a creature the policy names |
 | monk.shadow.cloak_of_shadows | command | - | - | focus_point+action | - | high | structural | DUR LIGHT | Lasts 1 minute; needs Dim Light or Darkness |
 | monk.shadow.cloak_of_shadows | on_turn_end | self | normal | - | - | high | structural | LIGHT | Ends if the turn ends in Bright Light |
 | monk.shadow.cloak_of_shadows | on_condition_gained | self | normal | - | - | high | - | - | - |

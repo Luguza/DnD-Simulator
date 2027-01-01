@@ -86,10 +86,15 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 
 ## 3. The traps
 
-- **`dice` doubles on a Critical Hit; `flat` never does.**
+- **`dice` doubles on a Critical Hit; `flat` never does.** Extra damage "when you hit and
+  deal damage" is a `DealDamage` at `on_attack_resolved`, where you double the dice yourself:
+  `monk/mercy/hand_of_harm.py`.
+- **`allies` are those standing.** One at 0 hit points is in `allies.down`, and no selector
+  names the owner: a healing feature asks for both, as `monk/mercy/hand_of_healing.py`.
 - **A number that scales is read**: `self.table_int("Rage Damage")`. The columns are the
   class table's (`SUBCLASS` set reads the subclass's; its class's is then
-  `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`). A
+  `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`, as
+  `monk/martial_arts_column.py`). A
   number the prose prints outright ("8 plus", "30-foot") is written.
 - **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
   is a Melee weapon making a ranged attack. For what `ctx.weapon` does not list
@@ -341,7 +346,8 @@ A reviewer blind to your arithmetic works each number out again from your quote.
 
 ## 9. Before you hand it over
 
-`uv run pytest tests/golden tests/contract/test_features.py` as you work, and `uv run
+`uv run pytest tests/golden tests/contract/test_features.py
+tests/contract/test_golden_arithmetic.py` as you work, and `uv run
 pytest tests/statistical/test_trials.py --record` once the code is final; at the end `uv
 run pre-commit run --all-files`, `uv run pytest`, `uv run dndsim check --packet <your
 packet> --base <the branch you left>`, and one row per feature id:

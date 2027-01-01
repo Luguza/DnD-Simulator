@@ -103,8 +103,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 63 | w4e — Assassin, Soulknife 🚀 | done | #155 |
 | — | ⏸ plan review | done | #156 |
 | 64 | w4f — Monk 🚀 | done | #157 |
-| 65 | w4f2 — Monk subclasses 🚀 | next | |
-| 66 | w4h — species traits 🚀 | queued | |
+| 65 | w4f2 — Monk subclasses 🚀 | done | #158 |
+| 66 | w4h — species traits 🚀 | next | |
 | — | ⏸ plan review | queued | |
 | 67 | w4b2 — general combat feats 🚀 | queued | |
 | 68 | w4g — slice integration, the triage of what was declared 🔒 | queued | |

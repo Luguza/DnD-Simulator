@@ -51,7 +51,7 @@ class HandOfHarm(Feature):
         "the Necrotic damage follows the strike's instead of being dealt with it, so "
         "what halves or reduces the damage of one attack leaves it whole, and a "
         "Concentration is rolled for twice: whether a hit deals damage is known only "
-        "once it is dealt (#new)",
+        "once it is dealt (DEALT)",
     )
     # No profile: damage on one hit.
     EXPECTATION = {
