@@ -102,8 +102,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 62 | w4l — what an attack is made with, and Speed halved 🔒 | done | #154 |
 | 63 | w4e — Assassin, Soulknife 🚀 | done | #155 |
 | — | ⏸ plan review | done | #156 |
-| 64 | w4f — Monk 🚀 | next | |
-| 65 | w4f2 — Monk subclasses 🚀 | queued | |
+| 64 | w4f — Monk 🚀 | done | #157 |
+| 65 | w4f2 — Monk subclasses 🚀 | next | |
 | 66 | w4h — species traits 🚀 | queued | |
 | — | ⏸ plan review | queued | |
 | 67 | w4b2 — general combat feats 🚀 | queued | |

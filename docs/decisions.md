@@ -11694,3 +11694,89 @@ None found uncut.
 Sources: `ROADMAP.md` `w4f`, `w4f2`, `w4h`, `w5g`, § The W0 debt register #114, #116, #117; `docs/feature-hook-map.md` § monk, § species,
 § Declared gaps; DESIGN.md § Settled decisions; XPHB "Monk", "Warrior of the Elements", "Dragonborn", "Goliath", "Orc", "Tiefling"; PRs #153–#155;
 § w1d, § w3o, § w4d2, § w4l, § w4e.
+
+## w4f — the Monk, levels 1 to 12
+
+The row is the contract. Eighteen features of the class itself, in `features/classes/monk/`, written by one subagent from a
+packet (`docs/workflow.md` § A batch row). The `build` rows of the map needed nothing new: the weapon training, the three
+columns of the class table, `dexterous_with` (§ w4l) and `Armour.unarmoured()` were there.
+
+### Rulings
+
+- **Only the three benefits of Martial Arts ask for Monk weapons, no armor and no Shield.** Flurry of Blows, Patient Defense, Step of the
+  Wind and Stunning Strike do not: their text has no such condition.
+- **Nobody walks between two strikes of a Flurry of Blows.** XPHB "Attack", Moving between Attacks, is about the attacks of the
+  Attack action, and a Flurry is a Bonus Action.
+- **A strike that can no longer be what the policy chose is a damage strike**, at the creatures it named and then at any enemy in
+  reach. The policy chose before the first one landed, and losing the strike is never what a player would do.
+- **The damage Deflect Attacks throws back is the type it deflects most of** (`docs/questions.md` #66), and **Resistance
+  does not finish the reduction for it** (#67).
+- **An ally is willing**, also at 0 hit points, as for Telekinetic Movement (§ w4d). The batch had left an Unconscious one behind, and
+  the reviewer pass changed it. A policy takes nobody along unless it names somebody.
+- **Self-Restoration ends the condition, whoever gave it**: a creature has a condition or it has not.
+- **Nothing is paid for what would do nothing**: a Stunning Strike on a creature this Monk has Stunned, a second Patient Defense while
+  both its benefits are up, a Step of the Wind at Speed 0, Uncanny Metabolism with nothing to regain, Deflect Attacks on
+  damage the Monk is immune to.
+
+### Trials
+
+- **Ten, none with `lacks=`.** Eight features have none and say why as text: nobody walks, rolls Initiative, or gives a condition in
+  a trial, and Martial Arts and Monk's Focus are what the others read.
+- **`Spared`** stands beside Stunning Strike. A trial counts an effect of the feature's on the foe as its profile holding, and a
+  successful save leaves one that is not the profile's. What a success is worth is still measured, by the `EXPECTATION`.
+- **`ThirdStrike`** hands Heightened Focus's choices to the Command it rides, as a build does.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Bonus Unarmed Strike, Martial Arts Die, Dexterous Attacks, Monk's Focus, Patient Defense, Uncanny Metabolism, Deflect Attacks, Stunning Strike, Empowered Strikes, Evasion | implemented |
+| Martial Arts, Unarmored Movement | approximated: natural armour counts as worn |
+| Unarmored Defense | approximated: the same, and a Shield taken up or laid down in a fight, which no Command does |
+| Flurry of Blows | approximated: what each strike does is chosen before the first (`STEPS`) |
+| Extra Attack | approximated: an Attack action on another's turn, as the other classes' |
+| Heightened Focus | approximated: the companion is put down after each walk, in a space the player does not choose (`SQUARE`) |
+| Step of the Wind | needs_hook: the doubled jump (`SPEED`); the rest is implemented |
+| Self-Restoration | needs_hook: days without food (`DAYS`); the rest is implemented |
+
+`STEPS` and `DAYS` are new codes of the map, to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Monk
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_monk_bonus_unarmed_strike.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_monk_deflect_attacks.py` | 29 | 28 | 0 | 0 | 1 |
+| `test_monk_dexterous_attacks.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_monk_empowered_strikes.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_monk_evasion.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_monk_extra_attack.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_monk_flurry_of_blows.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_monk_heightened_focus.py` | 17 | 16 | 0 | 0 | 1 |
+| `test_monk_martial_arts.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_monk_martial_arts_die.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_monk_monks_focus.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_monk_patient_defense.py` | 19 | 17 | 0 | 0 | 2 |
+| `test_monk_self_restoration.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_monk_step_of_the_wind.py` | 14 | 12 | 0 | 0 | 2 |
+| `test_monk_stunning_strike.py` | 25 | 25 | 0 | 0 | 0 |
+| `test_monk_unarmored_defense.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_monk_unarmored_movement.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_monk_uncanny_metabolism.py` | 8 | 8 | 0 | 0 | 0 |
+
+Three derivers took the eighteen goldens between them. A value the golden puts in, and a profile whose content the deriver gave without its
+spelling, count as agreeing when they fit.
+
+**Discrepancies**: none.
+
+**Unsettled**, each ruled above: the type thrown back of an attack with two; whether an Unconscious ally is willing, where the golden said
+no and now says yes; and the second Patient Defense and the two Steps of the Wind that would buy nothing. The deriver would have
+allowed the second Patient Defense, since the quote does not forbid it.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4f.md`](reviewer-pass/w4f.md).
+
+Sources: `ROADMAP.md` `w4f`; `docs/feature-hook-map.md` § monk, § Declared gaps; `docs/questions.md` #66, #67; XPHB "Monk", "Attack",
+"Unarmed Strike", "Dodge"; § w4d, § w4l.

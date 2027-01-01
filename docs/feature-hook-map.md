@@ -8,8 +8,8 @@ its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
 masteries and species traits, at every level: 536 matter in a fight and
-have 864 rows, and 164 are excluded, each with its reason. 180 of
-the 536 need nothing that is missing; 356 have at least one gap.
+have 864 rows, and 164 are excluded, each with its reason. 179 of
+the 536 need nothing that is missing; 357 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -98,7 +98,7 @@ the 536 need nothing that is missing; 356 have at least one gap.
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
 | COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
 | IMPROVISED | structural | 1 | declare | an improvised weapon | - |
-| SQUARE | structural | 6 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| SQUARE | structural | 7 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
@@ -109,6 +109,8 @@ the 536 need nothing that is missing; 356 have at least one gap.
 | PLAYER | structural | 3 | declare | whether another creature is a player character | - |
 | CRIT-WEAPON | structural | 2 | declare | a wider range for Critical Hits limited to weapons and Unarmed Strikes | - |
 | SOCIAL | structural | 1 | declare | a voice or a hand imitated, and anyone to be taken in by it | - |
+| STEPS | structural | 1 | declare | a choice made between two attacks of one Command, once the first has landed | - |
+| DAYS | structural | 1 | declare | days that pass without food or drink | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -144,7 +146,7 @@ section says why.
 | VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
 | COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
 | IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
-| SQUARE | six features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| SQUARE | seven features, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation, Heightened Focus and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
@@ -154,6 +156,8 @@ section says why.
 | PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
 | CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
 | SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
+| STEPS | one feature, Flurry of Blows, with the third strike Heightened Focus gives it; a policy chooses once for a Command, and whatever a strike can no longer do becomes damage to an enemy in reach |
+| DAYS | one clause, Self-Restoration's; no fight lasts for days |
 | UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
 
 ## What a hook hands out
@@ -478,7 +482,7 @@ The shape the pass was asked to confirm:
 | monk.martial_arts | build | - | - | - | - | medium | - | - | Only its own rule is the no-armour, Monk-weapon gate on three listed benefits |
 | monk.martial_arts_die | build | - | - | - | - | high | - | - | - |
 | monk.unarmored_defense | build | - | - | - | - | high | - | - | - |
-| monk.flurry_of_blows | command | - | - | focus_point+bonus_action | - | high | - | - | - |
+| monk.flurry_of_blows | command | - | - | focus_point+bonus_action | - | high | structural | STEPS | The options and targets of all the strikes are chosen at once |
 | monk.monks_focus | build | - | - | focus_point | - | high | - | - | - |
 | monk.patient_defense | command | - | - | focus_point+bonus_action | - | high | - | - | - |
 | monk.patient_defense | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
@@ -493,8 +497,8 @@ The shape the pass was asked to confirm:
 | monk.empowered_strikes | on_damage_roll | self | normal | - | - | medium | structural | BAG #92 | the base damage type changed |
 | monk.evasion | on_save_resolved | target | normal | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
 | monk.heightened_focus | command | - | - | focus_point+bonus_action | - | high | - | - | - |
-| monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED | Step of the Wind carries a willing ally along the owner's later moves |
-| monk.self_restoration | on_turn_end | self | normal | - | own_turn | medium | structural | #92 | Which of the three conditions to remove is a choice |
+| monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED SQUARE | Step of the Wind carries a willing ally along the owner's later moves |
+| monk.self_restoration | on_turn_end | self | normal | - | own_turn | medium | structural | #92 DAYS | Which of the three conditions to remove is a choice |
 | monk.deflect_energy | on_incoming_damage | target | normal | reaction | - | high | structural | #89 | Same handler as Deflect Attacks without the type filter |
 | monk.disciplined_survivor | on_save_resolved | target | late | focus_point | - | high | structural | D20 | Reroll of a failed save |
 | monk.disciplined_survivor | build | - | - | - | - | high | - | - | - |
