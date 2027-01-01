@@ -199,6 +199,10 @@ for the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`
 handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
 after it. "You can replace one of your attacks" is one, with `ATTACKS = 1`.
 
+Who stands in an area of effect is `in_sphere()`, `in_cone()` or `in_line()` of
+`features/areas.py`, aimed at the creature a `Param(..., selects=True)` names; that it is
+within range and in sight is yours to ask, with `world.in_line_of_sight()`.
+
 Several attacks or actions in one Command are each carried out with `self.fold()`, as
 `monk/strikes.py`; an attack in it is given its `trigger` there, or a policy's `trigger.crit`
 reads the attack before.

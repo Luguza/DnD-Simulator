@@ -7,9 +7,9 @@ Which hook each XPHB feature plugs into, and what the closed registry
 its batch.
 
 It covers the 700 class, subclass and optional features, feats, weapon
-masteries and species traits, at every level: 536 matter in a fight and
-have 864 rows, and 164 are excluded, each with its reason. 179 of
-the 536 need nothing that is missing; 357 have at least one gap.
+masteries and species traits, at every level: 534 matter in a fight and
+have 862 rows, and 166 are excluded, each with its reason. 177 of
+the 534 need nothing that is missing; 357 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -511,7 +511,6 @@ The shape the pass was asked to confirm:
 | monk.elements.elemental_attunement | on_turn_start | self | normal | focus_point | - | high | structural | DUR | - |
 | monk.elements.elemental_attunement | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.elements.elemental_attunement | none | - | - | - | - | medium | structural | REACH | An effect cannot lengthen its owner's attack reach mid-fight |
-| monk.elements.manipulate_elements | build | - | - | - | - | high | - | - | - |
 | monk.elements.elemental_burst | command | - | - | focus_point+action | - | high | - | - | - |
 | monk.elements.stride_of_the_elements | none | - | - | - | - | high | structural | SPEED | Fly and Swim Speed only while an effect is active |
 | monk.elements.elemental_epitome | on_hit | self | normal | - | own_turn | high | - | - | - |
@@ -536,7 +535,6 @@ The shape the pass was asked to confirm:
 | monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 PLACED | No lasting area on the grid; darkness needs who-sees-whom |
 | monk.shadow.darkness | on_turn_start | self | normal | - | own_turn | medium | structural | PLACED #92 | Moves the area; a handler has no World |
 | monk.shadow.darkvision | build | - | - | - | - | medium | structural | #39 LIGHT | Sense is a build fact, but nothing reads it |
-| monk.shadow.shadowy_figments | build | - | - | - | - | high | - | - | - |
 | monk.shadow.shadow_step | command | - | - | bonus_action | - | high | structural | LIGHT | No light level on the grid |
 | monk.shadow.shadow_step | on_declare_attack | self | normal | - | - | high | structural | WEAPON | Melee attack only: a thrown melee weapon is not marked |
 | monk.shadow.improved_shadow_step | command | - | - | focus_point+bonus_action | - | high | - | - | - |
@@ -1213,10 +1211,12 @@ The shape the pass was asked to confirm:
 | monk.acrobatic_movement | exploration |
 | monk.epic_boon | build choice |
 | monk.elements.warrior_of_the_elements | heading |
+| monk.elements.manipulate_elements | exploration |
 | monk.mercy.warrior_of_mercy | heading |
 | monk.mercy.implements_of_mercy | build choice |
 | monk.open_hand.warrior_of_the_open_hand | heading |
 | monk.shadow.shadow_arts | pointer |
+| monk.shadow.shadowy_figments | exploration |
 | monk.shadow.warrior_of_shadow | heading |
 | paladin.fighting_style | build choice |
 | paladin.divine_sense | exploration |
