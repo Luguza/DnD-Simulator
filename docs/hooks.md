@@ -100,7 +100,7 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | Hook | Scope | Context | When |
 |---|---|---|---|
 | `on_move` | `SELF` | [`MoveContext`](#movecontext) | The owner moves along a resolved route (Charger, Mobile, Cunning Action). |
-| `on_leave_reach` | `OBSERVER` | [`LeaveReachContext`](#leavereachcontext) | A creature leaves the owner's reach; the opportunity attack trigger. |
+| `on_leave_reach` | `OBSERVER` | [`LeaveReachContext`](#leavereachcontext) | A creature leaves the owner's reach, or a handler asks for an Opportunity Attack against it. |
 | `on_resource_spent` | `SELF` | [`ResourceSpentContext`](#resourcespentcontext) | The owner spends a resource (a slot, a rage, a superiority die). |
 | `on_action` | `SELF` | [`ActionContext`](#actioncontext) | The owner is about to take an action, Bonus Action or Reaction, which a veto refuses (Daze, Charger). |
 | `on_action_taken` | `SELF` | [`ActionContext`](#actioncontext) | The owner has taken an action, Bonus Action or Reaction (Boon of the Night Spirit). |
@@ -749,9 +749,11 @@ Handed to `on_move`.
 
 ### `LeaveReachContext`
 
-`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach.
+`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach, or an Opportunity Attack against them was asked for.
 
 **One five-foot step, not a whole move.** `origin` is the square the mover is standing on *now*, and still stands on while the reaction resolves; `destination` is the adjacent square it is about to step into (`docs/decisions.md` § w0g3).
+
+`MakeOpportunityAttack` offers it for a creature that takes no step: the two are then the one square it stands on, and a handler for a creature that leaves compares them (`docs/decisions.md` § w4m).
 
 Handed to `on_leave_reach`.
 

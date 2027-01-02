@@ -25,12 +25,14 @@ from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import StatBlock, Weapon
 from dndsim.engine.attack import ATTACK, resolve_attack
 from dndsim.engine.world import World
+from dndsim.features.classes.monk.open_hand.addled import Addled
 from dndsim.hooks.contexts import (
     ActionContext,
     AttackDeclaredContext,
     AttackResolvedContext,
     Combatant,
     FollowUp,
+    LeaveReachContext,
     MakeOpportunityAttack,
 )
 from dndsim.hooks.decorator import R, hook
@@ -211,6 +213,33 @@ def test_a_creature_out_of_reach_is_not_attacked() -> None:
     fight.provoke()
     assert fight.answers == []
     assert fight.guard.economy.reactions == 1
+
+
+def test_a_guard_that_cannot_make_opportunity_attacks_makes_none() -> None:
+    """XPHB 107, Addle: "The target can't make Opportunity Attacks"."""
+    fight = Fight()
+    fight.guard.effects.apply(Addled(fight.guard))
+    fight.provoke()
+    assert fight.answers == []
+    assert fight.guard.economy.reactions == 1
+
+
+def test_what_answers_the_offer_sees_that_the_target_stays() -> None:
+    fight = Fight(15, 4, 4)
+    seen: list[tuple[object, object, object]] = []
+
+    class Sees(HookSource):
+        __slots__ = ()
+        ID = "test.sees"
+
+        @hook("on_leave_reach")
+        def see(self, ctx: LeaveReachContext) -> R:
+            seen.append((ctx.mover, ctx.origin, ctx.destination))
+            return R.SKIPPED
+
+    fight.guard.attach(Sees(fight.guard))
+    fight.provoke()
+    assert seen == [(fight.foe, Cell(1, 0), Cell(1, 0))]
 
 
 def test_an_action_refused_makes_no_attack_and_keeps_the_reaction() -> None:

@@ -12053,7 +12053,8 @@ Sources: `ROADMAP.md` `w4m`, `w4b2`, `w4g`, `w6a`, § The W0 debt register #71, 
 Debts #71 and #118, and the map's `SKILL`. The row is the contract; this is why the answers have the shape they do.
 
 **The row's Produces cell omitted** `creatures/resources.py`, where a pool is described, `api.py`, whose `inspect` names what a
-character is proficient in, and the trial harness, which hands a feature what a build would. It is corrected in the same diff.
+character is proficient in, `hooks/definitions.py` and `apl/namespace.py`, which describe the offer of an Opportunity Attack, and the trial harness, which hands a
+feature what a build would. It is corrected in the same diff.
 
 ### A skill is had from a level
 
@@ -12089,10 +12090,12 @@ A pool has a die already, so no field was needed. A `Creature` without a class h
 
 ### An Opportunity Attack is the one there is, offered once more
 
-- **`MakeOpportunityAttack` has the creature's own rule answer the offer a step out of reach makes**, with origin and destination the square
-  the target stands on. The Reaction, the gate, `on_action`, the options and the announcement are then the dispatcher's and that rule's, and cannot
-  differ from those of any other Opportunity Attack.
-- **Only the rule is asked**, not everything that listens to `on_leave_reach`: nothing has left.
+- **`MakeOpportunityAttack` makes the offer a step out of reach makes**, with origin and destination the square
+  the target stands on. The Reaction, the gate, `on_action`, the options and the announcement are then the dispatcher's and
+  `OpportunityAttacks`', and cannot differ from those of any other Opportunity Attack.
+- **Everything that listens to `on_leave_reach` is asked.** What keeps a creature from making Opportunity Attacks is a veto there (`Addled`), and the first
+  cut, which asked the one rule alone because nothing has left, went past it. The price is that a feature about a creature that does leave, as
+  `w5g`'s War Caster is, compares the two squares.
 - **The handler has neither `costs=` nor `gate=`.** With both there, the Reaction would be gone before the attack asked for it.
 - **Sight is the handler's to ask.** A step asks it because the rule for leaving a reach does; Sentinel's sentence says "within 5 feet of you" and no more.
 - **A kind of its own, and not a flag on `MakeAttack`**, whose weapon the policy may not choose here and which costs nothing.

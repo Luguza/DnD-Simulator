@@ -1,5 +1,6 @@
 """The Opportunity Attack: one melee attack, made with the Reaction, against a
-creature leaving your reach (XPHB, "Combat" -> Opportunity Attacks).
+creature leaving your reach (XPHB, "Combat" -> Opportunity Attacks), or one a
+handler asks for it against.
 
 `OpportunityAttack` is the Command, the Damage option; `OpportunityGrapple`,
 `OpportunityShoveDown` and `OpportunityShovePush` are the Unarmed Strike's
@@ -27,7 +28,6 @@ from dndsim.engine.attack import (
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import LeaveReachContext
 from dndsim.hooks.decorator import R, hook
-from dndsim.hooks.definitions import ON_LEAVE_REACH
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost, SaveOutcome
 
@@ -236,8 +236,9 @@ class Options(Protocol):
 
 
 class OpportunityAttacks(HookSource):
-    """Offers its owner an opportunity attack against each creature that
-    leaves its reach, gated on the owner's policy under `OpportunityAttack.ID`.
+    """Makes its owner's opportunity attack against each creature it is offered
+    one against at `on_leave_reach`, gated on the owner's policy under
+    `OpportunityAttack.ID`.
 
     With no `policy` it is the Damage option; with one, it is whichever legal
     option `policy` names first. `contexts` is the reaction's own attack pool,
@@ -277,17 +278,6 @@ class OpportunityAttacks(HookSource):
         self.policy = policy
         named = frozenset() if policy is None else policy.named(OpportunityAttack.ID)
         self._unarmed = tuple(option for option in _UNARMED if option.OPTION in named)
-
-    def offer(self, target: Creature) -> None:
-        """Offer its owner the attack against `target`, which stays where it
-        is: the same offer a step out of reach makes, answered by this rule
-        alone."""
-        square = target.position
-        ctx = LeaveReachContext(
-            creature=self._creature, mover=target, origin=square, destination=square
-        )
-        self._creature.dispatcher.dispatch(ON_LEAVE_REACH, ctx, only=(self,))
-        ctx.close()
 
     @hook(
         "on_leave_reach",

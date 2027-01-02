@@ -14,7 +14,7 @@ from dndsim.actions.unarmed import loosen_grapples
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import Effect
+from dndsim.creatures.effects import Effect, apply_pending
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.attack import Trigger
 from dndsim.engine.damage import resolve_damage
@@ -34,6 +34,7 @@ from dndsim.hooks.contexts import (
     GiveTempHp,
     Heal,
     Kill,
+    LeaveReachContext,
     MakeAttack,
     MakeOpportunityAttack,
     MoveUpTo,
@@ -42,6 +43,7 @@ from dndsim.hooks.contexts import (
     StraightToward,
     Teleport,
 )
+from dndsim.hooks.definitions import ON_LEAVE_REACH
 from dndsim.rules.enums import ActionCost, SaveOutcome
 
 __all__ = ["FollowUpAttack", "resolve_follow_up"]
@@ -201,10 +203,18 @@ def _attack(world: World, source: str, request: MakeAttack) -> None:
 
 
 def _opportunity(world: World, request: MakeOpportunityAttack) -> None:
+    """Offer `on_leave_reach`, which whatever forbids or makes an Opportunity
+    Attack listens to, for a target that stays on its square."""
     attacker, target = _seated(world, request.attacker), _seated(world, request.target)
-    rule = _rule(attacker)
-    if rule is not None and not attacker.is_down and not target.dead:
-        rule.offer(target)
+    if attacker.is_down or target.dead:
+        return
+    square = target.position
+    ctx = LeaveReachContext(
+        creature=attacker, mover=target, origin=square, destination=square
+    )
+    attacker.dispatch(ON_LEAVE_REACH, ctx)
+    apply_pending(ctx, attacker, target)
+    ctx.close()
 
 
 def _move(world: World, source: str, request: MoveUpTo) -> None:
@@ -268,15 +278,9 @@ def _granted(
 def _trigger(attacker: Creature) -> Trigger | None:
     """The `trigger.*` root `attacker`'s policy reads, off its opportunity
     attack, whose policy is the same; `None` for a creature without one."""
-    rule = _rule(attacker)
-    return None if rule is None else rule.trigger
-
-
-def _rule(creature: Creature) -> OpportunityAttacks | None:
-    """The opportunity attack `creature` carries, `None` for one without."""
-    for source in creature.dispatcher.sources():
+    for source in attacker.dispatcher.sources():
         if isinstance(source, OpportunityAttacks):
-            return source
+            return source.trigger
     return None
 
 

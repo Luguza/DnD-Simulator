@@ -148,7 +148,8 @@ class TriggerProxy:
     """The `trigger.*` root: what is being offered, right now.
 
     `bind()` is the `Trigger` `engine/attack.py` tells about an attack;
-    `offer_movement()` is told about a creature leaving reach.
+    `offer_movement()` is told whom an Opportunity Attack is offered against, and the
+    square it is leaving and the one it is stepping into, the same when it stays.
     """
 
     __slots__ = ("crit", "damage_estimate", "destination", "mover", "origin", "stamp")
@@ -172,7 +173,7 @@ class TriggerProxy:
     def offer_movement(
         self, mover: Creature, origin: "CellLike", destination: "CellLike"
     ) -> None:
-        """A creature is leaving reach: replaces the whole offer."""
+        """An Opportunity Attack is on offer: replaces the whole offer."""
         self.stamp = _next_offer()
         self.crit = False
         self.damage_estimate = 0
