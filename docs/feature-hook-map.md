@@ -889,7 +889,7 @@ The shape the pass was asked to confirm:
 | invocation.investment_of_the_chain_master | command | - | - | bonus_action | - | high | structural | COMPANION | Familiar attacks on command; it also gets a speed and the Warlock's save DC |
 | invocation.investment_of_the_chain_master | on_damage_roll | self | normal | - | - | medium | structural | COMPANION BAG | Familiar's physical damage becomes Necrotic or Radiant |
 | invocation.investment_of_the_chain_master | none | - | - | reaction | - | high | additive | OBS-ATTACK | Seeing the familiar take damage, to grant Resistance with the Warlock's reaction |
-| invocation.lifedrinker | on_hit | self | normal | hit_die | turn | high | structural | FOLLOW #92 | Heal by a Hit Die roll; optional heal and damage type are choices. The die is only for the heal |
+| invocation.lifedrinker | on_hit | self | normal | hit_point_dice | turn | high | structural | FOLLOW #92 | Heal by a Hit Die roll; optional heal and damage type are choices. The die is only for the heal |
 | invocation.master_of_myriad_forms | command | - | - | action | - | medium | structural | FORM | Alter Self can grant natural weapons; spell text is not in the batch |
 | invocation.one_with_shadows | command | - | - | action | - | medium | structural | LIGHT | Legal only in Dim Light or Darkness; the grid has no light |
 | invocation.otherworldly_leap | command | - | - | bonus_action | - | medium | structural | SPEED | Jump at will; jump distance is not modelled |
@@ -1075,7 +1075,7 @@ The shape the pass was asked to confirm:
 | feat.unarmed_fighting | on_damage_roll | self | normal | - | - | medium | structural | BAG | 1d6, or 1d8 with empty hands, replaces the strike's normal damage at the roll |
 | feat.unarmed_fighting | on_turn_start | self | normal | - | own_turn | high | structural | FOLLOW #90 | Deals 1d4 to a creature Grappled by the owner, who is not a participant |
 | feat.war_caster | on_concentration_check | self | normal | - | - | high | - | - | - |
-| feat.war_caster | on_leave_reach | observer | normal | reaction | - | high | structural | FOLLOW ACTION | Casts a one-action, single-target spell in place of the Opportunity Attack |
+| feat.war_caster | on_leave_reach | observer | normal | reaction | - | high | structural | FOLLOW ACTION | Casts a one-action, single-target spell in place of the Opportunity Attack, against a creature that leaves reach: `ctx.origin` is not `ctx.destination` |
 | feat.weapon_master | build | - | - | - | - | high | - | - | - |
 
 ### mastery

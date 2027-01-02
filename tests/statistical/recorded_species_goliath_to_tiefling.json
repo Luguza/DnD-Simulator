@@ -1,26 +1,26 @@
 {
   "species.goliath.fires_burn": {
-    "4bfa5dffd7b0aa409c7311c9277dba133fa21c07fa3644079e6597aef261914b": []
+    "435f1e0b3b1846834e281970ad0d6d1875d9e704133a51aedbd281478bf05dc7": []
   },
   "species.goliath.frosts_chill": {
-    "3058dd30fca1241167c36e601ef375081530ec871e98d4aa1478015afc4455f3": []
+    "db9cdeacf58cad11e34d53208dc2f61db4ddab927b234e58339c5c56a770a63a": []
   },
   "species.goliath.hills_tumble": {
-    "b9a8fdd445aed92a7b5764076259cdf13b37b969339220f1785741a646288f28": []
+    "88ebfb63958241f6ca14de5a6dba273ab0beb250dcff7eb38a8fb1c217d4d1a3": []
   },
   "species.goliath.stones_endurance": {
-    "d017db74ee44e019a540fe85e475d38db44755245788e6c0ad0f4418b759167c": []
+    "20dedf65db2008b06842b4fa31c9b5ce7620b6ad3e8539d80ee8b68c87c67955": []
   },
   "species.goliath.storms_thunder": {
-    "e6ecf087e387ded3177a0342fca8ae83acd39c5d4198a33a939127bd06e228f1": []
+    "86e72fb1fe374fa7680d3c469c9c8007ebefd67124248b4bb2244e0270426d2e": []
   },
   "species.halfling.luck": {
-    "dd410314d22458a1317d38e745d7ea86ea64dbdbffe9409ba2b6a950dcb53fb5": []
+    "a13d63300372e45ee3ee172b6614f8a253e719cebf7fed2c4e0f766da85ed9b5": []
   },
   "species.human.resourceful": {
-    "0af77e20589848a2b2e0b76ed3b4b9860d99c4fecdc7824dae263e689ec9c920": []
+    "b247cb49b7006d9dbada2f3b32f7484269f9958d47ca0980a48f54bfaf4ccace": []
   },
   "species.tiefling.fiendish_legacy": {
-    "12f16ebc6b5ffa7ba3ca06ab7ce393e107eaeaf6750cadc010f69ac804bd3521": []
+    "8f0ee3c6d83ca8238e3e04a8ca0f560d7bdb0067baa2bed241cdab3b17a28510": []
   }
 }
