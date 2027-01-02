@@ -231,7 +231,9 @@ rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
 `ID`. With a wrong key `can_spend()` just says no and your feature never fires, so have
 the golden see it spend. Hit Point Dice are a character's own pool, `HIT_POINT_DICE` of
 `creatures/resources.py`, whose `spec.die` is the die; a creature without them has no such
-pool. In a golden add `hit_point_dice(Dice(1, 10))` to its `resources`.
+pool. In a golden add `hit_point_dice(Dice(1, 10))` to its `resources`; a trial puts `Hardy` of
+`trials_feats_alert_to_lucky.py` `beside`. What a finished rest gives is given as the next
+fight starts, once: `feats/musician.py`.
 
 ## 5. The profile
 
@@ -341,7 +343,7 @@ exact integers written out, never computed from one of the test's inputs:
   13 if it is Ranged.
 - Sides, distance, follow-ups and time need a `World` with both creatures seated. There
   are two scripts of dice: what a **follow-up** rolls comes from
-  `World(rng=scripted_rng([...]))`, what an attack or a **Command** rolls from the one
+  `World(rng=scripted_rng([...]))`, needed even for one that rolls nothing, what an attack or a **Command** rolls from the one
   given to `strike` or `execute(rng=)`.
 - A gated handler needs a policy: `creature.dispatcher.bind(gate=Policy())`, with `Policy`
   from `interaction_fixtures.py`. That one chooses nothing: with a `Param`, bind a real

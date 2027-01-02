@@ -313,7 +313,7 @@ there is local to a module.
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
 | `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k, § The plan review after w4a |
 | `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review, § The plan review after w4a |
-| `features/feats/`, a feat, its own Ability Score Increase, Weapon Master, `Creature.loads_freely` | § w4b |
+| `features/feats/`, a feat, its own Ability Score Increase, Weapon Master, `Creature.loads_freely`, what a rest gives a fight | § w4b, § w4b2 |
 | `features/classes/barbarian/`, an active Rage, Reckless Attack, a subclass's short name in a build | § w4c |
 | `features/classes/fighter/`, Heroic Inspiration, a subclass's Fighting Style in a build | § w4d |
 | `features/classes/fighter/battle_master/`, a maneuver, Superiority Dice, `maneuvers:` in a build | § w4d2 |
