@@ -16,7 +16,7 @@ __all__ = ["BattleMedic"]
 
 class BattleMedic(Action[None]):
     """Has the first creature chosen that lacks Hit Points, and has a Hit Point Die
-    left, expend it, and `tend`s to it."""
+    left, expend it, and `tend`s to it; another that does, if none chosen does."""
 
     __slots__ = ("tend", "world")
 
@@ -44,13 +44,12 @@ class BattleMedic(Action[None]):
         return bool(self._patients())
 
     def _perform(self, rng: Rng) -> None:
-        own, found = self.choices["own"], self._patients()
-        order = list(self.choices["patient"])
-        if own != "never":
-            order.insert(0 if own == "first" else len(order), self.actor)
-        if self.choices["down"]:
-            order[:0] = [one for one in found if one.is_down]
-        patient = next((one for one in order if one in found), None)
-        if patient is not None:
-            patient.resources.spend(HIT_POINT_DICE)
-            self.tend(patient, rng)
+        me, found = self.actor, self._patients()
+        order = [one for one in found if one.is_down] if self.choices["down"] else []
+        order += [me] if self.choices["own"] == "first" else []
+        # Then whoever is left, so that the action is never spent on nobody.
+        others = [one for one in found if one is not me]
+        order += [*self.choices["patient"], *others, me]
+        patient = next(one for one in order if one in found)
+        patient.resources.spend(HIT_POINT_DICE)
+        self.tend(patient, rng)

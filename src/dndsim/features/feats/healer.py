@@ -29,7 +29,7 @@ class Healer(Feature):
         Param(
             "patient",
             "whom to tend to: the first of these within 5 feet that lacks hit points "
-            "and has a Hit Point Die left",
+            "and has a Hit Point Die left, and any other ally only after them",
             selects=True,
             default="allies",
         ),
@@ -41,8 +41,8 @@ class Healer(Feature):
         ),
         Param(
             "own",
-            "whether you come before them, after them or not at all",
-            options=("first", "last", "never"),
+            "whether you come before them, or after every ally",
+            options=("first", "last"),
             default="last",
         ),
     )

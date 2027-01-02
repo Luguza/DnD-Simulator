@@ -38,7 +38,12 @@ class Cure:
 
 
 def fight(
-    *, hp: int = 60, ally_hp: int = 40, cell: int = -1, level: int = 5, own: str = ""
+    *,
+    hp: int = 60,
+    ally_hp: int = 40,
+    cell: int = -1,
+    level: int = 5,
+    **chosen: str,
 ) -> tuple[World, Creature, Creature, Apl]:
     """The healer's turn, with so many hit points each and the ally at a cell."""
     hero = hero_of(level)
@@ -47,8 +52,7 @@ def fight(
     ally.resources.add(hit_point_dice(Dice(1, 8)))
     ally.initiative = LATER
     world = seated([hero, ally], [dummy()])
-    with_ = (("own", own),) if own else ()
-    entry = Entry(Healer.ID, with_=with_, move="hold")
+    entry = Entry(Healer.ID, with_=tuple(chosen.items()), move="hold")
     policy = arm(hero, world, [entry], Healer)
     hero.economy.turn_started(hero.speed_ft)
     hero.hp, ally.hp = hp, ally_hp
@@ -92,7 +96,7 @@ def test_it_gets_up_an_ally_at_0() -> None:
 
 @pytest.mark.parametrize(
     ("own", "hero_hp", "ally_hp"),
-    [("first", 28, 40), ("last", 20, 48), ("never", 20, 48)],
+    [("first", 28, 40), ("last", 20, 48)],
 )
 def test_the_healer_too_in_the_order_chosen(
     own: str, hero_hp: int, ally_hp: int
@@ -101,6 +105,13 @@ def test_the_healer_too_in_the_order_chosen(
     takes(world, hero, policy, 5)
     # 20 + 5 + 3, or 40 + 5 + 3.
     assert (hero.hp, ally.hp) == (hero_hp, ally_hp)
+
+
+def test_the_one_who_needs_it_when_nobody_named_does() -> None:
+    world, hero, ally, policy = fight(ally_hp=0, patient="enemies", down="False")
+    takes(world, hero, policy, 2)
+    # The hero is unhurt: 0 + 2 + 3.
+    assert ally.hp == 5
 
 
 @pytest.mark.parametrize("case", [{"cell": -2}, {"ally_hp": 60}])

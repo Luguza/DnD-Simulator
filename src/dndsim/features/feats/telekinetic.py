@@ -53,8 +53,9 @@ class Telekinetic(Feature):
         "components, Invisible, and 30 feet farther off (#117)",
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
-        "an ally is shoved only while an enemy could be: whether there is anyone to "
-        "shove is settled before the policy says whom (UNASKED)",
+        "an ally is shoved only while an enemy could be, and a policy that names "
+        "nobody within 30 feet then spends its Bonus Action on nobody: whether there "
+        "is anyone to shove is settled before it says whom (UNASKED)",
     )
     # No profile: no key says where a creature stands.
     EXPECTATION = {

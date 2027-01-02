@@ -1078,7 +1078,7 @@ The shape the pass was asked to confirm:
 | feat.tavern_brawler | on_damage_roll | self | normal | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
 | feat.tavern_brawler | build | - | - | - | - | high | structural | IMPROVISED | - |
 | feat.telekinetic | command | - | - | bonus_action | - | high | structural | UNASKED | An ally is shoved only while an enemy could be |
-| feat.telekinetic | build | - | - | - | - | high | - | - | - |
+| feat.telekinetic | build | - | - | - | - | high | - | - | Mage Hand is debt #117 |
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |
 | feat.two_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
