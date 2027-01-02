@@ -8,8 +8,8 @@ its batch.
 
 It covers the 706 class, subclass and optional features, feats, weapon
 masteries and species traits, a Giant Ancestry's six boons among them, at every
-level: 540 matter in a fight and have 865 rows, and 166 are excluded, each with
-its reason. 173 of the 540 need nothing that is missing; 367 have at least one gap.
+level: 539 matter in a fight and have 864 rows, and 167 are excluded, each with
+its reason. 172 of the 539 need nothing that is missing; 367 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -102,7 +102,7 @@ its reason. 173 of the 540 need nothing that is missing; 367 have at least one g
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
-| SKILL | structural | 1 | declare | a skill proficiency that a feature lets its owner choose | - |
+| SKILL | structural | 1 | w4m | a skill proficiency that a feature lets its owner choose | - |
 | TERRAIN | structural | 3 | declare | a wall to climb, water to swim in and stone to stand on | - |
 | UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
@@ -153,7 +153,6 @@ section says why.
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
-| SKILL | one feature, Primal Knowledge, and a fight seldom asks for a skill check |
 | TERRAIN | three features, Aspect of the Wilds, Stride of the Elements and Stonecunning; the field is open and dry, and not said to be stone (`docs/questions.md` #69) |
 | ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
 | PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
@@ -1071,7 +1070,6 @@ The shape the pass was asked to confirm:
 | feat.tavern_brawler | build | - | - | - | - | high | structural | IMPROVISED | - |
 | feat.telekinetic | command | - | - | bonus_action | - | high | - | - | - |
 | feat.telekinetic | build | - | - | - | - | high | - | - | - |
-| feat.telepathic | build | - | - | - | - | high | - | - | - |
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |
 | feat.two_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
@@ -1153,36 +1151,39 @@ The shape the pass was asked to confirm:
 
 ## Excluded
 
+A build choice names the key of `builds/schema.py` that makes it, or the
+`ROADMAP.md` row that will; level 19 is past the limit of 12.
+
 | feature_id | reason |
 |---|---|
 | barbarian.barbarian_subclass | heading |
-| barbarian.ability_score_improvement | build choice |
+| barbarian.ability_score_improvement | build choice: `feats` |
 | barbarian.subclass_feature | heading |
-| barbarian.epic_boon | build choice |
+| barbarian.epic_boon | build choice: level 19 |
 | barbarian.berserker.path_of_the_berserker | heading |
 | barbarian.wild_heart.path_of_the_wild_heart | heading |
 | barbarian.wild_heart.animal_speaker | exploration |
 | barbarian.wild_heart.nature_speaker | exploration |
 | barbarian.world_tree.path_of_the_world_tree | heading |
 | barbarian.zealot.path_of_the_zealot | heading |
-| bard.expertise | build choice |
+| bard.expertise | build choice: `w4m` |
 | bard.bard_subclass | heading |
-| bard.ability_score_improvement | build choice |
+| bard.ability_score_improvement | build choice: `feats` |
 | bard.subclass_feature | heading |
-| bard.epic_boon | build choice |
+| bard.epic_boon | build choice: level 19 |
 | bard.dance.college_of_dance | heading |
 | bard.dance.dance_virtuoso | social |
 | bard.dance.dazzling_footwork | pointer |
 | bard.glamour.college_of_glamour | heading |
 | bard.lore.college_of_lore | heading |
-| bard.lore.bonus_proficiencies | build choice |
+| bard.lore.bonus_proficiencies | build choice: `w4m` |
 | bard.valor.college_of_valor | heading |
 | cleric.divine_order | pointer |
 | cleric.cleric_subclass | heading |
-| cleric.ability_score_improvement | build choice |
+| cleric.ability_score_improvement | build choice: `feats` |
 | cleric.subclass_feature | heading |
 | cleric.blessed_strikes | pointer |
-| cleric.epic_boon | build choice |
+| cleric.epic_boon | build choice: level 19 |
 | cleric.life.life_domain | heading |
 | cleric.light.light_domain | heading |
 | cleric.trickery.trickery_domain | heading |
@@ -1191,75 +1192,75 @@ The shape the pass was asked to confirm:
 | druid.druidic | exploration |
 | druid.primal_order | pointer |
 | druid.druid_subclass | heading |
-| druid.ability_score_improvement | build choice |
+| druid.ability_score_improvement | build choice: `feats` |
 | druid.subclass_feature | heading |
 | druid.elemental_fury | pointer |
-| druid.epic_boon | build choice |
+| druid.epic_boon | build choice: level 19 |
 | druid.land.circle_of_the_land | heading |
 | druid.moon.circle_of_the_moon | heading |
 | druid.sea.circle_of_the_sea | heading |
 | druid.stars.circle_of_the_stars | heading |
-| fighter.fighting_style | build choice |
+| fighter.fighting_style | build choice: `fighting_style` |
 | fighter.fighter_subclass | heading |
-| fighter.ability_score_improvement | build choice |
+| fighter.ability_score_improvement | build choice: `feats` |
 | fighter.subclass_feature | heading |
-| fighter.epic_boon | build choice |
+| fighter.epic_boon | build choice: level 19 |
 | fighter.battle_master.battle_master | heading |
 | fighter.battle_master.maneuver_options | pointer |
-| fighter.battle_master.student_of_war | build choice |
+| fighter.battle_master.student_of_war | build choice: `subclass_skill` |
 | fighter.battle_master.know_your_enemy | already known |
 | fighter.champion.champion | heading |
-| fighter.champion.additional_fighting_style | build choice |
+| fighter.champion.additional_fighting_style | build choice: `additional_fighting_style` |
 | fighter.eldritch_knight.eldritch_knight | heading |
 | fighter.psi_warrior.psi_warrior | heading |
 | fighter.psi_warrior.telekinetic_adept | pointer |
 | monk.monk_subclass | heading |
-| monk.ability_score_improvement | build choice |
+| monk.ability_score_improvement | build choice: `feats` |
 | monk.slow_fall | exploration |
 | monk.subclass_feature | heading |
 | monk.acrobatic_movement | exploration |
-| monk.epic_boon | build choice |
+| monk.epic_boon | build choice: level 19 |
 | monk.elements.warrior_of_the_elements | heading |
 | monk.elements.manipulate_elements | exploration |
 | monk.mercy.warrior_of_mercy | heading |
-| monk.mercy.implements_of_mercy | build choice |
+| monk.mercy.implements_of_mercy | build choice: `subclass` |
 | monk.open_hand.warrior_of_the_open_hand | heading |
 | monk.shadow.shadow_arts | pointer |
 | monk.shadow.shadowy_figments | exploration |
 | monk.shadow.warrior_of_shadow | heading |
-| paladin.fighting_style | build choice |
+| paladin.fighting_style | build choice: `fighting_style` |
 | paladin.divine_sense | exploration |
 | paladin.paladin_subclass | heading |
-| paladin.ability_score_improvement | build choice |
+| paladin.ability_score_improvement | build choice: `feats` |
 | paladin.subclass_feature | heading |
-| paladin.epic_boon | build choice |
+| paladin.epic_boon | build choice: level 19 |
 | paladin.ancients.oath_of_the_ancients | heading |
 | paladin.devotion.oath_of_devotion | heading |
 | paladin.glory.oath_of_glory | heading |
 | paladin.vengeance.oath_of_vengeance | heading |
-| ranger.deft_explorer | build choice |
-| ranger.fighting_style | build choice |
+| ranger.deft_explorer | build choice: `w4m` |
+| ranger.fighting_style | build choice: `fighting_style` |
 | ranger.ranger_subclass | heading |
-| ranger.ability_score_improvement | build choice |
+| ranger.ability_score_improvement | build choice: `feats` |
 | ranger.subclass_feature | heading |
-| ranger.expertise | build choice |
-| ranger.epic_boon | build choice |
+| ranger.expertise | build choice: `w4m` |
+| ranger.epic_boon | build choice: level 19 |
 | ranger.beast_master.beast_master | heading |
 | ranger.fey_wanderer.fey_wanderer | heading |
-| ranger.fey_wanderer.otherworldly_glamour | social |
+| ranger.fey_wanderer.otherworldly_glamour | build choice: `w4m` |
 | ranger.gloom_stalker.gloom_stalker | heading |
 | ranger.hunter.hunter | heading |
 | ranger.hunter.hunters_lore | already known |
-| rogue.expertise | build choice |
-| rogue.thieves_cant | build choice |
+| rogue.expertise | build choice: `w4m` |
+| rogue.thieves_cant | exploration |
 | rogue.rogue_subclass | heading |
-| rogue.ability_score_improvement | build choice |
+| rogue.ability_score_improvement | build choice: `feats` |
 | rogue.subclass_feature | heading |
 | rogue.devious_strikes | pointer |
-| rogue.epic_boon | build choice |
+| rogue.epic_boon | build choice: level 19 |
 | rogue.arcane_trickster.arcane_trickster | heading |
 | rogue.assassin.assassin | heading |
-| rogue.assassin.assassins_tools | build choice |
+| rogue.assassin.assassins_tools | exploration |
 | rogue.soulknife.soulknife | heading |
 | rogue.soulknife.psychic_whispers | social |
 | rogue.soulknife.soul_blades | pointer |
@@ -1269,33 +1270,33 @@ The shape the pass was asked to confirm:
 | rogue.thief.use_magic_device | magic items |
 | sorcerer.metamagic_options | pointer |
 | sorcerer.sorcerer_subclass | heading |
-| sorcerer.ability_score_improvement | build choice |
+| sorcerer.ability_score_improvement | build choice: `feats` |
 | sorcerer.subclass_feature | heading |
-| sorcerer.epic_boon | build choice |
+| sorcerer.epic_boon | build choice: level 19 |
 | sorcerer.aberrant.aberrant_sorcery | heading |
 | sorcerer.aberrant.telepathic_speech | social |
 | sorcerer.clockwork.clockwork_sorcery | heading |
 | sorcerer.draconic.draconic_sorcery | heading |
 | sorcerer.wild_magic.wild_magic_sorcery | heading |
 | warlock.eldritch_invocation_options | pointer |
-| warlock.eldritch_invocations | build choice |
+| warlock.eldritch_invocations | build choice: `w5a` |
 | warlock.warlock_subclass | heading |
-| warlock.ability_score_improvement | build choice |
+| warlock.ability_score_improvement | build choice: `feats` |
 | warlock.subclass_feature | heading |
 | warlock.contact_patron | exploration |
-| warlock.epic_boon | build choice |
+| warlock.epic_boon | build choice: level 19 |
 | warlock.archfey.archfey_patron | heading |
 | warlock.celestial.celestial_patron | heading |
 | warlock.fiend.fiend_patron | heading |
 | warlock.great_old_one.great_old_one_patron | heading |
 | warlock.great_old_one.awakened_mind | social |
 | wizard.ritual_adept | exploration |
-| wizard.scholar | build choice |
+| wizard.scholar | build choice: `w4m` |
 | wizard.wizard_subclass | heading |
-| wizard.ability_score_improvement | build choice |
+| wizard.ability_score_improvement | build choice: `feats` |
 | wizard.memorize_spell | rest only |
 | wizard.subclass_feature | heading |
-| wizard.epic_boon | build choice |
+| wizard.epic_boon | build choice: level 19 |
 | wizard.abjurer.abjurer | heading |
 | wizard.diviner.diviner | heading |
 | wizard.evoker.evoker | heading |
@@ -1303,21 +1304,22 @@ The shape the pass was asked to confirm:
 | wizard.illusionist.illusory_reality | exploration |
 | maneuver.commanding_presence | social |
 | invocation.gift_of_the_depths | exploration |
-| invocation.lessons_of_the_first_ones | build choice |
+| invocation.lessons_of_the_first_ones | build choice: `w5a` |
 | invocation.mask_of_many_faces | social |
 | invocation.misty_visions | exploration |
 | maneuver.tactical_assessment | exploration |
 | invocation.visions_of_distant_realms | exploration |
 | invocation.whispers_of_the_grave | exploration |
-| feat.ability_score_improvement | build choice |
+| feat.ability_score_improvement | build choice: `feats` |
 | feat.actor | social |
-| feat.boon_of_skill | build choice |
+| feat.boon_of_skill | build choice: level 19 |
 | feat.crafter | exploration |
-| feat.keen_mind | exploration |
-| feat.martial_weapon_training | build choice |
-| feat.observant | exploration |
-| feat.skill_expert | build choice |
-| feat.skilled | build choice |
-| species.elf.keen_senses | build choice |
-| species.human.skillful | build choice |
-| species.human.versatile | build choice |
+| feat.keen_mind | build choice: `w4m` |
+| feat.martial_weapon_training | build choice: `feats` |
+| feat.observant | build choice: `w4m` |
+| feat.skill_expert | build choice: `w4m` |
+| feat.skilled | build choice: `w4m` |
+| feat.telepathic | exploration |
+| species.elf.keen_senses | build choice: `species_skill` |
+| species.human.skillful | build choice: `species_skill` |
+| species.human.versatile | build choice: `origin_feat` |

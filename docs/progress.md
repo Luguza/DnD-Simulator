@@ -105,9 +105,10 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 64 | w4f — Monk 🚀 | done | #157 |
 | 65 | w4f2 — Monk subclasses 🚀 | done | #158 |
 | 66 | w4h — species traits 🚀 | done | #159 |
-| — | ⏸ plan review | next | |
-| 67 | w4b2 — general combat feats 🚀 | queued | |
-| 68 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
+| — | ⏸ plan review | done | #160 |
+| 67 | w4m — what the feats ask of the engine and the Builder 🔒 | next | |
+| 68 | w4b2 — general combat feats 🚀 | queued | |
+| 69 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
 | — | ⏸ **M3 / W4 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
@@ -154,4 +155,5 @@ general feats last, since no class waits for them, and the feats after the speci
 row edits the Builder too (`docs/decisions.md` § The M2 / W3
 milestone review). The plan review after `w4d` put `w4l` before the Soulknife and the Monk,
 which it is for, and a gate more after the species (`docs/decisions.md` § The plan review
-after w4d).
+after w4d), and the one after `w4h` put `w4m` before the general feats, for the same reason
+(§ The plan review after w4h).

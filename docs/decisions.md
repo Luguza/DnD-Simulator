@@ -11989,3 +11989,61 @@ Clauses neither implemented nor declared: none. The derivers' workings: [`docs/r
 
 Sources: `ROADMAP.md` `w4h`, `w4b2`, § The W0 debt register #115, #116, #117, #118; `docs/feature-hook-map.md` § species, § Declared gaps;
 `docs/questions.md` #69; XPHB "Character Origins", "Advantage/Disadvantage", "Battle Master", "Warrior of Mercy"; § w2f, § w3o, § w4d2, § w4f2.
+
+## The plan review after w4h
+
+Over `w4f`, `w4f2` and `w4h` (PRs #157–#159): 71 features, and what a build chooses of its species. The five questions, then the
+retro.
+
+### No number moved
+
+None of the three changed a file of `ROADMAP.md` § Sequencing principles, 10, so the spike was not run.
+
+### What the next row had wrong
+
+The XPHB text of `w4b2`'s 25 feats was read against the map and the code. Four of them, and a part of the Builder, need what a batch may not
+touch:
+
+- **No build has Expertise.** `check_bonus()` adds the Proficiency Bonus once, and no key names a skill for it. The map excludes it as a
+  build choice and DESIGN.md says it needs no code, so a Rogue has been without it since `w3j`. In a fight it is the check that escapes a grapple and
+  the one that stabilises. Skill Expert, Keen Mind and Observant lose their skill the way Skilled does, which is all that debt #118 named.
+- **A feat does not know which ability its taker raised.** Poisoner's and Telekinetic's DCs and Inspiring Leader's Temporary Hit Points are
+  worked out from it. `Character` keeps the name of a feat alone, and `Feature` is handed the tables and a lineage.
+- **Sentinel's Opportunity Attack is none.** `MakeAttack` is a plain attack: a Speedy creature would not impose its
+  Disadvantage on it, Sentinel's own Halt would not know it, and the policy could not Grapple or Shove with it. `OpportunityAttacks` answers a creature
+  that leaves a reach, and nothing else. An attack made to look like one from inside the feat was rejected, for the reason `w4l` gives for Dexterity: every other
+  feature that reads `ctx.attack.opportunity` would be told something false.
+- **Nobody has Hit Point Dice**, as § The plan review after w4d had found.
+
+These are one new row, `w4m`, before `w4b2`, as `w4l` was before the Monk. All of the Builder's part goes with them (Tough, Medium Armor Master,
+Resilient, Skilled), so that `w4b2` changes nothing outside `features/`, and the trials are measured again once for the code they share.
+`w4m` imports the Expertise of every class, and the skills of a Bard of Lore and a Fey Wanderer, which § w4h left to their classes: no
+row of W5 said so, and `w5d` may not edit the schema.
+
+- **`w4b2` is 18 features and not 25.** The three that give armor training have been the Builder's since `w2f`, three more are now `w4m`'s, and
+  Telepathic is excluded: speech without a voice, and Detect Thoughts.
+- **Three of the 18 act when a rest ends**, and nothing rests before `w6a`. `w4b2` rules what of theirs a single fight starts with. § w4h has
+  the Human's case: a fight starts as after a Long Rest.
+
+### Debts
+
+None opened. #71 and #118 are `w4m`'s now. #118 names every skill and Expertise that the XPHB's classes, subclasses and feats let a
+character choose and no key makes, from a search of their text. Primal Knowledge's is among them, which `w4c` had declared as `SKILL`; that gap is `w4m`'s too. #116, which `w4h` closed, was missing from the
+register's list of those retired.
+
+### Seams and contradictions
+
+No seam found uncut. DESIGN.md now says that an Ability Score Improvement and Expertise, which need no handler, are still a build's choices.
+
+### Retro
+
+- **A build choice says what makes it** (`docs/feature-hook-map.md` § Excluded, `tests/contract/test_feature_hook_map.py`). "Build choice" has
+  hidden something no build could choose three times: a Human's feat and skill (§ The plan review after w4d), Implements of Mercy
+  (§ w4f2), and now Expertise. Each such row names a key of the schema, or a row of the queue that is still to come, and the test
+  fails when that row is done and the map still names it. Keen Mind and Observant, filed as exploration, are build choices.
+- **The reviewer found nothing in the three.** The one wrong number, in Luck, was a deriver's find. No standard changes.
+- **The red runs of #158 and #159 are not waste**: a draft pushed before its trials are measured again fails on the stale records, as § w4j means it
+  to, and a draft gets no review.
+
+Sources: `ROADMAP.md` `w4m`, `w4b2`, `w4g`, `w6a`, § The W0 debt register #71, #116, #118; `docs/feature-hook-map.md` § feat, § Excluded; XPHB
+"Feats", "Rogue", "Bard", "Ranger", "Wizard", "Playing the Game" (Expertise); PRs #157–#159; § w2f, § w3t, § w4j, § w4l, § w4h.

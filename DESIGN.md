@@ -123,7 +123,8 @@ through the proxy; `5e.tools` direct returns 403.
 
 Not all 735 non-spell entries need code — Ability Score Improvement, Expertise,
 ritual casting, pure exploration utility and the reference-list wrappers (Battle
-Master's "Maneuver Options" is a pointer, not content) drop out. Four numbers
+Master's "Maneuver Options" is a pointer, not content) drop out. The first two
+are still a build's choices, which the Builder makes. Four numbers
 are used consistently throughout both documents:
 
 - **~400 combat-relevant features** — the non-spell grind, and the number the
@@ -2591,7 +2592,7 @@ Great Weapon Master stops being worth it, exactly as a WoW sim would.
 ## Build order
 
 Nine waves, `W0`–`W8`. This is the summary; [ROADMAP.md](ROADMAP.md) carries the
-105 tasks, their dependency edges, delegation modes and the task-packet template.
+106 tasks, their dependency edges, delegation modes and the task-packet template.
 Its § The W0 debt register is the ledger of what W0 left for later waves to
 retire, and which task retires each.
 
