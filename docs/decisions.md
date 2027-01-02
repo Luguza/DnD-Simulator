@@ -12148,6 +12148,10 @@ so the row is not priced, and no older trial was measured again.
 - **The 2d8 of a poison is not doubled by a Critical Hit**: a failed save deals it, and not the attack. A shot that misses takes its poison with it.
 - **Battle Medic may tend to its own healer**, who is "within 5 feet of yourself", and goes to an ally at 0 Hit Points first.
 - **Heavy Armor Master reduces a hit once**, whatever of the three types it deals.
+- **Telekinetic Shove takes the nearest chosen creature it can**, and is offered while an enemy is one. Offered for any creature, as it was first, a policy that
+  names enemies paid the Bonus Action for an ally standing near.
+- **`Poisoner` hands an attack to one dose**, and the doses have no handler: of two Shortswords with a dose each, both would answer one hit, since an effect that
+  is used up is gone before the next one is asked.
 
 ### What the next author meets
 
@@ -12182,7 +12186,7 @@ as it will be. What armour does to spells is `w5a`'s, and that `w8c` offers `sta
 | Musician | needs_hook: an ally's policy (#124); approximated: the instrument (`TOOL`), and when and to whom it is given |
 | Poisoner | needs_hook: a damage roll of its own that is no attack's and no spell's (`OWN-ROLL`); approximated: the kit (`TOOL`), its hour of work, and which weapon a dose goes on |
 | Skulker | needs_hook: Sniper (`HIDE`); approximated: every Stealth check has Fog of War's Advantage (`HIDE`) |
-| Telekinetic | needs_hook: Mage Hand (#117); its shove is implemented |
+| Telekinetic | needs_hook: Mage Hand (#117); approximated: an ally is shoved only while an enemy could be (`UNASKED`) |
 
 `UNASKED` and `OWN-ROLL` are new codes of the map, both to declare. `dndsim check`: nothing but the files the session itself changed, which are not in a
 packet's allowlist. Each of the 18 was also loaded by a level 5 Fighter's build against the imported content, and fought for 40 seeds.
@@ -12202,14 +12206,14 @@ packet's allowlist. Each of the 18 was also loaded by a level 5 Fighter's build 
 | `test_lucky.py` | 30 | 29 | 0 | 0 | 1 |
 | `test_mage_slayer.py` | 16 | 16 | 0 | 0 | 0 |
 | `test_musician.py` | 12 | 10 | 0 | 0 | 2 |
-| `test_poisoner.py` | 40 | 31 | 0 | 0 | 9 |
+| `test_poisoner.py` | 47 | 38 | 0 | 0 | 9 |
 | `test_sentinel.py` | 20 | 20 | 0 | 0 | 0 |
 | `test_shield_master.py` | 27 | 27 | 0 | 0 | 0 |
 | `test_skulker.py` | 8 | 8 | 0 | 0 | 0 |
 | `test_speedy.py` | 12 | 12 | 0 | 0 | 0 |
-| `test_telekinetic.py` | 21 | 21 | 0 | 0 | 0 |
+| `test_telekinetic.py` | 26 | 26 | 0 | 0 | 0 |
 
-Three derivers took the 17 goldens between them. A value the golden puts in counts as agreeing when it fits, and a profile when it says what its deriver says the
+Three derivers took the 17 goldens between them, and a fourth the three tests the review of #170 added. A value the golden puts in counts as agreeing when it fits, and a profile when it says what its deriver says the
 quote does, since a deriver may not read the profile's keys.
 
 **Discrepancies**: one, of a declaration. Inspiring Leader gives nothing as the rest itself ends, and did not say so, nor that it takes every ally to be within 30

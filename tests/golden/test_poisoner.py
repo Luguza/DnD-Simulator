@@ -202,6 +202,23 @@ def test_each_weapon_has_its_own(strike: Strike) -> None:
     assert foe.hp == 44
 
 
+def test_two_weapons_of_one_name_each_have_one(strike: Strike) -> None:
+    world, hero, foe = fight(13, 1, 1, 13, 1, 1, held=(SHORTSWORD, SHORTSWORD))
+    assert coat(world, hero)
+    assert coat(world, hero)
+    assert not coat(world, hero)
+    # 3 - 2 = 1.
+    assert doses(hero) == 1
+    # Each hit is one dose's: 1 + 3 and 1 + 1 are 6, 60 - 6 = 54 and 54 - 6 = 48.
+    strike(hero, foe, [9, 1], weapon=SHORTSWORD)
+    assert foe.hp == 54
+    strike(hero, foe, [9, 1], weapon=SHORTSWORD)
+    assert foe.hp == 48
+    # Both are spent: 1 + 3 alone, 48 - 4 = 44.
+    strike(hero, foe, [9, 1], weapon=SHORTSWORD)
+    assert foe.hp == 44
+
+
 def archer() -> Creature:
     """Level 5, Dexterity 16: a longbow at +6 for 1d8 + 3."""
     return Creature(

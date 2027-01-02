@@ -23,9 +23,10 @@ class Telekinetic(Feature):
     PARAMS = (
         Param(
             "creature",
-            "whom to shove: the first within 30 feet, friend or foe",
+            "whom to shove, friend or foe: the nearest of these in sight within 30 "
+            "feet",
             selects=True,
-            default="nearest of enemies",
+            default="enemies",
         ),
         Param(
             "way",
@@ -50,6 +51,10 @@ class Telekinetic(Feature):
     NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
         "no spell is a feature's to give: the Mage Hand of Minor Telekinesis, without "
         "components, Invisible, and 30 feet farther off (#117)",
+    )
+    APPROXIMATED: ClassVar[tuple[str, ...]] = (
+        "an ally is shoved only while an enemy could be: whether there is anyone to "
+        "shove is settled before the policy says whom (UNASKED)",
     )
     # No profile: no key says where a creature stands.
     EXPECTATION = {

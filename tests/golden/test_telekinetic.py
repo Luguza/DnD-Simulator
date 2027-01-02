@@ -114,3 +114,22 @@ def test_an_ally_can_be_chosen_and_one_creature_is_shoved() -> None:
     shove(world, hero, 13, creature="allies")
     assert [ally.position for ally in allies] == [Cell(-3, 0), Cell(-4, 0)]
     assert foe.position == Cell(3, 0)
+
+
+def test_the_nearest_enemy_in_sight_behind_one_that_is_not() -> None:
+    world, hero, foe = fight(cell=2)
+    foe.effects.apply(Invisible(foe))
+    behind = one("Behind", cell=4)
+    world.seat(behind, "foes")
+    # 13 fails against 14: 4 squares off, and one farther.
+    assert shove(world, hero, 13)
+    assert behind.position == Cell(5, 0)
+    assert foe.position == Cell(2, 0)
+
+
+def test_an_ally_alone_within_30_feet_does_not_cost_the_bonus_action() -> None:
+    # The foe is 60 feet off, and the ally 10.
+    world, hero, _ = fight(cell=12)
+    world.seat(one("Ally", cell=-2), "heroes")
+    assert not shove(world, hero)
+    assert hero.economy.can_spend(ActionCost.BONUS_ACTION)

@@ -9,7 +9,7 @@ its batch.
 It covers the 706 class, subclass and optional features, feats, weapon
 masteries and species traits, a Giant Ancestry's six boons among them, at every
 level: 539 matter in a fight and have 868 rows, and 167 are excluded, each with
-its reason. 172 of the 539 need nothing that is missing; 367 have at least one gap.
+its reason. 171 of the 539 need nothing that is missing; 368 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -115,7 +115,7 @@ its reason. 172 of the 539 need nothing that is missing; 367 have at least one g
 | REROLLED | structural | 1 | declare | whose reroll the d20 now showing came from | - |
 | #124 | structural | 1 | w4g | an ally's policy may name only what its own features provide, so what another creature gives it has no id there | - |
 | #125 | structural | 1 | w6a | who spends Hit Point Dice in a Short Rest, and how many | - |
-| UNASKED | structural | 1 | declare | a choice made by a feature whose handler no policy is asked about | - |
+| UNASKED | structural | 2 | declare | a choice made where no policy is asked: by a handler without a gate, or before a Command is offered | - |
 | OWN-ROLL | structural | 1 | declare | a damage roll of one's own that is neither an attack's hit nor a spell's | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
@@ -163,7 +163,7 @@ section says why.
 | SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
 | STEPS | one feature, Flurry of Blows, with the third strike Heightened Focus gives it; a policy chooses once for a Command, and whatever a strike can no longer do becomes damage to an enemy in reach |
 | DAYS | two clauses, Self-Restoration's and how long Chef's treats take and keep; no fight lasts for hours |
-| UNASKED | one feature, Inspiring Leader, in a party of more than six |
+| UNASKED | two features, Inspiring Leader in a party of more than six, and Telekinetic on an ally with no enemy within 30 feet |
 | OWN-ROLL | one feature, Poisoner, with a Breath Weapon or another feature that deals Poison damage of its own |
 | DEALT | four features, Hand of Harm, Fire's Burn, Frost's Chill and Celestial Revelation; the damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
 | WEIGHT | one clause, Powerful Build's; a build's equipment is checked by hands and not by pounds |
@@ -1077,7 +1077,7 @@ The shape the pass was asked to confirm:
 | feat.tavern_brawler | on_hit | self | normal | - | turn | high | structural | FOLLOW WEAPON | Push 5 ft; missing whether part of the Attack action on the owner's turn |
 | feat.tavern_brawler | on_damage_roll | self | normal | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
 | feat.tavern_brawler | build | - | - | - | - | high | structural | IMPROVISED | - |
-| feat.telekinetic | command | - | - | bonus_action | - | high | - | - | - |
+| feat.telekinetic | command | - | - | bonus_action | - | high | structural | UNASKED | An ally is shoved only while an enemy could be |
 | feat.telekinetic | build | - | - | - | - | high | - | - | - |
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |

@@ -18,10 +18,10 @@ from dndsim.hooks.contexts import (
     ForceSave,
     GiveEffect,
 )
-from dndsim.hooks.decorator import R, hook
+from dndsim.hooks.decorator import R
 from dndsim.rules.enums import Ability, DamageType
 
-__all__ = ["PoisonedWeapon"]
+__all__ = ["PoisonedWeapon", "doses_on"]
 
 
 class PoisonedWeapon(Effect):
@@ -31,7 +31,8 @@ class PoisonedWeapon(Effect):
     __slots__ = ("dc", "source", "weapon")
 
     ID = "feat.poisoner.poisoned_weapon"
-    # One for each weapon: `ApplyPoison` puts no second dose on any.
+    # One for each weapon, two of one name included: `ApplyPoison` puts no second
+    # dose on any.
     STACKING: ClassVar[Stacking] = Stacking.STACK
     SOURCE_REF: ClassVar[tuple[str, str]] = (
         "XPHB 206",
@@ -49,12 +50,9 @@ class PoisonedWeapon(Effect):
         self.dc = dc
         self.source = source
 
-    @hook("on_attack_resolved")
     def envenom(self, ctx: AttackResolvedContext) -> R:
-        """Forces the save for damage dealt, which a miss can deal too."""
-        # By name: a feature may have changed the weapon's die.
-        if ctx.weapon is None or ctx.weapon.name != self.weapon.name:
-            return R.SKIPPED
+        """Forces the save for damage dealt, which a miss can deal too, by an attack
+        with the weapon."""
         if not ctx.damage_dealt:
             if not ctx.attack.ranged:
                 return R.SKIPPED
@@ -84,3 +82,8 @@ class PoisonedWeapon(Effect):
             DealDamage(target, Amount("2d8"), poison, me, potent),
             GiveEffect(target, Poisoned(target, duration=until, caster=me)),
         )
+
+
+def doses_on(wielder: Creature) -> list[PoisonedWeapon]:
+    """The doses on `wielder`'s weapons, the first applied first."""
+    return [each for each in wielder.effects if isinstance(each, PoisonedWeapon)]

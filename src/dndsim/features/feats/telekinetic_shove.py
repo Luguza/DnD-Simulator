@@ -19,8 +19,8 @@ __all__ = ["TelekineticShove"]
 
 
 class TelekineticShove(Action[None]):
-    """A Strength save against a move of 5 feet, for the first creature chosen that
-    is in sight within 30 feet."""
+    """A Strength save against a move of 5 feet, for the nearest creature chosen that
+    is in sight within 30 feet. Refused when no enemy is."""
 
     __slots__ = ("telekinetic", "world")
 
@@ -40,11 +40,12 @@ class TelekineticShove(Action[None]):
         return [one for one in self.world if one in near and me.can_see(one)]
 
     def _permits(self) -> bool:
-        return bool(self._in_sight())
+        return any(one.is_enemy_of(self.actor) for one in self._in_sight())
 
     def _perform(self, rng: Rng) -> None:
         me, in_sight = self.actor, self._in_sight()
-        targets = [one for one in self.choices["creature"] if one in in_sight][:1]
+        chosen = [one for one in self.choices["creature"] if one in in_sight]
+        targets = sorted(chosen, key=me.distance_to)[:1]
         move = Push if self.choices["way"] == "away" else Pull
         with one_event(me):
             saves = force_save(

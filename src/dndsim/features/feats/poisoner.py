@@ -11,8 +11,10 @@ from dndsim.engine.saves import save_dc
 from dndsim.engine.world import World
 from dndsim.features.base import NO_TABLES, Feature, Tables
 from dndsim.features.feats.brew_poison import ApplyPoison
+from dndsim.features.feats.poisoned_weapon import doses_on
 from dndsim.features.perturbation import Perturbation, Save
 from dndsim.hooks.contexts import (
+    AttackResolvedContext,
     DamageBag,
     DamageRollContext,
     SpellDamageRollContext,
@@ -102,6 +104,16 @@ class Poisoner(Feature):
     def commands(self, world: World) -> Sequence[Action[Any]]:
         """The Bonus Action."""
         return (ApplyPoison(self.creature, self),)
+
+    @hook("on_attack_resolved")
+    def envenom(self, ctx: AttackResolvedContext) -> R:
+        """Brew Poison, for one dose: two weapons of one name may each have one, and
+        one of them made this attack."""
+        # By name: a feature may have changed the weapon's die.
+        for dose in doses_on(self.creature):
+            if ctx.weapon is not None and ctx.weapon.name == dose.weapon.name:
+                return dose.envenom(ctx)
+        return R.SKIPPED
 
     # After what adds Poison damage, or makes other damage Poison.
     @hook("on_damage_roll", order=1)

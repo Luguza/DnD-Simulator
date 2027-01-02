@@ -7,7 +7,7 @@ from dndsim.core.rng import Rng
 from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.saves import save_dc
-from dndsim.features.feats.poisoned_weapon import PoisonedWeapon
+from dndsim.features.feats.poisoned_weapon import PoisonedWeapon, doses_on
 from dndsim.rules.enums import ActionCost
 
 if TYPE_CHECKING:
@@ -30,12 +30,13 @@ class ApplyPoison(Action[None]):
         self.poisoner = poisoner
 
     def _clean(self) -> list[Weapon]:
-        poisoned = {
-            effect.weapon.name
-            for effect in self.actor.effects
-            if isinstance(effect, PoisonedWeapon)
-        }
-        return [held for held in self.actor.held if held.name not in poisoned]
+        clean = list(self.actor.held)
+        for dose in doses_on(self.actor):
+            # One for each dose: two weapons of one name can both have one.
+            same = [held for held in clean if held.name == dose.weapon.name]
+            if same:
+                clean.remove(same[0])
+        return clean
 
     def _permits(self) -> bool:
         return self.actor.resources.can_spend(self.ID) and bool(self._clean())
