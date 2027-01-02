@@ -44,7 +44,14 @@ from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import Ability, Condition, DamageType
 from interaction_fixtures import TABLES
-from origin_fixtures import ALERT, BARBARIAN, BARBARIAN_TABLE, HUMAN, SOLDIER
+from origin_fixtures import (
+    ALERT,
+    BARBARIAN,
+    BARBARIAN_TABLE,
+    HUMAN,
+    SAVAGE_ATTACKER,
+    SOLDIER,
+)
 from weapon_fixtures import BREASTPLATE, GREATSWORD, HANDAXE, LEATHER_ARMOR, RAPIER
 
 SEEDS: Final = 400
@@ -295,7 +302,7 @@ CATALOGUE: Final = Catalogue(
     classes={BARBARIAN.name: BARBARIAN},
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
-    feats={ALERT.name: ALERT},
+    feats={f.name: f for f in (ALERT, SAVAGE_ATTACKER)},
     weapons={weapon.name: weapon for weapon in (GREATSWORD, HANDAXE)},
     armour={BREASTPLATE.name: BREASTPLATE},
     tables={("Barbarian", None): BARBARIAN_TABLE},

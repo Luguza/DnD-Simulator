@@ -18,6 +18,7 @@ from dndsim.core.errors import FeatureDeclarationError
 from dndsim.creatures.creature import Creature
 from dndsim.features.params import Param
 from dndsim.features.perturbation import Perturbation
+from dndsim.rules.enums import Ability
 
 if TYPE_CHECKING:
     from dndsim.actions.base import Action
@@ -47,6 +48,8 @@ Expectation: TypeAlias = Mapping[str, float | Callable[[Any], float]]
 
 NO_TABLES: Final[Tables] = MappingProxyType({})
 
+NO_RAISES: Final[Mapping[str, Ability]] = MappingProxyType({})
+
 FEATURE_REGISTRY: Final[dict[str, type["Feature"]]] = {}
 """Every `Feature` subclass imported so far, by its `ID`."""
 
@@ -61,7 +64,7 @@ class Feature(Rider):
     `FeatureDeclarationError` is raised at class creation otherwise.
     """
 
-    __slots__ = ("creature", "lineage", "tables")
+    __slots__ = ("_raised", "creature", "lineage", "tables")
 
     SOURCE_REF: ClassVar[SourceRef]
     """Where the rule is written, and the rules text itself, quoted."""
@@ -80,6 +83,10 @@ class Feature(Rider):
     """The options of its species, by the name the XPHB prints, that give a
     character this feature; `lineage` is the one chosen. Empty for a feature
     that asks for none."""
+
+    RAISED_BY: ClassVar[str | None] = None
+    """The feat, by the name the XPHB prints, that `raised` is asked of; `None`
+    for a feature that does not ask."""
 
     MAKES: ClassVar[tuple[str, ...]] = ()
     """The weapons it lets its owner make for one attack, by the name the XPHB
@@ -118,21 +125,43 @@ class Feature(Rider):
         *,
         tables: Tables = NO_TABLES,
         lineage: str = "",
+        raised: Ability | None = None,
     ) -> None:
         super().__init__(owner)
+        self._raised = raised
         self.creature = owner
         self.tables = tables
         self.lineage = lineage
 
     @classmethod
     def for_owner(
-        cls, owner: Creature, *, tables: Tables, lineage: str = ""
+        cls,
+        owner: Creature,
+        *,
+        tables: Tables,
+        lineage: str = "",
+        raised: Mapping[str, Ability] = NO_RAISES,
     ) -> "Feature":
-        """This feature for `owner`, which is handed the `lineage` only if it asks
-        for one."""
+        """This feature for `owner`, which is handed the `lineage`, and the
+        ability its feat `raised`, by the feat's name, only if it asks for one."""
+        asked: dict[str, Any] = {}
         if cls.LINEAGES:
-            return cls(owner, tables=tables, lineage=lineage)
-        return cls(owner, tables=tables)
+            asked["lineage"] = lineage
+        if cls.RAISED_BY is not None:
+            asked["raised"] = raised.get(cls.RAISED_BY)
+        return cls(owner, tables=tables, **asked)
+
+    @property
+    def raised(self) -> Ability:
+        """The ability the feat `RAISED_BY` increased. Raises
+        `FeatureDeclarationError` when it was not handed one."""
+        if self._raised is None:
+            raise FeatureDeclarationError(
+                f"{type(self).__qualname__} asks which ability {self.RAISED_BY!r} "
+                "raised and was given none: a build gives the one it chose, and a "
+                "golden or a trial passes `raised=`"
+            )
+        return self._raised
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)

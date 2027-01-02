@@ -35,10 +35,6 @@ class PrimalKnowledge(Feature):
         "your Strength represents primal power coursing through you, honing your "
         "agility, bearing, and senses.",
     )
-    NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
-        "build: a skill chosen for a feature, and not for the class or background: "
-        "the proficiency in another skill (SKILL)",
-    )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "the check takes the Strength modifier and Rage's Advantage on Strength "
         "checks, and stays a check of its own ability to every other feature "

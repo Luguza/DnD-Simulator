@@ -16,6 +16,7 @@ from functools import cache
 from types import MappingProxyType
 from typing import Final, NamedTuple
 
+from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.apl.apl import Apl, Entry
 from dndsim.apl.dummy import arm_dummy
 from dndsim.core.dice import Dice
@@ -103,6 +104,7 @@ class Trial:
     """How one feature is measured.
 
     `lineage` is the option of its species a feature asks for, in the XPHB's words.
+    `raised` is the ability its feat increased, by the feat's name.
     `entries` are the APL rows that use it, by default one for each id it
     provides, and come before the attack every turn ends with. `beside` are
     features the owner has with it or without it, used the same way.
@@ -117,6 +119,7 @@ class Trial:
     feature: type[Feature]
     tables: Tables = field(default_factory=dict)
     lineage: str = ""
+    raised: Mapping[str, Ability] = field(default_factory=dict)
     level: int = 5
     abilities: Mapping[Ability, int] = field(default_factory=dict)
     weapon: Weapon = LONGSWORD
@@ -135,6 +138,7 @@ class Trial:
         object.__setattr__(self, "tables", dict(self.tables))
         object.__setattr__(self, "abilities", dict(self.abilities))
         object.__setattr__(self, "lacks", dict(self.lacks))
+        object.__setattr__(self, "raised", dict(self.raised))
         if unknown := self.lacks.keys() - {"dealt", "taken", "turns"}:
             raise ValueError(f"`lacks` is by dealt, taken or turns, not {unknown}")
 
@@ -385,7 +389,9 @@ def set_stage(
         # Room to heal in, and too much to lose.
         one.hp = HP * 9 // 10
     held = tuple(
-        kind.for_owner(owner, tables=trial.tables, lineage=trial.lineage)
+        kind.for_owner(
+            owner, tables=trial.tables, lineage=trial.lineage, raised=trial.raised
+        )
         for kind in features
     )
     for feature in held:
@@ -395,6 +401,15 @@ def set_stage(
     policy = _policy(features, entries).bind(owner, world)
     owner.dispatcher.bind(gate=policy)
     policies[owner] = policy
+    owner.attach(
+        OpportunityAttacks(
+            owner,
+            world=world,
+            rng=rng,
+            trigger=policy.namespace.trigger,
+            policy=policy,
+        )
+    )
     for one in (ally, foe):
         policies[one] = arm_dummy(one, world, rng=rng)
     return Stage(encounter, {c.name: c for c in (owner, ally, foe)}, held, log)

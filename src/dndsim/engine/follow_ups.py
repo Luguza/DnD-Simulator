@@ -1,7 +1,8 @@
 """What each kind of follow-up does once the event it was asked in is over.
 
 The kinds are `hooks/contexts.py`'s `FollowUp`. One whose moment has gone, a
-dead target or an attack out of reach, does nothing. `docs/decisions.md` § w3t.
+dead target or an attack out of reach, does nothing. `docs/decisions.md` § w3t,
+§ w4m.
 """
 
 from typing import ClassVar, assert_never
@@ -13,7 +14,7 @@ from dndsim.actions.unarmed import loosen_grapples
 from dndsim.core.errors import EngineAssemblyError, FeatureContractError
 from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
-from dndsim.creatures.effects import Effect
+from dndsim.creatures.effects import Effect, apply_pending
 from dndsim.creatures.stats import Weapon
 from dndsim.engine.attack import Trigger
 from dndsim.engine.damage import resolve_damage
@@ -33,13 +34,16 @@ from dndsim.hooks.contexts import (
     GiveTempHp,
     Heal,
     Kill,
+    LeaveReachContext,
     MakeAttack,
+    MakeOpportunityAttack,
     MoveUpTo,
     Pull,
     Push,
     StraightToward,
     Teleport,
 )
+from dndsim.hooks.definitions import ON_LEAVE_REACH
 from dndsim.rules.enums import ActionCost, SaveOutcome
 
 __all__ = ["FollowUpAttack", "resolve_follow_up"]
@@ -66,6 +70,8 @@ def resolve_follow_up(world: World, source: str, request: FollowUp) -> None:
             _force_save(world, source, request)
         case MakeAttack():
             _attack(world, source, request)
+        case MakeOpportunityAttack():
+            _opportunity(world, request)
         case MoveUpTo():
             _move(world, source, request)
         case _:
@@ -194,6 +200,21 @@ def _attack(world: World, source: str, request: MakeAttack) -> None:
     )
     if attack.is_legal():
         attack.execute(rng=world.aftermath.generator())
+
+
+def _opportunity(world: World, request: MakeOpportunityAttack) -> None:
+    """Offer `on_leave_reach`, which whatever forbids or makes an Opportunity
+    Attack listens to, for a target that stays on its square."""
+    attacker, target = _seated(world, request.attacker), _seated(world, request.target)
+    if attacker.is_down or target.dead:
+        return
+    square = target.position
+    ctx = LeaveReachContext(
+        creature=attacker, mover=target, origin=square, destination=square
+    )
+    attacker.dispatch(ON_LEAVE_REACH, ctx)
+    apply_pending(ctx, attacker, target)
+    ctx.close()
 
 
 def _move(world: World, source: str, request: MoveUpTo) -> None:

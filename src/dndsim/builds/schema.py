@@ -1,7 +1,7 @@
 """The shape of a build file and a party file, as written.
 
 Shape only: every name here is checked against the imported content by
-`builds/loader.py`. `docs/decisions.md` § w2f.
+`builds/loader.py`. `docs/decisions.md` § w2f, § w4m.
 """
 
 from typing import Any
@@ -32,13 +32,16 @@ class Equipment(_Spec):
 
 class FeatChoice(_Spec):
     """The feat taken at one Ability Score Improvement level. `increases` is
-    the choice of a feat that offers one, by ability name, and `weapon_mastery`
-    the weapon the Weapon Master feat masters."""
+    the choice of a feat that offers one, by ability name, `weapon_mastery` the
+    weapon the Weapon Master feat masters, `skills` the skills chosen for it, and
+    `expertise` the one it gives Expertise in."""
 
     level: int
     feat: str
     increases: dict[str, int] | None = None
     weapon_mastery: str | None = None
+    skills: list[str] = []
+    expertise: str | None = None
 
 
 class BuildSpec(_Spec):
@@ -46,10 +49,14 @@ class BuildSpec(_Spec):
 
     `lineage` is the option a species offers, as the XPHB prints it: a dragon,
     a giant, an Elf's or a Gnome's lineage, a legacy. `species_skill` is the
-    skill it lets its member choose, and `origin_feat` the feat.
+    skill it lets its member choose, and `origin_feat` the feat, with the
+    skills chosen for it in `origin_feat_skills`; `background_feat_skills` are those
+    of the background's feat.
     `abilities` are the scores before the background's increases, by
     ability name. `skills` are the class's choices; the background's are its
-    own, and `subclass_skill` is the one a subclass offers. `additional_fighting_style`
+    own, `subclass_skills` are those a subclass offers, and `extra_skill` is the
+    one a Barbarian's Primal Knowledge does. `expertise` are the skills its class
+    gives Expertise in, in the order its levels do. `additional_fighting_style`
     is the one a subclass grants beside the class's, and `maneuvers` those a Battle
     Master knows. `features` are the ids of the features the character has,
     attached in the order written. `apl` is the action priority list's rows,
@@ -65,11 +72,15 @@ class BuildSpec(_Spec):
     lineage: str | None = None
     species_skill: str | None = None
     origin_feat: str | None = None
+    origin_feat_skills: list[str] = []
     background: str
+    background_feat_skills: list[str] = []
     abilities: dict[str, int]
     background_increases: dict[str, int]
     skills: list[str]
-    subclass_skill: str | None = None
+    subclass_skills: list[str] = []
+    extra_skill: str | None = None
+    expertise: list[str] = []
     fighting_style: str | None = None
     additional_fighting_style: str | None = None
     maneuvers: list[str] = []

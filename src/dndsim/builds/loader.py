@@ -125,7 +125,10 @@ class Build:
         for feature in self.features:
             character.attach(
                 feature.for_owner(
-                    character, tables=self.tables, lineage=self.spec.lineage or ""
+                    character,
+                    tables=self.tables,
+                    lineage=self.spec.lineage or "",
+                    raised=character.raised,
                 )
             )
         return character
@@ -167,6 +170,10 @@ def _abilities(written: Mapping[str, int], what: str) -> dict[Ability, int]:
     return {_lookup(_ABILITIES, k, what): v for k, v in written.items()}
 
 
+def _skills(written: Iterable[str]) -> list[str]:
+    return [_lookup(SKILLS, name, "skill") for name in written]
+
+
 def parse_build(text: str) -> BuildSpec:
     """The build file `text`, shape-checked. Raises `BuildError`."""
     try:
@@ -187,23 +194,35 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     size = None if spec.size is None else _lookup(_SIZES, spec.size, "size")
     people = _lookup(catalogue.species, spec.species, "species")
     builder.species(people, size)
+    background = _lookup(catalogue.backgrounds, spec.background, "background")
     builder.background(
-        _lookup(catalogue.backgrounds, spec.background, "background"),
+        background,
         _abilities(spec.background_increases, "ability"),
+        _lookup(catalogue.feats, background.feat, "feat"),
+        _skills(spec.background_feat_skills),
     )
     if spec.lineage is not None:
         builder.lineage(_lookup(people.lineages, spec.lineage, "lineage"))
     if spec.origin_feat is not None:
-        builder.origin_feat(_lookup(catalogue.feats, spec.origin_feat, "feat"))
-    builder.skills(_lookup(SKILLS, name, "skill") for name in spec.skills)
+        builder.origin_feat(
+            _lookup(catalogue.feats, spec.origin_feat, "feat"),
+            _skills(spec.origin_feat_skills),
+        )
+    elif spec.origin_feat_skills:
+        raise BuildError(f"{spec.name} names skills for no `origin_feat`")
+    builder.skills(_skills(spec.skills))
     if spec.species_skill is not None:
         builder.species_skill(_lookup(SKILLS, spec.species_skill, "skill"))
     short: str | None = None
     if spec.subclass is not None:
         short = _lookup(cls.subclasses, spec.subclass, "subclass")
         builder.subclass(spec.subclass)
-    if spec.subclass_skill is not None:
-        builder.subclass_skill(_lookup(SKILLS, spec.subclass_skill, "skill"))
+    if spec.subclass_skills:
+        builder.subclass_skills(_skills(spec.subclass_skills))
+    if spec.extra_skill is not None:
+        builder.extra_skill(_lookup(SKILLS, spec.extra_skill, "skill"))
+    if spec.expertise:
+        builder.expertise(_skills(spec.expertise))
     if spec.fighting_style is not None:
         builder.fighting_style(_lookup(catalogue.feats, spec.fighting_style, "feat"))
     if spec.additional_fighting_style is not None:
@@ -225,6 +244,10 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
             _lookup(catalogue.feats, choice.feat, "feat"),
             None if increases is None else _abilities(increases, "ability"),
             None if mastery is None else _lookup(catalogue.weapons, mastery, "weapon"),
+            _skills(choice.skills),
+            None
+            if choice.expertise is None
+            else _lookup(SKILLS, choice.expertise, "skill"),
         )
     kit = spec.equipment
     carried: dict[Weapon, int] = {}

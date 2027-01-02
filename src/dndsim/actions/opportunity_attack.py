@@ -1,11 +1,12 @@
 """The Opportunity Attack: one melee attack, made with the Reaction, against a
-creature leaving your reach (XPHB, "Combat" -> Opportunity Attacks).
+creature leaving your reach (XPHB, "Combat" -> Opportunity Attacks), or one a
+handler asks for it against.
 
 `OpportunityAttack` is the Command, the Damage option; `OpportunityGrapple`,
 `OpportunityShoveDown` and `OpportunityShovePush` are the Unarmed Strike's
 other options made as one. `OpportunityAttacks` is the rule a creature
 carries, which the movement audience offers it (`engine/triggers.py`) and its
-policy answers. `docs/decisions.md` § w2c2, § w3m.
+policy answers. `docs/decisions.md` § w2c2, § w3m, § w4m.
 """
 
 from typing import ClassVar, Protocol
@@ -42,7 +43,7 @@ __all__ = [
 
 
 class OpportunityAttack(Attack):
-    """`actor` attacks `target`, which is leaving its reach, with a melee
+    """`actor` attacks `target`, which is in its reach, with a melee
     weapon it holds that reaches `target`; when it holds none, with one it makes
     in a free hand; or with an Unarmed Strike when it can make none or only its
     fist reaches (`docs/decisions.md` § w2k, § w3v, § w4l).
@@ -235,8 +236,9 @@ class Options(Protocol):
 
 
 class OpportunityAttacks(HookSource):
-    """Offers its owner an opportunity attack against each creature that
-    leaves its reach, gated on the owner's policy under `OpportunityAttack.ID`.
+    """Makes its owner's opportunity attack against each creature it is offered
+    one against at `on_leave_reach`, gated on the owner's policy under
+    `OpportunityAttack.ID`.
 
     With no `policy` it is the Damage option; with one, it is whichever legal
     option `policy` names first. `contexts` is the reaction's own attack pool,

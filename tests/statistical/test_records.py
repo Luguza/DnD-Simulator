@@ -289,6 +289,7 @@ CHANGED: Final[Mapping[str, Sequence[Any]]] = {
     "feature": (Beta,),
     "tables": ({("Rogue", None): 1}, {("Rogue", None): 2}),
     "lineage": ("Red",),
+    "raised": ({"Poisoner": Ability.DEXTERITY}, {"Poisoner": Ability.INTELLIGENCE}),
     "level": (6,),
     "abilities": ({Ability.STRENGTH: 18}, {Ability.DEXTERITY: 18}),
     "weapon": (

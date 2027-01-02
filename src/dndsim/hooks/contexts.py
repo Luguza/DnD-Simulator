@@ -102,6 +102,7 @@ __all__ = [
     "KillContext",
     "LeaveReachContext",
     "MakeAttack",
+    "MakeOpportunityAttack",
     "MasteryLedger",
     "MissContext",
     "MitigationLedger",
@@ -495,6 +496,18 @@ class MakeAttack:
     weapon: Weapon | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class MakeOpportunityAttack:
+    """`attacker` makes an Opportunity Attack against `target`, which has not
+    left its reach, if its policy makes one now and it has the Reaction for it.
+
+    Whether `attacker` sees `target`, and how near it is beyond the reach of the
+    attack itself, is for the handler to ask."""
+
+    attacker: Combatant
+    target: Combatant
+
+
 class Heading(Protocol):
     """Where the policy sends a granted walk: what a `with:` parameter that
     `moves` comes to, for a handler to hand on."""
@@ -564,6 +577,7 @@ FollowUp: TypeAlias = (
     | Pull
     | Teleport
     | MakeAttack
+    | MakeOpportunityAttack
     | MoveUpTo
     | Kill
     | ForceSave
@@ -2942,12 +2956,17 @@ class MoveContext(Context):
 
 @_context
 class LeaveReachContext(Context):
-    """`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach.
+    """`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach, or
+    an Opportunity Attack against them was asked for.
 
     **One five-foot step, not a whole move.** `origin` is the square the mover
     is standing on *now*, and still stands on while the reaction resolves;
     `destination` is the adjacent square it is about to step into
     (`docs/decisions.md` § w0g3).
+
+    `MakeOpportunityAttack` offers it for a creature that takes no step: the two
+    are then the one square it stands on, and a handler for a creature that
+    leaves compares them (`docs/decisions.md` § w4m).
     """
 
     creature: Combatant

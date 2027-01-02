@@ -11,6 +11,7 @@ background: Soldier
 abilities: {strength: 8, dexterity: 15, constitution: 14, intelligence: 12, wisdom: 13, charisma: 10}
 background_increases: {dexterity: 2, constitution: 1}
 skills: [acrobatics, perception, stealth, insight]
+expertise: [stealth, acrobatics]
 weapon_mastery: [Rapier, Dagger]
 equipment:
   weapon: Rapier
