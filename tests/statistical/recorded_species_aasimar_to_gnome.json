@@ -1,20 +1,20 @@
 {
   "species.aasimar.celestial_resistance": {
-    "8e2942e3444d547c318858db217cb94281bc6f8eff323137d5b55695479343aa": []
+    "2105add54ce30acf152407ba92b5ce67bcef4daea5cc7d4f36e186bfcbba33ae": []
   },
   "species.aasimar.celestial_revelation": {
-    "ef2aba3557692dcf18e2015d51aabc4728399111765997a510cde0190a6ac933": []
+    "9e6890a0ea1f426958eb8c20ba448799879b71a90866fdd0759ba07c974278a1": []
   },
   "species.aasimar.healing_hands": {
-    "3ce2d33a4394d48a8ed3788cbf26a18d56a862f5af72df5ebe87f69bd19b8aa9": []
+    "506418660ff6719f2999e3c7b68b1888eaa7cbfe16245311df6f788569f2691c": []
   },
   "species.dragonborn.breath_weapon": {
-    "d28ebcaa5863b2a206d90fb3a4baa79d87f74dfcadcdfc6abb4784346115ef66": []
+    "1717fd6067accc1e8acbe6349725ef57bd1df239ca27c710a5de69c6128fc03b": []
   },
   "species.dragonborn.damage_resistance": {
-    "461ad5d27b567a0b5a8ffcf3e1beb2d7961219744846174fc97ff87c43c6e029": []
+    "822cb121d1708029e33a9606f65b212c8ddeabc7a9ab3d2b26a5c2785b3bed63": []
   },
   "species.dwarf.dwarven_resilience": {
-    "9447656d468c6407fa1a28533442d7f143235486b09bd789ac87bf5fe7f9e34c": []
+    "ba2656dba8391b1537494abf9e900727f2baab46600eb2229f42caa81e263a6b": []
   }
 }

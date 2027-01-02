@@ -1,32 +1,32 @@
 {
   "monk.bonus_unarmed_strike": {
-    "1ca1d9eb24604d96efcf82266902bc761bd77a4195592902d960ddc227446b54": []
+    "de08add16698bb30afd9cd398ee2139c5ca6fd8a479570367dfc23881e8b8f10": []
   },
   "monk.deflect_attacks": {
-    "e524e8fc7bafba195a02978aef6b33bca627d792640777a6e25726e316a7b856": []
+    "d615bdfcff577ed5a33e84a28afc375bdfe8e24328dc049d5064ac60dfdcc41e": []
   },
   "monk.dexterous_attacks": {
-    "4b31248dee65e2f6b67f51cdc60dfc1eb9ec7b958d86a527b74fa4ce7281f9b1": []
+    "1167389fbe4bc2767566cd0d422050ab5b193a674fc4b41ef62656d3e3ac19e1": []
   },
   "monk.extra_attack": {
-    "a56d547a65ec7e067691d26f0dff85a79fcf16269cfa7c5b4ef9b00223eae71e": []
+    "a5172598a86389b4b8059b901660eb71695ffdf483a829af85746785bc179a03": []
   },
   "monk.flurry_of_blows": {
-    "828837b5fa80dbb54c40a95ef2b3c42cf1e2004b1bf3635ae3a1118376b62442": []
+    "800a8e1bd3d551b606b989e31c20b25925d89cba2f47ec21b47ed2fa213e1da4": []
   },
   "monk.heightened_focus": {
-    "78b488c106ba2d36266b597ccd4a16a71602cd21988d4beecbb3f7de72c0663f": []
+    "32d8260947d417514d63361288d2a7f10b92b14b4edae0ae091cd200399d249c": []
   },
   "monk.martial_arts_die": {
-    "1a75363fb334b179eb81917d4f7c9d926d130215ea4ff5b11e36f3faeb5a767d": []
+    "02ba49574bb69c4ea7b363f959a377f0f4798713aefa76fc914524780671f846": []
   },
   "monk.patient_defense": {
-    "aefbbc931d5ee6f7922f53e584f3ff43c1c7e3c458487c9a7b4fc914a65c5550": []
+    "56c3e376c4807a4f987eb74022f48077868163519c0935fcc5c2721ee1207975": []
   },
   "monk.stunning_strike": {
-    "79a4ec878e38fab5e7aa1319bbe7992e4a46293a4fc0310e7db09bb1bec4ef60": []
+    "0c67b9294111ea1e8ad1c65f98c4f32ed7e8d6be85f721ee214300ff8de23935": []
   },
   "monk.unarmored_defense": {
-    "7dc93abc7e17d6d983afe07e28b853cdccdbb657a37179ff53b6dcbecb1bf980": []
+    "58daee01524aeb8249a157de4460b80c690eeeb3611593df8ee58ed9152d72de": []
   }
 }

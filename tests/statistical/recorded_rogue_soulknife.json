@@ -1,9 +1,9 @@
 {
   "rogue.soulknife.homing_strikes": {
-    "e07b2936b188b6d7c13c8c325444274f06637146c7c12f1fb9a4c2cbb6657805": []
+    "72c0a78cd7531696cb92e8bd07e673cff123157fc8095f586f9873e8f5fd8592": []
   },
   "rogue.soulknife.psychic_blades": {
-    "a210f1f0cac31f120d34cc0cd57378bd3dfedd7f695b52bc8e07db2f85698d63": [
+    "1741ce4681393044d046b0040db7bdcf8c5fe4983e4e096974ffe48e4b4bca19": [
       "the second blade's d4 for the first's d6 (the damage our side deals: the profile predicts 50.500 a fight, and it measures 43.349, 14% off)"
     ]
   }
