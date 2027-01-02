@@ -8,8 +8,8 @@ its batch.
 
 It covers the 706 class, subclass and optional features, feats, weapon
 masteries and species traits, a Giant Ancestry's six boons among them, at every
-level: 539 matter in a fight and have 864 rows, and 167 are excluded, each with
-its reason. 172 of the 539 need nothing that is missing; 367 have at least one gap.
+level: 539 matter in a fight and have 868 rows, and 167 are excluded, each with
+its reason. 170 of the 539 need nothing that is missing; 369 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -38,8 +38,8 @@ its reason. 172 of the 539 need nothing that is missing; 367 have at least one g
 | gap | kind | features | goes to | what was missing | what an author writes |
 |---|---|---|---|---|---|
 | OBS-ATTACK | additive | 20 | w3w | another creature's attack, miss, hit or damage, or a miss against the owner | `on_observed_attack_declared`, `on_observed_attack_rolled`, `on_observed_hit`, `on_observed_miss`, `on_observed_damage`, `on_observed_attack_resolved`. Each hands out the owner's own context and mutators; the rolled, miss and resolved ones reach the creature attacked too, which is how it answers a miss against it |
-| SPELLDMG | additive | 19 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's | `on_spell_damage_roll` to add with `ctx.damage.add()`, `on_spell_damage_rolled` to reroll. Neither fires until there is a spell engine |
-| OBS-TEST | additive | 13 | w3w | another creature's check, save or death save, or its drop to 0 | `on_observed_test` before the roll and `on_observed_test_resolved` after it, for a check, a save or a death save; narrow the kind with `isinstance()`. A drop to 0 is `on_observed_drop`, with `ctx.prevent()` |
+| SPELLDMG | additive | 18 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's | `on_spell_damage_roll` to add with `ctx.damage.add()`, `on_spell_damage_rolled` to reroll. Neither fires until there is a spell engine |
+| OBS-TEST | additive | 14 | w3w | another creature's check, save or death save, or its drop to 0 | `on_observed_test` before the roll and `on_observed_test_resolved` after it, for a check, a save or a death save; narrow the kind with `isinstance()`. A drop to 0 is `on_observed_drop`, with `ctx.prevent()` |
 | ON-ACTION | additive | 7 | w3w | a creature taking an action, Bonus Action or Reaction: which one, and refusing it | `on_action`, where an `EARLY` handler's `ctx.veto()` refuses it; `on_action_taken` and `on_observed_action` once it is done. Which one is `ctx.kind`, `ctx.cost` and `ctx.action` |
 | #17 | additive | 3 | w3w | the healer's side of `on_heal` | `on_healing_given`, with the rules for the dice on `ctx.healing`: `ctx.healing.maximise_dice()`, `ctx.healing.reroll_dice()` |
 | #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius | `on_enter_radius`, on a source that overrides `radius_ft` |
@@ -79,10 +79,10 @@ its reason. 172 of the 539 need nothing that is missing; 367 have at least one g
 | ORIGIN | structural | 2 | w5a | a spell cast from a space other than the caster's | - |
 | PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number | `ctx.prevent()` with `hit_points` |
 | REACH | structural | 2 | w3v | reach lengthened mid-fight | `reach_bonus_ft()` on an `Effect` |
-| TOOL | structural | 5 | declare | a tool carried, proficiency with one, and a check that uses one | - |
+| TOOL | structural | 7 | declare | a tool carried, proficiency with one, and a check that uses one | - |
 | VULN | structural | 1 | declare | damage that Vulnerability does not double | - |
 | HIDE | structural | 3 | declare | the Hide action | - |
-| OBJECT | structural | 2 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
+| OBJECT | structural | 3 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
 | BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn | - |
 | BY-TYPE | structural | 1 | declare | damage taken split by type | - |
 | CHECK-ABILITY | structural | 1 | declare | a check made with another ability | - |
@@ -102,17 +102,21 @@ its reason. 172 of the 539 need nothing that is missing; 367 have at least one g
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
-| TERRAIN | structural | 3 | declare | a wall to climb, water to swim in and stone to stand on | - |
-| UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
+| TERRAIN | structural | 4 | declare | a wall to climb, water to swim in and stone to stand on | - |
+| UNSEEN-DISADVANTAGE | structural | 2 | declare | one side of a declaration that knows the Advantage or Disadvantage the other, or an onlooker, is about to give | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
 | PLAYER | structural | 3 | declare | whether another creature is a player character | - |
 | CRIT-WEAPON | structural | 2 | declare | a wider range for Critical Hits limited to weapons and Unarmed Strikes | - |
 | SOCIAL | structural | 1 | declare | a voice or a hand imitated, and anyone to be taken in by it | - |
 | STEPS | structural | 1 | declare | a choice made between two attacks of one Command, once the first has landed | - |
-| DAYS | structural | 1 | declare | days that pass without food or drink | - |
+| DAYS | structural | 2 | declare | hours or days that pass | - |
 | DEALT | structural | 4 | declare | damage added to an attack on condition that the attack deals some | - |
 | WEIGHT | structural | 1 | declare | what is carried and worn has a weight, and a creature a limit to it | - |
 | REROLLED | structural | 1 | declare | whose reroll the d20 now showing came from | - |
+| #124 | structural | 1 | w4g | an ally's policy may name only what its own features provide, so what another creature gives it has no id there | - |
+| #125 | structural | 1 | w6a | who spends Hit Point Dice in a Short Rest, and how many | - |
+| UNASKED | structural | 2 | declare | a choice made where no policy is asked: by a handler without a gate, or before a Command is offered | - |
+| OWN-ROLL | structural | 1 | declare | a damage roll of one's own that is neither an attack's hit nor a spell's | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -135,7 +139,7 @@ section says why.
 | GRANT | two features; a Command belongs to the creature whose feature offers it |
 | TOOL | nothing in a fight makes a check with a tool; a kit the text asks for is taken as carried, which is an `APPROXIMATED` entry |
 | HIDE | the field is open and evenly lit, so nobody on it is Heavily Obscured or behind cover, which the action asks for (`docs/questions.md` #55). Only a Halfling behind a larger creature could take it |
-| OBJECT | two features, Fast Hands and Telekinetic Movement; no object is on the field, and magic items are out of scope |
+| OBJECT | three features, Fast Hands, Telekinetic Movement and Healer, whose Utilize action is an action of its own; no object is on the field, and magic items are out of scope |
 | BEHAVIOUR | one feature, Turn Undead's flight; the policy chooses every turn, and an effect that overrides it is a second policy |
 | BY-TYPE | one feature, Thought Shield's reflected damage |
 | CHECK-ABILITY | one feature, on checks a fight seldom asks for |
@@ -158,11 +162,13 @@ section says why.
 | CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
 | SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
 | STEPS | one feature, Flurry of Blows, with the third strike Heightened Focus gives it; a policy chooses once for a Command, and whatever a strike can no longer do becomes damage to an enemy in reach |
-| DAYS | one clause, Self-Restoration's; no fight lasts for days |
+| DAYS | two clauses, Self-Restoration's and how long Chef's treats take and keep; no fight lasts for hours |
+| UNASKED | two features, Inspiring Leader in a party of more than six, and Telekinetic on an ally with no enemy within 30 feet |
+| OWN-ROLL | one feature, Poisoner, with a Breath Weapon or another feature that deals Poison damage of its own |
 | DEALT | four features, Hand of Harm, Fire's Burn, Frost's Chill and Celestial Revelation; the damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
 | WEIGHT | one clause, Powerful Build's; a build's equipment is checked by hands and not by pounds |
 | REROLLED | one feature, a Halfling's Luck, when another feature's reroll turns up a 1, and may not be rolled by Luck again |
-| UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
+| UNSEEN-DISADVANTAGE | two features, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection, and Lucky, against one that is Restrained or Prone; what is lost is that turn's strike, or a Luck Point |
 
 ## What a hook hands out
 
@@ -959,7 +965,7 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | feat.alert | on_initiative_roll | self | normal | - | - | high | structural | SEAT-SWAP | Proficiency bonus is fine; swapping seats with an ally after the rolls has no mutator or fact |
 | feat.archery | on_declare_attack | self | normal | - | - | high | - | - | - |
-| feat.athlete | none | - | - | - | - | medium | structural | SPEED | Standing from Prone for 5 ft instead of half Speed; Climb and jumping do not matter on an open field |
+| feat.athlete | none | - | - | - | - | medium | structural | SPEED TERRAIN | Standing from Prone for 5 ft instead of half Speed; a Climb Speed and jumping do not matter on an open field |
 | feat.blessed_warrior | build | - | - | - | - | high | - | - | - |
 | feat.blind_fighting | none | - | - | - | - | high | structural | #39 | Blindsight 10 ft: seeing Invisible or obscured attackers |
 | feat.boon_of_combat_prowess | on_miss | self | late | - | own_turn | high | structural | D20 | Turns a miss into a hit; budget returns at the start of the owner's next turn |
@@ -987,7 +993,8 @@ The shape the pass was asked to confirm:
 | feat.charger | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #40 #92 COMBATANT WEAPON STRAIGHT | 1d8 or push: choice, straight-line approach toward target, target's size, and whether part of the Attack action |
 | feat.charger | on_move | self | normal | - | - | medium | - | - | Remembers the last route; whether it led toward the target is the on_hit row's gap |
 | feat.charger | none | - | - | - | - | high | additive | ON-ACTION | Dash adds 10 ft; no hook fires when the owner Dashes |
-| feat.chef | command | - | - | bolstering_treat+bonus_action | - | high | structural | GRANT | Owner eating is fine; another creature eating a treat needs a Command on its own turn |
+| feat.chef | command | - | - | bolstering_treat+bonus_action | - | high | structural | GRANT TOOL DAYS | Owner eating is fine; another creature eating a treat needs a Command on its own turn |
+| feat.chef | on_short_rest | self | normal | - | - | high | structural | #125 | The extra 1d8 of a meal goes to whoever spends Hit Point Dice in the rest |
 | feat.crossbow_expert | on_declare_attack | self | normal | - | - | high | structural | ADV | Close-combat Disadvantage is imposed by the engine; no mutator removes one source |
 | feat.crossbow_expert | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
 | feat.crossbow_expert | build | - | - | - | - | high | - | - | - |
@@ -1011,15 +1018,16 @@ The shape the pass was asked to confirm:
 | feat.great_weapon_master | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the attack is part of the Attack action on the owner's turn |
 | feat.great_weapon_master | command | - | - | bonus_action | - | high | - | - | - |
 | feat.great_weapon_master | on_attack_resolved | self | normal | - | - | medium | - | - | Remembers a Melee critical hit, or a defender at 0 HP, to make Hew legal |
-| feat.healer | command | - | - | healers_kit+action | - | medium | structural | TOOL | Spends the target's own Hit Point Die; the Command can reroll its own 1s |
-| feat.healer | none | - | - | - | - | high | additive+structural | #17 DICE | Rerolling 1s on healing spells the owner casts |
+| feat.healer | command | - | - | healers_kit+action | - | medium | structural | TOOL OBJECT | Spends the target's own Hit Point Die |
+| feat.healer | on_healing_given | self | normal | - | - | high | additive+structural | #17 DICE | Rerolling 1s on healing spells the owner casts, and on its Battle Medic |
 | feat.heavily_armored | build | - | - | - | - | high | - | - | - |
 | feat.heavy_armor_master | on_incoming_damage | target | normal | - | - | high | structural | #23 #89 | Reduces only Bludgeoning, Piercing and Slashing, and only from an attack's hit |
-| feat.inspiring_leader | on_short_rest | self | normal | - | - | high | structural | FOLLOW #90 | Temporary HP to up to six allies, none of them participants in the rest event |
-| feat.inspiring_leader | on_long_rest | self | normal | - | - | high | structural | FOLLOW #90 | Same as on_short_rest |
+| feat.inspiring_leader | on_encounter_start | global | normal | - | - | high | structural | FOLLOW #90 UNASKED | Temporary HP to up to six allies, none of them participants in the rest event, so given as the next fight begins |
+| feat.inspiring_leader | on_short_rest | self | normal | - | - | high | - | - | Lets it be given again |
+| feat.inspiring_leader | on_long_rest | self | normal | - | - | high | - | - | Same as on_short_rest |
 | feat.interception | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK #90 | Reduces damage from a hit on a creature within 5 ft |
 | feat.lightly_armored | build | - | - | - | - | high | - | - | - |
-| feat.lucky | on_declare_attack | self | normal | luck_point | - | high | - | - | - |
+| feat.lucky | on_declare_attack | self | normal | luck_point | - | high | structural | UNSEEN-DISADVANTAGE | Advantage the target gives comes after the choice |
 | feat.lucky | on_incoming_attack_declared | target | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_saving_throw | target | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_concentration_check | self | normal | luck_point | - | high | - | - | - |
@@ -1027,21 +1035,22 @@ The shape the pass was asked to confirm:
 | feat.lucky | on_initiative_roll | self | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_death_save | self | normal | luck_point | - | high | - | - | - |
 | feat.mage_slayer | on_save_resolved | target | late | guarded_mind | short_rest | high | - | - | - |
-| feat.mage_slayer | on_hit | self | normal | - | - | medium | additive | SPELLDMG | Queues a Disadvantage effect before damage; damage from the owner's save spells is not seen |
-| feat.mage_slayer | on_concentration_check | self | normal | - | - | medium | - | - | On the damaged creature; must be spent by that one check |
+| feat.mage_slayer | on_observed_damage | observer | normal | - | - | high | - | - | Notes whose damage the next Concentration save is for, a spell's too |
+| feat.mage_slayer | on_observed_test | observer | normal | - | - | high | additive | OBS-TEST | Disadvantage on that save |
 | feat.magic_initiate | build | - | - | - | - | high | - | - | - |
 | feat.medium_armor_master | build | - | - | - | - | high | - | - | - |
 | feat.moderately_armored | build | - | - | - | - | high | - | - | - |
 | feat.mounted_combatant | on_declare_attack | self | normal | - | - | high | structural | COMPANION COMBATANT #90 | Needs a mount; target's size, and its distance to the mount |
 | feat.mounted_combatant | none | - | - | - | - | high | structural | COMPANION | Mount's Dexterity saves and redirecting hits from mount to rider |
-| feat.musician | on_short_rest | self | normal | - | - | high | structural | #90 | Heroic Inspiration to allies, who are not participants in the rest event |
-| feat.musician | on_long_rest | self | normal | - | - | high | structural | #90 | Same as on_short_rest |
+| feat.musician | on_encounter_start | global | normal | - | - | high | structural | #90 #124 TOOL | Heroic Inspiration to allies, who are not participants in the rest event, so given as the next fight begins |
+| feat.musician | on_short_rest | self | normal | - | - | high | - | - | Lets it be given again |
+| feat.musician | on_long_rest | self | normal | - | - | high | - | - | Same as on_short_rest |
 | feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE ANY-DIE PLAYER | Heroic Inspiration rerolls any die just rolled |
 | feat.piercer | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
 | feat.piercer | on_hit | self | normal | - | - | high | structural | BAG | One additional die on a critical hit; any dice added to the bag are doubled |
 | feat.poisoner | command | - | - | poison_dose+bonus_action | - | high | structural | DUR TOOL | Coating lasts 1 minute or until it deals damage |
 | feat.poisoner | on_attack_resolved | self | normal | - | - | high | structural | FOLLOW | Coated weapon's damage forces a Constitution save, then deals 2d8 Poison and Poisoned |
-| feat.poisoner | on_damage_roll | self | normal | - | - | medium | additive+structural | PIERCE SPELLDMG | Any Poison damage the owner rolls ignores Resistance |
+| feat.poisoner | on_damage_roll | self | normal | - | - | medium | additive+structural | PIERCE SPELLDMG OWN-ROLL | Any Poison damage the owner rolls ignores Resistance |
 | feat.polearm_master | command | - | - | bonus_action | - | high | - | - | - |
 | feat.polearm_master | none | - | - | reaction | - | high | additive+structural | #22 FOLLOW | Melee attack against a creature entering the owner's reach |
 | feat.protection | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK #90 | Sees an attack on another creature within 5 ft and imposes Disadvantage |
@@ -1049,26 +1058,27 @@ The shape the pass was asked to confirm:
 | feat.resilient | build | - | - | - | - | high | - | - | - |
 | feat.ritual_caster | build | - | - | - | - | high | - | - | - |
 | feat.savage_attacker | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
-| feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else: `ctx.follow_up(MakeOpportunityAttack(...))` |
+| feat.sentinel | on_observed_attack_resolved | observer | normal | reaction | - | high | additive+structural | OBS-ATTACK #90 FOLLOW | Opportunity Attack when a creature within 5 ft hits someone else: `ctx.follow_up(MakeOpportunityAttack(...))` |
+| feat.sentinel | on_observed_action | observer | normal | reaction | - | high | additive+structural | ON-ACTION #90 FOLLOW | The same when one Disengages |
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
 | feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV COVER | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
-| feat.shield_master | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone; missing within 5 ft and whether part of the Attack action |
+| feat.shield_master | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone, unless the hit killed it |
 | feat.shield_master | on_save_resolved | target | late | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
-| feat.skulker | on_ability_check | self | normal | - | - | high | - | - | - |
+| feat.skulker | on_ability_check | self | normal | - | - | high | structural | HIDE | No check says that it is part of the Hide action |
 | feat.skulker | none | - | - | - | - | high | structural | #39 HIDE | Blindsight 10 ft; a miss while hidden does not reveal the owner |
 | feat.slasher | on_hit | self | normal | - | turn | high | - | - | - |
 | feat.slasher | on_declare_attack | self | normal | - | - | high | - | - | - |
 | feat.speedy | on_incoming_attack_declared | target | normal | - | - | high | structural | WEAPON | Missing: whether the attack is an Opportunity Attack |
-| feat.speedy | none | - | - | - | - | high | additive+structural | SPEED ON-ACTION | After Dashing, Difficult Terrain costs nothing extra this turn |
-| feat.speedy | build | - | - | - | - | high | - | - | - |
+| feat.speedy | on_action_taken | self | normal | - | - | high | additive+structural | SPEED ON-ACTION | After Dashing, Difficult Terrain costs nothing extra this turn |
+| feat.speedy | none | - | - | - | - | high | structural | SPEED | 10 feet more Speed, an effect with no end |
 | feat.spell_sniper | on_declare_attack | self | normal | - | - | high | structural | ADV WEAPON | Close-combat Disadvantage cannot be removed; missing whether this is a spell attack |
 | feat.spell_sniper | build | - | - | - | - | high | - | - | - |
 | feat.tavern_brawler | on_hit | self | normal | - | turn | high | structural | FOLLOW WEAPON | Push 5 ft; missing whether part of the Attack action on the owner's turn |
 | feat.tavern_brawler | on_damage_roll | self | normal | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
 | feat.tavern_brawler | build | - | - | - | - | high | structural | IMPROVISED | - |
-| feat.telekinetic | command | - | - | bonus_action | - | high | - | - | - |
-| feat.telekinetic | build | - | - | - | - | high | - | - | - |
+| feat.telekinetic | command | - | - | bonus_action | - | high | structural | UNASKED | An ally is shoved only while an enemy could be |
+| feat.telekinetic | build | - | - | - | - | high | - | - | Mage Hand is debt #117 |
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |
 | feat.two_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
