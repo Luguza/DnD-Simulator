@@ -9,7 +9,7 @@ its batch.
 It covers the 706 class, subclass and optional features, feats, weapon
 masteries and species traits, a Giant Ancestry's six boons among them, at every
 level: 539 matter in a fight and have 868 rows, and 167 are excluded, each with
-its reason. 171 of the 539 need nothing that is missing; 368 have at least one gap.
+its reason. 170 of the 539 need nothing that is missing; 369 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -103,7 +103,7 @@ its reason. 171 of the 539 need nothing that is missing; 368 have at least one g
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
 | TERRAIN | structural | 4 | declare | a wall to climb, water to swim in and stone to stand on | - |
-| UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
+| UNSEEN-DISADVANTAGE | structural | 2 | declare | one side of a declaration that knows the Advantage or Disadvantage the other, or an onlooker, is about to give | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
 | PLAYER | structural | 3 | declare | whether another creature is a player character | - |
 | CRIT-WEAPON | structural | 2 | declare | a wider range for Critical Hits limited to weapons and Unarmed Strikes | - |
@@ -168,7 +168,7 @@ section says why.
 | DEALT | four features, Hand of Harm, Fire's Burn, Frost's Chill and Celestial Revelation; the damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
 | WEIGHT | one clause, Powerful Build's; a build's equipment is checked by hands and not by pounds |
 | REROLLED | one feature, a Halfling's Luck, when another feature's reroll turns up a 1, and may not be rolled by Luck again |
-| UNSEEN-DISADVANTAGE | one feature, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection; what is lost is that turn's strike |
+| UNSEEN-DISADVANTAGE | two features, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection, and Lucky, against one that is Restrained or Prone; what is lost is that turn's strike, or a Luck Point |
 
 ## What a hook hands out
 
@@ -1027,7 +1027,7 @@ The shape the pass was asked to confirm:
 | feat.inspiring_leader | on_long_rest | self | normal | - | - | high | - | - | Same as on_short_rest |
 | feat.interception | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK #90 | Reduces damage from a hit on a creature within 5 ft |
 | feat.lightly_armored | build | - | - | - | - | high | - | - | - |
-| feat.lucky | on_declare_attack | self | normal | luck_point | - | high | - | - | - |
+| feat.lucky | on_declare_attack | self | normal | luck_point | - | high | structural | UNSEEN-DISADVANTAGE | Advantage the target gives comes after the choice |
 | feat.lucky | on_incoming_attack_declared | target | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_saving_throw | target | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_concentration_check | self | normal | luck_point | - | high | - | - | - |
@@ -1063,7 +1063,7 @@ The shape the pass was asked to confirm:
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
 | feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV COVER | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
-| feat.shield_master | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone; missing within 5 ft and whether part of the Attack action |
+| feat.shield_master | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone, unless the hit killed it |
 | feat.shield_master | on_save_resolved | target | late | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
 | feat.skulker | on_ability_check | self | normal | - | - | high | structural | HIDE | No check says that it is part of the Hide action |
 | feat.skulker | none | - | - | - | - | high | structural | #39 HIDE | Blindsight 10 ft; a miss while hidden does not reveal the owner |

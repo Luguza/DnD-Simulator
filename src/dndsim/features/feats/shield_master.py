@@ -3,13 +3,14 @@
 from typing import Any, ClassVar
 
 from dndsim.core.timeline import Duration, Reset
+from dndsim.creatures.creature import Creature
 from dndsim.creatures.stats import UNARMED_STRIKE
 from dndsim.engine.saves import save_dc
 from dndsim.features.base import Feature
 from dndsim.features.feats.shield_bash import bash_save
 from dndsim.features.params import Param
 from dndsim.features.perturbation import Perturbation, Save
-from dndsim.hooks.contexts import HitContext, SaveResolvedContext
+from dndsim.hooks.contexts import AttackResolvedContext, SaveResolvedContext
 from dndsim.hooks.decorator import R, hook
 from dndsim.hooks.registry import Phase
 from dndsim.rules.enums import Ability, ActionCost, Condition, DamageShare
@@ -72,11 +73,13 @@ class ShieldMaster(Feature):
         ),
     }
 
-    @hook("on_hit", once_per=Reset.OWN_TURN, gate=ID)
-    def shield_bash(self, ctx: HitContext) -> R:
-        """Forces the save once the damage is dealt, unless the target to be knocked
+    @hook("on_attack_resolved", once_per=Reset.OWN_TURN, gate=ID)
+    def shield_bash(self, ctx: AttackResolvedContext) -> R:
+        """Forces the save, unless the hit killed the target, or the one to be knocked
         down is down."""
         me, target, weapon = self.creature, ctx.defender, ctx.weapon
+        if not (ctx.outcome.is_hit and isinstance(target, Creature)) or target.dead:
+            return R.SKIPPED
         if weapon is None or weapon.ranged or weapon == UNARMED_STRIKE:
             return R.SKIPPED
         if not (me.shield and me.on_own_turn and ctx.attack.attack_action):

@@ -1,6 +1,6 @@
 """Lucky, an Origin feat (XPHB 201). `luck_points.py` is what it spends."""
 
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 from dndsim.creatures.creature import Creature
 from dndsim.features.base import NO_TABLES, Feature, Tables
@@ -49,6 +49,12 @@ class Lucky(Feature):
         "d20 for a D20 Test, you can spend 1 Luck Point to give yourself Advantage on "
         "the roll. Disadvantage. When a creature rolls a d20 for an attack roll "
         "against you, you can spend 1 Luck Point to impose Disadvantage on that roll.",
+    )
+    APPROXIMATED: ClassVar[tuple[str, ...]] = (
+        "a point for Advantage is spent before the target of an attack grants any, and "
+        "one on either side before an onlooker gives or imposes an edge: it is then "
+        "spent on a roll that had it, where a player would keep it "
+        "(UNSEEN-DISADVANTAGE)",
     )
     # On one attack roll for a point, yours or one against you; no key is a point.
     BUFF_PROFILE = Perturbation(advantage=True, their_disadvantage=True)

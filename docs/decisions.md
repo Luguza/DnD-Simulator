@@ -12140,7 +12140,8 @@ so the row is not priced, and no older trial was measured again.
 
 - **A Reaction or a use that would change nothing is kept.** Defensive Duelist's is taken against a hit the bonus turns into a miss, unless the policy says
   `regardless`, for the Armor Class it leaves; Interpose Shield's never beside Evasion; a Luck Point never for an edge the roll has already; a treat
-  never for no more Temporary Hit Points. A Luck Point can still go on a check that Blinded or Deafened fails.
+  never for no more Temporary Hit Points; Shield Bash never on a target its hit killed. A Luck Point can still be spent before the target of the attack, or an
+  onlooker, gives the roll the same edge (`UNSEEN-DISADVANTAGE`), and on a check that Blinded or Deafened fails.
 - **Lucky has a gate for each kind of roll**, as Heroic Inspiration does, or its points would go on the first rolls of any kind.
 - **Guardian asks for an enemy the owner can see**: it is an Opportunity Attack, and those are made against a creature one can see. An ally that
   Disengages is not answered.
@@ -12176,13 +12177,14 @@ as it will be. What armour does to spells is `w5a`'s, and that `w8c` offers `sta
 
 | Feature | Disposition |
 |---|---|
-| Defensive Duelist, Durable, Lucky, Mage Slayer, Sentinel, Shield Master, Speedy | implemented |
+| Defensive Duelist, Durable, Mage Slayer, Sentinel, Shield Master, Speedy | implemented |
 | Alert | needs_hook: Initiative Swap (`SEAT-SWAP`) |
 | Athlete | needs_hook: its Climb Speed (`TERRAIN`) and jumping (`SPEED`); standing up is implemented |
 | Chef | needs_hook: Replenishing Meal (#125), and a treat another creature eats (`GRANT`); approximated: the utensils (`TOOL`), and how long treats take and keep (`DAYS`) |
 | Healer | approximated: the kit (`TOOL`), and no kind of action is Utilize (`OBJECT`) |
 | Heavy Armor Master | approximated: natural armour reads as Heavy armor, as for Rage |
 | Inspiring Leader | approximated: nobody chooses between more than six (`UNASKED`), and when and to whom it is given |
+| Lucky | approximated: a point is spent before the target or an onlooker gives the same edge (`UNSEEN-DISADVANTAGE`) |
 | Mounted Combatant | needs_hook: whole (`COMPANION`) |
 | Musician | needs_hook: an ally's policy (#124); approximated: the instrument (`TOOL`), and when and to whom it is given |
 | Poisoner | needs_hook: a damage roll of its own that is no attack's and no spell's (`OWN-ROLL`); approximated: the kit (`TOOL`), its hour of work, and which weapon a dose goes on |
@@ -12209,12 +12211,12 @@ packet's allowlist. Each of the 18 was also loaded by a level 5 Fighter's build 
 | `test_musician.py` | 12 | 10 | 0 | 0 | 2 |
 | `test_poisoner.py` | 47 | 38 | 0 | 0 | 9 |
 | `test_sentinel.py` | 20 | 20 | 0 | 0 | 0 |
-| `test_shield_master.py` | 27 | 27 | 0 | 0 | 0 |
+| `test_shield_master.py` | 29 | 29 | 0 | 0 | 0 |
 | `test_skulker.py` | 8 | 8 | 0 | 0 | 0 |
 | `test_speedy.py` | 12 | 12 | 0 | 0 | 0 |
 | `test_telekinetic.py` | 26 | 26 | 0 | 0 | 0 |
 
-Three derivers took the 17 goldens between them, and two more the tests the reviews of #170 added or changed. A value the golden puts in counts as agreeing when it fits, and a profile when it says what its deriver says the
+Three derivers took the 17 goldens between them, and three more the tests the reviews of #170 added or changed. A value the golden puts in counts as agreeing when it fits, and a profile when it says what its deriver says the
 quote does, since a deriver may not read the profile's keys.
 
 **Discrepancies**: one, of a declaration. Inspiring Leader gives nothing as the rest itself ends, and did not say so, nor that it takes every ally to be within 30

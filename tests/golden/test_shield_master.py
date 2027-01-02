@@ -132,6 +132,18 @@ def test_one_already_down_is_not_knocked_down(strike: Strike) -> None:
     assert foe.position == Cell(2, 0)
 
 
+def test_a_hit_that_kills_keeps_it_for_another(strike: Strike) -> None:
+    world, hero, foe = fight(13)
+    other = fighter("Other", cell=-1)
+    world.seat(other, "foes")
+    foe.hp = 8
+    # 5 + 3 = 8 leaves none, and the one save on the script is the other's: 13 fails.
+    strike(hero, foe, [9, 5], attack_action=True)
+    assert foe.dead
+    strike(hero, other, [9, 5], attack_action=True)
+    assert prone(other)
+
+
 def burnt(hero: Creature, d20: int, ability: Ability = Ability.DEXTERITY) -> int:
     """What the Fireball costs the hero, which rolls `d20` to save."""
     (save,) = force_save(
