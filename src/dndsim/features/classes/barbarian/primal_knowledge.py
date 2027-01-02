@@ -17,7 +17,7 @@ _SKILLS: Final = frozenset(
 
 class PrimalKnowledge(Feature):
     """Strength for the check's own ability on five skills while Raging, when it
-    is no worse. The Builder gives the other skill."""
+    is no worse."""
 
     __slots__ = ()
 

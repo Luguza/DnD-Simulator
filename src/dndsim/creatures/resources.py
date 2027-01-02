@@ -111,7 +111,7 @@ HIT_POINT_DICE: Final = "hit_point_dice"
 
 def hit_point_dice(die: Dice) -> ResourceSpec:
     """One Hit Point Die for each level, each a `die`, back after a Long Rest
-    (XPHB "Long Rest"). A `Character` has them."""
+    (XPHB "Long Rest")."""
     return ResourceSpec(
         HIT_POINT_DICE,
         "Hit Point Dice",
