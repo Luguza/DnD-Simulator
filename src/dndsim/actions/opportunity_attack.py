@@ -5,7 +5,7 @@ creature leaving your reach (XPHB, "Combat" -> Opportunity Attacks).
 `OpportunityShoveDown` and `OpportunityShovePush` are the Unarmed Strike's
 other options made as one. `OpportunityAttacks` is the rule a creature
 carries, which the movement audience offers it (`engine/triggers.py`) and its
-policy answers. `docs/decisions.md` § w2c2, § w3m.
+policy answers. `docs/decisions.md` § w2c2, § w3m, § w4m.
 """
 
 from typing import ClassVar, Protocol
@@ -27,6 +27,7 @@ from dndsim.engine.attack import (
 from dndsim.engine.world import World
 from dndsim.hooks.contexts import LeaveReachContext
 from dndsim.hooks.decorator import R, hook
+from dndsim.hooks.definitions import ON_LEAVE_REACH
 from dndsim.hooks.source import HookSource
 from dndsim.rules.enums import ActionCost, SaveOutcome
 
@@ -42,7 +43,7 @@ __all__ = [
 
 
 class OpportunityAttack(Attack):
-    """`actor` attacks `target`, which is leaving its reach, with a melee
+    """`actor` attacks `target`, which is in its reach, with a melee
     weapon it holds that reaches `target`; when it holds none, with one it makes
     in a free hand; or with an Unarmed Strike when it can make none or only its
     fist reaches (`docs/decisions.md` § w2k, § w3v, § w4l).
@@ -276,6 +277,17 @@ class OpportunityAttacks(HookSource):
         self.policy = policy
         named = frozenset() if policy is None else policy.named(OpportunityAttack.ID)
         self._unarmed = tuple(option for option in _UNARMED if option.OPTION in named)
+
+    def offer(self, target: Creature) -> None:
+        """Offer its owner the attack against `target`, which stays where it
+        is: the same offer a step out of reach makes, answered by this rule
+        alone."""
+        square = target.position
+        ctx = LeaveReachContext(
+            creature=self._creature, mover=target, origin=square, destination=square
+        )
+        self._creature.dispatcher.dispatch(ON_LEAVE_REACH, ctx, only=(self,))
+        ctx.close()
 
     @hook(
         "on_leave_reach",

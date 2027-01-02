@@ -195,6 +195,7 @@ def inspect_build(spec: BuildSpec, catalogue: Catalogue) -> dict[str, Any]:
         "proficiency_bonus": stats.proficiency_bonus,
         "saving_throws": sorted(a.name.lower() for a in stats.saving_throws),
         "skills": sorted(stats.skills),
+        "expertise": sorted(stats.expertise),
         "max_hp": character.max_hp,
         "armour_class": character.armour_class,
         "speed_ft": character.speed_ft,

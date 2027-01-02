@@ -17,7 +17,7 @@ _SKILLS: Final = frozenset(
 
 class PrimalKnowledge(Feature):
     """Strength for the check's own ability on five skills while Raging, when it
-    is no worse."""
+    is no worse. The Builder gives the other skill."""
 
     __slots__ = ()
 
@@ -34,10 +34,6 @@ class PrimalKnowledge(Feature):
         "Intimidation, Perception, Stealth, or Survival. When you use this ability, "
         "your Strength represents primal power coursing through you, honing your "
         "agility, bearing, and senses.",
-    )
-    NEEDS_HOOK: ClassVar[tuple[str, ...]] = (
-        "build: a skill chosen for a feature, and not for the class or background: "
-        "the proficiency in another skill (SKILL)",
     )
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "the check takes the Strength modifier and Rage's Advantage on Strength "

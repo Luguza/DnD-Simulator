@@ -13,7 +13,7 @@ import pytest
 
 from dndsim.builds.loader import Catalogue, load_party
 from dndsim.content.backgrounds import Background, backgrounds
-from dndsim.content.classes import CharacterClass, classes
+from dndsim.content.classes import CharacterClass, SkillChoice, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
 from dndsim.content.fetch import PINNED
 from dndsim.content.loader import SOURCE, Dataset, plain
@@ -54,13 +54,20 @@ from origin_fixtures import (
     HEAVILY_ARMORED,
     HEAVY_ARMOR_MASTER,
     HUMAN,
+    KEEN_MIND,
     LIGHTLY_ARMORED,
     MANEUVERS,
     MARTIAL_WEAPON_TRAINING,
+    MEDIUM_ARMOR_MASTER,
     MODERATELY_ARMORED,
+    OBSERVANT,
+    RESILIENT,
     ROGUE,
     SAVAGE_ATTACKER,
+    SKILL_EXPERT,
+    SKILLED,
     SOLDIER,
+    TOUGH,
     WAR_CASTER,
     WEAPON_MASTER,
 )
@@ -245,14 +252,43 @@ def test_every_class_imports_its_facts(data: Dataset) -> None:
     assert table["Bard"].skills.options is None
 
 
-def test_two_subclasses_add_a_skill(data: Dataset) -> None:
-    """XPHB 93, Student of War, and XPHB 103, Implements of Mercy."""
+def test_the_subclasses_that_add_skills(data: Dataset) -> None:
+    """XPHB "Battle Master" (Student of War), "College of Lore" (Bonus
+    Proficiencies), "Fey Wanderer" (Otherworldly Glamour) and "Warrior of Mercy"
+    (Implements of Mercy)."""
     table = classes(data)
-    chosen = {n: c.subclass_skill_choices for n, c in table.items()}
-    assert chosen.pop("Fighter").keys() == {"Battle Master"}
-    assert not any(chosen.values())
+    chosen = {
+        subclass: choice
+        for each in table.values()
+        for subclass, choice in each.subclass_skill_choices.items()
+    }
+    assert chosen == {
+        "Battle Master": SkillChoice(1, table["Fighter"].skills.options),
+        "College of Lore": SkillChoice(3, None),
+        "Fey Wanderer": SkillChoice(
+            1, frozenset({"deception", "performance", "persuasion"})
+        ),
+    }
     taught = {n: c.subclass_skills for n, c in table.items() if c.subclass_skills}
     assert taught == {"Monk": {"Warrior of Mercy": frozenset({"insight", "medicine"})}}
+    extra = {n: c.extra_skill_level for n, c in table.items() if c.extra_skill_level}
+    assert extra == {"Barbarian": 3}
+
+
+def test_the_expertise_each_class_gives(data: Dataset) -> None:
+    """XPHB "Bard", "Ranger" and "Rogue" (Expertise, Deft Explorer), and "Wizard"
+    (Scholar)."""
+    given = {n: c.expertise for n, c in classes(data).items() if c.expertise}
+    one, two = SkillChoice(1, None), SkillChoice(2, None)
+    scholar = frozenset(
+        {"arcana", "history", "investigation", "medicine", "nature", "religion"}
+    )
+    assert given == {
+        "Bard": ((2, two), (9, two)),
+        "Ranger": ((2, one), (9, two)),
+        "Rogue": ((1, two), (6, two)),
+        "Wizard": ((2, SkillChoice(1, scholar)),),
+    }
 
 
 def test_each_lineage_a_feature_is_for_is_one_of_its_species(data: Dataset) -> None:
@@ -316,6 +352,13 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
         MODERATELY_ARMORED,
         HEAVILY_ARMORED,
         MARTIAL_WEAPON_TRAINING,
+        KEEN_MIND,
+        MEDIUM_ARMOR_MASTER,
+        OBSERVANT,
+        RESILIENT,
+        SKILLED,
+        SKILL_EXPERT,
+        TOUGH,
         DRAGONBORN,
         DWARF,
         ELF,

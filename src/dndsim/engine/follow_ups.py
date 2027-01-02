@@ -1,7 +1,8 @@
 """What each kind of follow-up does once the event it was asked in is over.
 
 The kinds are `hooks/contexts.py`'s `FollowUp`. One whose moment has gone, a
-dead target or an attack out of reach, does nothing. `docs/decisions.md` § w3t.
+dead target or an attack out of reach, does nothing. `docs/decisions.md` § w3t,
+§ w4m.
 """
 
 from typing import ClassVar, assert_never
@@ -34,6 +35,7 @@ from dndsim.hooks.contexts import (
     Heal,
     Kill,
     MakeAttack,
+    MakeOpportunityAttack,
     MoveUpTo,
     Pull,
     Push,
@@ -66,6 +68,8 @@ def resolve_follow_up(world: World, source: str, request: FollowUp) -> None:
             _force_save(world, source, request)
         case MakeAttack():
             _attack(world, source, request)
+        case MakeOpportunityAttack():
+            _opportunity(world, request)
         case MoveUpTo():
             _move(world, source, request)
         case _:
@@ -196,6 +200,13 @@ def _attack(world: World, source: str, request: MakeAttack) -> None:
         attack.execute(rng=world.aftermath.generator())
 
 
+def _opportunity(world: World, request: MakeOpportunityAttack) -> None:
+    attacker, target = _seated(world, request.attacker), _seated(world, request.target)
+    rule = _rule(attacker)
+    if rule is not None and not attacker.is_down and not target.dead:
+        rule.offer(target)
+
+
 def _move(world: World, source: str, request: MoveUpTo) -> None:
     """Walk the mover, if it has somewhere to go and the Reaction it costs."""
     mover = _seated(world, request.mover)
@@ -257,9 +268,15 @@ def _granted(
 def _trigger(attacker: Creature) -> Trigger | None:
     """The `trigger.*` root `attacker`'s policy reads, off its opportunity
     attack, whose policy is the same; `None` for a creature without one."""
-    for source in attacker.dispatcher.sources():
+    rule = _rule(attacker)
+    return None if rule is None else rule.trigger
+
+
+def _rule(creature: Creature) -> OpportunityAttacks | None:
+    """The opportunity attack `creature` carries, `None` for one without."""
+    for source in creature.dispatcher.sources():
         if isinstance(source, OpportunityAttacks):
-            return source.trigger
+            return source
     return None
 
 

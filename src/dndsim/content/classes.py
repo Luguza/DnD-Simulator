@@ -2,11 +2,11 @@
 weapon and armour training, skill choices, and the levels of the features that
 ask the player to choose.
 
-XPHB (2024) "Classes". `docs/decisions.md` § w2a2.
+XPHB (2024) "Classes". `docs/decisions.md` § w2a2, § w4m.
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
@@ -104,6 +104,9 @@ class CharacterClass:
     `maneuvers` how many maneuvers one knows, by class level from 1.
     `subclass_skills` holds the skills one is proficient in from
     `subclass_level` on, and `subclass_skill_choices` the choice one has then.
+    `extra_skill_level` is the level at which it is proficient in one more of
+    `skills`, `None` for a class without that. `expertise` pairs each level that
+    gives Expertise with the choice of it.
     """
 
     name: str
@@ -126,6 +129,8 @@ class CharacterClass:
     from 1; empty for a class without the feature."""
     masters_ranged: bool = True
     """Whether a Ranged weapon may be one of them."""
+    extra_skill_level: int | None = None
+    expertise: tuple[tuple[int, SkillChoice], ...] = ()
 
     def trained_with(self, weapon: Weapon) -> bool:
         """Whether this class's weapon training covers `weapon`."""
@@ -291,13 +296,77 @@ _TAUGHT: Final = re.compile(r"You gain proficiency in the (.+?) and (.+?) skills
 _STUDENT: Final = re.compile(
     r"gain proficiency in one skill of your choice from the skills available to"
 )
+_ANY_SKILLS: Final = re.compile(
+    r"You gain proficiency with (?P<count>\w+) skills of your choice"
+)
+_ONE_OF: Final = re.compile(
+    r"gain proficiency in one of these skills of your choice: (?P<names>[^.]+)\."
+)
+_EXTRA_SKILL: Final = re.compile(
+    r"You gain proficiency in another skill of your choice from the skill list"
+)
+_EXPERT: Final = re.compile(
+    r"(?:You gain Expertise in|Choose) (?P<count>\w+) of your skill proficiencies",
+    re.IGNORECASE,
+)
+_SCHOLAR: Final = re.compile(
+    r"Choose one of the following skills in which you have proficiency: "
+    r"(?P<names>[^.]+)\. You have Expertise in the chosen skill"
+)
+
+
+def _listed(names: str, where: str) -> frozenset[str]:
+    """The skills of "Arcana, History, or Religion"."""
+    found = re.split(r",? or |, ", names)
+    return frozenset(skill(name.lower(), where) for name in found)
+
+
+def _lines(node: Any) -> Iterator[str]:
+    """Every line printed in `node`, without what it refers to."""
+    if isinstance(node, str):
+        yield plain(node)
+    elif isinstance(node, list):
+        for each in node:
+            yield from _lines(each)
+    elif isinstance(node, dict):
+        yield from _lines(node.get("entries", []))
+
+
+def _own_texts(entry: Any, texts: Iterable[Any]) -> list[tuple[int, str]]:
+    """The level and the words of each of the class's own XPHB features."""
+    return [
+        (int(text["level"]), " ".join(_lines(text.get("entries", []))))
+        for text in texts
+        if text.get("source") == SOURCE
+        and text["className"] == entry["name"]
+        and text.get("classSource") == SOURCE
+    ]
+
+
+def _expertise(
+    texts: Iterable[tuple[int, str]], where: str
+) -> tuple[tuple[int, SkillChoice], ...]:
+    """The Expertise each level gives, in level order."""
+    found: list[tuple[int, SkillChoice]] = []
+    for level, text in texts:
+        if "Expertise" not in text:
+            continue
+        listed, free = _SCHOLAR.search(text), _EXPERT.search(text)
+        if listed is not None:
+            choice = SkillChoice(1, _listed(listed["names"], where))
+        elif free is not None and free["count"] in _COUNTS:
+            choice = SkillChoice(_COUNTS[free["count"]], None)
+        else:
+            raise ContentError(f"{where}: cannot read the Expertise in {text!r}")
+        found.append((level, choice))
+    return tuple(sorted(found, key=lambda each: each[0]))
 
 
 def _subclass_skills(
     subclasses: Mapping[str, str], texts: Iterable[Any], chosen: SkillChoice, where: str
 ) -> tuple[dict[str, frozenset[str]], dict[str, SkillChoice]]:
-    """The two skills each subclass teaches outright, and the one each lets its
-    character choose from those the class offers (`docs/decisions.md` § w4h)."""
+    """The two skills each subclass teaches outright, and those each lets its
+    character choose (`docs/decisions.md` § w4h, § w4m)."""
     names = {short: name for name, short in subclasses.items()}
     taught: dict[str, frozenset[str]] = {}
     choices: dict[str, SkillChoice] = {}
@@ -312,6 +381,11 @@ def _subclass_skills(
             taught[name] = frozenset(skill(s.lower(), where) for s in match.groups())
         if _STUDENT.search(printed):
             choices[name] = SkillChoice(1, chosen.options)
+        free, listed = _ANY_SKILLS.search(printed), _ONE_OF.search(printed)
+        if free is not None:
+            choices[name] = SkillChoice(_COUNTS[free["count"]], None)
+        if listed is not None:
+            choices[name] = SkillChoice(1, _listed(listed["names"], where))
     return taught, choices
 
 
@@ -364,6 +438,10 @@ def _class(
     mastery = _at_most_one(levels, _WEAPON_MASTERY, where)
     masteries, ranged = _weapon_masteries(entry, texts, mastery, where)
     taught, choices = _subclass_skills(subclasses, subclass_texts, skills, where)
+    own = _own_texts(entry, texts)
+    extra = [level for level, text in own if _EXTRA_SKILL.search(text)]
+    if len(extra) > 1:
+        raise ContentError(f"{where}: one more skill at each of {extra}")
     return CharacterClass(
         name=name,
         hit_die=hit_die,
@@ -382,6 +460,8 @@ def _class(
         subclass_skill_choices=choices,
         weapon_masteries=masteries,
         masters_ranged=ranged,
+        extra_skill_level=extra[0] if extra else None,
+        expertise=_expertise(own, where),
     )
 
 

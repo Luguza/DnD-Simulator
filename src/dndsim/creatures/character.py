@@ -4,7 +4,7 @@ the imported class, species, background and feats.
 The Builder holds every rule a build's choices are checked against and
 derives the numbers: ability scores, hit points, speed, size, proficiencies
 and the equipment's AC. It takes records, never names. `docs/decisions.md`
-§ w2f, § w4h.
+§ w2f, § w4h, § w4m.
 
 XPHB (2024) "Creating a Character" (Steps 2-5), "Hit Points" (Fixed Hit
 Points by Class), "Equipment" (Armor Training, Weapon Proficiency, Versatile),
@@ -23,6 +23,7 @@ from dndsim.content.species import Species
 from dndsim.core.errors import DndSimError
 from dndsim.core.geometry import Cell
 from dndsim.creatures.creature import Creature
+from dndsim.creatures.resources import hit_point_dice
 from dndsim.creatures.stats import UNARMOURED, Armour, StatBlock, Weapon
 from dndsim.rules.constants import ability_modifier
 from dndsim.rules.enums import Ability, CreatureType, Size, WeaponProperty
@@ -66,7 +67,14 @@ class Character(Creature):
     Makes death saving throws. Build one with `CharacterBuilder`.
     """
 
-    __slots__ = ("background", "character_class", "feats", "species", "subclass")
+    __slots__ = (
+        "background",
+        "character_class",
+        "feats",
+        "raised",
+        "species",
+        "subclass",
+    )
 
     def __init__(
         self,
@@ -79,6 +87,7 @@ class Character(Creature):
         species: Species,
         background: Background,
         feats: tuple[str, ...],
+        raised: Mapping[str, Ability] | None = None,
         weapon: Weapon | None = None,
         off_hand: Weapon | None = None,
         carried: Mapping[Weapon, int] | None = None,
@@ -107,6 +116,9 @@ class Character(Creature):
         self.feats = feats
         """Every feat the character has, its Origin feats first, then by the
         level it was taken at."""
+        self.raised = MappingProxyType(dict(raised or {}))
+        """The ability each of them raised by 1, by the feat's name."""
+        self.resources.add(hit_point_dice(character_class.hit_die))
 
 
 class CharacterBuilder:
@@ -145,9 +157,19 @@ class CharacterBuilder:
         self._species_skill: str | None = None
         self._origin_feat: Feat | None = None
         self._background: Background | None = None
-        self._skills: frozenset[str] | None = None
+        self._background_feat: Feat | None = None
+        self._class_skills = False
+        self._extra_skill = False
+        # Each skill proficiency by the level it is had from, and each Expertise
+        # a feat gives: its level, the skill, the feat, and whether a skill that
+        # has Expertise already may be chosen.
+        self._learned: dict[str, int] = {}
+        self._deepened: list[tuple[int, str, str, bool]] = []
+        self._expertise: tuple[tuple[int, str], ...] = ()
+        self._saves = set(character_class.saving_throws)
+        self._raised: dict[str, Ability] = {}
         self._subclass: str | None = None
-        self._subclass_skill: str | None = None
+        self._subclass_skills = False
         self._feats: list[tuple[int, Feat]] = []
         self._fighting_style: Feat | None = None
         self._additional_style: Feat | None = None
@@ -206,18 +228,19 @@ class CharacterBuilder:
         """The skill the species lets its member choose. Needs the species and
         the class skills first."""
         species = self._chosen_species()
-        self._check_skill(chosen, species.skills, species.name)
+        self._learn(1, (chosen,), species.skills, f"a {species.name}")
         self._species_skill = chosen
         return self
 
-    def origin_feat(self, feat: Feat) -> Self:
-        """The Origin feat the species grants beside the background's. Needs the
-        species first."""
+    def origin_feat(self, feat: Feat, skills: Iterable[str] = ()) -> Self:
+        """The Origin feat the species grants beside the background's, and the
+        `skills` chosen for it. Needs the species first."""
         species = self._chosen_species()
         if not species.origin_feat:
             raise self._fail(f"a {species.name} chooses no Origin feat")
         if feat.category is not FeatCategory.ORIGIN:
             raise self._fail(f"{feat.name} is not an Origin feat")
+        self._learn(1, skills, feat.skills, feat.name)
         self._origin_feat = feat
         return self
 
@@ -226,28 +249,49 @@ class CharacterBuilder:
             raise self._fail("choose the species first")
         return self._species
 
-    def _check_skill(self, chosen: str, choice: SkillChoice | None, whose: str) -> None:
+    def _learn(
+        self,
+        level: int,
+        skills: Iterable[str],
+        choice: SkillChoice | None,
+        whose: str,
+        *,
+        deepens: bool = False,
+    ) -> None:
+        """Gain proficiency at `level` in the `skills` picked from the `choice`
+        that `whose` offers. With `deepens`, one it is proficient in already
+        gains Expertise instead."""
+        picked = tuple(skills)
         if choice is None:
-            raise self._fail(f"a {whose} chooses no skill")
+            if picked:
+                raise self._fail(f"{whose} chooses no skill")
+            return
+        if len(set(picked)) != len(picked) or len(picked) != choice.count:
+            raise self._fail(
+                f"{whose} chooses {choice.count} different skills, got {list(picked)}"
+            )
         options = SKILLS if choice.options is None else choice.options
-        if chosen not in options:
-            raise self._fail(f"a {whose} chooses from {sorted(options)}, not {chosen}")
-        if chosen in self._known_skills():
-            raise self._fail(f"{self._name} is already proficient in {chosen}")
-
-    def _known_skills(self) -> frozenset[str]:
-        """Every skill proficiency chosen or granted so far."""
-        single = (self._species_skill, self._subclass_skill)
-        return frozenset(skill for skill in single if skill is not None).union(
-            () if self._background is None else self._background.skills,
-            self._skills or (),
-            self._class.subclass_skills.get(self._subclass or "", ()),
-        )
+        for chosen in picked:
+            if chosen not in options:
+                raise self._fail(
+                    f"{whose} chooses from {sorted(options)}, not {chosen}"
+                )
+            if chosen not in self._learned:
+                self._learned[chosen] = level
+            elif deepens:
+                self._deepened.append((level, chosen, whose, True))
+            else:
+                raise self._fail(f"{self._name} is already proficient in {chosen}")
 
     def background(
-        self, background: Background, increases: Mapping[Ability, int]
+        self,
+        background: Background,
+        increases: Mapping[Ability, int],
+        feat: Feat,
+        skills: Iterable[str] = (),
     ) -> Self:
-        """The background, and how its three abilities are increased."""
+        """The background, how its three abilities are increased, its Origin
+        `feat`, and the `skills` chosen for that feat."""
         outside = sorted(a.value for a in increases.keys() - background.abilities)
         if outside:
             allowed = sorted(a.value for a in background.abilities)
@@ -258,32 +302,23 @@ class CharacterBuilder:
                 f"{background.name} increases by one of {background.increases}, "
                 f"not {pattern}"
             )
+        if feat.name != background.feat:
+            raise self._fail(
+                f"{background.name} grants {background.feat}, not {feat.name}"
+            )
         self._increase(increases, background.name)
+        self._learned |= dict.fromkeys(background.skills, 1)
+        self._learn(1, skills, feat.skills, feat.name)
         self._background = background
+        self._background_feat = feat
         return self
 
     def skills(self, chosen: Iterable[str]) -> Self:
         """The class's skill choices. Needs the background first."""
         if self._background is None:
             raise self._fail("choose the background before the class skills")
-        picked = tuple(chosen)
-        choice = self._class.skills
-        unknown = sorted(set(picked) - SKILLS)
-        if unknown:
-            raise self._fail(f"no skills {unknown}")
-        if len(set(picked)) != len(picked) or len(picked) != choice.count:
-            raise self._fail(
-                f"a {self._class.name} chooses {choice.count} different skills, "
-                f"got {list(picked)}"
-            )
-        if choice.options is not None:
-            outside = sorted(set(picked) - choice.options)
-            if outside:
-                raise self._fail(f"a {self._class.name} cannot choose {outside}")
-        doubled = sorted(set(picked) & self._background.skills)
-        if doubled:
-            raise self._fail(f"{self._background.name} already grants {doubled}")
-        self._skills = frozenset(picked)
+        self._learn(1, chosen, self._class.skills, f"a {self._class.name}")
+        self._class_skills = True
         return self
 
     # -- what the class levels grant -----------------------------------------
@@ -298,15 +333,75 @@ class CharacterBuilder:
         if name not in self._class.subclasses:
             raise self._fail(f"{self._class.name} has no subclass {name!r}")
         self._subclass = name
+        for taught in self._class.subclass_skills.get(name, ()):
+            self._learned.setdefault(taught, self._class.subclass_level)
         return self
 
-    def subclass_skill(self, chosen: str) -> Self:
-        """The skill the subclass lets its character choose. Needs the subclass
-        and every other skill first."""
-        name = self._subclass or self._class.name
-        self._check_skill(chosen, self._class.subclass_skill_choices.get(name), name)
-        self._subclass_skill = chosen
+    def subclass_skills(self, chosen: Iterable[str]) -> Self:
+        """The skills the subclass lets its character choose. Needs the subclass
+        and every skill of level 1 first."""
+        cls = self._class
+        name = self._subclass or cls.name
+        choice = cls.subclass_skill_choices.get(name)
+        self._learn(cls.subclass_level, chosen, choice, f"a {name}")
+        self._subclass_skills = True
         return self
+
+    def extra_skill(self, chosen: str) -> Self:
+        """The one more skill of its list a feature of the class gives. Needs
+        every skill of level 1 first."""
+        cls = self._class
+        level = cls.extra_skill_level
+        if level is None or self._level < level:
+            raise self._fail(f"a level {self._level} {cls.name} chooses no extra skill")
+        self._learn(level, (chosen,), replace(cls.skills, count=1), f"a {cls.name}")
+        self._extra_skill = True
+        return self
+
+    def expertise(self, chosen: Iterable[str]) -> Self:
+        """The skills the class's Expertise is in, in the order its levels give
+        them. `build()` checks the proficiency."""
+        names = tuple(chosen)
+        due = [
+            (level, choice.options)
+            for level, choice in self._class.expertise
+            if level <= self._level
+            for _ in range(choice.count)
+        ]
+        if len(names) != len(due):
+            raise self._fail(
+                f"a level {self._level} {self._class.name} has Expertise in "
+                f"{len(due)} skills, got {list(names)}"
+            )
+        for name, (_, options) in zip(names, due, strict=True):
+            if options is not None and name not in options:
+                raise self._fail(
+                    f"a {self._class.name}'s Expertise is in one of "
+                    f"{sorted(options)}, not {name}"
+                )
+        self._expertise = tuple(
+            (level, name) for name, (level, _) in zip(names, due, strict=True)
+        )
+        return self
+
+    def _expert_skills(self) -> frozenset[str]:
+        """Every skill the character has Expertise in, each choice checked against
+        what it was proficient in, and expert in, at the level that gave it."""
+        whose = self._class.name
+        grants = [(level, name, whose, False) for level, name in self._expertise]
+        expert: set[str] = set()
+        for level, name, source, again in sorted(
+            [*grants, *self._deepened], key=lambda grant: grant[0]
+        ):
+            if self._learned.get(name, level + 1) > level:
+                raise self._fail(
+                    f"{source} gives Expertise at level {level} in a skill "
+                    f"{self._name} is proficient in, not {name}"
+                )
+            if name in expert and not again:
+                raise self._fail(f"{self._name} already has Expertise in {name}")
+            expert.add(name)
+        return frozenset(expert)
 
     def fighting_style(self, feat: Feat) -> Self:
         """The Fighting Style feat the class's Fighting Style feature grants."""
@@ -369,13 +464,17 @@ class CharacterBuilder:
         feat: Feat,
         increases: Mapping[Ability, int] | None = None,
         mastery: Weapon | None = None,
+        skills: Iterable[str] = (),
+        expertise: str | None = None,
     ) -> Self:
         """The feat an Ability Score Improvement feature grants at `level`.
 
         `increases` is the choice of a feat that offers one: the Ability Score
         Improvement feat's, or the 1 a feat adds to one of several abilities.
         `mastery` is the weapon the Weapon Master feat masters; proficiency
-        with it is checked by `build()`. Call in level order.
+        with it is checked by `build()`. `skills` are those chosen for it, and
+        `expertise` the skill of one that gives Expertise. Call in level order,
+        after every skill the class and subclass give.
         """
         levels = self._class.ability_score_improvement_levels
         if level not in levels or level > self._level:
@@ -408,6 +507,15 @@ class CharacterBuilder:
         if mastery is not None:
             self._check_mastery(mastery)
             self._feat_masteries += (mastery,)
+        self._learn(level, skills, feat.skills, feat.name, deepens=feat.deepens)
+        if (expertise is not None) is not feat.expertise:
+            raise self._fail(
+                f"{feat.name} names the skill it gives Expertise in"
+                if expertise is None
+                else f"{feat.name} gives no Expertise, in {expertise} or another"
+            )
+        if expertise is not None:
+            self._deepened.append((level, expertise, feat.name, False))
         self._feats.append((level, feat))
         return self
 
@@ -431,6 +539,14 @@ class CharacterBuilder:
                 f"by 1, got {_named(chosen or {})}"
             )
         for ability in chosen:
+            if feat.saving_throw:
+                if ability in self._saves:
+                    raise self._fail(
+                        f"{feat.name} is for an ability without the saving throw "
+                        f"proficiency, not {ability.value}"
+                    )
+                self._saves.add(ability)
+            self._raised[feat.name] = ability
             self._scores[ability] = min(self._scores[ability] + 1, feat.maximum)
 
     def _check_feat(self, level: int, feat: Feat) -> None:
@@ -590,16 +706,20 @@ class CharacterBuilder:
         species, size, background = self._species, self._size, self._background
         if species is None or size is None or background is None:
             raise self._fail("a character has a species and a background")
-        if self._skills is None:
+        if not self._class_skills:
             raise self._fail(f"a {cls.name} chooses {cls.skills.count} skills")
         if self._level >= cls.subclass_level and self._subclass is None:
             raise self._fail(f"a level {self._level} {cls.name} has a subclass")
         self._check_species_choices(species)
-        if (
-            self._subclass in cls.subclass_skill_choices
-            and self._subclass_skill is None
-        ):
-            raise self._fail(f"a {self._subclass} chooses a skill")
+        offered = cls.subclass_skill_choices.get(self._subclass or "")
+        if offered is not None and not self._subclass_skills:
+            raise self._fail(f"a {self._subclass} chooses its skills, {offered.count}")
+        extra = cls.extra_skill_level
+        if extra is not None and self._level >= extra and not self._extra_skill:
+            raise self._fail(f"a level {self._level} {cls.name} chooses an extra skill")
+        gives = any(level <= self._level for level, _ in cls.expertise)
+        if gives and not self._expertise:
+            raise self._fail(f"a level {self._level} {cls.name} names its Expertise")
         style = cls.fighting_style_level
         if style is not None and self._level >= style and self._fighting_style is None:
             raise self._fail(f"a level {self._level} {cls.name} has a Fighting Style")
@@ -642,7 +762,17 @@ class CharacterBuilder:
         max_hp = (
             faces + constitution + (self._level - 1) * (faces // 2 + 1 + constitution)
         )
-        max_hp += self._level * species.hit_points_per_level
+        feats = self.feats
+        records = [feat for _, feat in self._feats] + self._styles()
+        origin = (self._background_feat, self._origin_feat)
+        records += [feat for feat in origin if feat is not None]
+        for record in records:
+            if not record.repeatable and feats.count(record.name) > 1:
+                raise self._fail(f"{record.name} is taken twice and is not repeatable")
+        max_hp += self._level * (
+            species.hit_points_per_level
+            + sum(feat.hit_points_per_level for feat in records)
+        )
         speed = species.lineage_speeds.get(self._lineage or "", species.speed_ft)
         needed = self._armour.strength_requirement
         if needed is not None and scores[Ability.STRENGTH] < needed:
@@ -655,19 +785,14 @@ class CharacterBuilder:
             size=size,
             # XPHB "Species Descriptions" -> Creature Type; `docs/decisions.md` § w3p.
             creature_type=CreatureType.HUMANOID,
-            saving_throws=cls.saving_throws,
-            skills=self._known_skills(),
+            saving_throws=frozenset(self._saves),
+            skills=frozenset(self._learned),
+            expertise=self._expert_skills(),
             trained_weapons=frozenset(
                 w.name for w in (*self._armoury, *self._makes) if self._trained_with(w)
             ),
             mastered_weapons=frozenset(w.name for w in (*masteries, *self._makes)),
         )
-        feats = self.feats
-        records = [feat for _, feat in self._feats] + self._styles()
-        records += [] if self._origin_feat is None else [self._origin_feat]
-        for record in records:
-            if not record.repeatable and feats.count(record.name) > 1:
-                raise self._fail(f"{record.name} is taken twice and is not repeatable")
         return Character(
             name=self._name,
             stats=stats,
@@ -677,14 +802,27 @@ class CharacterBuilder:
             species=species,
             background=background,
             feats=tuple(feats),
+            raised=self._raised,
             weapon=self._weapon,
             off_hand=self._off_hand,
             carried=self._carried,
             ammunition=self._ammunition,
             makes=self._makes,
-            armour=self._armour,
+            armour=self._worn(records),
             shield=self._shield,
         )
+
+    def _worn(self, feats: Iterable[Feat]) -> Armour:
+        """The armour, with the Dexterity one of `feats` lets Medium armor add."""
+        armour = self._armour
+        caps = [
+            feat.medium_dexterity_cap
+            for feat in feats
+            if feat.medium_dexterity_cap is not None
+        ]
+        if not caps or _training(armour) is not ArmourTraining.MEDIUM:
+            return armour
+        return replace(armour, abilities=((Ability.DEXTERITY, max(caps)),))
 
     def _check_species_choices(self, species: Species) -> None:
         if species.lineages and self._lineage is None:

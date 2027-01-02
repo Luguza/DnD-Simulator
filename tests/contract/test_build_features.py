@@ -13,6 +13,7 @@ from dndsim.api import SimConfig, run_sim, run_trace
 from dndsim.apl.apl import Apl, Entry
 from dndsim.apl.expr import AplLoadError
 from dndsim.builds.loader import Build, Catalogue, load_build, parse_build
+from dndsim.core.errors import FeatureDeclarationError
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import Rng
 from dndsim.creatures.character import BuildError
@@ -26,17 +27,26 @@ from dndsim.features.classes.barbarian.rage import EnterRage, Rage
 from dndsim.features.classes.barbarian.raging import Raging
 from dndsim.features.classes.rogue.sneak_attack import SneakAttack
 from dndsim.features.classes.rogue.uncanny_dodge import UncannyDodge
-from dndsim.rules.enums import ActionCost
+from dndsim.rules.enums import Ability, ActionCost
 from origin_fixtures import (
     ALERT,
     BARBARIAN,
     BARBARIAN_TABLE,
     DRAGONBORN,
     FIGHTER,
+    GREAT_WEAPON_MASTER,
     HUMAN,
+    SAVAGE_ATTACKER,
     SOLDIER,
 )
-from weapon_fixtures import BREASTPLATE, CHAIN_MAIL, GREATSWORD, HANDAXE, PSYCHIC_BLADE
+from weapon_fixtures import (
+    BREASTPLATE,
+    CHAIN_MAIL,
+    GREATSWORD,
+    HANDAXE,
+    MAUL,
+    PSYCHIC_BLADE,
+)
 
 BUILDS: Final = Path(__file__).parents[2] / "builds"
 WRITTEN: Final[dict[str, Any]] = yaml.safe_load(
@@ -46,7 +56,7 @@ CATALOGUE: Final = Catalogue(
     classes={c.name: c for c in (BARBARIAN, FIGHTER)},
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
-    feats={ALERT.name: ALERT},
+    feats={f.name: f for f in (ALERT, SAVAGE_ATTACKER)},
     weapons={w.name: w for w in (GREATSWORD, HANDAXE)},
     armour={a.name: a for a in (BREASTPLATE, CHAIN_MAIL)},
     made={PSYCHIC_BLADE.name: PSYCHIC_BLADE},
@@ -203,6 +213,41 @@ def test_a_feature_is_handed_the_lineage_it_asks_for() -> None:
     assert dragon.lineage == "Red"
 
 
+class _Raised(Feature):
+    ID = "test.builds_raised"
+    SOURCE_REF = ("test", "8 plus the modifier of the ability increased by this feat.")
+    RAISED_BY = "Great Weapon Master"
+
+
+def test_a_feature_is_handed_the_ability_its_feat_raised() -> None:
+    master = {"level": 4, "feat": "Great Weapon Master"}
+    written = {
+        **WRITTEN,
+        "level": 4,
+        "subclass": "Path of the Berserker",
+        "extra_skill": "nature",
+        "weapon_mastery": ["Greatsword", "Handaxe", "Maul"],
+        "feats": [master],
+        "features": [_Raised.ID],
+        "apl": [{"action": "attack"}],
+    }
+    feats = {**CATALOGUE.feats, GREAT_WEAPON_MASTER.name: GREAT_WEAPON_MASTER}
+    catalogue = replace(
+        CATALOGUE, feats=feats, weapons={**CATALOGUE.weapons, MAUL.name: MAUL}
+    )
+    build = load_build(parse_build(yaml.safe_dump(written)), catalogue)
+    character = build.character(Cell(0, 0))
+    (feature,) = (s for s in character.dispatcher.sources() if isinstance(s, _Raised))
+    assert feature.raised is Ability.STRENGTH
+
+
+def test_a_feature_given_no_raised_ability_says_so() -> None:
+    owner = load().character(Cell(0, 0))
+    feature = _Raised.for_owner(owner, tables={})
+    with pytest.raises(FeatureDeclarationError, match="'Great Weapon Master'"):
+        _ = feature.raised
+
+
 def test_a_feature_of_another_lineage_is_refused() -> None:
     with pytest.raises(BuildError, match="is for Black or Red, and the lineage of"):
         _dragonborn(lineage="Gold")
@@ -326,7 +371,11 @@ def test_a_build_with_rage_runs_per_seed_in_any_number_of_workers() -> None:
 def test_a_subclass_s_feature_loads_by_the_name_the_xphb_prints(
     subclass: str, feature: str
 ) -> None:
-    changes = {"level": 3, "features": ["barbarian.rage", feature]}
+    changes = {
+        "level": 3,
+        "extra_skill": "nature",
+        "features": ["barbarian.rage", feature],
+    }
     build = load(subclass=subclass, **changes)
     assert [f.ID for f in build.features] == ["barbarian.rage", feature]
     with pytest.raises(BuildError, match="Wild Heart Barbarian"):
@@ -336,6 +385,7 @@ def test_a_subclass_s_feature_loads_by_the_name_the_xphb_prints(
 def test_a_wild_heart_s_entry_names_the_animal_and_a_wrong_one_is_refused() -> None:
     changes: dict[str, Any] = {
         "level": 3,
+        "extra_skill": "nature",
         "subclass": "Path of the Wild Heart",
         "features": ["barbarian.rage", "barbarian.wild_heart.rage_of_the_wilds"],
     }

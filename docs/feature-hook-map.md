@@ -102,7 +102,6 @@ its reason. 172 of the 539 need nothing that is missing; 367 have at least one g
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
-| SKILL | structural | 1 | w4m | a skill proficiency that a feature lets its owner choose | - |
 | TERRAIN | structural | 3 | declare | a wall to climb, water to swim in and stone to stand on | - |
 | UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
@@ -215,7 +214,7 @@ The shape the pass was asked to confirm:
 | barbarian.reckless_attack | on_declare_attack | self | normal | - | own_turn | medium | - | - | gate at first attack roll of the turn; effect grants later Strength attacks Advantage |
 | barbarian.reckless_attack | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | barbarian.primal_knowledge | on_ability_check | self | normal | - | - | medium | structural | CHECK-ABILITY | check's ability cannot be changed to Strength; adding the modifier difference misses other Strength-check riders |
-| barbarian.primal_knowledge | build | - | - | - | - | high | structural | SKILL | proficiency in another skill |
+| barbarian.primal_knowledge | build | - | - | - | - | high | - | - | `extra_skill:` in a build |
 | barbarian.extra_attack | build | - | - | - | - | high | - | - | - |
 | barbarian.fast_movement | build | - | - | - | - | high | - | - | - |
 | barbarian.feral_instinct | on_initiative_roll | self | normal | - | - | high | - | - | - |
@@ -1002,7 +1001,7 @@ The shape the pass was asked to confirm:
 | feat.dual_wielder | none | - | - | - | - | high | structural | SWAP | Quick Draw: a second weapon drawn or stowed where one is, neither of them Two-Handed |
 | feat.dueling | on_damage_roll | self | normal | - | - | high | - | - | - |
 | feat.durable | on_death_save | self | normal | - | - | high | - | - | - |
-| feat.durable | command | - | - | hit_die+bonus_action | - | high | - | - | - |
+| feat.durable | command | - | - | hit_point_dice+bonus_action | - | high | - | - | - |
 | feat.elemental_adept | on_damage_roll | self | normal | - | - | medium | additive+structural | SPELLDMG PIERCE DICE | Spell damage of the chosen type ignores Resistance and its 1s count as 2s |
 | feat.fey_touched | build | - | - | - | - | high | - | - | - |
 | feat.grappler | on_declare_attack | self | normal | - | - | medium | - | - | Whether the target is Grappled by the owner is assumed readable from the owner's own grapples |
@@ -1050,7 +1049,7 @@ The shape the pass was asked to confirm:
 | feat.resilient | build | - | - | - | - | high | - | - | - |
 | feat.ritual_caster | build | - | - | - | - | high | - | - | - |
 | feat.savage_attacker | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
-| feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else |
+| feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else: `ctx.follow_up(MakeOpportunityAttack(...))` |
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
 | feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV COVER | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
@@ -1166,7 +1165,7 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | barbarian.wild_heart.nature_speaker | exploration |
 | barbarian.world_tree.path_of_the_world_tree | heading |
 | barbarian.zealot.path_of_the_zealot | heading |
-| bard.expertise | build choice: `w4m` |
+| bard.expertise | build choice: `expertise` |
 | bard.bard_subclass | heading |
 | bard.ability_score_improvement | build choice: `feats` |
 | bard.subclass_feature | heading |
@@ -1176,7 +1175,7 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | bard.dance.dazzling_footwork | pointer |
 | bard.glamour.college_of_glamour | heading |
 | bard.lore.college_of_lore | heading |
-| bard.lore.bonus_proficiencies | build choice: `w4m` |
+| bard.lore.bonus_proficiencies | build choice: `subclass_skills` |
 | bard.valor.college_of_valor | heading |
 | cleric.divine_order | pointer |
 | cleric.cleric_subclass | heading |
@@ -1207,7 +1206,7 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | fighter.epic_boon | build choice: level 19 |
 | fighter.battle_master.battle_master | heading |
 | fighter.battle_master.maneuver_options | pointer |
-| fighter.battle_master.student_of_war | build choice: `subclass_skill` |
+| fighter.battle_master.student_of_war | build choice: `subclass_skills` |
 | fighter.battle_master.know_your_enemy | already known |
 | fighter.champion.champion | heading |
 | fighter.champion.additional_fighting_style | build choice: `additional_fighting_style` |
@@ -1238,20 +1237,20 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | paladin.devotion.oath_of_devotion | heading |
 | paladin.glory.oath_of_glory | heading |
 | paladin.vengeance.oath_of_vengeance | heading |
-| ranger.deft_explorer | build choice: `w4m` |
+| ranger.deft_explorer | build choice: `expertise` |
 | ranger.fighting_style | build choice: `fighting_style` |
 | ranger.ranger_subclass | heading |
 | ranger.ability_score_improvement | build choice: `feats` |
 | ranger.subclass_feature | heading |
-| ranger.expertise | build choice: `w4m` |
+| ranger.expertise | build choice: `expertise` |
 | ranger.epic_boon | build choice: level 19 |
 | ranger.beast_master.beast_master | heading |
 | ranger.fey_wanderer.fey_wanderer | heading |
-| ranger.fey_wanderer.otherworldly_glamour | build choice: `w4m` |
+| ranger.fey_wanderer.otherworldly_glamour | build choice: `subclass_skills` |
 | ranger.gloom_stalker.gloom_stalker | heading |
 | ranger.hunter.hunter | heading |
 | ranger.hunter.hunters_lore | already known |
-| rogue.expertise | build choice: `w4m` |
+| rogue.expertise | build choice: `expertise` |
 | rogue.thieves_cant | exploration |
 | rogue.rogue_subclass | heading |
 | rogue.ability_score_improvement | build choice: `feats` |
@@ -1291,7 +1290,7 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | warlock.great_old_one.great_old_one_patron | heading |
 | warlock.great_old_one.awakened_mind | social |
 | wizard.ritual_adept | exploration |
-| wizard.scholar | build choice: `w4m` |
+| wizard.scholar | build choice: `expertise` |
 | wizard.wizard_subclass | heading |
 | wizard.ability_score_improvement | build choice: `feats` |
 | wizard.memorize_spell | rest only |
@@ -1314,11 +1313,11 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | feat.actor | social |
 | feat.boon_of_skill | build choice: level 19 |
 | feat.crafter | exploration |
-| feat.keen_mind | build choice: `w4m` |
+| feat.keen_mind | build choice: `feats` |
 | feat.martial_weapon_training | build choice: `feats` |
-| feat.observant | build choice: `w4m` |
-| feat.skill_expert | build choice: `w4m` |
-| feat.skilled | build choice: `w4m` |
+| feat.observant | build choice: `feats` |
+| feat.skill_expert | build choice: `feats` |
+| feat.skilled | build choice: `feats` |
 | feat.telepathic | exploration |
 | species.elf.keen_senses | build choice: `species_skill` |
 | species.human.skillful | build choice: `species_skill` |

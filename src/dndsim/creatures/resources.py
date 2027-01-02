@@ -27,6 +27,7 @@ from dndsim.rules.enums import CasterProgression, RecoveryTrigger
 
 __all__ = [
     "ALL",
+    "HIT_POINT_DICE",
     "RESOURCE_RESTORED",
     "RESOURCE_SPENT",
     "MAX_SLOT_LEVEL",
@@ -36,6 +37,7 @@ __all__ = [
     "Resources",
     "SpellSlots",
     "Transaction",
+    "hit_point_dice",
     "slot_key",
     "spell_slot_specs",
 ]
@@ -101,6 +103,22 @@ class ResourceSpec:
         """How many of this resource the creature with those numbers has."""
         maximum = self.maximum
         return maximum(stats) if callable(maximum) else maximum
+
+
+HIT_POINT_DICE: Final = "hit_point_dice"
+"""The key of a character's Hit Point Dice."""
+
+
+def hit_point_dice(die: Dice) -> ResourceSpec:
+    """One Hit Point Die for each level, each a `die`, back after a Long Rest
+    (XPHB "Long Rest"). A `Character` has them."""
+    return ResourceSpec(
+        HIT_POINT_DICE,
+        "Hit Point Dice",
+        lambda stats: stats.level,
+        (Recovery(_LONG_REST),),
+        die=die,
+    )
 
 
 class ResourcePool:

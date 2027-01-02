@@ -12,6 +12,7 @@ from origin_fixtures import (
     GREAT_WEAPON_FIGHTING,
     GREAT_WEAPON_MASTER,
     HUMAN,
+    SAVAGE_ATTACKER,
     SOLDIER,
 )
 from weapon_fixtures import CHAIN_MAIL, GREATSWORD, HALBERD, LONGBOW, MAUL
@@ -22,7 +23,10 @@ CATALOGUE: Final = Catalogue(
     classes={FIGHTER.name: FIGHTER},
     species={HUMAN.name: HUMAN},
     backgrounds={SOLDIER.name: SOLDIER},
-    feats={f.name: f for f in (ALERT, GREAT_WEAPON_FIGHTING, GREAT_WEAPON_MASTER)},
+    feats={
+        f.name: f
+        for f in (ALERT, GREAT_WEAPON_FIGHTING, GREAT_WEAPON_MASTER, SAVAGE_ATTACKER)
+    },
     weapons={w.name: w for w in (GREATSWORD, HALBERD, LONGBOW, MAUL)},
     armour={CHAIN_MAIL.name: CHAIN_MAIL},
 )

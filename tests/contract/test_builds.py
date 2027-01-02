@@ -23,18 +23,27 @@ from dndsim.builds.loader import (
     load_party,
     parse_build,
 )
+from dndsim.content.classes import SkillChoice
 from dndsim.core.dice import Dice
 from dndsim.core.errors import EngineAssemblyError
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import ScriptedRng
 from dndsim.creatures.character import BuildError, Character, CharacterBuilder
 from dndsim.creatures.creature import Creature
+from dndsim.creatures.resources import HIT_POINT_DICE
 from dndsim.creatures.stats import StatBlock
 from dndsim.engine.attack import resolve_attack
+from dndsim.engine.d20 import check_bonus
 from dndsim.engine.dying import stabilize
 from dndsim.engine.saves import save_bonus
 from dndsim.engine.world import World
-from dndsim.rules.enums import Ability, CreatureType, Outcome, Size
+from dndsim.rules.enums import (
+    Ability,
+    CreatureType,
+    Outcome,
+    RecoveryTrigger,
+    Size,
+)
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
     ALERT,
@@ -51,13 +60,20 @@ from origin_fixtures import (
     HEAVILY_ARMORED,
     HEAVY_ARMOR_MASTER,
     HUMAN,
+    KEEN_MIND,
     LIGHTLY_ARMORED,
     MANEUVERS,
     MARTIAL_WEAPON_TRAINING,
+    MEDIUM_ARMOR_MASTER,
     MODERATELY_ARMORED,
+    OBSERVANT,
+    RESILIENT,
     ROGUE,
     SAVAGE_ATTACKER,
+    SKILL_EXPERT,
+    SKILLED,
     SOLDIER,
+    TOUGH,
     WAR_CASTER,
     WEAPON_MASTER,
 )
@@ -101,6 +117,13 @@ CATALOGUE = Catalogue(
             SAVAGE_ATTACKER,
             WAR_CASTER,
             WEAPON_MASTER,
+            KEEN_MIND,
+            MEDIUM_ARMOR_MASTER,
+            OBSERVANT,
+            RESILIENT,
+            SKILLED,
+            SKILL_EXPERT,
+            TOUGH,
         )
     },
     weapons={
@@ -366,8 +389,8 @@ def test_background_increases_may_be_one_one_one() -> None:
     [
         (["perception"], "chooses 2 different skills"),
         (["perception", "perception"], "chooses 2 different skills"),
-        (["perception", "stealth"], "cannot choose ['stealth']"),
-        (["perception", "athletics"], "already grants ['athletics']"),
+        (["perception", "stealth"], "a Fighter chooses from"),
+        (["perception", "athletics"], "already proficient in athletics"),
         (["perception", "perceptoin"], "did you mean 'perception'"),
     ],
 )
@@ -451,7 +474,7 @@ THREE = ["Trip Attack", "Commander's Strike", "Riposte"]
 
 def battle_master(maneuvers: list[str] | None, **changes: Any) -> dict[str, Any]:
     """The level 5 fighter as a Battle Master, which knows three."""
-    written = {"subclass_skill": "history", **changes}
+    written = {"subclass_skills": ["history"], **changes}
     return spec(subclass="Battle Master", maneuvers=maneuvers, **written)
 
 
@@ -465,13 +488,18 @@ def test_a_battle_master_is_proficient_in_one_more_skill() -> None:
 @pytest.mark.parametrize(
     ("written", "fragment"),
     [
-        (battle_master(THREE, subclass_skill=None), "a Battle Master chooses a skill"),
-        (battle_master(THREE, subclass_skill="stealth"), "a Battle Master chooses"),
-        (battle_master(THREE, subclass_skill="insight"), "already proficient"),
-        (spec(subclass_skill="history"), "a Champion chooses no skill"),
+        (
+            battle_master(THREE, subclass_skills=None),
+            "a Battle Master chooses its skill",
+        ),
+        (battle_master(THREE, subclass_skills=["stealth"]), "a Battle Master chooses"),
+        (battle_master(THREE, subclass_skills=["insight"]), "already proficient"),
+        (spec(subclass_skills=["history"]), "a Champion chooses no skill"),
     ],
 )
-def test_the_subclass_skill_is_checked(written: dict[str, Any], fragment: str) -> None:
+def test_the_subclass_skills_are_checked(
+    written: dict[str, Any], fragment: str
+) -> None:
     refused(written, fragment)
 
 
@@ -630,7 +658,8 @@ def test_a_fighting_style_is_not_taken_again_in_either_order() -> None:
     refused(spec(feats=again), "taken twice and is not repeatable")
     builder = CharacterBuilder("f", FIGHTER, 4, dict.fromkeys(Ability, 13))
     builder.species(HUMAN, Size.MEDIUM)
-    builder.background(SOLDIER, {Ability.STRENGTH: 2, Ability.CONSTITUTION: 1})
+    increases = {Ability.STRENGTH: 2, Ability.CONSTITUTION: 1}
+    builder.background(SOLDIER, increases, SAVAGE_ATTACKER)
     builder.skills(["perception", "survival"])
     builder.species_skill("insight").origin_feat(ALERT)
     builder.subclass("Champion").masteries([GREATSWORD, MAUL, LONGBOW, DAGGER])
@@ -730,6 +759,309 @@ def test_weapon_master_gives_a_mastery_to_a_class_that_has_none() -> None:
     written = spec(weapon_mastery=None, feats=[master])
     build = load_build(parse_build(yaml.safe_dump(written)), catalogue)
     assert build.character(Cell(0, 0)).stats.mastered_weapons == {"Longbow"}
+
+
+# -- what a feat gives the Builder --------------------------------------------
+
+
+def asi(level: int, **increases: int) -> dict[str, Any]:
+    return {"level": level, "feat": "Ability Score Improvement", "increases": increases}
+
+
+def skills_of(character: Character) -> tuple[set[str], set[str]]:
+    return set(character.stats.skills), set(character.stats.expertise)
+
+
+EXPERT = {
+    "level": 4,
+    "feat": "Skill Expert",
+    "increases": {"dexterity": 1},
+    "skills": ["arcana"],
+    "expertise": "arcana",
+}
+OBSERVES = {
+    "level": 4,
+    "feat": "Observant",
+    "increases": {"wisdom": 1},
+    "skills": ["insight"],
+}
+
+
+def test_skilled_gives_three_skills_whoever_gives_the_feat() -> None:
+    """A Fighter of skills perception and survival, a Human's insight and a
+    Soldier's athletics and intimidation."""
+    had = {"perception", "survival", "insight", "athletics", "intimidation"}
+    noble = replace(SOLDIER, name="Noble", feat="Skilled")
+    backgrounds = {**CATALOGUE.backgrounds, "Noble": noble}
+    catalogue = replace(CATALOGUE, backgrounds=backgrounds)
+    written = spec(
+        background="Noble",
+        background_feat_skills=["arcana", "history", "medicine"],
+        origin_feat="Skilled",
+        origin_feat_skills=["nature", "religion", "stealth"],
+    )
+    build = load_build(parse_build(yaml.safe_dump(written)), catalogue)
+    given = {"arcana", "history", "medicine", "nature", "religion", "stealth"}
+    assert build.character(Cell(0, 0)).stats.skills == had | given
+    taken = {"level": 4, "feat": "Skilled", "skills": ["arcana", "nature", "stealth"]}
+    assert fighter(feats=[taken]).stats.skills == had | {"arcana", "nature", "stealth"}
+
+
+@pytest.mark.parametrize(
+    ("changes", "fragment"),
+    [
+        ({"origin_feat": "Skilled"}, "Skilled chooses 3 different skills"),
+        (
+            {"origin_feat": "Skilled", "origin_feat_skills": ["arcana", "nature"]},
+            "chooses 3 different skills",
+        ),
+        (
+            {
+                "origin_feat": "Skilled",
+                "origin_feat_skills": ["arcana", "nature", "survival"],
+            },
+            "already proficient in survival",
+        ),
+        ({"origin_feat_skills": ["arcana"]}, "Alert chooses no skill"),
+        ({"background_feat_skills": ["arcana"]}, "Savage Attacker chooses no skill"),
+        (
+            {**of("Dwarf"), "origin_feat_skills": ["arcana"]},
+            "names skills for no `origin_feat`",
+        ),
+        ({"feats": [{**EXPERT, "skills": []}]}, "chooses 1 different skills"),
+        ({"feats": [{**EXPERT, "expertise": None}]}, "names the skill it gives"),
+        ({"feats": [{**EXPERT, "expertise": "nature"}]}, "proficient in, not nature"),
+        ({"feats": [{**OBSERVES, "expertise": "insight"}]}, "gives no Expertise"),
+        ({"feats": [{**OBSERVES, "skills": ["arcana"]}]}, "chooses from"),
+    ],
+)
+def test_the_skills_of_a_feat_are_checked(
+    changes: dict[str, Any], fragment: str
+) -> None:
+    wise = {**spec()["abilities"], "wisdom": 13}
+    refused(spec(abilities=wise, **changes), fragment)
+
+
+def test_skill_expert_may_deepen_the_skill_it_gives_or_another() -> None:
+    skills, expert = skills_of(fighter(feats=[EXPERT]))
+    assert "arcana" in skills
+    assert expert == {"arcana"}
+    _, other = skills_of(fighter(feats=[{**EXPERT, "expertise": "athletics"}]))
+    assert other == {"athletics"}
+
+
+def test_a_skill_already_known_becomes_expertise() -> None:
+    """XPHB "Observant" and "Keen Mind": proficiency "if you lack" it, and
+    otherwise Expertise."""
+    abilities = {**spec()["abilities"], "wisdom": 13, "intelligence": 13}
+
+    def chosen(feat: str, ability: str, skill: str) -> tuple[bool, bool]:
+        taken = {"level": 4, "feat": feat, "increases": {ability: 1}, "skills": [skill]}
+        skills, expert = skills_of(fighter(abilities=abilities, feats=[taken]))
+        return skill in skills, skill in expert
+
+    assert chosen("Observant", "wisdom", "investigation") == (True, False)
+    assert chosen("Observant", "wisdom", "insight") == (True, True)
+    assert chosen("Keen Mind", "intelligence", "history") == (True, False)
+
+
+def test_resilient_gives_the_saving_throw_of_the_ability_it_raises() -> None:
+    """Wisdom 12 + 1 = 13, still +1, and the Proficiency Bonus of +3."""
+    resilient = {"level": 4, "feat": "Resilient", "increases": {"wisdom": 1}}
+    character = fighter(feats=[resilient])
+    assert character.stats.abilities[Ability.WISDOM] == 13
+    assert save_bonus(character, Ability.WISDOM) == 1 + 3
+    assert character.raised == {"Resilient": Ability.WISDOM}
+    refused(
+        spec(feats=[{**resilient, "increases": {"strength": 1}}]),
+        "without the saving throw proficiency, not str",
+    )
+
+
+def test_tough_gives_two_hit_points_a_level_whoever_gives_the_feat() -> None:
+    """Without it 10 + 2 + 4 x (6 + 2) = 44, and 5 x 2 more."""
+    assert fighter().max_hp == 44
+    assert fighter(origin_feat="Tough").max_hp == 54
+    assert fighter(feats=[{"level": 4, "feat": "Tough"}]).max_hp == 54
+    farmer = replace(SOLDIER, name="Farmer", feat="Tough")
+    backgrounds = {**CATALOGUE.backgrounds, "Farmer": farmer}
+    catalogue = replace(CATALOGUE, backgrounds=backgrounds)
+    build = load_build(
+        parse_build(yaml.safe_dump(spec(background="Farmer"))), catalogue
+    )
+    assert build.character(Cell(0, 0)).max_hp == 54
+    twice = spec(origin_feat="Tough", feats=[{"level": 4, "feat": "Tough"}])
+    refused(twice, "taken twice")
+
+
+@pytest.mark.parametrize(
+    ("dexterity", "armour_class"),
+    [(13, 14 + 2), (14, 14 + 2), (15, 14 + 3), (18, 14 + 3)],
+)
+def test_medium_armor_master_adds_three_from_dexterity_16(
+    dexterity: int, armour_class: int
+) -> None:
+    """XPHB "Medium Armor Master": 3 and not 2 "if you have a Dexterity score of 16
+    or higher", after the 1 the feat itself adds: 14, 15, 16 and 19."""
+    abilities = {**spec()["abilities"], "dexterity": dexterity}
+    master = {
+        "level": 4,
+        "feat": "Medium Armor Master",
+        "increases": {"dexterity": 1},
+    }
+    kit = {"weapon": "Greatsword", "armour": "Breastplate"}
+    worn = fighter(abilities=abilities, feats=[master], equipment=kit)
+    assert worn.armour_class == armour_class
+
+
+def test_medium_armor_master_changes_no_other_armour() -> None:
+    """Chain Mail 16, and 10 + 4 with none on: Dexterity 18 + 1 = 19."""
+    abilities = {**spec()["abilities"], "dexterity": 18}
+    feats = [{"level": 4, "feat": "Medium Armor Master", "increases": {"dexterity": 1}}]
+    assert fighter(abilities=abilities, feats=feats).armour_class == 16
+    bare = {"weapon": "Greatsword"}
+    assert fighter(abilities=abilities, feats=feats, equipment=bare).armour_class == 14
+
+
+def test_a_character_remembers_the_ability_each_feat_raised() -> None:
+    """The one a feat names and the one chosen of several, and nothing for the
+    Ability Score Improvement feat, which raises no one ability."""
+    assert fighter().raised == {"Great Weapon Master": Ability.STRENGTH}
+    assert fighter(feats=[EXPERT]).raised == {"Skill Expert": Ability.DEXTERITY}
+    assert fighter(feats=[asi(4, wisdom=2)]).raised == {}
+
+
+def test_every_character_has_its_level_in_hit_point_dice() -> None:
+    """XPHB "Long Rest": "You regain all lost Hit Points and all spent Hit Point
+    Dice"."""
+    character = fighter()
+    pool = character.resources[HIT_POINT_DICE]
+    assert (pool.maximum, pool.spec.die) == (5, Dice(1, 10))
+    assert rogue().resources[HIT_POINT_DICE].spec.die == Dice(1, 8)
+    character.resources.spend(HIT_POINT_DICE, 3)
+    character.resources.recover(RecoveryTrigger.SHORT_REST)
+    assert pool.current == 2
+    character.resources.recover(RecoveryTrigger.LONG_REST)
+    assert pool.current == 5
+
+
+# -- Expertise and the skills a class gives later --------------------------------
+
+
+def test_a_class_gives_expertise_at_its_levels() -> None:
+    """A Rogue's two at level 1, and two more at level 6, which may be in a skill a
+    feat gave between."""
+    assert skills_of(rogue())[1] == {"stealth", "acrobatics"}
+    expert = {**EXPERT, "expertise": "insight"}
+    names = ["stealth", "acrobatics", "arcana", "perception"]
+    sixth = rogue(level=6, feats=[expert], expertise=names)
+    assert skills_of(sixth)[1] == {*names, "insight"}
+
+
+@pytest.mark.parametrize(
+    ("changes", "fragment"),
+    [
+        ({"expertise": []}, "level 3 Rogue names its Expertise"),
+        ({"expertise": ["stealth"]}, "has Expertise in 2 skills"),
+        ({"expertise": ["stealth", "arcana"]}, "proficient in, not arcana"),
+        ({"expertise": ["stealth", "stealth"]}, "already has Expertise in stealth"),
+        ({"expertise": ["stealth", "acrobatic"]}, "did you mean 'acrobatics'"),
+        (
+            {
+                "level": 6,
+                "feats": [EXPERT],
+                "expertise": ["arcana", "stealth", "insight", "perception"],
+            },
+            "at level 1 in a skill Rogue is proficient in, not arcana",
+        ),
+        (
+            {"level": 4, "feats": [{**EXPERT, "expertise": "stealth"}]},
+            "already has Expertise in stealth",
+        ),
+    ],
+)
+def test_the_expertise_of_a_class_is_checked(
+    changes: dict[str, Any], fragment: str
+) -> None:
+    refused({**ROGUE_L3, **changes}, fragment)
+
+
+def test_a_class_without_expertise_names_none() -> None:
+    refused(spec(expertise=["athletics"]), "has Expertise in 0 skills")
+
+
+def test_a_feat_may_choose_a_skill_that_has_expertise_already() -> None:
+    """XPHB "Observant" asks only for proficiency: there is nothing more to gain."""
+    observes = {**OBSERVES, "skills": ["perception"]}
+    character = rogue(level=4, feats=[observes], expertise=["perception", "acrobatics"])
+    assert skills_of(character)[1] == {"perception", "acrobatics"}
+
+
+def test_expertise_may_be_limited_to_a_list() -> None:
+    """As a Wizard's Scholar is."""
+    scholar = replace(
+        FIGHTER, expertise=((2, SkillChoice(1, frozenset({"survival"}))),)
+    )
+    catalogue = replace(CATALOGUE, classes={"Fighter": scholar})
+
+    def loaded(name: str) -> Character:
+        written = yaml.safe_dump(spec(expertise=[name]))
+        return load_build(parse_build(written), catalogue).character(Cell(0, 0))
+
+    assert loaded("survival").stats.expertise == {"survival"}
+    with pytest.raises(BuildError, match="Expertise is in one of"):
+        loaded("perception")
+
+
+def test_a_class_gives_one_more_skill_of_its_list_later() -> None:
+    """As a Barbarian's Primal Knowledge does."""
+    later = replace(FIGHTER, extra_skill_level=3)
+    catalogue = replace(CATALOGUE, classes={"Fighter": later})
+
+    def loaded(**changes: Any) -> Character:
+        written = yaml.safe_dump(spec(**changes))
+        return load_build(parse_build(written), catalogue).character(Cell(0, 0))
+
+    assert "history" in loaded(extra_skill="history").stats.skills
+    for name, fragment in (
+        (None, "chooses an extra skill"),
+        ("arcana", "a Fighter chooses from"),
+        ("survival", "already proficient in survival"),
+    ):
+        with pytest.raises(BuildError, match=fragment):
+            loaded(extra_skill=name)
+    refused(spec(extra_skill="history"), "level 5 Fighter chooses no extra skill")
+
+
+def test_a_subclass_may_let_its_character_choose_several_skills() -> None:
+    """As a Bard's College of Lore does, of any."""
+    lore = {"Champion": SkillChoice(3, None)}
+    catalogue = replace(
+        CATALOGUE, classes={"Fighter": replace(FIGHTER, subclass_skill_choices=lore)}
+    )
+    names = ["arcana", "nature", "stealth"]
+    written = yaml.safe_dump(spec(subclass_skills=names))
+    build = load_build(parse_build(written), catalogue)
+    assert set(names) <= build.character(Cell(0, 0)).stats.skills
+
+
+def test_expertise_doubles_the_proficiency_bonus_of_a_check() -> None:
+    """A level 3 Rogue's +2. Dexterity 17's +3: 3 + 2 + 2 with Expertise in
+    Stealth and 3 with Sleight of Hand, which it lacks; Wisdom 13's +1 and 2 with
+    Insight."""
+    character = rogue()
+    assert check_bonus(character, Ability.DEXTERITY, "stealth") == 7
+    assert check_bonus(character, Ability.DEXTERITY, "sleight of hand") == 3
+    assert check_bonus(character, Ability.WISDOM, "insight") == 3
+
+
+def test_expertise_needs_the_proficiency() -> None:
+    with pytest.raises(ValueError, match="Expertise in"):
+        StatBlock(
+            abilities=dict.fromkeys(Ability, 10),
+            max_hp=1,
+            expertise=frozenset({"stealth"}),
+        )
 
 
 # -- equipment ---------------------------------------------------------------
@@ -837,6 +1169,7 @@ def test_a_feats_armour_training_counts_for_armour_and_later_feats() -> None:
     heavily = {"level": 8, "feat": "Heavily Armored", "increases": {"strength": 1}}
     plated = rogue(
         level=8,
+        expertise=["stealth", "acrobatics", "insight", "perception"],
         feats=[moderately, heavily],
         equipment={"weapon": "Rapier", "armour": "Chain Mail"},
     )
@@ -916,7 +1249,9 @@ def test_a_medicine_proficiency_adds_to_the_stabilising_check() -> None:
     # A Rogue cannot choose Medicine; a stat block can say it directly.
     trained = Creature(
         name="medic",
-        stats=replace(medic.stats, skills=frozenset({"medicine"})),
+        stats=replace(
+            medic.stats, skills=frozenset({"medicine"}), expertise=frozenset()
+        ),
         position=Cell(2, 0),
     )
     assert stabilize(trained, victim, rng=ScriptedRng([7])) is True

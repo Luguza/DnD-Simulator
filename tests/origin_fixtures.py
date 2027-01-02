@@ -120,6 +120,7 @@ BARBARIAN: Final = CharacterClass(
         "Path of the World Tree": "World Tree",
         "Path of the Zealot": "Zealot",
     },
+    extra_skill_level=3,
 )
 BARBARIAN_TABLE: Final = ClassTable(
     "Barbarian",
@@ -172,6 +173,7 @@ ROGUE: Final = CharacterClass(
         "Soulknife": "Soulknife",
         "Thief": "Thief",
     },
+    expertise=((1, SkillChoice(2, None)), (6, SkillChoice(2, None))),
 )
 SOLDIER: Final = Background(
     name="Soldier",
@@ -277,6 +279,68 @@ MARTIAL_WEAPON_TRAINING: Final = Feat(
     repeatable=False,
     weapon_training=(WeaponTraining(martial=True),),
     increases=frozenset({Ability.STRENGTH, Ability.DEXTERITY}),
+)
+TOUGH: Final = Feat(
+    name="Tough",
+    category=FeatCategory.ORIGIN,
+    prerequisites=(),
+    repeatable=False,
+    hit_points_per_level=2,
+)
+SKILLED: Final = Feat(
+    name="Skilled",
+    category=FeatCategory.ORIGIN,
+    prerequisites=(),
+    repeatable=True,
+    skills=SkillChoice(3, None),
+)
+SKILL_EXPERT: Final = Feat(
+    name="Skill Expert",
+    category=FeatCategory.GENERAL,
+    prerequisites=(Prerequisite(level=4),),
+    repeatable=False,
+    increases=frozenset(Ability),
+    skills=SkillChoice(1, None),
+    expertise=True,
+)
+OBSERVANT: Final = Feat(
+    name="Observant",
+    category=FeatCategory.GENERAL,
+    prerequisites=(
+        Prerequisite(level=4, abilities=((Ability.INTELLIGENCE, 13),)),
+        Prerequisite(level=4, abilities=((Ability.WISDOM, 13),)),
+    ),
+    repeatable=False,
+    increases=frozenset({Ability.INTELLIGENCE, Ability.WISDOM}),
+    skills=SkillChoice(1, frozenset({"insight", "investigation", "perception"})),
+    deepens=True,
+)
+KEEN_MIND: Final = Feat(
+    name="Keen Mind",
+    category=FeatCategory.GENERAL,
+    prerequisites=(Prerequisite(level=4, abilities=((Ability.INTELLIGENCE, 13),)),),
+    repeatable=False,
+    increases=frozenset({Ability.INTELLIGENCE}),
+    skills=SkillChoice(
+        1, frozenset({"arcana", "history", "investigation", "nature", "religion"})
+    ),
+    deepens=True,
+)
+RESILIENT: Final = Feat(
+    name="Resilient",
+    category=FeatCategory.GENERAL,
+    prerequisites=(Prerequisite(level=4),),
+    repeatable=False,
+    increases=frozenset(Ability),
+    saving_throw=True,
+)
+MEDIUM_ARMOR_MASTER: Final = Feat(
+    name="Medium Armor Master",
+    category=FeatCategory.GENERAL,
+    prerequisites=(Prerequisite(level=4, armour_training=ArmourTraining.MEDIUM),),
+    repeatable=False,
+    increases=frozenset({Ability.STRENGTH, Ability.DEXTERITY}),
+    medium_dexterity_cap=3,
 )
 HUMAN: Final = Species(
     name="Human",
