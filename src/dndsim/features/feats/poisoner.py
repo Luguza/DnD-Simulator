@@ -58,9 +58,10 @@ class Poisoner(Feature):
         "tools in it to look for (TOOL)",
         "the hour of work and the 50 GP are taken to be spent at each Long Rest, and "
         "at no other time",
-        "a dose goes on a weapon in hand, and on a Ranged weapon's next shot, never on "
-        "one put away; and of two weapons of one name the next to deal damage is the "
-        "poisoned one",
+        "nobody chooses what a dose goes on: it is the first weapon in hand without "
+        "one, the main hand's first, or a Ranged weapon's next shot, never one put "
+        "away; and of two weapons of one name the next to deal damage is the poisoned "
+        "one",
     )
     # The 2d8 are no key's: `damage_per_hit` is the enemy's here.
     DEBUFF_PROFILE = Perturbation(

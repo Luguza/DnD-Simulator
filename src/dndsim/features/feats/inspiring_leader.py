@@ -33,6 +33,9 @@ class InspiringLeader(Feature):
     APPROXIMATED: ClassVar[tuple[str, ...]] = (
         "nobody chooses between more than six: the owner and the first five allies "
         "seated have the Temporary Hit Points (UNASKED)",
+        "every ally is taken to have witnessed it within 30 feet, and the Temporary "
+        "Hit Points are given as the next fight begins: a rest knows nobody but who "
+        "rests",
     )
     # No profile: no key is Temporary Hit Points.
     EXPECTATION = "Temporary Hit Points: no measure counts them"

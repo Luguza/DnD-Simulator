@@ -12119,3 +12119,107 @@ The three builds of `builds/` give the same results seed by seed as `91c65f8`, o
 
 Sources: `ROADMAP.md` `w4m`, `w4b2`, `w5g`, `w6a`, § The W0 debt register #71, #118; `docs/feature-hook-map.md` § feat, § Gaps, § Excluded; XPHB "Feats",
 "Barbarian", "Bard", "Ranger", "Rogue", "Wizard", "Opportunity Attacks", "Long Rest"; § w1b, § w3m, § w3t, § w4h, § w4j, § The plan review after w4h.
+
+## w4b2 — the general and origin feats of a fight
+
+The row is the contract. 17 of the 18 feats are features in `features/feats/` and Mounted Combatant is declared whole, written by two subagents
+from packets on disjoint files (`docs/workflow.md` § A batch row). Nothing in `src/dndsim/` outside `features/` changed, as § w4m meant it,
+so the row is not priced, and no older trial was measured again.
+
+### What a rest gives
+
+- **A fight starts as after a Long Rest**, as § w4h has it: Chef's treats, Poisoner's doses and Lucky's points are pools that start full.
+- **Inspiring Leader and Musician give theirs as the next fight starts, and not as the rest ends.** A rest's context names who rests and nobody
+  else. Each keeps whether its last performance has been given: true at first, spent at `on_encounter_start`, set again by either rest. So a second
+  fight with no rest between gives nothing, and `w6a` has only to dispatch the rests. The distance was the rest's: every ally seated witnessed it.
+- **Musician never gives to itself**, whose text says "allies" where Inspiring Leader's "can include yourself". It passes over who has Heroic
+  Inspiration already, which the giver would know at the table, and two Musicians do not give to the same ally.
+- **An ally cannot spend what Musician gave it** unless its own build has a feature that gives Heroic Inspiration (debt #124).
+
+### Rulings
+
+- **A Reaction or a use that would change nothing is kept.** Defensive Duelist's is taken against a hit the bonus turns into a miss, unless the policy says
+  `regardless`, for the Armor Class it leaves; Interpose Shield's never beside Evasion; a Luck Point never for an edge the roll has already; a treat
+  never for no more Temporary Hit Points. A Luck Point can still go on a check that Blinded or Deafened fails.
+- **Lucky has a gate for each kind of roll**, as Heroic Inspiration does, or its points would go on the first rolls of any kind.
+- **Guardian asks for an enemy the owner can see**: it is an Opportunity Attack, and those are made against a creature one can see. An ally that
+  Disengages is not answered.
+- **Concentration Breaker looks at whose damage was the last**, and so covers a spell's and a follow-up's, where the map had an effect left by a hit.
+- **The 2d8 of a poison is not doubled by a Critical Hit**: a failed save deals it, and not the attack. A shot that misses takes its poison with it.
+- **Battle Medic may tend to its own healer**, who is "within 5 feet of yourself", and goes to an ally at 0 Hit Points first.
+- **Heavy Armor Master reduces a hit once**, whatever of the three types it deals.
+
+### What the next author meets
+
+- A trial's owner has no Hit Point Dice, so `Hardy` stands beside what spends them (the authoring skill, § 4).
+- Shield Bash, which needs the owner's Shield and an enemy that stands, is measured at level 17, as Defensive Duelist is: at 5 what they change is too small to decide.
+
+### The owner's answers
+
+`docs/questions.md` #24 to #31, answered 2027-01-02 in issues #162–#169.
+
+- **Confirmed**: the monsters after the Druid (#24), fixed Hit Points (#26), 22,000 held at the milestone reviews (#27), and standing up by default (#29).
+- **Overturned**: untrained armour and Shields are allowed at the rules' price (#25, debt #119), the target of a Grapple or Shove counts Advantage (#28, debt #120),
+  and a dragged creature is carried along to where the grappler puts it (#31, debt #121).
+- **More asked**: a creature chooses the order of two things at one moment if it ever matters (#30, debt #122), and staying Prone is a learned policy's to
+  choose (#29, debt #123). `stand_up` is an offered action already; what is missing is that a list with no `move:` stands before it is read.
+
+**They are a row of their own, `w4n`, before `w4g`**: four of the five are in the engine or the Builder, which a batch may not touch, and `w4g` reviews the slice
+as it will be. What armour does to spells is `w5a`'s, and that `w8c` offers `stand_up` is in its row.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Defensive Duelist, Durable, Lucky, Mage Slayer, Sentinel, Shield Master, Speedy | implemented |
+| Alert | needs_hook: Initiative Swap (`SEAT-SWAP`) |
+| Athlete | needs_hook: its Climb Speed (`TERRAIN`) and jumping (`SPEED`); standing up is implemented |
+| Chef | needs_hook: Replenishing Meal (#125), and a treat another creature eats (`GRANT`); approximated: the utensils (`TOOL`), and how long treats take and keep (`DAYS`) |
+| Healer | approximated: the kit (`TOOL`), and no kind of action is Utilize (`OBJECT`) |
+| Heavy Armor Master | approximated: natural armour reads as Heavy armor, as for Rage |
+| Inspiring Leader | approximated: nobody chooses between more than six (`UNASKED`), and when and to whom it is given |
+| Mounted Combatant | needs_hook: whole (`COMPANION`) |
+| Musician | needs_hook: an ally's policy (#124); approximated: the instrument (`TOOL`), and when and to whom it is given |
+| Poisoner | needs_hook: a damage roll of its own that is no attack's and no spell's (`OWN-ROLL`); approximated: the kit (`TOOL`), its hour of work, and which weapon a dose goes on |
+| Skulker | needs_hook: Sniper (`HIDE`); approximated: every Stealth check has Fog of War's Advantage (`HIDE`) |
+| Telekinetic | needs_hook: Mage Hand (#117); its shove is implemented |
+
+`UNASKED` and `OWN-ROLL` are new codes of the map, both to declare. `dndsim check`: nothing but the files the session itself changed, which are not in a
+packet's allowlist. Each of the 18 was also loaded by a level 5 Fighter's build against the imported content, and fought for 40 seeds.
+
+### Reviewer pass — the feats
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_alert.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_athlete.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_chef.py` | 15 | 13 | 0 | 0 | 2 |
+| `test_defensive_duelist.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_durable.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_healer.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_heavy_armor_master.py` | 14 | 13 | 0 | 1 | 0 |
+| `test_inspiring_leader.py` | 13 | 12 | 1 | 0 | 0 |
+| `test_lucky.py` | 30 | 29 | 0 | 0 | 1 |
+| `test_mage_slayer.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_musician.py` | 12 | 10 | 0 | 0 | 2 |
+| `test_poisoner.py` | 40 | 31 | 0 | 0 | 9 |
+| `test_sentinel.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_shield_master.py` | 27 | 27 | 0 | 0 | 0 |
+| `test_skulker.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_speedy.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_telekinetic.py` | 21 | 21 | 0 | 0 | 0 |
+
+Three derivers took the 17 goldens between them. A value the golden puts in counts as agreeing when it fits, and a profile when it says what its deriver says the
+quote does, since a deriver may not read the profile's keys.
+
+**Discrepancies**: one, of a declaration. Inspiring Leader gives nothing as the rest itself ends, and did not say so, nor that it takes every ally to be within 30
+feet. Both are declared now.
+
+**Unsettled**, each ruled above or declared: a treat that gives nothing (two values), a Luck Point that changes nothing, an ally Musician passes over (two), and
+which weapon a dose goes on, and whether a second goes on the same (nine values from two choices). That last was declared by nobody, and is now.
+
+Clauses neither implemented nor declared: none. An Ability Score Increase and a proficiency are the Builder's (§ w4m). The derivers' workings:
+[`docs/reviewer-pass/w4b2.md`](reviewer-pass/w4b2.md).
+
+Sources: `ROADMAP.md` `w4b2`, `w4n`, `w4g`, `w5a`, `w6a`, `w8c`, § The W0 debt register #117, #119–#125; `docs/feature-hook-map.md` § feat, § Declared gaps;
+`docs/questions.md` #24–#31; XPHB "Feats", "Heroic Inspiration", "Opportunity Attacks", "Armor Training"; § w4b, § w4h, § w4m, § The plan review after w4h.
