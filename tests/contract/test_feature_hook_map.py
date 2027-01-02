@@ -9,6 +9,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 
+from dndsim.builds.schema import BuildSpec
 from dndsim.core.timeline import Reset
 from dndsim.features.base import import_features
 from dndsim.hooks.registry import Phase, all_hooks
@@ -154,6 +155,28 @@ def test_no_feature_is_both_mapped_and_excluded() -> None:
     excluded = [row[0] for row in _table("Excluded")]
     assert len(excluded) == len(set(excluded))
     assert {row[0] for row in FEATURES}.isdisjoint(excluded)
+
+
+def test_every_build_choice_says_what_makes_it() -> None:
+    """A key of a build, or a row of the queue that is still to come.
+
+    `docs/decisions.md` § The plan review after w4h, Retro.
+    """
+    roadmap = (ROOT / "ROADMAP.md").read_text("utf-8")
+    queue = (ROOT / "docs" / "progress.md").read_text("utf-8")
+    checked, unmade = 0, []
+    for feature_id, reason in _table("Excluded"):
+        if not reason.startswith("build choice"):
+            continue
+        checked += 1
+        maker = reason.removeprefix("build choice: ").strip("`")
+        to_come = f"\n| {maker} | " in roadmap and not re.search(
+            rf"^\|[^|]*\| {maker} — [^|]*\| done ", queue, re.M
+        )
+        if maker != "level 19" and maker not in BuildSpec.model_fields and not to_come:
+            unmade.append(f"{feature_id}: {reason}")
+    assert checked > 20
+    assert unmade == []
 
 
 def test_every_implemented_feature_is_mapped() -> None:
