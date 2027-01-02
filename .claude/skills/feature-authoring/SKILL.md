@@ -43,7 +43,17 @@ heading, with both pages in the citation: `"XPHB 103, 101"`.
 
 A class feature sets `CLASS`, `LEVEL` and, for a subclass's, `SUBCLASS` (the short name,
 `"Berserker"`) even when it reads no table: a build is checked against them. A feat or a
-species trait sets none of the three, or every other class's build is refused.
+species trait sets neither `CLASS` nor `SUBCLASS`, or every other class's build is refused;
+"when you reach character level 5" is its `LEVEL`.
+
+What a character chose of its species (a dragon, a giant, a legacy) is `self.lineage`, for
+a feature that names in `LINEAGES` the choices it is for, as the XPHB prints them; one of
+any other is refused it. A golden passes `lineage="Red"` to the feature, a trial to its `Trial`.
+
+"The ability increased by this feat" is `self.raised`, for a feature whose `RAISED_BY` is
+the feat's name as the XPHB prints it: `save_dc(self.creature, self.raised)`. A golden
+passes `raised=Ability.WISDOM` to the feature, a trial `raised={"Telekinetic": Ability.WISDOM}`.
+The increase itself, and every proficiency, Expertise and Hit Point maximum a feat gives, is the Builder's.
 
 ## 2. Pick the hook, not the `if`
 
@@ -60,6 +70,8 @@ something, `R.SKIPPED` if its conditions were not met.
 | defend | `ctx.add_resistance(...)`, `ctx.halve(...)`, `ctx.reduce(flat=5)` |
 | leave a state on someone | `ctx.apply_effect(target, effect)` |
 | start something else (damage, a save, a push, an attack) | `ctx.follow_up(...)`, after the event |
+| let a creature move "up to half its Speed" at once | `ctx.follow_up(MoveUpTo(...))`, as `rogue/withdraw.py`; from a Command, `resolve_follow_up(self.world, self.ID, MoveUpTo(...))` (`engine/follow_ups.py`) |
+| make an Opportunity Attack at a creature that stays in reach, as Sentinel | `ctx.follow_up(MakeOpportunityAttack(self.owner, foe))`, with neither `costs=` nor `gate=` on the handler: the attack takes the Reaction and asks the policy's `opportunity_attack` entry itself. Who is near enough, and seen, is yours to ask |
 | spend a use | `self.creature.resources.can_spend(key)`, then `.spend(key)` |
 
 `self.owner` answers questions; `self.creature` is the same creature with its `resources`,
@@ -76,7 +88,8 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 - **`costs=`** is a Reaction or Bonus Action.
 - **`gate=ID`** asks the build's policy. "You can", with something to lose, is a gate; a
   benefit that is never refused is not. What the policy also chooses (which option, whom,
-  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`. An option that is
+  how many) is a `Param` in `PARAMS`, read from `ctx.choices["name"]`; where to
+  walk is one that `moves`, written as a `move:` clause, and `None` for `hold`. An option that is
   a feature of its own is gated by the id of the feature it belongs to and declares its
   own `Param`.
 - **`order=1`** runs a handler after another feature's on the same hook, to change what
@@ -84,14 +97,42 @@ Three words on `@hook`, enforced for you and spent only by `R.APPLIED`:
 
 ## 3. The traps
 
-- **`dice` doubles on a Critical Hit; `flat` never does.**
+- **`dice` doubles on a Critical Hit; `flat` never does.** Extra damage "when you hit and
+  deal damage" is a `DealDamage` at `on_attack_resolved`, where you double the dice yourself:
+  `monk/mercy/hand_of_harm.py`.
+- **`allies` are those standing.** One at 0 hit points is in `allies.down`, and no selector
+  names the owner: a healing feature asks for both, as `monk/mercy/hand_of_healing.py`.
 - **A number that scales is read**: `self.table_int("Rage Damage")`. The columns are the
   class table's (`SUBCLASS` set reads the subclass's; its class's is then
-  `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`). A
+  `table_value(self.tables, self.CLASS, column, level)` from `content/tables.py`, as
+  `monk/martial_arts_column.py`). A
   number the prose prints outright ("8 plus", "30-foot") is written.
 - **`ctx.weapon.ranged` is the weapon, `ctx.attack.ranged` the attack**: a thrown dagger
   is a Melee weapon making a ranged attack. For what `ctx.weapon` does not list
   (`martial`), narrow it: `isinstance(weapon, Weapon)` from `creatures/stats.py`.
+- **Dexterity in the place of Strength** for Unarmed Strikes and some weapons is
+  `owner.dexterous_with = self._dexterous` in `__init__`: a method that takes the `Weapon`
+  and answers for now ("while you aren't wearing armor"). It covers the attack, its damage
+  and the DC of a Grapple or Shove, which is `unarmed_dc(creature)` (`actions/unarmed.py`).
+- **A weapon the text makes for one attack**, as the Psychic Blade, is
+  `MAKES = ("Psychic Blade",)`, and the build does the rest: its owner attacks with it
+  in the Attack action and as an Opportunity Attack, with a free hand, and may use its
+  mastery. An attack with one at another cost is a subclass of `Attack` whose `weapon` is
+  taken from `self.creature.makes`; `dataclasses.replace(blade, damage=...)` gives it another
+  die. A golden or a trial has no build: give the `Creature` `makes=(PSYCHIC_BLADE,)`, from
+  `weapon_fixtures.py`, and its name in `mastered_weapons`. A bare `attack` row uses only
+  what is held: a policy names the blade, `with: {weapon: Psychic Blade}`, and a trial puts
+  `EmptyHanded` of `trials_rogue_soulknife.py` `beside`.
+- **What type an attack deals** is settled at `on_damage_rolled`: `ctx.thrown.amounts()`,
+  as `feats/slasher.py`. At `on_hit` another feature may still retype it.
+- An entry of `ctx.disadvantage_sources` is `"<source>: <reason>"`, never the bare reason
+  `ctx.ignore_disadvantage()` takes: compare with `endswith()`, as `feats/sharpshooter.py`.
+- **Of two d20s, the one that does not count may be rerolled too**: a feature that answers a
+  face on the table asks `ctx.roll.dice`, not `ctx.roll.natural`, as `species/halfling/luck.py`.
+- **"Immediately after"** is over with the next attack, action or walk, and with the turn:
+  `feats/great_weapon_master.py`. "If you remain within 5 feet" is over for good once the
+  two have parted: `feats/protection.py`. A handler that only keeps such a state returns
+  `R.APPLIED` when it changes it, or `check` takes it for one that never works.
 - **An effect applied in a hook does not act on that same event.** Reckless Attack both
   applies its effect and grants Advantage on the attack at hand.
 - **A context is dead when the handler returns.** Store values, never `ctx` or its bags.
@@ -123,13 +164,16 @@ condition from `src/dndsim/conditions/`. It ends by itself:
   since a miss uses it up too.
 - `caster=` is who made it, `repeat_save=RepeatSave(ability, dc, SaveRepeat.TURN_END)`
   rolls "repeats the save at the end of each of its turns" and ends it.
+- `SPEED_HALVED = True` halves its holder's Speed and `SPEED_DOUBLED = True` doubles it, after
+  every `speed_change_ft`.
 - `STACKING` is what a second application does: `REFRESH` (the default) restarts the
   first, `UNIQUE_PER_SOURCE` holds one for each `caster`, `STACK` holds both, `REJECT`
   ignores the second. Refreshing keeps the *first* object and its fields, so for "until
   you use this feature again" on another creature, remove the old one and apply the new.
-  Most conditions refresh, keeping the first one's caster and repeat save, which is the
-  engine's (debt #105) and not a clause for you to declare; Grappled is held once for each
-  grappler, and Exhaustion counts levels.
+  A condition is not refreshed: each application keeps its own deadline, repeat save and
+  caster, and the creature has the condition until the last one ends, so a clause you add to
+  one must be safe to do twice. Grappled is held once for each grappler, and Exhaustion
+  counts levels.
 
 A DC is `save_dc(self.creature, Ability.STRENGTH)` (`engine/saves.py`), 8 + proficiency +
 the modifier of the ability named. A save asked for by a **handler** is a follow-up:
@@ -173,11 +217,23 @@ for the use back (`resources.restore(key)`), is a second Command, `<ID>_restore`
 handler at `on_action` that asks `ctx.kind`: a free Command could be taken with no attack
 after it. "You can replace one of your attacks" is one, with `ATTACKS = 1`.
 
+Who stands in an area of effect is `in_sphere()`, `in_cone()` or `in_line()` of
+`features/areas.py`, aimed at the creature a `Param(..., selects=True)` names; that it is
+within range and in sight is yours to ask, with `world.in_line_of_sight()`.
+
+Several attacks or actions in one Command are each carried out with `self.fold()`, as
+`monk/strikes.py`; an attack in it is given its `trigger` there, or a policy's `trigger.crit`
+reads the attack before.
+
 A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, with each
 rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
 (Recovery(RecoveryTrigger.LONG_REST, ALL),))`. Another feature's pool is keyed by *its*
 `ID`. With a wrong key `can_spend()` just says no and your feature never fires, so have
-the golden see it spend.
+the golden see it spend. Hit Point Dice are a character's own pool, `HIT_POINT_DICE` of
+`creatures/resources.py`, whose `spec.die` is the die; a creature without them has no such
+pool. In a golden add `hit_point_dice(Dice(1, 10))` to its `resources`; a trial puts `Hardy` of
+`trials_feats_alert_to_lucky.py` `beside`. What a finished rest gives is given as the next
+fight starts, once: `feats/musician.py`.
 
 ## 5. The profile
 
@@ -241,7 +297,17 @@ Resistance is to. The same trial measures the
 profile while it holds, and fails one more than 10% off. If that is because no key can say
 a clause, such as a die of yours the effect costs,
 `lacks={"dealt": "<the clause>"}` (or `taken`, `turns`) reports that comparison instead.
-"Too wide to decide" is answered by more `attacks=`. Add trials, never harness code.
+"Too wide to decide" is answered by more `attacks=`; a feature that waits for a Critical
+Hit puts `Keen` of `trial.py` `beside` it and writes `at.crit`, as `feats/crusher.py`,
+since 1 attack in 20 takes minutes to measure. One that spends a pool sets `rounds=` no longer
+than the pool lasts. A trial takes any effect of yours on the foe for the profile's, one a
+*successful* save leaves too, and gives no `PARAMS` to a Command its feature only `RIDES`:
+`Spared` and `ThirdStrike` of `trials_monk.py` answer the two. Add trials, never harness code.
+
+`uv run pytest tests/statistical/test_trials.py --record -k <your ID>` measures the trial
+and, if it passes, records it in `recorded_<class>.json` beside it. Commit that file: the
+suite fails a trial whose code has changed since it was recorded, comments and docstrings
+apart. Never write a record by hand.
 
 ## 7. When it does not fit
 
@@ -254,6 +320,11 @@ Both are successes, and tuples with one entry per clause:
 
 A feature that is nothing but `NEEDS_HOOK` has no golden.
 
+A state several features give, each with choices of its own, is an `Effect` in a module of its
+own whose handlers have their own `gate=` ids; the feature that gives it adds them to its
+`provides()`, as `classes/fighter/champion/heroic_warrior.py` does with
+`heroic_inspiration.py`.
+
 Name the gap where `TEMPLATE.py` writes `(#n)`: by the `(#n)` the map gives, or by its code
 if the map still has it to `declare`. One neither covers is `(#new)`, and goes in your
 report. Never edit
@@ -263,8 +334,8 @@ report. Never edit
 
 `tests/golden/test_<feature>.py`, copied in shape from `test_uncanny_dodge.py` (a handler)
 or `test_rage.py` (a Command and a state). Work each number out **from the quote, before
-running the code**, in a comment, and assert exact integers written out, never computed
-from one of the test's inputs:
+running the code**, in a comment inside the test that asserts it, "it does nothing" tests too, and assert
+exact integers written out, never computed from one of the test's inputs:
 
 - `strike(attacker, target, [d20, *damage dice])` resolves one attack and fails if a face
   is left over; `struck.parts_by_source` is damage by source `ID`. Weapons are in
@@ -272,7 +343,7 @@ from one of the test's inputs:
   13 if it is Ranged.
 - Sides, distance, follow-ups and time need a `World` with both creatures seated. There
   are two scripts of dice: what a **follow-up** rolls comes from
-  `World(rng=scripted_rng([...]))`, what an attack or a **Command** rolls from the one
+  `World(rng=scripted_rng([...]))`, needed even for one that rolls nothing, what an attack or a **Command** rolls from the one
   given to `strike` or `execute(rng=)`.
 - A gated handler needs a policy: `creature.dispatcher.bind(gate=Policy())`, with `Policy`
   from `interaction_fixtures.py`. That one chooses nothing: with a `Param`, bind a real
@@ -282,6 +353,7 @@ from one of the test's inputs:
   before the effect is applied, then `world.clock.expire_before(TimeKey(...))`, as
   `test_rage.py`. A repeat save is rolled by `take_turn()` (`engine/turn.py`). A new
   turn's budgets are `creature.dispatcher.resets.turn_started(own=...)`.
+- `parametrize` cases are written out in the decorator, not in a name it reads.
 - Cover: it applies; it does not when its condition fails; a Critical Hit, if it deals
   damage; the budget or use runs out; the state ends when the text says; the profile, read
   with `.of(feature)`.
@@ -291,8 +363,9 @@ A reviewer blind to your arithmetic works each number out again from your quote.
 
 ## 9. Before you hand it over
 
-`uv run pytest tests/golden tests/contract/test_features.py` as you work, and `uv run
-pytest tests/statistical -k <your ID>`; at the end `uv
+`uv run pytest tests/golden tests/contract/test_features.py
+tests/contract/test_golden_arithmetic.py` as you work, and `uv run
+pytest tests/statistical/test_trials.py --record` once the code is final; at the end `uv
 run pre-commit run --all-files`, `uv run pytest`, `uv run dndsim check --packet <your
 packet> --base <the branch you left>`, and one row per feature id:
 `implemented | needs_hook | approximated`, with the reason for the last two.

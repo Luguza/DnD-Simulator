@@ -1,6 +1,7 @@
-"""The XPHB Weapon and Armor tables, and the eight weapon masteries.
+"""The XPHB Weapon and Armor tables, the weapons a feature makes, and the eight
+weapon masteries.
 
-XPHB (2024) "Equipment" (Weapons, Armor). `docs/decisions.md` § w2a.
+XPHB (2024) "Equipment" (Weapons, Armor). `docs/decisions.md` § w2a, § w4l.
 """
 
 from collections.abc import Mapping
@@ -18,11 +19,13 @@ __all__ = [
     "NOT_IMPORTED",
     "ammunition",
     "armour",
+    "made_weapons",
     "masteries",
     "weapons",
 ]
 
 ITEMS: Final = "items-base.json"
+MADE: Final = "items.json"
 
 _DAMAGE_TYPES: Final = MappingProxyType(
     {
@@ -137,6 +140,21 @@ def weapons(data: Dataset) -> Mapping[str, Weapon]:
             name: _weapon(item, pieces)
             for name, item in sorted(items.items())
             if name not in NOT_IMPORTED
+        }
+    )
+
+
+def made_weapons(data: Dataset) -> Mapping[str, Weapon]:
+    """Every XPHB weapon the Weapons table leaves out, by name: those a feature
+    makes, as the Soulknife's Psychic Blade.
+
+    Raises `ContentError` for a weapon shaped otherwise than read.
+    """
+    return MappingProxyType(
+        {
+            item["name"]: _weapon(item, {})
+            for item in data.read(MADE)["item"]
+            if item.get("source") == SOURCE and "weaponCategory" in item
         }
     )
 

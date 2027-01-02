@@ -96,10 +96,9 @@ def ability_check(
     """Roll one ability check for `creature`, between `on_ability_check` and
     `on_check_resolved`.
 
-    The total is the d20, the ability modifier, the Proficiency Bonus with a
-    skill it has, and what handlers added. `among` is the event's other
-    participants, for `settle()`, `against` what the check is against, and
-    `requires` the sense it cannot be made without. Raises
+    The total is the d20, `check_bonus()` and what handlers added. `among` is
+    the event's other participants, for `settle()`, `against` what the check is
+    against, and `requires` the sense it cannot be made without. Raises
     `FeatureContractError` on a veto."""
     with one_event(creature):
         check = AbilityCheckContext(
@@ -156,8 +155,9 @@ def check_resolved(
 def check_bonus(creature: Creature, ability: Ability, skill: str) -> int:
     """What `creature` adds to a check of `ability` with `skill` before any
     handler: the ability modifier, and the Proficiency Bonus with a skill it
-    has."""
-    bonus = creature.modifier(ability)
-    if skill in creature.stats.skills:
-        bonus += creature.proficiency_bonus
+    has, twice with one it has Expertise in."""
+    bonus, stats = creature.modifier(ability), creature.stats
+    if skill in stats.skills:
+        times = 2 if skill in stats.expertise else 1
+        bonus += times * creature.proficiency_bonus
     return bonus

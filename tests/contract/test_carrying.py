@@ -10,7 +10,7 @@ XPHB "Equipment" -> Weapon Properties (Ammunition, Light, Loading, Thrown);
 from collections.abc import Sequence
 from dataclasses import replace
 from types import MappingProxyType
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 import pytest
 
@@ -205,6 +205,27 @@ def test_only_an_attack_names_a_weapon() -> None:
         Apl.from_yaml("- {action: dodge, with: {weapon: Dagger}}")
 
 
+class FreeLightAttack(LightAttack):
+    """A Light attack a feature offers at another cost."""
+
+    ID: ClassVar[str] = "test.carrying_free_light"
+    COST: ClassVar[ActionCost | None] = None
+
+
+def test_a_light_attack_a_feature_offers_names_its_weapon() -> None:
+    """Of the two Light weapons offered, the policy takes the one named."""
+    apl = Apl.from_yaml(
+        "- {action: test.carrying_free_light, with: {weapon: Shortsword}}",
+        actions=frozenset({FreeLightAttack.ID}),
+    )
+    world, hero, goblin = duel(creature(weapon=DAGGER, carried={SHORTSWORD: 1}))
+    free = [
+        FreeLightAttack(hero, goblin, weapon=weapon, world=world)
+        for weapon in (DAGGER, SHORTSWORD)
+    ]
+    assert apl.bind(hero, world).choose(hero, free) is free[1]
+
+
 # --- Ammunition and Loading (#68) --------------------------------------------
 
 
@@ -241,6 +262,33 @@ def test_a_one_handed_weapon_loads_only_with_a_hand_it_can_free(
     shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, **kit)
     world, shooter, goblin = duel(shooter, FAR)
     assert Attack(shooter, goblin, world=world).is_legal() is legal
+
+
+def test_a_weapon_loaded_freely_needs_no_hand_to_load() -> None:
+    """The Shield stays held, and the exemption is that one weapon's."""
+    shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20}, shield=True)
+    world, shooter, goblin = duel(shooter, FAR)
+    shooter.loads_freely = frozenset({"Light Crossbow"})
+    assert not Attack(shooter, goblin, world=world).is_legal()
+    shooter.loads_freely = frozenset({HAND_CROSSBOW.name})
+    assert Attack(shooter, goblin, world=world).is_legal()
+
+
+@pytest.mark.parametrize(("freely", "shots"), [(False, 1), (True, 2)])
+def test_a_loading_weapon_fires_once_an_action_unless_loaded_freely(
+    freely: bool, shots: int
+) -> None:
+    """XPHB "Loading": one piece of ammunition for the Action, however many
+    attacks it has: here two."""
+    shooter = creature(weapon=HAND_CROSSBOW, ammunition={"Bolt": 20})
+    world, shooter, goblin = duel(shooter, FAR)
+    shooter.economy.allow_attacks(2)
+    if freely:
+        shooter.loads_freely = frozenset({HAND_CROSSBOW.name})
+    for _ in range(shots):
+        Attack(shooter, goblin, world=world).execute(rng=ScriptedRng([1]))
+    assert shooter.ammunition("Bolt") == 20 - shots
+    assert not Attack(shooter, goblin, world=world).is_legal()
 
 
 def test_a_hand_crossbow_fires_one_bolt_when_the_action_is_one_attack() -> None:

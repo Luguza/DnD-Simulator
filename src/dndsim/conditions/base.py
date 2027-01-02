@@ -10,7 +10,7 @@ Sources: XPHB (2024) Rules Glossary "Condition"; DESIGN.md § Durations;
 from typing import Any, ClassVar
 
 from dndsim.core.timeline import Duration
-from dndsim.creatures.effects import Effect, RepeatSave
+from dndsim.creatures.effects import Effect, RepeatSave, Stacking
 from dndsim.hooks.contexts import Combatant
 from dndsim.rules import enums
 
@@ -32,14 +32,15 @@ def _accumulate(cls: "type[Condition]", field: str) -> tuple[str, ...]:
 class Condition(Effect):
     """One of the 15 named conditions, carrying the name it is the behaviour of.
 
-    `STACKING` is `Effect`'s inherited `REFRESH`, which is the glossary's "A
-    condition doesn't stack with itself; a recipient either has a condition or
-    doesn't. The Exhaustion condition is an exception to that rule." A
-    condition held once per imposer declares `UNIQUE_PER_SOURCE` instead
-    (`docs/decisions.md` § w2j).
+    Each application is held with its own deadline, repeat save and caster, and
+    the creature has the condition until the last of them ends. "A condition
+    doesn't stack with itself" is kept by the clauses: doing one twice must be
+    the same as doing it once (`docs/decisions.md` § w4i).
     """
 
     __slots__ = ()
+
+    STACKING: ClassVar[Stacking] = Stacking.STACK
 
     CONDITION: ClassVar[enums.Condition]
     """The `rules/enums.py` member this class implements."""
@@ -66,9 +67,7 @@ class SourcedCondition(Condition):
     charmer, the grappler, the source of fear.
 
     `caster` is `Effect`'s field for that creature, and is required rather than
-    optional here. Under `REFRESH` it stays the first to impose the condition:
-    a second imposer resets the deadline and is not recorded
-    (`docs/decisions.md` § w3e).
+    optional here.
     """
 
     __slots__ = ()

@@ -500,7 +500,8 @@ ON_LEAVE_REACH: Final[HookSpec] = define_hook(
     scope=Scope.OBSERVER,
     group=HookGroup.MOVEMENT_AND_RESOURCES,
     context="LeaveReachContext",
-    summary="A creature leaves the owner's reach; the opportunity attack trigger.",
+    summary="A creature leaves the owner's reach, or a handler asks for an "
+    "Opportunity Attack against it.",
 )
 ON_RESOURCE_SPENT: Final[HookSpec] = define_hook(
     "on_resource_spent",

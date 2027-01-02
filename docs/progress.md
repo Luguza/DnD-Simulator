@@ -89,23 +89,27 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 52 | w3l — statistical harness | done | #140 |
 | 53 | w3j — the canary batch 🚀 | done | #141 |
 | — | ⏸ **M2 / W3 milestone review** | done | #142 |
-| 54 | w4i — conditions that keep their own ends, and the swaps 🔒 | next | |
-| 55 | w4k — a move granted in the middle of a turn 🔒 | queued | |
-| 56 | w4j — which trials a run measures | queued | |
-| 57 | w4a — weapon masteries 🚀 | queued | |
-| — | ⏸ plan review — the first batch of the grind | queued | |
-| 58 | w4b — fighting styles and martial feats 🚀 | queued | |
-| 59 | w4c — Barbarian 🚀 | queued | |
-| 60 | w4d — Fighter, Champion, Psi Warrior 🚀 | queued | |
-| — | ⏸ plan review | queued | |
-| 61 | w4d2 — Battle Master 🚀 | queued | |
-| 62 | w4e — Assassin, Soulknife 🚀 | queued | |
-| 63 | w4f — Monk 🚀 | queued | |
-| — | ⏸ plan review | queued | |
-| 64 | w4f2 — Monk subclasses 🚀 | queued | |
-| 65 | w4h — species traits 🚀 | queued | |
-| 66 | w4b2 — general combat feats 🚀 | queued | |
-| 67 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
+| 54 | w4i — conditions that keep their own ends, and the swaps 🔒 | done | #143 |
+| 55 | w4k — a move granted in the middle of a turn 🔒 | done | #145 |
+| 56 | w4j — which trials a run measures | done | #146 |
+| 57 | w4a — weapon masteries 🚀 | done | #147 |
+| — | ⏸ plan review — the first batch of the grind | done | #148 |
+| 58 | w4b — fighting styles and martial feats 🚀 | done | #149 |
+| 59 | w4c — Barbarian 🚀 | done | #150 |
+| 60 | w4d — Fighter, Champion, Psi Warrior 🚀 | done | #151 |
+| — | ⏸ plan review | done | #152 |
+| 61 | w4d2 — Battle Master 🚀 | done | #153 |
+| 62 | w4l — what an attack is made with, and Speed halved 🔒 | done | #154 |
+| 63 | w4e — Assassin, Soulknife 🚀 | done | #155 |
+| — | ⏸ plan review | done | #156 |
+| 64 | w4f — Monk 🚀 | done | #157 |
+| 65 | w4f2 — Monk subclasses 🚀 | done | #158 |
+| 66 | w4h — species traits 🚀 | done | #159 |
+| — | ⏸ plan review | done | #160 |
+| 67 | w4m — what the feats ask of the engine and the Builder 🔒 | done | #161 |
+| 68 | w4b2 — general combat feats 🚀 | done | #170 |
+| 69 | w4n — what the owner's answers change 🔒 | next | |
+| 70 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
 | — | ⏸ **M3 / W4 milestone review** | queued | |
 
 Order within W1 is the critical path first (`w1e → w1f`, the two 🔒 tasks
@@ -148,5 +152,10 @@ Order within W4 is the three rows the canary left first, `w4i` and `w4k` because
 a batch written before them is approximated and then rewritten, `w4j` because
 every batch adds trials. Then the masteries, which the martial classes and feats
 lean on, alone before the first gate; then the classes, with the species and the
-general feats last, since nothing waits for them (`docs/decisions.md` § The M2 / W3
-milestone review).
+general feats last, since no class waits for them, and the feats after the species, whose
+row edits the Builder too (`docs/decisions.md` § The M2 / W3
+milestone review). The plan review after `w4d` put `w4l` before the Soulknife and the Monk,
+which it is for, and a gate more after the species (`docs/decisions.md` § The plan review
+after w4d), and the one after `w4h` put `w4m` before the general feats, for the same reason
+(§ The plan review after w4h). `w4b2` put `w4n` after itself: what the owner's answers
+of 2027-01-02 change in the engine, before `w4g` reviews the slice (`docs/decisions.md` § w4b2).

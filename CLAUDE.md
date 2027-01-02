@@ -279,10 +279,11 @@ there is local to a module.
 | `Combatant`, distance, side, sight, senses, `World`'s answers about them | § w3p |
 | what an attack carries (`ctx.attack`), a forced critical, Heavy, a mastery in use, what a save is `against` | § w3q |
 | damage changed in the bag (`ctx.damage`), rolled dice (`ctx.thrown`), `on_damage_rolled`, a defence ignored, a reduction by type, a ward, `prevent()`'s hit points | § w3s |
+| a walk a feature grants, `MoveUpTo`, `Allowance`, a `Param` that `moves` | § w4k |
 | `ctx.follow_up()`, `ctx.roll_dice()`, `World.aftermath`, `one_event()`, a push or teleport, `restore()` | § w3t |
 | `ctx.choices`, `Param`, `Rider`, `take_riders()`, `fold()`, attacks of the Attack action, an Action barred from a kind | § w3u |
 | the rolled d20 (`ctx.roll`), a reroll, a hit or miss turned, Advantage forbidden or ignored, `on_check_resolved`, a save's `damage_share` | § w3r |
-| `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c |
+| `conditions/`, a condition, a declared gap | § w1h, § w2b, § w2c; one applied while it is held, § w4i |
 | `actions/`, a Command, legality, dropping and picking up a weapon | § w2b, § w2c2, § w2k, § w3n |
 | `actions/unarmed.py`, `stand_up.py`, `conditions/grappled.py`, Grapple, Shove, escaping, `engine/d20.py`'s ability check | § w2j |
 | what a creature holds and carries, the Light attack, Ammunition, Thrown, `with: weapon:` | § w2k |
@@ -303,16 +304,27 @@ there is local to a module.
 | `tools/gen_docs.py`, `docs/hooks.md`, `docs/apl.md` | § w3c |
 | `tools/spike*.py`, `tests/bench/test_spike.py`, `tests/bench/pair.py`, the hot path | § w0i, § w1k, § w2i, § w2c2, § w2e, § The W2 mid-wave review, § w2i2, § The M1 / W2 milestone review, § w3n, § w3x |
 | `docs/feature-hook-map.md`, which hook a feature needs, a gap code | § w3e |
-| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f, § The M2 / W3 milestone review |
-| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r, § The M2 / W3 milestone review |
-| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m |
+| `ROADMAP.md`, `DESIGN.md`, planning a wave | § The W0 plan review, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § The M0 / W1 milestone review, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3d, § The plan review after w3r, § The plan review after w3f, § The M2 / W3 milestone review, § The plan review after w4a, § The plan review after w4d, § The plan review after w4e, § The plan review after w4h |
+| the performance budget, pricing a change | § w0i, § The W1 critical-path review, § The W1 mid-wave review, § The W1 late-wave review, § w1k, § The M0 / W1 milestone review, § w2i, § The W2 mid-wave review, § The W2 late-wave review, § The M1 / W2 milestone review, § The plan review after w3r, § The M2 / W3 milestone review, § The plan review after w4a |
+| `engine/triggers.py`, `Dispatcher.responsive()`, the opportunity attack, the walk | § w0g3, § w2c2, § w3m; one a handler asks for, § w4m |
 | `core/log.py`, the event log, its records and levels | § w1i |
 | `engine/dying.py`, `engine/healing.py`, `engine/d20.py`, `is_alive` | § w1j |
-| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f; a build's features, § w3o |
+| `builds/`, `creatures/character.py`, proficiencies, a build's equipment | § w2f, § w4h, § w4m; a build's features, § w3o |
 | `.claude/skills/`, `CODING_STANDARDS.md`, the review loop | § The PR, review and retro skills |
-| `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k |
-| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review |
-| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review |
+| `.claude/skills/feature-review/`, the reviewer pass over a feature batch | § w3k, § The plan review after w4a |
+| `.claude/skills/feature-authoring/`, writing a feature | § w3g, § w3l, § w3j, § The M2 / W3 milestone review, § The plan review after w4a |
+| `features/feats/`, a feat, its own Ability Score Increase, Weapon Master, `Creature.loads_freely`, what a rest gives a fight | § w4b, § w4b2 |
+| `features/classes/barbarian/`, an active Rage, Reckless Attack, a subclass's short name in a build | § w4c |
+| `features/classes/fighter/`, Heroic Inspiration, a subclass's Fighting Style in a build | § w4d |
+| `features/classes/fighter/battle_master/`, a maneuver, Superiority Dice, `maneuvers:` in a build | § w4d2 |
+| `features/classes/rogue/assassin/`, `features/classes/rogue/soulknife/`, a policy or a trial that attacks with a made weapon | § w4e |
+| `features/classes/monk/`, Focus Points, a Bonus Action of Unarmed Strikes, a willing creature | § w4f, § w4f2 |
+| `features/areas.py`, who stands in an area of effect | § w4f2 |
+| `features/species/`, `lineage:`, a choice or a number a species gives a build, `Feature.LINEAGES`, which features a build may name | § w4h |
+| `Creature.dexterous_with`, `unarmed_dc()`, a weapon made for one attack (`Creature.makes`, `Feature.MAKES`), Speed halved or doubled | § w4l |
+| Expertise, Hit Point Dice, the ability a feat raised (`Feature.RAISED_BY`), what a feat gives the Builder | § w4m |
+| `features/mastery/`, a weapon mastery, `uses()`, `StatBlock.mastered_weapons` | § w4a |
+| `tests/statistical/`, an `EXPECTATION`, a feature's trial | § w3l, § w3j, § The M2 / W3 milestone review; its record, § w4j |
 | `tools/check_features.py`, `tools/noop_report.py`, `dndsim check`, `apl/reachability.py` | § w3b, § The M2 / W3 milestone review |
 
 Add a section there when a task lands, rather than growing this file.
@@ -344,7 +356,7 @@ turns what the reviews found into checks, standards and plan edits.
 
 ## Sequencing rules
 
-`ROADMAP.md` has 104 tasks across waves W0–W8 with explicit dependency edges;
+`ROADMAP.md` has 107 tasks across waves W0–W8 with explicit dependency edges;
 `tests/contract/test_roadmap.py` checks each names a task and each cross-wave
 edge is drawn in its wave graph.
 Three constraints dominate:

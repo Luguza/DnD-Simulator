@@ -119,6 +119,9 @@ Each wake: read the sticky verdict comment and CI.
 - **PLAUSIBLE** → fix, or reply on the thread saying why it is not a defect.
 - A verdict saying the review did not run or did not finish is not a pass.
 - CI red or a merge conflict is work now, whatever the review says.
+- **A clean verdict while CI still runs is not the end of the turn.** Wait for the
+  run in the background (`docs/workflow.md` § When the loop is stuck): green CI
+  may wake nobody, and #153 stood mergeable for two hours.
 - **After every push, read the PR's mergeable state.** A PR that conflicts
   with M runs no CI and no review, so no event will ever wake you: merge M
   into the branch, resolve, validate, push. No verdict and no check runs on

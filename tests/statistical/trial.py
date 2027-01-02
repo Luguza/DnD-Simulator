@@ -16,6 +16,7 @@ from functools import cache
 from types import MappingProxyType
 from typing import Final, NamedTuple
 
+from dndsim.actions.opportunity_attack import OpportunityAttacks
 from dndsim.apl.apl import Apl, Entry
 from dndsim.apl.dummy import arm_dummy
 from dndsim.core.dice import Dice
@@ -33,7 +34,8 @@ from dndsim.creatures.dummy import (
 from dndsim.creatures.stats import Armour, StatBlock, Weapon
 from dndsim.engine.encounter import Encounter
 from dndsim.engine.world import World
-from dndsim.features.base import Feature, Tables
+from dndsim.features.base import NO_TABLES, Feature, Tables
+from dndsim.features.perturbation import Perturbation
 from dndsim.hooks.contexts import (
     AttackDeclaredContext,
     EffectContext,
@@ -64,6 +66,7 @@ __all__ = [
     "SAVE_OPEN",
     "TURN_OPEN",
     "Inputs",
+    "Keen",
     "Stage",
     "Trial",
     "set_stage",
@@ -100,6 +103,8 @@ HP: Final = 10**6
 class Trial:
     """How one feature is measured.
 
+    `lineage` is the option of its species a feature asks for, in the XPHB's words.
+    `raised` is the ability its feat increased, by the feat's name.
     `entries` are the APL rows that use it, by default one for each id it
     provides, and come before the attack every turn ends with. `beside` are
     features the owner has with it or without it, used the same way.
@@ -113,6 +118,8 @@ class Trial:
 
     feature: type[Feature]
     tables: Tables = field(default_factory=dict)
+    lineage: str = ""
+    raised: Mapping[str, Ability] = field(default_factory=dict)
     level: int = 5
     abilities: Mapping[Ability, int] = field(default_factory=dict)
     weapon: Weapon = LONGSWORD
@@ -131,6 +138,7 @@ class Trial:
         object.__setattr__(self, "tables", dict(self.tables))
         object.__setattr__(self, "abilities", dict(self.abilities))
         object.__setattr__(self, "lacks", dict(self.lacks))
+        object.__setattr__(self, "raised", dict(self.raised))
         if unknown := self.lacks.keys() - {"dealt", "taken", "turns"}:
             raise ValueError(f"`lacks` is by dealt, taken or turns, not {unknown}")
 
@@ -138,7 +146,8 @@ class Trial:
 class Inputs(NamedTuple):
     """What an `EXPECTATION` may be a closed form of. The six abilities are
     the owner's modifiers; each of the foe's attacks deals `foe_dice` d6 +
-    `foe_flat`, and `foe_saves` is its save bonus by ability name."""
+    `foe_flat`, and `foe_saves` is its save bonus by ability name. `crit` is how
+    often the owner's attack is a Critical Hit, if that d20 hits at all."""
 
     level: int
     proficiency: int
@@ -155,6 +164,7 @@ class Inputs(NamedTuple):
     foe_dice: int
     foe_flat: int
     foe_saves: Mapping[str, int]
+    crit: float
 
 
 # --- one fight ------------------------------------------------------------------
@@ -203,6 +213,21 @@ class _Dice:
 
     def forced_save(self) -> None:
         self._start(0)
+
+
+class Keen(Feature):
+    """Critical Hits on 11 to 20, to put `beside` a feature that waits for one:
+    a tenth of the attacks show as many."""
+
+    __slots__ = ()
+
+    ID = "trial.keen"
+    SOURCE_REF = ("trial", "Your attack rolls can score a Critical Hit on 11-20.")
+    BUFF_PROFILE = Perturbation(crit_range=11)
+
+    def __init__(self, owner: Creature, *, tables: Tables = NO_TABLES) -> None:
+        super().__init__(owner, tables=tables)
+        owner.crit_threshold = 11
 
 
 TURN_OPEN: Final = "trial_turn_open"
@@ -305,6 +330,7 @@ def set_stage(
             abilities={**dict.fromkeys(Ability, 10), **trial.abilities},
             max_hp=HP,
             level=trial.level,
+            mastered_weapons=frozenset({trial.weapon.name}),
         ),
         position=Cell(-trial.distance_ft // 5, 0),
         weapon=trial.weapon,
@@ -362,7 +388,12 @@ def set_stage(
         one.attach(marks(one, log, rng))
         # Room to heal in, and too much to lose.
         one.hp = HP * 9 // 10
-    held = tuple(kind(owner, tables=trial.tables) for kind in features)
+    held = tuple(
+        kind.for_owner(
+            owner, tables=trial.tables, lineage=trial.lineage, raised=trial.raised
+        )
+        for kind in features
+    )
     for feature in held:
         owner.attach(feature)
     policies = encounter.policy
@@ -370,6 +401,15 @@ def set_stage(
     policy = _policy(features, entries).bind(owner, world)
     owner.dispatcher.bind(gate=policy)
     policies[owner] = policy
+    owner.attach(
+        OpportunityAttacks(
+            owner,
+            world=world,
+            rng=rng,
+            trigger=policy.namespace.trigger,
+            policy=policy,
+        )
+    )
     for one in (ally, foe):
         policies[one] = arm_dummy(one, world, rng=rng)
     return Stage(encounter, {c.name: c for c in (owner, ally, foe)}, held, log)

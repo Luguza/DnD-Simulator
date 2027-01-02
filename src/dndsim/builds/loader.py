@@ -7,6 +7,7 @@ skills and ability names — and an unknown one fails with suggestions
 """
 
 import difflib
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,9 +26,10 @@ from dndsim.content.backgrounds import Background, backgrounds
 from dndsim.content.classes import SKILLS, CharacterClass, classes
 from dndsim.content.feats import Feat, feats
 from dndsim.content.loader import Dataset
+from dndsim.content.refs import maneuvers
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables
-from dndsim.content.weapons import ammunition, armour, weapons
+from dndsim.content.weapons import ammunition, armour, made_weapons, weapons
 from dndsim.core.geometry import Cell
 from dndsim.core.rng import Rng
 from dndsim.creatures.character import BuildError, Character, CharacterBuilder
@@ -66,6 +68,10 @@ class Catalogue:
     weapons: Mapping[str, Weapon]
     armour: Mapping[str, Armour]
     ammunition: frozenset[str] = frozenset()
+    maneuvers: frozenset[str] = frozenset()
+    made: Mapping[str, Weapon] = field(default_factory=dict)
+    """The weapons a feature makes for an attack, which no build is equipped
+    with."""
     tables: Tables = field(default_factory=dict)
     """Each class's and subclass's table, which a feature reads its scaling
     numbers from."""
@@ -84,6 +90,8 @@ class Catalogue:
             weapons=weapons(data),
             armour=armour(data),
             ammunition=ammunition(data),
+            maneuvers=maneuvers(data),
+            made=made_weapons(data),
             tables=dict(class_tables(data)),
             version=data.version,
         )
@@ -115,7 +123,14 @@ class Build:
         attached in the order the build names them."""
         character = self._builder.build(position)
         for feature in self.features:
-            character.attach(feature(character, tables=self.tables))
+            character.attach(
+                feature.for_owner(
+                    character,
+                    tables=self.tables,
+                    lineage=self.spec.lineage or "",
+                    raised=character.raised,
+                )
+            )
         return character
 
     def with_apl(self, apl: Apl) -> "Build":
@@ -123,7 +138,7 @@ class Build:
         features' parameters, in place of its own. Raises `AplLoadError`
         for an entry whose action no Command and none of this build's
         features provides, or attacking with a weapon the build neither
-        holds nor carries."""
+        holds nor carries nor makes."""
         _check_actions(self.spec.name, apl, self.provides)
         apl = Apl(apl.entries, actions=self.provides, params=self.params)
         _check_weapons(self.spec.name, apl, self.character(Cell(0, 0)))
@@ -155,6 +170,10 @@ def _abilities(written: Mapping[str, int], what: str) -> dict[Ability, int]:
     return {_lookup(_ABILITIES, k, what): v for k, v in written.items()}
 
 
+def _skills(written: Iterable[str]) -> list[str]:
+    return [_lookup(SKILLS, name, "skill") for name in written]
+
+
 def parse_build(text: str) -> BuildSpec:
     """The build file `text`, shape-checked. Raises `BuildError`."""
     try:
@@ -173,26 +192,62 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         spec.name, cls, spec.level, _abilities(spec.abilities, "ability")
     )
     size = None if spec.size is None else _lookup(_SIZES, spec.size, "size")
-    builder.species(_lookup(catalogue.species, spec.species, "species"), size)
+    people = _lookup(catalogue.species, spec.species, "species")
+    builder.species(people, size)
+    background = _lookup(catalogue.backgrounds, spec.background, "background")
     builder.background(
-        _lookup(catalogue.backgrounds, spec.background, "background"),
+        background,
         _abilities(spec.background_increases, "ability"),
+        _lookup(catalogue.feats, background.feat, "feat"),
+        _skills(spec.background_feat_skills),
     )
-    builder.skills(_lookup(SKILLS, name, "skill") for name in spec.skills)
+    if spec.lineage is not None:
+        builder.lineage(_lookup(people.lineages, spec.lineage, "lineage"))
+    if spec.origin_feat is not None:
+        builder.origin_feat(
+            _lookup(catalogue.feats, spec.origin_feat, "feat"),
+            _skills(spec.origin_feat_skills),
+        )
+    elif spec.origin_feat_skills:
+        raise BuildError(f"{spec.name} names skills for no `origin_feat`")
+    builder.skills(_skills(spec.skills))
+    if spec.species_skill is not None:
+        builder.species_skill(_lookup(SKILLS, spec.species_skill, "skill"))
+    short: str | None = None
     if spec.subclass is not None:
-        builder.subclass(_lookup(cls.subclasses, spec.subclass, "subclass"))
+        short = _lookup(cls.subclasses, spec.subclass, "subclass")
+        builder.subclass(spec.subclass)
+    if spec.subclass_skills:
+        builder.subclass_skills(_skills(spec.subclass_skills))
+    if spec.extra_skill is not None:
+        builder.extra_skill(_lookup(SKILLS, spec.extra_skill, "skill"))
+    if spec.expertise:
+        builder.expertise(_skills(spec.expertise))
     if spec.fighting_style is not None:
         builder.fighting_style(_lookup(catalogue.feats, spec.fighting_style, "feat"))
+    if spec.additional_fighting_style is not None:
+        builder.additional_fighting_style(
+            _lookup(catalogue.feats, spec.additional_fighting_style, "feat")
+        )
+    if spec.maneuvers:
+        builder.maneuvers(
+            _lookup(catalogue.maneuvers, name, "maneuver") for name in spec.maneuvers
+        )
     if spec.weapon_mastery:
         builder.masteries(
             _lookup(catalogue.weapons, name, "weapon") for name in spec.weapon_mastery
         )
     for choice in spec.feats:
-        increases = choice.increases
+        increases, mastery = choice.increases, choice.weapon_mastery
         builder.feat(
             choice.level,
             _lookup(catalogue.feats, choice.feat, "feat"),
             None if increases is None else _abilities(increases, "ability"),
+            None if mastery is None else _lookup(catalogue.weapons, mastery, "weapon"),
+            _skills(choice.skills),
+            None
+            if choice.expertise is None
+            else _lookup(SKILLS, choice.expertise, "skill"),
         )
     kit = spec.equipment
     carried: dict[Weapon, int] = {}
@@ -220,7 +275,12 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
         else _lookup(catalogue.armour, kit.armour, "armour"),
         shield=kit.shield,
     )
-    features = _features(spec)
+    features = _features(spec, short, builder.feats)
+    builder.makes(
+        _lookup(catalogue.made, name, "weapon a feature makes")
+        for feature in features
+        for name in feature.MAKES
+    )
     provided = frozenset().union(*(feature.provides() for feature in features))
     params = _params(features)
     apl = (
@@ -239,10 +299,35 @@ def load_build(spec: BuildSpec, catalogue: Catalogue) -> Build:
     return build
 
 
-def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
+def _word(name: str) -> str:
+    """`name`, as the XPHB prints it, as a part of a feature id."""
+    return re.sub("[^a-z]+", "_", re.sub("['’]", "", name.lower()))
+
+
+def _check_had(name: str, spec: BuildSpec, had: Mapping[str, Iterable[str]]) -> None:
+    """Refuse the feature `name` if it is of a maneuver, a feat or a species that
+    is not among those of its kind the character has, `had` by kind."""
+    kind, _, rest = name.partition(".")
+    if kind not in had or rest.partition(".")[0] in map(_word, had[kind]):
+        return
+    raise BuildError(
+        f"{name!r} is of a {kind} {spec.name} does not have; it has {list(had[kind])}"
+    )
+
+
+def _features(
+    spec: BuildSpec, subclass: str | None, feats: Iterable[str]
+) -> tuple[type[Feature], ...]:
     """The feature classes `spec` names, each checked against the class and
-    subclass it is written for, and for the Commands it adds to."""
+    the subclass, `subclass` by its short name, it is written for, against the
+    maneuvers, the `feats` and the species the character has, and for the Commands
+    it adds to."""
     registry = import_features()
+    had = {
+        "maneuver": spec.maneuvers,
+        "feat": tuple(feats),
+        "species": (spec.species,),
+    }
     found: list[type[Feature]] = []
     for name in spec.features:
         feature: type[Feature] = _lookup(registry, name, "feature")
@@ -250,17 +335,23 @@ def _features(spec: BuildSpec) -> tuple[type[Feature], ...]:
             raise BuildError(f"{spec.name} names the feature {name!r} twice")
         if feature.CLASS not in (None, spec.class_) or feature.SUBCLASS not in (
             None,
-            spec.subclass,
+            subclass,
         ):
             raise BuildError(
                 f"{name!r} is a {_written(feature.SUBCLASS, feature.CLASS)} "
                 f"feature, and {spec.name} is a "
-                f"{_written(spec.subclass, spec.class_)}"
+                f"{_written(subclass, spec.class_)}"
             )
         if spec.level < feature.LEVEL:
             raise BuildError(
                 f"{name!r} is had from level {feature.LEVEL}, and {spec.name} "
                 f"is level {spec.level}"
+            )
+        _check_had(name, spec, had)
+        if feature.LINEAGES and spec.lineage not in feature.LINEAGES:
+            raise BuildError(
+                f"{name!r} is for {' or '.join(feature.LINEAGES)}, and the lineage "
+                f"of {spec.name} is {spec.lineage}"
             )
         found.append(feature)
     commands = {
@@ -316,11 +407,12 @@ def _check_actions(name: str, apl: Apl, provided: frozenset[str]) -> None:
 
 
 def _check_weapons(name: str, apl: Apl, character: Character) -> None:
-    held = {weapon.name for weapon in (*character.held, *character.stowed)}
+    arms = (*character.held, *character.stowed, *character.makes)
+    held = {weapon.name for weapon in arms}
     for weapon in apl.weapons - held:
         raise AplLoadError(
             f"an APL entry attacks with {weapon!r}, which {name} neither "
-            f"holds nor carries; it has {sorted(held)}"
+            f"holds nor carries nor makes; it has {sorted(held)}"
         )
 
 

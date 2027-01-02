@@ -112,6 +112,7 @@ def dummy() -> Creature:
     ("level", "rages"), [(1, 2), (3, 3), (6, 4), (12, 5), (17, 6), (20, 6)]
 )
 def test_the_rages_column_sets_the_uses(level: int, rages: int) -> None:
+    # The Barbarian table's Rages column at each level.
     creature, _ = barbarian(level=level)
     assert creature.resources[Rage.ID].current == rages
 
@@ -328,11 +329,13 @@ def test_an_attack_roll_against_an_ally_does_not_extend_the_rage(
     strike: Strike,
 ) -> None:
     world, creature, _, ally = on_second_turn()
+    # It still ends with round 2's turn.
     strike(creature, ally, [10, 1, 1])
     assert last_round(world, creature) == 2
 
 
 def test_only_a_save_forced_on_an_enemy_extends_the_rage() -> None:
+    # It ends with round 2's turn; extended there, with round 3's.
     for side, ends in (("enemy", 3), ("ally", 2)):
         world, creature, enemy, ally = on_second_turn()
         target = enemy if side == "enemy" else ally

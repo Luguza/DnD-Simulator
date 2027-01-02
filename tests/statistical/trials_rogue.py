@@ -22,6 +22,7 @@ from weapon_fixtures import RAPIER
 def _strike(
     effect: type[Feature],
     option: str,
+    value: str = "1",
     *,
     attacks: int = 200_000,
     lacks: Mapping[str, str] = MappingProxyType({}),
@@ -32,7 +33,7 @@ def _strike(
         tables=TABLES,
         abilities={Ability.DEXTERITY: 18},
         weapon=RAPIER,
-        entries=(Entry(CunningStrike.ID, with_=((option, "1"),)),),
+        entries=(Entry(CunningStrike.ID, with_=((option, value),)),),
         beside=(SneakAttack, CunningStrike),
         attacks=attacks,
         lacks=lacks,
@@ -61,5 +62,6 @@ TRIALS = (
         # The die it costs and the ally's Advantage nearly cancel.
         attacks=600_000,
     ),
-    _strike(Withdraw, "withdraw"),
+    # To where it stands already: nobody walks in a trial, and the die is paid.
+    _strike(Withdraw, "withdraw", "away_from nearest of enemies to 5 ft"),
 )

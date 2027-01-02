@@ -72,7 +72,10 @@ class Dataset:
         if cached is None:
             file = self.root / path
             if not file.is_file():
-                raise ContentError(f"{file} is missing from the fetched content")
+                raise ContentError(
+                    f"{file} is missing from the fetched content: `dndsim content "
+                    "fetch` fetches every file this version reads"
+                )
             cached = self._cache[path] = json.loads(file.read_text(encoding="utf-8"))
         return cached
 

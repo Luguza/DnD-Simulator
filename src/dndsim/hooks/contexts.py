@@ -91,6 +91,7 @@ __all__ = [
     "ForcedSaveContext",
     "GiveEffect",
     "GiveTempHp",
+    "Heading",
     "Heal",
     "HealContext",
     "HealingBag",
@@ -101,12 +102,14 @@ __all__ = [
     "KillContext",
     "LeaveReachContext",
     "MakeAttack",
+    "MakeOpportunityAttack",
     "MasteryLedger",
     "MissContext",
     "MitigationLedger",
     "Modifier",
     "ModifierBag",
     "MoveContext",
+    "MoveUpTo",
     "OverrideLedger",
     "Pull",
     "Push",
@@ -122,6 +125,7 @@ __all__ = [
     "SpellDamageRollContext",
     "SpellDamageRolledContext",
     "StabilizeContext",
+    "StraightToward",
     "Teleport",
     "TempHpContext",
     "TurnContext",
@@ -493,6 +497,50 @@ class MakeAttack:
 
 
 @dataclass(frozen=True, slots=True)
+class MakeOpportunityAttack:
+    """`attacker` makes an Opportunity Attack against `target`, which has not
+    left its reach, if its policy makes one now and it has the Reaction for it.
+
+    Whether `attacker` sees `target`, and how near it is beyond the reach of the
+    attack itself, is for the handler to ask."""
+
+    attacker: Combatant
+    target: Combatant
+
+
+class Heading(Protocol):
+    """Where the policy sends a granted walk: what a `with:` parameter that
+    `moves` comes to, for a handler to hand on."""
+
+    @property
+    def source(self) -> str:
+        """The `move:` clause it was written as."""
+
+
+@dataclass(frozen=True, slots=True)
+class StraightToward:
+    """A granted walk directly toward `target`, until it is in reach."""
+
+    target: Combatant
+
+
+@dataclass(frozen=True, slots=True)
+class MoveUpTo:
+    """`mover` walks up to `distance_ft` at once, on anybody's turn, out of
+    none of its turn's movement. `to` is the way it takes, `None` to stay.
+
+    It provokes nobody, or, with `spared`, everybody but those. With
+    `reaction` it costs `mover` its Reaction, and does nothing without one.
+    """
+
+    mover: Combatant
+    distance_ft: int
+    to: Heading | StraightToward | None
+    spared: tuple[Combatant, ...] | None = None
+    reaction: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Kill:
     """`target` dies, whatever its hit points."""
 
@@ -529,6 +577,8 @@ FollowUp: TypeAlias = (
     | Pull
     | Teleport
     | MakeAttack
+    | MakeOpportunityAttack
+    | MoveUpTo
     | Kill
     | ForceSave
 )
@@ -2906,12 +2956,17 @@ class MoveContext(Context):
 
 @_context
 class LeaveReachContext(Context):
-    """`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach.
+    """`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach, or
+    an Opportunity Attack against them was asked for.
 
     **One five-foot step, not a whole move.** `origin` is the square the mover
     is standing on *now*, and still stands on while the reaction resolves;
     `destination` is the adjacent square it is about to step into
     (`docs/decisions.md` § w0g3).
+
+    `MakeOpportunityAttack` offers it for a creature that takes no step: the two
+    are then the one square it stands on, and a handler for a creature that
+    leaves compares them (`docs/decisions.md` § w4m).
     """
 
     creature: Combatant

@@ -16,7 +16,7 @@ from dndsim.core.dice import Dice
 from dndsim.rules.constants import MAX_CHARACTER_LEVEL, spell_slots
 from dndsim.rules.enums import CasterProgression
 
-__all__ = ["ClassTable", "TableValue", "class_tables", "table_value"]
+__all__ = ["ClassTable", "TableValue", "class_table", "class_tables", "table_value"]
 
 TableValue = int | Dice
 
@@ -146,6 +146,12 @@ def _check_pact(name: str, columns: Mapping[str, tuple[TableValue, ...]]) -> Non
             raise ContentError(f"{name} level {level} prints Pact Magic {printed}")
 
 
+def class_table(entry: Any) -> ClassTable:
+    """The table of one XPHB class, from its entry in its class file. Raises
+    as `class_tables()` does."""
+    return _table(entry["name"], entry, "classTableGroups")
+
+
 def class_tables(data: Dataset) -> Mapping[tuple[str, str | None], ClassTable]:
     """Every XPHB class table keyed `(class, None)`, and every subclass table
     keyed `(class, subclass short name)`. Raises `ContentError` for a table
@@ -155,8 +161,7 @@ def class_tables(data: Dataset) -> Mapping[tuple[str, str | None], ClassTable]:
     for file in class_files(data):
         for entry in file.get("class", []):
             if entry.get("source") == SOURCE:
-                name = entry["name"]
-                tables[(name, None)] = _table(name, entry, "classTableGroups")
+                tables[(entry["name"], None)] = class_table(entry)
         for entry in file.get("subclass", []):
             if entry.get("source") == SOURCE and "subclassTableGroups" in entry:
                 key = (entry["className"], entry["shortName"])

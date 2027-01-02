@@ -100,7 +100,7 @@ Each constant is the `HookSpec` the engine dispatches on (`dispatch(ON_HIT, ctx)
 | Hook | Scope | Context | When |
 |---|---|---|---|
 | `on_move` | `SELF` | [`MoveContext`](#movecontext) | The owner moves along a resolved route (Charger, Mobile, Cunning Action). |
-| `on_leave_reach` | `OBSERVER` | [`LeaveReachContext`](#leavereachcontext) | A creature leaves the owner's reach; the opportunity attack trigger. |
+| `on_leave_reach` | `OBSERVER` | [`LeaveReachContext`](#leavereachcontext) | A creature leaves the owner's reach, or a handler asks for an Opportunity Attack against it. |
 | `on_resource_spent` | `SELF` | [`ResourceSpentContext`](#resourcespentcontext) | The owner spends a resource (a slot, a rage, a superiority die). |
 | `on_action` | `SELF` | [`ActionContext`](#actioncontext) | The owner is about to take an action, Bonus Action or Reaction, which a veto refuses (Daze, Charger). |
 | `on_action_taken` | `SELF` | [`ActionContext`](#actioncontext) | The owner has taken an action, Bonus Action or Reaction (Boon of the Night Spirit). |
@@ -117,7 +117,7 @@ What every hook hands its handlers: the lifecycle every mutator is checked again
 
 - `apply_effect(target: Combatant, effect: Effect) -> None` — Queue an effect to be applied to `target` once this event is over.
 - `choices: Mapping[str, Any]` — The `with:` parameters of the policy's entry that let this gated handler act, by name. Raises `FeatureContractError` in a handler with no gate, which no entry answered.
-- `follow_up(request: DealDamage | Heal | GiveTempHp | GiveEffect | Push | Pull | Teleport | MakeAttack | Kill | ForceSave) -> None` — Ask the engine to do `request` once this event is over. Follow-ups happen once each, in the order asked. One that is no longer possible by then does nothing; one that names a creature outside the encounter raises `EngineAssemblyError`.
+- `follow_up(request: DealDamage | Heal | GiveTempHp | GiveEffect | Push | Pull | Teleport | MakeAttack | MakeOpportunityAttack | MoveUpTo | Kill | ForceSave) -> None` — Ask the engine to do `request` once this event is over. Follow-ups happen once each, in the order asked. One that is no longer possible by then does nothing; one that names a creature outside the encounter raises `EngineAssemblyError`.
 - `pending_effects: tuple[tuple[Combatant, Effect], ...]` — The effects queued during this event, for the engine to apply.
 - `roll_dice(dice: str | Dice) -> int` — Throw `dice` now, on the encounter's generator, and return the total. The throw is logged.
 - `roll_save(creature: Combatant, ability: Ability, *, dc: int, by: Combatant | None, against: Against = Against(effect=None, conditions=frozenset(), spell=None)) -> bool` — Have `creature` make a saving throw now, while this event is still open, and return whether it succeeded: for a save this event waits on. One whose result comes after the event is a `ForceSave`. `by` is who forces it, or `None` for nobody. Raises `EngineAssemblyError` for a creature that is not in the encounter.
@@ -749,9 +749,11 @@ Handed to `on_move`.
 
 ### `LeaveReachContext`
 
-`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach.
+`on_leave_reach` — OBSERVER: somebody is leaving the owner's reach, or an Opportunity Attack against them was asked for.
 
 **One five-foot step, not a whole move.** `origin` is the square the mover is standing on *now*, and still stands on while the reaction resolves; `destination` is the adjacent square it is about to step into (`docs/decisions.md` § w0g3).
+
+`MakeOpportunityAttack` offers it for a creature that takes no step: the two are then the one square it stands on, and a handler for a creature that leaves compares them (`docs/decisions.md` § w4m).
 
 Handed to `on_leave_reach`.
 

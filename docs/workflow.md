@@ -62,7 +62,13 @@ at the end, not a gate they pass on the way.
    and opens the PR **as a draft**. Then it criticises the ROADMAP spec
    **before** implementing it.
 2. It implements the task and proves it locally:
-   `uv run pre-commit run --all-files` and `uv run pytest`.
+   `uv run pre-commit run --all-files` and `uv run pytest`. A change to code the
+   features' trials run makes their records stale, and the suite says which:
+   once the code is final, `uv run pytest tests/statistical/test_trials.py
+   --record` measures those, in the background if there are many, and what it
+   writes to `tests/statistical/recorded_*.json` is committed with the change
+   (`docs/decisions.md` § w4j). A record is never written by hand, and one that
+   conflicts in a merge is recorded again.
 3. It pushes everything, writes the PR body per `.claude/skills/pr/SKILL.md`, then marks the PR ready. That
    is what makes `claude-code-review.yml` fire once against a complete diff
    instead of once per push — drafts are skipped and reviewed on
@@ -118,7 +124,12 @@ A 🚀 row is run by one session, which writes no feature itself
    `declare` code in the map. The batch never edits `hooks/`, `engine/` or
    `core/` to close one.
 5. What the row asks for beside the features, such as a debt in `creatures/` or a
-   key of `builds/`, is the session's own work, in commits of its own.
+   key of `builds/`, is the session's own work, in commits of its own. What it changes
+   in `src/dndsim/` outside `features/` it changes before step 2: that makes the record
+   of every trial there is stale, and they are measured again once, at the end.
+   Before step 2 it also asks of each `build` row of the map in the packet what in `src/`
+   does it: the map says a feature is a fact of the build, and not that the Builder has it
+   (`docs/decisions.md` § The plan review after w4d).
 
 ## The review loop
 
@@ -350,6 +361,9 @@ loop's own work:
 - **No verdict, or no check run, on the head commit.** Look for the conflict
   first; if there is none, re-run the workflow run that failed or was
   cancelled. Never an empty commit or a close-and-reopen to kick it.
+- **A clean verdict that came before CI had finished.** Nothing may wake a session
+  for a run that turns green, so the one that reads the verdict waits for the
+  run with a background command, and merges when it is green.
 - **A verdict or red CI nobody answered.** The session that opened the PR has
   died or been archived. Adopt the PR: subscribe to it and take it through
   `/next-task` steps 5 and 6, counting the PR's verdicts, not your own

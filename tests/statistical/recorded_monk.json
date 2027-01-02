@@ -1,0 +1,32 @@
+{
+  "monk.bonus_unarmed_strike": {
+    "de3d0bfb1d32fbf8ca8d740fd6a68674a272daf98166453a6fc5fd132f345316": []
+  },
+  "monk.deflect_attacks": {
+    "aa21299634203b1f47e7251cf4d6d5ff92a0608f7b26d036bb89b45552113029": []
+  },
+  "monk.dexterous_attacks": {
+    "1ad71d385cdf46ad8809641e49b8394acb4528f0bc1f4124ae7268bfd7115563": []
+  },
+  "monk.extra_attack": {
+    "ca3fbfc3a55169abe1728fa6f9d88791c2e366d859b6c6d745bfdd9050306cdb": []
+  },
+  "monk.flurry_of_blows": {
+    "851d3a795843832ff6ef50f0a533a913258a90a7c94a4d43772fd3377cf68aa0": []
+  },
+  "monk.heightened_focus": {
+    "14bad499912676ad1690606e3716758b3330f31b93ed1464a590b01a43d01e84": []
+  },
+  "monk.martial_arts_die": {
+    "d583aaea30c5fd09823ba55454cc4a1e064636f77b599db9dc5e0cb4343a79b2": []
+  },
+  "monk.patient_defense": {
+    "96e825b9541d740147fadf233f7698078cc4843e0fa8ef978c72bbac4aad14dc": []
+  },
+  "monk.stunning_strike": {
+    "a4be33f6f13c16992ac4fbc37d0f5b258098cbcb6ecbe6e14e85e66052e983ef": []
+  },
+  "monk.unarmored_defense": {
+    "42b42a61ed28bbab396b78d2b82a70aaf86875f30a3a338253de5b92fe6ec835": []
+  }
+}

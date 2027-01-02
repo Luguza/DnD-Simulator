@@ -11,9 +11,11 @@ from typing import Any, Final
 from dndsim.apl.expr import (
     AplLoadError,
     Compiled,
+    compile_move,
     compile_param,
     compile_selector,
 )
+from dndsim.apl.moving import PolicyHeading
 from dndsim.apl.namespace import Namespace
 from dndsim.apl.schema import Kind, NamespaceSchema
 
@@ -28,17 +30,20 @@ class Param:
 
     Its value is a number or a truth value; or one of `options`, written as the
     name itself; or, when it `selects`, the creatures a selector picks, in
-    order, as a tuple. An entry that leaves it out gets `default`, written as
-    the entry would write it, and is refused when there is none.
+    order, as a tuple; or, when it `moves`, where a granted walk goes, written
+    as a `move:` clause, which is `None` for `hold` and otherwise `MoveUpTo`'s
+    `to`. An entry that leaves it out gets `default`, written as the entry would
+    write it, and is refused when there is none.
 
-    Raises `ValueError` for a name that is not a lowercase identifier, and for
-    a default that is not one of `options`.
+    Raises `ValueError` for a name that is not a lowercase identifier, for a
+    default that is not one of `options`, and for a parameter of two kinds.
     """
 
     name: str
     summary: str
     options: tuple[str, ...] = ()
     selects: bool = False
+    moves: bool = False
     default: str | None = None
 
     def __post_init__(self) -> None:
@@ -47,8 +52,10 @@ class Param:
                 f"param {self.name!r} is not a lowercase identifier, which is "
                 "what a `with:` key is written as"
             )
-        if self.options and self.selects:
-            raise ValueError(f"param {self.name!r} is an option or a selector")
+        if bool(self.options) + self.selects + self.moves > 1:
+            raise ValueError(
+                f"param {self.name!r} is one of an option, a selector and a move"
+            )
         if self.options and self.default not in (None, *self.options):
             raise ValueError(
                 f"param {self.name!r} defaults to {self.default!r}, which is not "
@@ -66,6 +73,17 @@ class Param:
                     f"{text!r}{hint}"
                 )
             return Compiled(text, Kind.OPTION, frozenset(), lambda namespace: text)
+        if self.moves:
+            clause = compile_move(text, schema)
+            selector = clause.selector
+            return Compiled(
+                text,
+                Kind.MOVE,
+                frozenset() if selector is None else selector.reads,
+                lambda namespace: (
+                    None if selector is None else PolicyHeading(clause, namespace)
+                ),
+            )
         if not self.selects:
             return compile_param(text, schema)
         selector = compile_selector(text, schema)

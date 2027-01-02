@@ -74,8 +74,8 @@ class Stacking(Enum):
 
     REFRESH = "refresh"
     """The incumbent's deadline is recomputed and nothing new attaches — Rage
-    re-entered, a Frightened re-applied by the same dragon. It keeps the
-    first `caster`, whoever applied the second (`docs/decisions.md` § w3e)."""
+    re-entered. It keeps the first `caster`, whoever applied the second
+    (`docs/decisions.md` § w3e)."""
 
     STACK = "stack"
     """Both are held, independently, each with its own deadline and charges."""
@@ -135,7 +135,11 @@ class Roster(Protocol):
 class FollowUps(AbstractContextManager[None], Protocol):
     """An encounter's queue of what its handlers asked for, which waits while
     an event is open: between `begin()` and `end()`, or in a `with` block; and
-    who in that encounter observes what."""
+    who in that encounter observes what, and how often it has changed."""
+
+    changes: int
+    """How often somebody has moved or died, or an effect has begun or ended:
+    what a walk under way planned with."""
 
     @property
     def observed(self) -> Mapping[HookSpec, int]:
@@ -210,6 +214,17 @@ class Effect(HookSource):
     SPEED_ZERO: ClassVar[bool] = False
     """Whether holding it sets Speed to 0, ahead of every adjustment."""
 
+    SPEED_HALVED: ClassVar[bool] = False
+    """Whether holding it halves Speed and every special speed, after what is
+    added to them (`docs/decisions.md` § w4l)."""
+
+    SPEED_DOUBLED: ClassVar[bool] = False
+    """Whether holding it doubles them, as `SPEED_HALVED` halves them."""
+
+    FLIES_TIMES_SPEED: ClassVar[int] = 0
+    """How many times its Speed now is the Fly Speed holding it gives; 0 for
+    one that gives none, or one in feet, as `fly_speed_ft` does."""
+
     CRAWLS: ClassVar[bool] = False
     """Whether holding it makes every foot of movement cost an extra foot."""
 
@@ -235,6 +250,9 @@ class Effect(HookSource):
         cls.LENGTHENS_REACH = cls.reach_bonus_ft is not Effect.reach_bonus_ft
         cls.CHANGES_PACE = (
             cls.SPEED_ZERO
+            or cls.SPEED_HALVED
+            or cls.SPEED_DOUBLED
+            or cls.FLIES_TIMES_SPEED > 0
             or cls.CRAWLS
             or cls.speed_change_ft is not Effect.speed_change_ft
             or cls.fly_speed_ft is not Effect.fly_speed_ft
@@ -305,6 +323,11 @@ class Effect(HookSource):
     @property
     def swim_speed_ft(self) -> int:
         """The Swim Speed holding it gives, as `fly_speed_ft` is given."""
+        return 0
+
+    @property
+    def hands_filled(self) -> int:
+        """How many of its holder's hands it fills; 0 unless overridden."""
         return 0
 
     def reach_bonus_ft(self, weapon: Weapon) -> int:
@@ -554,6 +577,8 @@ class EffectStore:
             if not held:
                 self._clock._holding.append(self)
             held.append(effect)
+            if self.follow_ups is not None:
+                self.follow_ups.changes += 1
             if effect.LENGTHENS_REACH:
                 self._lengthening.append(effect)
             if effect.CHANGES_PACE:
@@ -598,6 +623,8 @@ class EffectStore:
         held.remove(effect)
         if not held:
             self._clock._holding.remove(self)
+        if self.follow_ups is not None:
+            self.follow_ups.changes += 1
         if effect.LENGTHENS_REACH:
             self._lengthening.remove(effect)
         if effect.CHANGES_PACE:

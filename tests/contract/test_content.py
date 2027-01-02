@@ -16,10 +16,15 @@ from dndsim.content.backgrounds import backgrounds
 from dndsim.content.classes import ArmourTraining, SkillChoice, classes
 from dndsim.content.feats import FeatCategory, Prerequisite, feats
 from dndsim.content.loader import ContentError, Dataset, FeatureText, plain
-from dndsim.content.refs import class_features, optional_feature, subclass_features
+from dndsim.content.refs import (
+    class_features,
+    maneuvers,
+    optional_feature,
+    subclass_features,
+)
 from dndsim.content.species import species
 from dndsim.content.tables import class_tables, table_value
-from dndsim.content.weapons import ammunition, armour, masteries, weapons
+from dndsim.content.weapons import ammunition, armour, made_weapons, masteries, weapons
 from dndsim.core.dice import Dice
 from dndsim.creatures.stats import Armour
 from dndsim.rules.constants import FULL_CASTER_SLOTS, PACT_MAGIC_SLOTS
@@ -31,6 +36,7 @@ from dndsim.rules.enums import (
     Size,
     WeaponProperty,
 )
+from weapon_fixtures import PSYCHIC_BLADE
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 
@@ -437,6 +443,26 @@ def test_the_melee_ranged_column_is_kept(tmp_path: Path) -> None:
     assert not table["Glaive"].ranged
 
 
+def test_a_weapon_a_feature_makes_is_read_apart_from_the_table(tmp_path: Path) -> None:
+    """XPHB 136, Psychic Blade, beside an item that is no weapon and a weapon of
+    another book."""
+    blade = {
+        "name": "Psychic Blade",
+        "source": "XPHB",
+        "type": "M",
+        "weaponCategory": "simple",
+        "property": ["F|XPHB", "T|XPHB"],
+        "mastery": [{"uid": "Vex|XPHB", "note": "you can use this property"}],
+        "range": "60/120",
+        "dmg1": "1d6",
+        "dmgType": "Y",
+    }
+    others = [{"name": "Rope", "source": "XPHB"}, {**blade, "source": "XDMG"}]
+    data = _dataset(tmp_path, **{"items.json": {"item": [*others, blade]}})
+    assert dict(made_weapons(data)) == {"Psychic Blade": PSYCHIC_BLADE}
+    assert "Psychic Blade" not in weapons(data)
+
+
 def test_a_bare_number_imports_as_a_flat_damage(tmp_path: Path) -> None:
     """The Blowgun's 1 is an `int`, which a Critical Hit never doubles; a d1
     would double to 2 (`docs/decisions.md` § w2f2)."""
@@ -648,6 +674,73 @@ def test_species_carry_size_speed_darkvision_and_traits(tmp_path: Path) -> None:
     assert table["Human"].darkvision_ft == 0
 
 
+def test_a_species_carries_its_choices_and_the_numbers_they_set(
+    tmp_path: Path,
+) -> None:
+    def version(name: str, text: str) -> dict[str, Any]:
+        items = {"type": "entries", "name": "Elven Lineage", "entries": [text]}
+        mod = {"mode": "replaceArr", "replace": "Elven Lineage", "items": items}
+        return {"name": name, "_mod": {"entries": mod}}
+
+    faster = "Your {@variantrule Speed|XPHB} increases to 35 feet."
+    elf = {
+        **HUMAN,
+        "name": "Elf",
+        "skillProficiencies": [{"choose": {"from": ["insight", "survival"]}}],
+        "_versions": [
+            version("Elf; Drow Lineage", "You see far."),
+            version("Elf; Wood Elf Lineage", faster),
+        ],
+    }
+    dragonborn = {
+        **HUMAN,
+        "name": "Dragonborn",
+        "_versions": [
+            {
+                "_abstract": {"name": "Dragonborn ({{color}})"},
+                "_implementations": [{"_variables": {"color": "Red"}}],
+            }
+        ],
+    }
+    tough = (
+        "Your Hit Point maximum increases by 1, and it increases by 1 again "
+        "whenever you gain a level."
+    )
+    trait = {"type": "entries", "name": "Dwarven Toughness", "entries": [tough]}
+    dwarf = {**HUMAN, "name": "Dwarf", "entries": [trait]}
+    human = {
+        **HUMAN,
+        "skillProficiencies": [{"any": 1}],
+        "feats": [{"anyFromCategory": {"category": ["O"], "count": 1}}],
+    }
+    races = {"race": [elf, dragonborn, dwarf, human]}
+    table = species(_dataset(tmp_path, **{"races.json": races}))
+    assert table["Elf"].lineages == ("Drow", "Wood Elf")
+    assert table["Elf"].lineage_speeds == {"Wood Elf": 35}
+    assert table["Elf"].skills == SkillChoice(1, frozenset({"insight", "survival"}))
+    assert not table["Elf"].origin_feat
+    assert table["Dragonborn"].lineages == ("Red",)
+    assert table["Dwarf"].hit_points_per_level == 1
+    assert table["Human"].skills == SkillChoice(1, None)
+    assert table["Human"].origin_feat
+
+
+@pytest.mark.parametrize(
+    "odd",
+    [
+        {"_versions": [{"name": "Odd (Blue)", "_mod": {}}]},
+        {"feats": [{"any": 2}]},
+        {"skillProficiencies": [{"choose": {"from": ["luck"]}}]},
+    ],
+)
+def test_a_species_choice_it_cannot_read_is_refused(
+    tmp_path: Path, odd: dict[str, Any]
+) -> None:
+    races = {"race": [{**HUMAN, "name": "Odd", **odd}]}
+    with pytest.raises(ContentError, match="Odd"):
+        species(_dataset(tmp_path, **{"races.json": races}))
+
+
 def test_a_copied_species_is_refused(tmp_path: Path) -> None:
     races = {"race": [{**ORC, "_copy": {"name": "Orc", "source": "PHB"}}]}
     with pytest.raises(ContentError, match="copy"):
@@ -723,14 +816,35 @@ def _class(name: str, **fields: Any) -> dict[str, Any]:
     return entry
 
 
-def _classes(tmp_path: Path, *entries: Any) -> Dataset:
-    return _dataset(
-        tmp_path,
-        **{
-            "class/index.json": {"x": "class-x.json"},
-            "class/class-x.json": {"class": list(entries)},
-        },
+def _mastery(name: str, kinds: str = "two", filters: str = "") -> dict[str, Any]:
+    """Weapon Mastery as a class file prints it, `filters` narrowing it."""
+    text = (
+        "Your training with weapons allows you to use the {@variantrule weapon "
+        f"mastery properties|XPHB|mastery properties}} of {kinds} kinds of {{@filter "
+        f"weapons|items|type=simple weapon;martial weapon{filters}}} of your choice."
     )
+    return {
+        "name": "Weapon Mastery",
+        "source": "XPHB",
+        "className": name,
+        "level": 1,
+        "entries": [text],
+    }
+
+
+def _class_file(*entries: Any, mastery: Any = None) -> dict[str, Any]:
+    texts = [_mastery(entry["name"]) for entry in entries]
+    return {
+        "class/index.json": {"x": "class-x.json"},
+        "class/class-x.json": {
+            "class": list(entries),
+            "classFeature": texts if mastery is None else mastery,
+        },
+    }
+
+
+def _classes(tmp_path: Path, *entries: Any, mastery: Any = None) -> Dataset:
+    return _dataset(tmp_path, **_class_file(*entries, mastery=mastery))
 
 
 def _weapon(name: str, category: str, *properties: str) -> Any:
@@ -772,13 +886,109 @@ def test_weapon_training_is_a_union_of_its_entries(tmp_path: Path) -> None:
         tmp_path,
         **{
             "items-base.json": items,
-            "class/index.json": {"x": "class-x.json"},
-            "class/class-x.json": {"class": [_class("Rogue")]},
+            **_class_file(_class("Rogue")),
         },
     )
     rogue = classes(data)["Rogue"]
     trained = {name for name, w in weapons(data).items() if rogue.trained_with(w)}
     assert trained == {"Dagger", "Club", "Rapier", "Scimitar"}
+
+
+def _style(subclass: str) -> dict[str, Any]:
+    return {
+        "name": "Additional Fighting Style",
+        "source": "XPHB",
+        "subclassShortName": subclass,
+        "level": 7,
+    }
+
+
+def test_a_subclass_that_grants_a_fighting_style_is_read(tmp_path: Path) -> None:
+    files = _class_file(_class("Rogue"))
+    file = files["class/class-x.json"]
+    file["subclass"] = [
+        {
+            "name": "School of the Thief",
+            "shortName": "Thief",
+            "source": "XPHB",
+            "classSource": "XPHB",
+        }
+    ]
+    file["subclassFeature"] = [_style("Thief")]
+    rogue = classes(_dataset(tmp_path, **files))["Rogue"]
+    assert rogue.additional_styles == {"School of the Thief": 7}
+    file["subclassFeature"] = [_style("Thug")]
+    with pytest.raises(ContentError, match="of 'Thug'"):
+        classes(_dataset(tmp_path, **files))
+
+
+def test_the_maneuvers_a_subclass_knows_are_its_progression(tmp_path: Path) -> None:
+    files = _class_file(_class("Rogue"))
+    learned = {"name": "Maneuvers", "featureType": ["MV:B"]}
+    files["class/class-x.json"]["subclass"] = [
+        {
+            "name": "School of the Duelist",
+            "shortName": "Duelist",
+            "source": "XPHB",
+            "classSource": "XPHB",
+            "optionalfeatureProgression": [
+                {**learned, "progression": {"3": 3, "7": 5}}
+            ],
+        }
+    ]
+    rogue = classes(_dataset(tmp_path, **files))["Rogue"]
+    counts = (0, 0, 3, 3, 3, 3) + (5,) * 14
+    assert rogue.maneuvers == {"School of the Duelist": counts}
+
+
+def test_another_books_maneuver_is_not_one(tmp_path: Path) -> None:
+    entries = [
+        {"name": "Parry", "source": "XPHB", "featureType": ["MV:B"]},
+        {"name": "Mortal Strike", "source": "TCE", "featureType": ["MV:B"]},
+        *OPTIONAL,
+    ]
+    override = {"optionalfeatures.json": {"optionalfeature": entries}}
+    assert maneuvers(_dataset(tmp_path, **override)) == {"Parry"}
+
+
+def _column(*cells: int) -> list[Any]:
+    counts = [[n] for n in cells]
+    return [{"colLabels": ["Weapon Mastery"], "rows": counts}]
+
+
+def test_the_masteries_a_class_has_are_its_column_or_its_prose(tmp_path: Path) -> None:
+    rogue = classes(_classes(tmp_path, _class("Rogue")))["Rogue"]
+    assert rogue.weapon_masteries == (2,) * 20
+    assert rogue.masters_ranged
+    column = (3,) * 3 + (4,) * 17
+    entry = _class("Fighter", classTableGroups=_column(*column))
+    data = _classes(tmp_path, entry, mastery=[_mastery("Fighter", "three")])
+    assert classes(data)["Fighter"].weapon_masteries == column
+
+
+def test_a_filter_of_melee_weapons_masters_no_ranged_one(tmp_path: Path) -> None:
+    printed = [_mastery("Barbarian", filters=";melee weapon=sand")]
+    data = _classes(tmp_path, _class("Barbarian"), mastery=printed)
+    assert not classes(data)["Barbarian"].masters_ranged
+
+
+@pytest.mark.parametrize(
+    ("fields", "mastery"),
+    [
+        ({}, []),
+        ({}, [_mastery("Fighter")]),
+        ({}, [_mastery("Rogue"), _mastery("Rogue")]),
+        ({}, [_mastery("Rogue", "several")]),
+        # The column and the prose disagree about level 1.
+        ({"classTableGroups": _column(*(3,) * 20)}, [_mastery("Rogue")]),
+    ],
+)
+def test_a_mastery_count_it_cannot_read_is_refused(
+    tmp_path: Path, fields: dict[str, Any], mastery: list[Any]
+) -> None:
+    data = _classes(tmp_path, _class("Rogue", **fields), mastery=mastery)
+    with pytest.raises(ContentError, match="Weapon Mastery"):
+        classes(data)
 
 
 def test_any_skills_is_no_option_list(tmp_path: Path) -> None:
@@ -926,6 +1136,51 @@ def test_a_feat_shaped_otherwise_is_refused(tmp_path: Path, broken: Any) -> None
         feats(_origins(tmp_path, [broken]))
 
 
+@pytest.mark.parametrize(
+    ("ability", "options", "maximum"),
+    [
+        ([{"str": 1}], {Ability.STRENGTH}, 20),
+        (
+            [{"choose": {"from": ["str", "dex"]}}],
+            {Ability.STRENGTH, Ability.DEXTERITY},
+            20,
+        ),
+        (
+            [{"choose": {"from": ["wis"], "amount": 1, "entry": "Choose"}}],
+            {Ability.WISDOM},
+            20,
+        ),
+        ([{"choose": {"from": ["dex"]}, "max": 30}], {Ability.DEXTERITY}, 30),
+        ([{"dex": 1, "max": 30}], {Ability.DEXTERITY}, 30),
+        # The Ability Score Improvement feat's two, which are hidden.
+        ([{"choose": {"from": ["str"], "amount": 2}, "hidden": True}], set(), 20),
+    ],
+)
+def test_a_feats_own_increase_is_read(
+    tmp_path: Path, ability: Any, options: set[Ability], maximum: int
+) -> None:
+    feat = feats(_origins(tmp_path, [_feat("Odd", "G", ability=ability)]))["Odd"]
+    assert feat.increases == frozenset(options)
+    assert feat.maximum == maximum
+
+
+@pytest.mark.parametrize(
+    "ability",
+    [
+        [{"str": 2}],
+        [{"str": 1, "dex": 1}],
+        [{"str": 1}, {"dex": 1}],
+        [{"luck": 1}],
+        [{"choose": {"from": ["str"], "amount": 2}}],
+        [{"choose": {"from": ["str", "dex"], "count": 2}}],
+        ["str"],
+    ],
+)
+def test_an_increase_it_cannot_read_is_refused(tmp_path: Path, ability: Any) -> None:
+    with pytest.raises(ContentError, match="Odd"):
+        feats(_origins(tmp_path, [_feat("Odd", "G", ability=ability)]))
+
+
 def _background(name: str, feat: str, **fields: Any) -> Any:
     weighted = {"from": ["str", "dex", "con"]}
     entry = {
@@ -1001,6 +1256,7 @@ def _upstream(files: dict[str, Any], seen: list[str]) -> fetch_module.Download:
 
 UPSTREAM = {
     "items-base.json": {},
+    "items.json": {},
     "races.json": {},
     "backgrounds.json": {},
     "feats.json": {},

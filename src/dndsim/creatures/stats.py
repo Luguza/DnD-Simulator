@@ -115,11 +115,14 @@ class StatBlock:
     creature wears (`docs/decisions.md` § w1a).
 
     `saving_throws` and `skills` are the ones the creature is proficient in,
-    skills by lowercase name. `trained_weapons` names the weapons it is
+    skills by lowercase name, and `expertise` those of `skills` it has Expertise
+    in. `trained_weapons` names the weapons it is
     proficient with, `None` for every weapon, and always names
-    `UNARMED_STRIKE` (`docs/decisions.md` § w2f, § w2j).
+    `UNARMED_STRIKE` (`docs/decisions.md` § w2f, § w2j). `mastered_weapons`
+    names the weapons whose mastery property it may use.
 
-    Raises `ValueError` for a missing ability score or `max_hp` below 1.
+    Raises `ValueError` for a missing ability score, `max_hp` below 1, or
+    Expertise in a skill it is not proficient in.
     """
 
     abilities: Mapping[Ability, int]
@@ -130,7 +133,9 @@ class StatBlock:
     creature_type: CreatureType = CreatureType.HUMANOID
     saving_throws: frozenset[Ability] = frozenset()
     skills: frozenset[str] = frozenset()
+    expertise: frozenset[str] = frozenset()
     trained_weapons: frozenset[str] | None = None
+    mastered_weapons: frozenset[str] = frozenset()
     modifiers: Mapping[Ability, int] = field(init=False, repr=False)
     proficiency_bonus: int = field(init=False)
 
@@ -146,6 +151,11 @@ class StatBlock:
             )
         if self.max_hp < 1:
             raise ValueError(f"a creature has at least 1 hit point, got {self.max_hp}")
+        if not self.expertise <= self.skills:
+            raise ValueError(
+                f"Expertise in {sorted(self.expertise - self.skills)}, which the "
+                "creature is not proficient in"
+            )
         trained = self.trained_weapons
         if trained is not None and UNARMED_STRIKE.name not in trained:
             object.__setattr__(self, "trained_weapons", trained | {UNARMED_STRIKE.name})

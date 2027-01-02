@@ -6,10 +6,10 @@ Which hook each XPHB feature plugs into, and what the closed registry
 `w3p`–`w3w` closed the gaps a W3 row owned; a W4 task packet cites the rows of
 its batch.
 
-It covers the 700 class, subclass and optional features, feats, weapon
-masteries and species traits, at every level: 536 matter in a fight and
-have 862 rows, and 164 are excluded, each with its reason. 187 of
-the 536 need nothing that is missing; 349 have at least one gap.
+It covers the 706 class, subclass and optional features, feats, weapon
+masteries and species traits, a Giant Ancestry's six boons among them, at every
+level: 539 matter in a fight and have 868 rows, and 167 are excluded, each with
+its reason. 170 of the 539 need nothing that is missing; 369 have at least one gap.
 
 - **One row per hook a feature needs**, the one that matters most first. A
   feature printed at several levels under one name is one feature.
@@ -38,14 +38,14 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | gap | kind | features | goes to | what was missing | what an author writes |
 |---|---|---|---|---|---|
 | OBS-ATTACK | additive | 20 | w3w | another creature's attack, miss, hit or damage, or a miss against the owner | `on_observed_attack_declared`, `on_observed_attack_rolled`, `on_observed_hit`, `on_observed_miss`, `on_observed_damage`, `on_observed_attack_resolved`. Each hands out the owner's own context and mutators; the rolled, miss and resolved ones reach the creature attacked too, which is how it answers a miss against it |
-| SPELLDMG | additive | 19 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's | `on_spell_damage_roll` to add with `ctx.damage.add()`, `on_spell_damage_rolled` to reroll. Neither fires until there is a spell engine |
-| OBS-TEST | additive | 13 | w3w | another creature's check, save or death save, or its drop to 0 | `on_observed_test` before the roll and `on_observed_test_resolved` after it, for a check, a save or a death save; narrow the kind with `isinstance()`. A drop to 0 is `on_observed_drop`, with `ctx.prevent()` |
+| SPELLDMG | additive | 18 | w3w, dispatched by w5a | the caster's side of a spell's damage; `on_damage_roll` is an attack's | `on_spell_damage_roll` to add with `ctx.damage.add()`, `on_spell_damage_rolled` to reroll. Neither fires until there is a spell engine |
+| OBS-TEST | additive | 14 | w3w | another creature's check, save or death save, or its drop to 0 | `on_observed_test` before the roll and `on_observed_test_resolved` after it, for a check, a save or a death save; narrow the kind with `isinstance()`. A drop to 0 is `on_observed_drop`, with `ctx.prevent()` |
 | ON-ACTION | additive | 7 | w3w | a creature taking an action, Bonus Action or Reaction: which one, and refusing it | `on_action`, where an `EARLY` handler's `ctx.veto()` refuses it; `on_action_taken` and `on_observed_action` once it is done. Which one is `ctx.kind`, `ctx.cost` and `ctx.action` |
 | #17 | additive | 3 | w3w | the healer's side of `on_heal` | `on_healing_given`, with the rules for the dice on `ctx.healing`: `ctx.healing.maximise_dice()`, `ctx.healing.reroll_dice()` |
 | #22 | additive | 2 | w3w | a creature entering the owner's reach, or an aura's radius | `on_enter_radius`, on a source that overrides `radius_ft` |
 | OBS-TURN | additive | 2 | w3w | another creature's turn starting or ending | `on_observed_turn_start`, `on_observed_turn_end` |
 | OBS-CAST | additive | 1 | w3w, dispatched by w5a | another creature casting | `on_observed_cast`, which does not fire until there is a spell engine |
-| FOLLOW | structural | 93 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. A walk of the owner's own is no follow-up: `self.creature.economy.grant_movement()` gives the feet, and one "without provoking Opportunity Attacks" is declared, `(#108)` |
+| FOLLOW | structural | 96 | w3t, a cast's by w5a | a handler cannot start a follow-up on its event: force a save, deal separate damage, heal, give another creature temporary hit points, move someone, make an attack | `ctx.follow_up()` with `DealDamage`, `Heal`, `GiveTempHp`, `GiveEffect`, `Push`, `Pull`, `Teleport`, `MakeAttack`, `MakeOpportunityAttack`, `MoveUpTo`, `Kill` or `ForceSave`, whose `on_failure` and `on_success` return more of them; it happens once the event is over. `MakeOpportunityAttack` takes the Reaction and asks the policy itself, and `MakeAttack` does neither. `MoveUpTo` is "you can move up to half your Speed without provoking Opportunity Attacks", on anybody's turn. Feet for the rest of the turn are no follow-up: `self.creature.economy.grant_movement()` |
 | #90 | structural | 57 | w3p | who stands near whom, and on which side | `ctx.defender.within(10)`, then `is_ally_of()` or `is_enemy_of()` of `self.owner`; `distance_to()` for one creature. An aura is an `Effect` each creature it can reach carries from `on_encounter_start`, whose handlers skip while its `caster` is too far |
 | #92 | structural | 52 | w3u | which option, or how much, the policy chose for a gated handler | a `Param` in `PARAMS`, read in the gated handler as `ctx.choices` and in a Command as `self.choices` |
 | DUR | structural | 48 | w3v (debt #16) | a duration counted in rounds or minutes | `Duration.rounds()`, `Duration.minutes()`; a save that ends it is `RepeatSave`, passed as `repeat_save` |
@@ -54,11 +54,11 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | ACTION | structural | 31 | w3u, a cast's by w5a | an action or spell replaced, folded into another, or its cost changed | a subclass of the Command with its own `ID` and `COST` for another price; `ATTACKS` and `ONCE_PER_ATTACK_ACTION` for one that replaces attacks; `fold()` for one carried out inside another; `economy.grant()` with `barred` for an extra action |
 | RESTORE | structural | 31 | w3t | giving back an expended use or slot outside a rest | `self.creature.resources.restore()`, and `self.creature.resources.spells.restore()` for a slot |
 | SPELLINFO | structural | 31 | w5a | the cast's school, damage type, casting time, duration, range, targets: to read, and for metamagic to change | - |
-| SPEED | structural | 26 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`. Halving or doubling Speed, a jump and height are not there: `NEEDS_HOOK` |
+| SPEED | structural | 28 | w3v, jumps and height excepted (§ w3v) | Speed raised, or a movement rule changed, mid-fight | on an `Effect`: `speed_change_ft`, `fly_speed_ft`, `swim_speed_ft`, `MOVEMENT_RULES`, `SPEED_ZERO`, `SPEED_HALVED`, `SPEED_DOUBLED`, `FLIES_TIMES_SPEED`. A jump and height are not there: `NEEDS_HOOK` |
 | WEAPON | structural | 26 | w3q | a fact about the attack: thrown or melee, two-handed grip, spell attack, part of the Attack action, Opportunity Attack, the Light property's extra attack | on `ctx.attack`, or on `ctx` itself at the declaration: `ranged`, `thrown`, `attack_action`, `opportunity`, `light`, `spell`; the grip is `ctx.weapon.two_handed` |
 | COMBATANT | structural | 22 | w3p | another creature's size, type, AC, level, conditions | on the other creature, as `ctx.defender.size`: `size`, `creature_type`, `armour_class`, `level`, `conditions`, `has_condition()`, `has_taken_turn` |
 | SAVEWHY | structural | 22 | w3q | what a save or check is against: a condition, a spell, an effect | `ctx.against.conditions`, `ctx.against.effect`, `ctx.against.spell` |
-| LIGHT | structural | 16 | declare | Bright Light, Dim Light and Darkness | - |
+| LIGHT | structural | 20 | declare | Bright Light, Dim Light and Darkness | - |
 | COMPANION | structural | 15 | declare | another creature joins the fight or is commanded | - |
 | #40 | structural | 13 | w3q | a hit cannot be made critical, and no attack context carries the distance | `ctx.make_critical()` at `on_declare_attack` or `on_incoming_attack_declared`; `ctx.attack.distance_ft` |
 | DICE | structural | 13 | w3s | a damage or healing die cannot be rerolled, floored or maximised | `ctx.damage.reroll_dice()`, `ctx.damage.floor_dice()`, `ctx.damage.maximise_dice()` before the throw; `ctx.thrown.reroll()`, `ctx.thrown.roll_twice()` at `on_damage_rolled`; the same three rules on `ctx.healing` |
@@ -68,7 +68,7 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | FORM | structural | 10 | declare | the stat block changes mid-fight | - |
 | ADV | structural | 7 | w3r | Advantage and Disadvantage can only be added: neither forgone, forbidden, nor one source of it removed; and `on_forced_save` can add none | `ctx.forbid_advantage()`, `ctx.forbid_disadvantage()`, `ctx.ignore_advantage()`, `ctx.ignore_disadvantage()`; at `on_forced_save`, `ctx.grant_advantage()` and `ctx.impose_disadvantage()` take the target too |
 | PLACED | structural | 7 | declare | a movable thing or lasting area on the grid that is not a creature | - |
-| ROLL | structural | 7 | w3t | a handler cannot roll a die and read it | `ctx.roll_dice()` |
+| ROLL | structural | 8 | w3t | a handler cannot roll a die and read it | `ctx.roll_dice()` |
 | HALFSAVE | structural | 6 | w3r | a save does not say it halves damage, and no result can change the fraction | `ctx.halves_damage`; at `on_save_resolved`, `ctx.take_none_on_success()` and `ctx.take_half_on_failure()` |
 | PIERCE | structural | 5 | w3s | damage cannot ignore Resistance or Immunity | `ctx.damage.ignore_resistance()`, `ctx.damage.ignore_immunity()` |
 | ABSORB | structural | 2 | w3s | a pool that absorbs damage after Resistance, as temporary hit points do, but is not them | a `ResourceSpec` with `absorbs=True`, offered at `on_incoming_damage` or `on_observed_damage` with `ctx.absorb()` |
@@ -79,9 +79,10 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | ORIGIN | structural | 2 | w5a | a spell cast from a space other than the caster's | - |
 | PREVENT-HP | structural | 2 | w3s | `prevent()` leaves 1 hit point and takes no other number | `ctx.prevent()` with `hit_points` |
 | REACH | structural | 2 | w3v | reach lengthened mid-fight | `reach_bonus_ft()` on an `Effect` |
-| TOOL | structural | 5 | declare | a tool carried, proficiency with one, and a check that uses one | - |
+| TOOL | structural | 7 | declare | a tool carried, proficiency with one, and a check that uses one | - |
+| VULN | structural | 1 | declare | damage that Vulnerability does not double | - |
 | HIDE | structural | 3 | declare | the Hide action | - |
-| OBJECT | structural | 1 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
+| OBJECT | structural | 3 | declare | the Utilize action, and an object, lock, trap or pocket on the field | - |
 | BEHAVIOUR | structural | 1 | declare | an effect dictating how a creature spends its turn | - |
 | BY-TYPE | structural | 1 | declare | damage taken split by type | - |
 | CHECK-ABILITY | structural | 1 | declare | a check made with another ability | - |
@@ -91,8 +92,31 @@ the 536 need nothing that is missing; 349 have at least one gap.
 | DISPEL | structural | 1 | w5a | an effect does not record the spell, or the level, that made it | - |
 | EXTRA-TURN | structural | 1 | declare | one creature seated twice in a round | - |
 | NO-DISARM | structural | 1 | declare | a held weapon that cannot be taken | - |
+| AGAIN | structural | 1 | declare | a policy reading that a Command which costs no action was taken this turn | - |
+| DECLARED-AC | structural | 1 | declare | the bonus an effect gives to Armor Class only as its owner is attacked, for a roll made against another | - |
 | OFF-BOARD | structural | 1 | declare | a creature leaving the grid and returning | - |
 | SEAT-SWAP | structural | 1 | declare | two creatures exchanging Initiative | - |
+| COVER | structural | 1 | declare | Half, Three-Quarters and Total Cover | - |
+| IMPROVISED | structural | 1 | declare | an improvised weapon | - |
+| SQUARE | structural | 10 | declare | a creature moved to a square the policy chooses, and not straight away or straight closer | - |
+| STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
+| SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
+| MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
+| TERRAIN | structural | 4 | declare | a wall to climb, water to swim in and stone to stand on | - |
+| UNSEEN-DISADVANTAGE | structural | 2 | declare | one side of a declaration that knows the Advantage or Disadvantage the other, or an onlooker, is about to give | - |
+| ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
+| PLAYER | structural | 3 | declare | whether another creature is a player character | - |
+| CRIT-WEAPON | structural | 2 | declare | a wider range for Critical Hits limited to weapons and Unarmed Strikes | - |
+| SOCIAL | structural | 1 | declare | a voice or a hand imitated, and anyone to be taken in by it | - |
+| STEPS | structural | 1 | declare | a choice made between two attacks of one Command, once the first has landed | - |
+| DAYS | structural | 2 | declare | hours or days that pass | - |
+| DEALT | structural | 4 | declare | damage added to an attack on condition that the attack deals some | - |
+| WEIGHT | structural | 1 | declare | what is carried and worn has a weight, and a creature a limit to it | - |
+| REROLLED | structural | 1 | declare | whose reroll the d20 now showing came from | - |
+| #124 | structural | 1 | w4g | an ally's policy may name only what its own features provide, so what another creature gives it has no id there | - |
+| #125 | structural | 1 | w6a | who spends Hit Point Dice in a Short Rest, and how many | - |
+| UNASKED | structural | 2 | declare | a choice made where no policy is asked: by a handler without a gate, or before a Command is offered | - |
+| OWN-ROLL | structural | 1 | declare | a damage roll of one's own that is neither an attack's hit nor a spell's | - |
 | SPELL-LIST | structural | 1 | w5a | prepared spells changed mid-fight | - |
 
 `goes to` is the `ROADMAP.md` row that closes the gap. Every `w3` row it names is
@@ -110,19 +134,41 @@ section says why.
 |---|---|
 | LIGHT | the field is lit evenly: a light level for each square, and a policy that seeks the dark, would serve these features alone |
 | COMPANION | a second creature needs a stat block, which `w7b` imports, and a policy of its own |
-| FORM | the Beast stat blocks are `w7b`'s (debt #70), which gives Wild Shape its forms |
+| FORM | the Beast stat blocks are `w7b`'s (debt #70), which gives Wild Shape its forms. Large Form waits on none of them: what it lacks is a size that changes in a fight, for one feature |
 | PLACED | seven features; they need a store of lasting areas on the grid, which no W3 row was given |
 | GRANT | two features; a Command belongs to the creature whose feature offers it |
 | TOOL | nothing in a fight makes a check with a tool; a kit the text asks for is taken as carried, which is an `APPROXIMATED` entry |
 | HIDE | the field is open and evenly lit, so nobody on it is Heavily Obscured or behind cover, which the action asks for (`docs/questions.md` #55). Only a Halfling behind a larger creature could take it |
-| OBJECT | one feature; no object is on the field, and magic items are out of scope |
+| OBJECT | three features, Fast Hands, Telekinetic Movement and Healer, whose Utilize action is an action of its own; no object is on the field, and magic items are out of scope |
 | BEHAVIOUR | one feature, Turn Undead's flight; the policy chooses every turn, and an effect that overrides it is a second policy |
 | BY-TYPE | one feature, Thought Shield's reflected damage |
 | CHECK-ABILITY | one feature, on checks a fight seldom asks for |
 | EXTRA-TURN | one feature, in the first round alone; the turn loop seats a creature once |
-| NO-DISARM | one feature; nothing in the simulator disarms |
+| NO-DISARM | one feature; no foe disarms, since Disarming Attack is a Battle Master's |
+| AGAIN | one feature, Bait and Switch; it costs no action, so a policy that cannot read that it was used would switch until the dice are gone |
+| DECLARED-AC | one feature, Sweeping Attack, against a second creature whose Armor Class an effect raises |
 | OFF-BOARD | one feature; every query over the encounter assumes a creature has a square |
 | SEAT-SWAP | one feature, one trade of Initiative before the first turn |
+| VULN | one feature, Graze, against a creature with Vulnerability to the weapon's type; what is lost is the modifier once more on a miss |
+| COVER | the field is open (`docs/questions.md` #12), so nothing on it gives cover for Sharpshooter to ignore |
+| IMPROVISED | one clause, Tavern Brawler's; no improvised weapon is imported, and nobody would choose one |
+| SQUARE | ten features, Cloud's Jaunt, Crusher, Branches of the Tree, Telekinetic Movement, Telekinetic Thrust, Psychic Teleportation, Heightened Focus, Improved Shadow Step, the point an Elemental Burst is centred on and Bait and Switch between two sizes; a `Param` names creatures and distances, and a square would need a policy that weighs each |
+| STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
+| SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
+| MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
+| TERRAIN | three features, Aspect of the Wilds, Stride of the Elements and Stonecunning; the field is open and dry, and not said to be stone (`docs/questions.md` #69) |
+| ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
+| PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
+| CRIT-WEAPON | two features, Improved and Superior Critical, for a Champion with an attack spell from a feat or a species |
+| SOCIAL | one clause, Infiltration Expertise's Masterful Mimicry; nobody in a fight listens to a voice or reads a hand. A feature that is nothing else is in § Excluded |
+| STEPS | one feature, Flurry of Blows, with the third strike Heightened Focus gives it; a policy chooses once for a Command, and whatever a strike can no longer do becomes damage to an enemy in reach |
+| DAYS | two clauses, Self-Restoration's and how long Chef's treats take and keep; no fight lasts for hours |
+| UNASKED | two features, Inspiring Leader in a party of more than six, and Telekinetic on an ally with no enemy within 30 feet |
+| OWN-ROLL | one feature, Poisoner, with a Breath Weapon or another feature that deals Poison damage of its own |
+| DEALT | four features, Hand of Harm, Fire's Burn, Frost's Chill and Celestial Revelation; the damage follows the attack's, and only what halves or reduces one attack, or a Concentration, tells the two apart |
+| WEIGHT | one clause, Powerful Build's; a build's equipment is checked by hands and not by pounds |
+| REROLLED | one feature, a Halfling's Luck, when another feature's reroll turns up a 1, and may not be rolled by Luck again |
+| UNSEEN-DISADVANTAGE | two features, Brutal Strike, against a foe that takes the Dodge action or stands beside one with Protection, and Lucky, against one that is Restrained or Prone; what is lost is that turn's strike, or a Luck Point |
 
 ## What a hook hands out
 
@@ -174,12 +220,13 @@ The shape the pass was asked to confirm:
 | barbarian.reckless_attack | on_declare_attack | self | normal | - | own_turn | medium | - | - | gate at first attack roll of the turn; effect grants later Strength attacks Advantage |
 | barbarian.reckless_attack | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | barbarian.primal_knowledge | on_ability_check | self | normal | - | - | medium | structural | CHECK-ABILITY | check's ability cannot be changed to Strength; adding the modifier difference misses other Strength-check riders |
+| barbarian.primal_knowledge | build | - | - | - | - | high | - | - | `extra_skill:` in a build |
 | barbarian.extra_attack | build | - | - | - | - | high | - | - | - |
 | barbarian.fast_movement | build | - | - | - | - | high | - | - | - |
 | barbarian.feral_instinct | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | barbarian.instinctive_pounce | command | - | - | - | - | medium | structural | RIDER | movement granted inside the Rage Command, which must know the owner has this feature |
 | barbarian.brutal_strike | on_hit | self | normal | - | own_turn | medium | structural | #92 FOLLOW | 1d10 is easy; effect option chosen is unknown, push 15 ft and own half-Speed move are follow-ups |
-| barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
+| barbarian.brutal_strike | on_declare_attack | self | late | - | own_turn | medium | structural | ADV UNSEEN-DISADVANTAGE | Advantage cannot be forgone, only cancelled by imposing Disadvantage; late sources can break it |
 | barbarian.relentless_rage | on_reduced_to_zero | target | normal | relentless_rage | - | medium | structural | #100 PREVENT-HP | handler cannot roll the owner's Con save; prevent() leaves 1 HP, not twice level |
 | barbarian.improved_brutal_strike | on_hit | self | normal | - | own_turn | high | structural | #92 | which two effect options were chosen is unknown to the handler |
 | barbarian.improved_brutal_strike | on_saving_throw | target | normal | - | - | high | - | - | - |
@@ -197,15 +244,15 @@ The shape the pass was asked to confirm:
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | barbarian.wild_heart.rage_of_the_wilds | command | - | - | bonus_action | - | medium | structural | RIDER | Eagle Dash+Disengage; on activation it is folded into the Rage Command |
 | barbarian.wild_heart.rage_of_the_wilds | on_incoming_attack_declared | target | normal | - | - | medium | structural | #90 | Wolf as an effect on each enemy; needs enemy's distance to the Barbarian and attacker's side |
-| barbarian.wild_heart.aspect_of_the_wilds | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision (Owl) is a build fact, but nothing reads it |
+| barbarian.wild_heart.aspect_of_the_wilds | build | - | - | - | - | high | structural | #39 LIGHT TERRAIN | Darkvision (Owl) is a build fact, but nothing reads it |
 | barbarian.wild_heart.power_of_the_wilds | on_hit | self | normal | - | - | medium | structural | COMBATANT WEAPON | Ram: the target's size, and whether a Thrown weapon was used in melee |
 | barbarian.wild_heart.power_of_the_wilds | on_declare_attack | self | normal | - | - | medium | structural | #90 COMBATANT | Lion as an effect on each enemy; needs its distance to the Barbarian, and whether the defender has Lion active |
 | barbarian.wild_heart.power_of_the_wilds | command | - | - | - | - | medium | structural | SPEED | Falcon: Fly Speed gained with the Rage |
 | barbarian.world_tree.vitality_of_the_tree | on_turn_start | self | normal | - | - | high | structural | FOLLOW #90 | rolls Temporary Hit Points for another creature within 10 feet |
 | barbarian.world_tree.vitality_of_the_tree | command | - | - | - | - | medium | structural | RIDER | Vitality Surge given inside the Rage Command |
 | barbarian.world_tree.vitality_of_the_tree | on_effect_expired | self | normal | - | - | medium | - | - | the source holds the other creature, as `Grappling` in `actions/unarmed.py` does, and ends it from here |
-| barbarian.world_tree.branches_of_the_tree | none | - | - | reaction | - | high | additive+structural | OBS-TURN FOLLOW #90 | no hook sees another creature's turn start; then a forced save and teleport within 30 feet |
-| barbarian.world_tree.battering_roots | on_hit | self | normal | - | - | medium | structural | FOLLOW #92 MASTERY | adds Push or Topple to the weapon's own mastery on this hit |
+| barbarian.world_tree.branches_of_the_tree | none | - | - | reaction | - | high | additive+structural | OBS-TURN FOLLOW #90 SQUARE | no hook sees another creature's turn start; then a forced save and teleport within 30 feet |
+| barbarian.world_tree.battering_roots | on_hit | self | normal | - | - | medium | structural | FOLLOW #92 MASTERY MASTERY-LATE | adds Push or Topple to the weapon's own mastery on this hit |
 | barbarian.world_tree.battering_roots | on_turn_start | self | normal | - | - | medium | structural | REACH | reach cannot grow for the owner's turn only |
 | barbarian.world_tree.travel_along_the_tree | command | - | - | bonus_action | - | medium | structural | RIDER | also free inside the Rage Command; long teleport's once-per-Rage budget lives on the Rage effect |
 | barbarian.zealot.divine_fury | on_hit | self | normal | - | own_turn | high | structural | #92 | Necrotic or Radiant is chosen each time |
@@ -402,14 +449,14 @@ The shape the pass was asked to confirm:
 | fighter.battle_master.improved_combat_superiority | build | - | - | - | - | high | - | - | - |
 | fighter.battle_master.relentless | on_resource_spent | self | normal | - | turn | medium | structural | RESTORE | replaces the die spent with a free d8; hook sees the spend only afterwards, cannot change the roll |
 | fighter.battle_master.ultimate_combat_superiority | build | - | - | - | - | high | - | - | - |
-| fighter.champion.improved_critical | build | - | - | - | - | high | - | - | - |
+| fighter.champion.improved_critical | build | - | - | - | - | high | structural | CRIT-WEAPON | - |
 | fighter.champion.remarkable_athlete | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | fighter.champion.remarkable_athlete | on_attack_resolved | self | normal | - | - | high | structural | FOLLOW | half-Speed non-provoking move after a Critical Hit |
 | fighter.champion.remarkable_athlete | on_ability_check | self | normal | - | - | high | - | - | - |
-| fighter.champion.heroic_warrior | on_turn_start | self | normal | - | - | medium | structural | RESTORE | gains Heroic Inspiration when without it |
-| fighter.champion.heroic_warrior | on_attack_rolled | self | late | heroic_inspiration | - | medium | structural | D20 | spending Inspiration rerolls the die |
+| fighter.champion.heroic_warrior | on_turn_start | self | normal | - | - | medium | structural | RESTORE PLAYER | gains Heroic Inspiration when without it |
+| fighter.champion.heroic_warrior | on_attack_rolled | self | late | heroic_inspiration | - | medium | structural | D20 ANY-DIE | spending Inspiration rerolls the die |
 | fighter.champion.heroic_warrior | on_save_resolved | target | late | heroic_inspiration | - | medium | structural | D20 | spending Inspiration rerolls the die |
-| fighter.champion.superior_critical | build | - | - | - | - | high | - | - | - |
+| fighter.champion.superior_critical | build | - | - | - | - | high | structural | CRIT-WEAPON | - |
 | fighter.champion.survivor | on_turn_start | self | normal | - | - | high | structural | FOLLOW | handler cannot heal its owner |
 | fighter.champion.survivor | on_save_resolved | target | normal | - | - | high | structural | D20 | an 18-20 on a death save counts as a 20 |
 | fighter.champion.survivor | on_death_save | self | normal | - | - | high | - | - | the Advantage |
@@ -424,9 +471,9 @@ The shape the pass was asked to confirm:
 | fighter.psi_warrior.protective_field | on_incoming_damage | target | normal | reaction+psionic_energy_die | - | high | - | - | - |
 | fighter.psi_warrior.protective_field | none | - | - | reaction+psionic_energy_die | - | high | additive+structural | OBS-ATTACK #90 | reducing another creature's damage within 30 feet, whatever its source |
 | fighter.psi_warrior.psionic_strike | on_attack_resolved | self | normal | psionic_energy_die | own_turn | high | structural | FOLLOW #40 | separate Force damage after damage is dealt; within 30 feet |
-| fighter.psi_warrior.telekinetic_movement | command | - | - | action+telekinetic_movement | - | high | - | - | - |
+| fighter.psi_warrior.telekinetic_movement | command | - | - | action+telekinetic_movement | - | high | structural | OBJECT SQUARE | - |
 | fighter.psi_warrior.psi_powered_leap | command | - | - | bonus_action+psi_powered_leap | - | high | structural | SPEED | Fly Speed of twice Speed until the end of the turn |
-| fighter.psi_warrior.telekinetic_thrust | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 | forced Strength save, then Prone or a 10-foot move, chosen by the policy |
+| fighter.psi_warrior.telekinetic_thrust | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 SQUARE | forced Strength save, then Prone or a 10-foot move, chosen by the policy |
 | fighter.psi_warrior.guarded_mind | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | fighter.psi_warrior.guarded_mind | on_turn_start | self | normal | psionic_energy_die | - | medium | - | - | removes the owner's own Charmed/Frightened effects through its effect store |
 | fighter.psi_warrior.bulwark_of_force | command | - | - | bonus_action+bulwark_of_force | - | high | structural | DUR | Half Cover for 1 minute |
@@ -441,11 +488,11 @@ The shape the pass was asked to confirm:
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
 | monk.bonus_unarmed_strike | command | - | - | bonus_action | - | high | - | - | - |
-| monk.dexterous_attacks | build | - | - | - | - | high | - | - | - |
+| monk.dexterous_attacks | build | - | - | - | - | high | - | - | `Creature.dexterous_with` |
 | monk.martial_arts | build | - | - | - | - | medium | - | - | Only its own rule is the no-armour, Monk-weapon gate on three listed benefits |
 | monk.martial_arts_die | build | - | - | - | - | high | - | - | - |
 | monk.unarmored_defense | build | - | - | - | - | high | - | - | - |
-| monk.flurry_of_blows | command | - | - | focus_point+bonus_action | - | high | - | - | - |
+| monk.flurry_of_blows | command | - | - | focus_point+bonus_action | - | high | structural | STEPS | The options and targets of all the strikes are chosen at once |
 | monk.monks_focus | build | - | - | focus_point | - | high | - | - | - |
 | monk.patient_defense | command | - | - | focus_point+bonus_action | - | high | - | - | - |
 | monk.patient_defense | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
@@ -460,8 +507,8 @@ The shape the pass was asked to confirm:
 | monk.empowered_strikes | on_damage_roll | self | normal | - | - | medium | structural | BAG #92 | the base damage type changed |
 | monk.evasion | on_save_resolved | target | normal | - | - | medium | structural | SAVEWHY HALFSAVE | Save not marked half-on-success, and no mutator changes damage a save result deals (none on success, half on fail) |
 | monk.heightened_focus | command | - | - | focus_point+bonus_action | - | high | - | - | - |
-| monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED | Step of the Wind carries a willing ally along the owner's later moves |
-| monk.self_restoration | on_turn_end | self | normal | - | own_turn | medium | structural | #92 | Which of the three conditions to remove is a choice |
+| monk.heightened_focus | on_move | self | normal | - | - | medium | structural | FOLLOW SPEED SQUARE | Step of the Wind carries a willing ally along the owner's later moves |
+| monk.self_restoration | on_turn_end | self | normal | - | own_turn | medium | structural | #92 DAYS | Which of the three conditions to remove is a choice |
 | monk.deflect_energy | on_incoming_damage | target | normal | reaction | - | high | structural | #89 | Same handler as Deflect Attacks without the type filter |
 | monk.disciplined_survivor | on_save_resolved | target | late | focus_point | - | high | structural | D20 | Reroll of a failed save |
 | monk.disciplined_survivor | build | - | - | - | - | high | - | - | - |
@@ -474,35 +521,33 @@ The shape the pass was asked to confirm:
 | monk.elements.elemental_attunement | on_turn_start | self | normal | focus_point | - | high | structural | DUR | - |
 | monk.elements.elemental_attunement | on_condition_gained | self | normal | - | - | high | - | - | - |
 | monk.elements.elemental_attunement | none | - | - | - | - | medium | structural | REACH | An effect cannot lengthen its owner's attack reach mid-fight |
-| monk.elements.manipulate_elements | build | - | - | - | - | high | - | - | - |
-| monk.elements.elemental_burst | command | - | - | focus_point+action | - | high | - | - | - |
-| monk.elements.stride_of_the_elements | none | - | - | - | - | high | structural | SPEED | Fly and Swim Speed only while an effect is active |
+| monk.elements.elemental_burst | command | - | - | focus_point+action | - | high | structural | SQUARE | Centred on a creature |
+| monk.elements.stride_of_the_elements | none | - | - | - | - | high | structural | SPEED TERRAIN | Fly and Swim Speed only while an effect is active |
 | monk.elements.elemental_epitome | on_hit | self | normal | - | own_turn | high | - | - | - |
 | monk.elements.elemental_epitome | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | monk.elements.elemental_epitome | on_turn_start | self | normal | - | own_turn | high | structural | #92 | Which damage type to resist |
 | monk.elements.elemental_epitome | on_move | self | normal | - | - | medium | structural | FOLLOW #90 #92 | Damages each chosen creature passed within 5 ft; limit is per creature per turn |
 | monk.elements.elemental_epitome | command | - | - | bonus_action | - | medium | structural | SPEED RIDER | Step of the Wind adds 20 ft of Speed until end of turn |
-| monk.mercy.hand_of_harm | on_hit | self | normal | focus_point | turn | high | - | - | - |
+| monk.mercy.hand_of_harm | on_attack_resolved | self | normal | focus_point | turn | high | structural | FOLLOW DEALT | Only after a strike that dealt damage |
 | monk.mercy.hand_of_healing | command | - | - | focus_point+action | - | high | - | - | - |
 | monk.mercy.hand_of_healing | command | - | - | focus_point+bonus_action | - | medium | structural | ACTION | Replaces one Flurry of Blows strike with the heal |
-| monk.mercy.physicians_touch | on_hit | self | normal | - | turn | high | - | - | rides on Hand of Harm |
+| monk.mercy.physicians_touch | on_attack_resolved | self | normal | - | turn | high | - | - | rides on Hand of Harm |
 | monk.mercy.physicians_touch | command | - | - | - | - | medium | structural | RIDER | - |
 | monk.mercy.flurry_of_healing_and_harm | command | - | - | flurry_of_healing_and_harm+focus_point+bonus_action | - | high | structural | ACTION | Replaces any Flurry strikes with heals |
-| monk.mercy.flurry_of_healing_and_harm | on_hit | self | normal | flurry_of_healing_and_harm | turn | high | structural | WEAPON | Hit does not say the strike came from Flurry of Blows |
+| monk.mercy.flurry_of_healing_and_harm | on_attack_resolved | self | normal | flurry_of_healing_and_harm | turn | high | structural | WEAPON | Hit does not say the strike came from Flurry of Blows |
 | monk.mercy.hand_of_ultimate_mercy | command | - | - | focus_point+action | long_rest | medium | - | - | `Creature.revive()`, then `heal()` |
 | monk.open_hand.open_hand_technique | on_hit | self | normal | - | - | high | structural | FOLLOW #92 WEAPON | Saves for push or Prone; hit does not say it came from Flurry of Blows |
 | monk.open_hand.open_hand_technique | on_leave_reach | observer | early | - | - | high | - | - | Addle: an effect on the target vetoes its own Opportunity Attack; each watcher is dispatched to separately |
 | monk.open_hand.wholeness_of_body | command | - | - | wholeness_of_body+bonus_action | - | high | - | - | - |
-| monk.open_hand.fleet_step | command | - | - | focus_point | own_turn | medium | structural | ACTION | Step of the Wind without its Bonus Action, straight after another Bonus Action |
+| monk.open_hand.fleet_step | command | - | - | focus_point | own_turn | medium | structural | ACTION SPEED | Step of the Wind without its Bonus Action, straight after another Bonus Action |
 | monk.open_hand.quivering_palm | on_hit | self | normal | focus_point | - | high | - | - | - |
 | monk.open_hand.quivering_palm | command | - | - | action | - | high | structural | ACTION | Can also replace one attack of the Attack action |
-| monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 PLACED | No lasting area on the grid; darkness needs who-sees-whom |
+| monk.shadow.darkness | command | - | - | focus_point+action | - | medium | structural | #39 LIGHT PLACED | No lasting area on the grid; darkness needs who-sees-whom. The spell is debt #117 |
 | monk.shadow.darkness | on_turn_start | self | normal | - | own_turn | medium | structural | PLACED #92 | Moves the area; a handler has no World |
 | monk.shadow.darkvision | build | - | - | - | - | medium | structural | #39 LIGHT | Sense is a build fact, but nothing reads it |
-| monk.shadow.shadowy_figments | build | - | - | - | - | high | - | - | - |
 | monk.shadow.shadow_step | command | - | - | bonus_action | - | high | structural | LIGHT | No light level on the grid |
 | monk.shadow.shadow_step | on_declare_attack | self | normal | - | - | high | structural | WEAPON | Melee attack only: a thrown melee weapon is not marked |
-| monk.shadow.improved_shadow_step | command | - | - | focus_point+bonus_action | - | high | - | - | - |
+| monk.shadow.improved_shadow_step | command | - | - | focus_point+bonus_action | - | high | structural | SQUARE | Beside a creature the policy names |
 | monk.shadow.cloak_of_shadows | command | - | - | focus_point+action | - | high | structural | DUR LIGHT | Lasts 1 minute; needs Dim Light or Darkness |
 | monk.shadow.cloak_of_shadows | on_turn_end | self | normal | - | - | high | structural | LIGHT | Ends if the turn ends in Bright Light |
 | monk.shadow.cloak_of_shadows | on_condition_gained | self | normal | - | - | high | - | - | - |
@@ -667,18 +712,18 @@ The shape the pass was asked to confirm:
 | rogue.assassin.assassinate | on_hit | self | normal | - | turn | high | - | - | - |
 | rogue.assassin.assassinate | on_initiative_roll | self | normal | - | - | high | - | - | - |
 | rogue.assassin.assassinate | on_round_start | global | normal | - | - | high | - | - | - |
-| rogue.assassin.infiltration_expertise | build | - | - | - | - | medium | - | - | Steady Aim's command reads whether Roving Aim is owned |
+| rogue.assassin.infiltration_expertise | build | - | - | - | - | medium | structural | SOCIAL | Steady Aim's command reads whether Roving Aim is owned |
 | rogue.assassin.envenom_weapons | on_attack_resolved | self | normal | - | turn | high | structural | FOLLOW #92 PIERCE | Damage on the failed Poison save, unaffected by Resistance |
 | rogue.assassin.envenom_weapons | on_turn_end | self | normal | - | - | medium | structural | FOLLOW PIERCE | Read as applying to each failed repeat save too |
 | rogue.assassin.death_strike | on_hit | self | normal | - | turn | high | structural | FOLLOW BAG | Attacker cannot multiply an attack's total damage; bag only adds |
 | rogue.assassin.death_strike | on_round_start | global | normal | - | - | high | - | - | - |
 | rogue.soulknife.psionic_power | build | - | - | psionic_energy_die | - | high | - | - | - |
 | rogue.soulknife.psionic_power | on_short_rest | self | normal | - | - | medium | - | - | - |
-| rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon; its traits table is missing from the text |
+| rogue.soulknife.psychic_blades | build | - | - | - | - | medium | - | - | The blade as a weapon: `MAKES`; its traits are imported |
 | rogue.soulknife.psychic_blades | command | - | - | bonus_action | own_turn | high | - | - | - |
 | rogue.soulknife.psi_bolstered_knack | on_check_resolved | self | late | psionic_energy_die | - | high | structural | D20 TOOL | Added after failure is known |
 | rogue.soulknife.homing_strikes | on_miss | self | late | psionic_energy_die | - | high | structural | D20 | Turns a miss into a hit; die spent only if it works |
-| rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | - | - | - |
+| rogue.soulknife.psychic_teleportation | command | - | - | psionic_energy_die+bonus_action | - | high | structural | SQUARE | Lands on the line away from or toward a creature |
 | rogue.soulknife.psychic_veil | command | - | - | psychic_veil+psionic_energy_die+action | - | high | - | - | - |
 | rogue.soulknife.psychic_veil | on_attack_resolved | self | normal | - | - | high | additive | SPELLDMG | Non-attack damage the owner deals is not seen |
 | rogue.soulknife.psychic_veil | on_forced_save | self | normal | - | - | high | - | - | - |
@@ -850,7 +895,7 @@ The shape the pass was asked to confirm:
 | invocation.investment_of_the_chain_master | command | - | - | bonus_action | - | high | structural | COMPANION | Familiar attacks on command; it also gets a speed and the Warlock's save DC |
 | invocation.investment_of_the_chain_master | on_damage_roll | self | normal | - | - | medium | structural | COMPANION BAG | Familiar's physical damage becomes Necrotic or Radiant |
 | invocation.investment_of_the_chain_master | none | - | - | reaction | - | high | additive | OBS-ATTACK | Seeing the familiar take damage, to grant Resistance with the Warlock's reaction |
-| invocation.lifedrinker | on_hit | self | normal | hit_die | turn | high | structural | FOLLOW #92 | Heal by a Hit Die roll; optional heal and damage type are choices. The die is only for the heal |
+| invocation.lifedrinker | on_hit | self | normal | hit_point_dice | turn | high | structural | FOLLOW #92 | Heal by a Hit Die roll; optional heal and damage type are choices. The die is only for the heal |
 | invocation.master_of_myriad_forms | command | - | - | action | - | medium | structural | FORM | Alter Self can grant natural weapons; spell text is not in the batch |
 | invocation.one_with_shadows | command | - | - | action | - | medium | structural | LIGHT | Legal only in Dim Light or Darkness; the grid has no light |
 | invocation.otherworldly_leap | command | - | - | bonus_action | - | medium | structural | SPEED | Jump at will; jump distance is not modelled |
@@ -870,7 +915,7 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | maneuver.ambush | on_initiative_roll | self | normal | superiority_die | - | high | - | - | - |
 | maneuver.ambush | on_ability_check | self | normal | superiority_die | - | high | - | - | - |
-| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | - | - | swapping places as non-provoking movement is assumed within a Command's reach |
+| maneuver.bait_and_switch | command | - | - | superiority_die | - | medium | structural | AGAIN SQUARE | a second switch in one turn is not offered; nor a choice of spaces between two sizes |
 | maneuver.bait_and_switch | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | maneuver.commanders_strike | command | - | - | superiority_die | - | high | structural | ACTION | replaces one attack of the Attack action; the ally's attack spends its Reaction |
 | maneuver.disarming_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW | die is expressible; the Strength save and the forced drop are not |
@@ -893,7 +938,7 @@ The shape the pass was asked to confirm:
 | maneuver.pushing_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW COMBATANT | save and push are follow-ups; target's size missing |
 | maneuver.rally | command | - | - | bonus_action+superiority_die | - | high | - | - | - |
 | maneuver.riposte | none | - | - | reaction+superiority_die | - | high | additive+structural | OBS-ATTACK FOLLOW | no hook tells the defender it was missed; then makes an attack |
-| maneuver.sweeping_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW #90 COMBATANT #92 | damages a second creature near the target; needs the attack total, its AC, and which creature |
+| maneuver.sweeping_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW #90 COMBATANT #92 DECLARED-AC | damages a second creature near the target; needs the attack total, its AC, and which creature |
 | maneuver.trip_attack | on_hit | self | normal | superiority_die | - | high | structural | FOLLOW COMBATANT | save before Prone is a follow-up; target's size missing |
 
 ### metamagic
@@ -920,7 +965,7 @@ The shape the pass was asked to confirm:
 |---|---|---|---|---|---|---|---|---|---|
 | feat.alert | on_initiative_roll | self | normal | - | - | high | structural | SEAT-SWAP | Proficiency bonus is fine; swapping seats with an ally after the rolls has no mutator or fact |
 | feat.archery | on_declare_attack | self | normal | - | - | high | - | - | - |
-| feat.athlete | none | - | - | - | - | medium | structural | SPEED | Standing from Prone for 5 ft instead of half Speed; Climb and jumping do not matter on an open field |
+| feat.athlete | none | - | - | - | - | medium | structural | SPEED TERRAIN | Standing from Prone for 5 ft instead of half Speed; a Climb Speed and jumping do not matter on an open field |
 | feat.blessed_warrior | build | - | - | - | - | high | - | - | - |
 | feat.blind_fighting | none | - | - | - | - | high | structural | #39 | Blindsight 10 ft: seeing Invisible or obscured attackers |
 | feat.boon_of_combat_prowess | on_miss | self | late | - | own_turn | high | structural | D20 | Turns a miss into a hit; budget returns at the start of the owner's next turn |
@@ -945,23 +990,25 @@ The shape the pass was asked to confirm:
 | feat.boon_of_the_night_spirit | command | - | - | bonus_action | - | high | structural | LIGHT | Legal only in Dim Light or Darkness; gives Invisible |
 | feat.boon_of_the_night_spirit | none | - | - | - | - | high | additive | ON-ACTION | Invisible ends right after the owner takes any action, Bonus Action or Reaction |
 | feat.boon_of_truesight | none | - | - | - | - | high | structural | #39 | Truesight 60 ft: seeing Invisible creatures and through magical Darkness |
-| feat.charger | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #40 #92 COMBATANT WEAPON | 1d8 or push: choice, straight-line approach toward target, target's size, and whether part of the Attack action |
+| feat.charger | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #40 #92 COMBATANT WEAPON STRAIGHT | 1d8 or push: choice, straight-line approach toward target, target's size, and whether part of the Attack action |
 | feat.charger | on_move | self | normal | - | - | medium | - | - | Remembers the last route; whether it led toward the target is the on_hit row's gap |
 | feat.charger | none | - | - | - | - | high | additive | ON-ACTION | Dash adds 10 ft; no hook fires when the owner Dashes |
-| feat.chef | command | - | - | bolstering_treat+bonus_action | - | high | structural | GRANT | Owner eating is fine; another creature eating a treat needs a Command on its own turn |
+| feat.chef | command | - | - | bolstering_treat+bonus_action | - | high | structural | GRANT TOOL DAYS | Owner eating is fine; another creature eating a treat needs a Command on its own turn |
+| feat.chef | on_short_rest | self | normal | - | - | high | structural | #125 | The extra 1d8 of a meal goes to whoever spends Hit Point Dice in the rest |
 | feat.crossbow_expert | on_declare_attack | self | normal | - | - | high | structural | ADV | Close-combat Disadvantage is imposed by the engine; no mutator removes one source |
 | feat.crossbow_expert | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
 | feat.crossbow_expert | build | - | - | - | - | high | - | - | - |
-| feat.crusher | on_hit | self | normal | - | turn | high | structural | FOLLOW COMBATANT | Push 5 ft; target's size. The critical-hit effect is applied here and is expressible |
+| feat.crusher | on_hit | self | normal | - | turn | high | structural | FOLLOW COMBATANT SQUARE | Push 5 ft; target's size. The critical-hit effect is applied here and is expressible |
 | feat.crusher | on_incoming_attack_declared | target | normal | - | - | high | - | - | - |
 | feat.defense | build | - | - | - | - | high | - | - | - |
 | feat.defensive_duelist | on_hit_taken | target | late | reaction | - | high | structural | D20 WEAPON | AC bonus after the hit is known may turn it into a miss; missing whether the attack is melee (thrown, spell) |
 | feat.defensive_duelist | on_incoming_attack_declared | target | normal | - | - | high | structural | WEAPON | Lingering AC against melee attacks; missing whether the attack is melee (thrown, spell) |
 | feat.druidic_warrior | build | - | - | - | - | high | - | - | - |
 | feat.dual_wielder | command | - | - | bonus_action | own_turn | medium | - | - | Needs an Attack-action attack with a Light weapon this turn; assumed readable from the owner's own economy |
+| feat.dual_wielder | none | - | - | - | - | high | structural | SWAP | Quick Draw: a second weapon drawn or stowed where one is, neither of them Two-Handed |
 | feat.dueling | on_damage_roll | self | normal | - | - | high | - | - | - |
 | feat.durable | on_death_save | self | normal | - | - | high | - | - | - |
-| feat.durable | command | - | - | hit_die+bonus_action | - | high | - | - | - |
+| feat.durable | command | - | - | hit_point_dice+bonus_action | - | high | - | - | - |
 | feat.elemental_adept | on_damage_roll | self | normal | - | - | medium | additive+structural | SPELLDMG PIERCE DICE | Spell damage of the chosen type ignores Resistance and its 1s count as 2s |
 | feat.fey_touched | build | - | - | - | - | high | - | - | - |
 | feat.grappler | on_declare_attack | self | normal | - | - | medium | - | - | Whether the target is Grappled by the owner is assumed readable from the owner's own grapples |
@@ -971,15 +1018,16 @@ The shape the pass was asked to confirm:
 | feat.great_weapon_master | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the attack is part of the Attack action on the owner's turn |
 | feat.great_weapon_master | command | - | - | bonus_action | - | high | - | - | - |
 | feat.great_weapon_master | on_attack_resolved | self | normal | - | - | medium | - | - | Remembers a Melee critical hit, or a defender at 0 HP, to make Hew legal |
-| feat.healer | command | - | - | healers_kit+action | - | medium | structural | TOOL | Spends the target's own Hit Point Die; the Command can reroll its own 1s |
-| feat.healer | none | - | - | - | - | high | additive+structural | #17 DICE | Rerolling 1s on healing spells the owner casts |
+| feat.healer | command | - | - | healers_kit+action | - | medium | structural | TOOL OBJECT | Spends the target's own Hit Point Die |
+| feat.healer | on_healing_given | self | normal | - | - | high | additive+structural | #17 DICE | Rerolling 1s on healing spells the owner casts, and on its Battle Medic |
 | feat.heavily_armored | build | - | - | - | - | high | - | - | - |
 | feat.heavy_armor_master | on_incoming_damage | target | normal | - | - | high | structural | #23 #89 | Reduces only Bludgeoning, Piercing and Slashing, and only from an attack's hit |
-| feat.inspiring_leader | on_short_rest | self | normal | - | - | high | structural | FOLLOW #90 | Temporary HP to up to six allies, none of them participants in the rest event |
-| feat.inspiring_leader | on_long_rest | self | normal | - | - | high | structural | FOLLOW #90 | Same as on_short_rest |
+| feat.inspiring_leader | on_encounter_start | global | normal | - | - | high | structural | FOLLOW #90 UNASKED | Temporary HP to up to six allies, none of them participants in the rest event, so given as the next fight begins |
+| feat.inspiring_leader | on_short_rest | self | normal | - | - | high | - | - | Lets it be given again |
+| feat.inspiring_leader | on_long_rest | self | normal | - | - | high | - | - | Same as on_short_rest |
 | feat.interception | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK #90 | Reduces damage from a hit on a creature within 5 ft |
 | feat.lightly_armored | build | - | - | - | - | high | - | - | - |
-| feat.lucky | on_declare_attack | self | normal | luck_point | - | high | - | - | - |
+| feat.lucky | on_declare_attack | self | normal | luck_point | - | high | structural | UNSEEN-DISADVANTAGE | Advantage the target gives comes after the choice |
 | feat.lucky | on_incoming_attack_declared | target | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_saving_throw | target | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_concentration_check | self | normal | luck_point | - | high | - | - | - |
@@ -987,21 +1035,22 @@ The shape the pass was asked to confirm:
 | feat.lucky | on_initiative_roll | self | normal | luck_point | - | high | - | - | - |
 | feat.lucky | on_death_save | self | normal | luck_point | - | high | - | - | - |
 | feat.mage_slayer | on_save_resolved | target | late | guarded_mind | short_rest | high | - | - | - |
-| feat.mage_slayer | on_hit | self | normal | - | - | medium | additive | SPELLDMG | Queues a Disadvantage effect before damage; damage from the owner's save spells is not seen |
-| feat.mage_slayer | on_concentration_check | self | normal | - | - | medium | - | - | On the damaged creature; must be spent by that one check |
+| feat.mage_slayer | on_observed_damage | observer | normal | - | - | high | - | - | Notes whose damage the next Concentration save is for, a spell's too |
+| feat.mage_slayer | on_observed_test | observer | normal | - | - | high | additive | OBS-TEST | Disadvantage on that save |
 | feat.magic_initiate | build | - | - | - | - | high | - | - | - |
 | feat.medium_armor_master | build | - | - | - | - | high | - | - | - |
 | feat.moderately_armored | build | - | - | - | - | high | - | - | - |
 | feat.mounted_combatant | on_declare_attack | self | normal | - | - | high | structural | COMPANION COMBATANT #90 | Needs a mount; target's size, and its distance to the mount |
 | feat.mounted_combatant | none | - | - | - | - | high | structural | COMPANION | Mount's Dexterity saves and redirecting hits from mount to rider |
-| feat.musician | on_short_rest | self | normal | - | - | high | structural | #90 | Heroic Inspiration to allies, who are not participants in the rest event |
-| feat.musician | on_long_rest | self | normal | - | - | high | structural | #90 | Same as on_short_rest |
-| feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
+| feat.musician | on_encounter_start | global | normal | - | - | high | structural | #90 #124 TOOL | Heroic Inspiration to allies, who are not participants in the rest event, so given as the next fight begins |
+| feat.musician | on_short_rest | self | normal | - | - | high | - | - | Lets it be given again |
+| feat.musician | on_long_rest | self | normal | - | - | high | - | - | Same as on_short_rest |
+| feat.musician | none | - | - | heroic_inspiration | - | high | structural | D20 DICE ANY-DIE PLAYER | Heroic Inspiration rerolls any die just rolled |
 | feat.piercer | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rerolls one damage die after it is seen |
 | feat.piercer | on_hit | self | normal | - | - | high | structural | BAG | One additional die on a critical hit; any dice added to the bag are doubled |
 | feat.poisoner | command | - | - | poison_dose+bonus_action | - | high | structural | DUR TOOL | Coating lasts 1 minute or until it deals damage |
 | feat.poisoner | on_attack_resolved | self | normal | - | - | high | structural | FOLLOW | Coated weapon's damage forces a Constitution save, then deals 2d8 Poison and Poisoned |
-| feat.poisoner | on_damage_roll | self | normal | - | - | medium | additive+structural | PIERCE SPELLDMG | Any Poison damage the owner rolls ignores Resistance |
+| feat.poisoner | on_damage_roll | self | normal | - | - | medium | additive+structural | PIERCE SPELLDMG OWN-ROLL | Any Poison damage the owner rolls ignores Resistance |
 | feat.polearm_master | command | - | - | bonus_action | - | high | - | - | - |
 | feat.polearm_master | none | - | - | reaction | - | high | additive+structural | #22 FOLLOW | Melee attack against a creature entering the owner's reach |
 | feat.protection | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK #90 | Sees an attack on another creature within 5 ft and imposes Disadvantage |
@@ -1009,34 +1058,34 @@ The shape the pass was asked to confirm:
 | feat.resilient | build | - | - | - | - | high | - | - | - |
 | feat.ritual_caster | build | - | - | - | - | high | - | - | - |
 | feat.savage_attacker | on_damage_rolled | self | normal | - | turn | high | structural | DICE | Rolls the weapon's dice twice and uses either roll |
-| feat.sentinel | none | - | - | reaction | - | high | additive+structural | OBS-ATTACK ON-ACTION #90 FOLLOW | Opportunity Attack when a creature within 5 ft Disengages or hits someone else |
+| feat.sentinel | on_observed_attack_resolved | observer | normal | reaction | - | high | additive+structural | OBS-ATTACK #90 FOLLOW | Opportunity Attack when a creature within 5 ft hits someone else: `ctx.follow_up(MakeOpportunityAttack(...))` |
+| feat.sentinel | on_observed_action | observer | normal | reaction | - | high | additive+structural | ON-ACTION #90 FOLLOW | The same when one Disengages |
 | feat.sentinel | on_hit | self | normal | - | - | high | structural | WEAPON | Speed 0 this turn; missing whether the attack is an Opportunity Attack |
 | feat.shadow_touched | build | - | - | - | - | high | - | - | - |
-| feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
-| feat.shield_master | on_hit | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone; missing within 5 ft and whether part of the Attack action |
+| feat.sharpshooter | on_declare_attack | self | normal | - | - | high | structural | ADV COVER | Close-combat and long-range Disadvantage are imposed by the engine; no mutator removes one source |
+| feat.shield_master | on_attack_resolved | self | normal | - | own_turn | high | structural | FOLLOW #92 #40 WEAPON | Save, then push or Prone, unless the hit killed it |
 | feat.shield_master | on_save_resolved | target | late | reaction | - | high | structural | HALFSAVE | Needs to know the save halves damage, and to make a success deal none |
-| feat.skulker | on_ability_check | self | normal | - | - | high | - | - | - |
+| feat.skulker | on_ability_check | self | normal | - | - | high | structural | HIDE | No check says that it is part of the Hide action |
 | feat.skulker | none | - | - | - | - | high | structural | #39 HIDE | Blindsight 10 ft; a miss while hidden does not reveal the owner |
 | feat.slasher | on_hit | self | normal | - | turn | high | - | - | - |
 | feat.slasher | on_declare_attack | self | normal | - | - | high | - | - | - |
 | feat.speedy | on_incoming_attack_declared | target | normal | - | - | high | structural | WEAPON | Missing: whether the attack is an Opportunity Attack |
-| feat.speedy | none | - | - | - | - | high | additive+structural | SPEED ON-ACTION | After Dashing, Difficult Terrain costs nothing extra this turn |
-| feat.speedy | build | - | - | - | - | high | - | - | - |
+| feat.speedy | on_action_taken | self | normal | - | - | high | additive+structural | SPEED ON-ACTION | After Dashing, Difficult Terrain costs nothing extra this turn |
+| feat.speedy | none | - | - | - | - | high | structural | SPEED | 10 feet more Speed, an effect with no end |
 | feat.spell_sniper | on_declare_attack | self | normal | - | - | high | structural | ADV WEAPON | Close-combat Disadvantage cannot be removed; missing whether this is a spell attack |
 | feat.spell_sniper | build | - | - | - | - | high | - | - | - |
 | feat.tavern_brawler | on_hit | self | normal | - | turn | high | structural | FOLLOW WEAPON | Push 5 ft; missing whether part of the Attack action on the owner's turn |
 | feat.tavern_brawler | on_damage_roll | self | normal | - | - | high | structural | DICE | Rerolls 1s on Unarmed Strike damage dice |
-| feat.tavern_brawler | build | - | - | - | - | high | - | - | - |
-| feat.telekinetic | command | - | - | bonus_action | - | high | - | - | - |
-| feat.telekinetic | build | - | - | - | - | high | - | - | - |
-| feat.telepathic | build | - | - | - | - | high | - | - | - |
+| feat.tavern_brawler | build | - | - | - | - | high | structural | IMPROVISED | - |
+| feat.telekinetic | command | - | - | bonus_action | - | high | structural | UNASKED | An ally is shoved only while an enemy could be |
+| feat.telekinetic | build | - | - | - | - | high | - | - | Mage Hand is debt #117 |
 | feat.thrown_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether the weapon was thrown or used in melee |
 | feat.tough | build | - | - | - | - | high | - | - | - |
 | feat.two_weapon_fighting | on_damage_roll | self | normal | - | - | high | structural | WEAPON | Missing: whether this is the Light property's extra attack |
 | feat.unarmed_fighting | on_damage_roll | self | normal | - | - | medium | structural | BAG | 1d6, or 1d8 with empty hands, replaces the strike's normal damage at the roll |
 | feat.unarmed_fighting | on_turn_start | self | normal | - | own_turn | high | structural | FOLLOW #90 | Deals 1d4 to a creature Grappled by the owner, who is not a participant |
 | feat.war_caster | on_concentration_check | self | normal | - | - | high | - | - | - |
-| feat.war_caster | on_leave_reach | observer | normal | reaction | - | high | structural | FOLLOW ACTION | Casts a one-action, single-target spell in place of the Opportunity Attack |
+| feat.war_caster | on_leave_reach | observer | normal | reaction | - | high | structural | FOLLOW ACTION | Casts a one-action, single-target spell in place of the Opportunity Attack, against a creature that leaves reach: `ctx.origin` is not `ctx.destination` |
 | feat.weapon_master | build | - | - | - | - | high | - | - | - |
 
 ### mastery
@@ -1044,7 +1093,7 @@ The shape the pass was asked to confirm:
 | feature_id | hook | scope | phase | resource | once_per | confidence | gap_kind | gap | note |
 |---|---|---|---|---|---|---|---|---|---|
 | mastery.cleave | on_attack_resolved | self | normal | - | turn | medium | structural | FOLLOW #90 WEAPON | Extra attack on a second creature; context does not separate melee from thrown |
-| mastery.graze | on_miss | self | normal | - | - | high | structural | #89 | Ability used is not in MissContext |
+| mastery.graze | on_miss | self | normal | - | - | high | structural | #89 VULN | Ability used is not in MissContext |
 | mastery.nick | command | - | - | - | turn | high | structural | ACTION | Light extra attack made inside the Attack action instead of costing the Bonus Action |
 | mastery.push | on_hit | self | normal | - | - | high | structural | FOLLOW COMBATANT | Push 10 ft; target size needed |
 | mastery.sap | on_hit | self | normal | - | - | high | - | - | - |
@@ -1061,11 +1110,11 @@ The shape the pass was asked to confirm:
 | species.aasimar.celestial_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.aasimar.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.aasimar.healing_hands | command | - | - | healing_hands+action | long_rest | high | - | - | - |
-| species.aasimar.light_bearer | build | - | - | - | - | high | - | - | - |
-| species.aasimar.celestial_revelation | command | - | - | celestial_revelation+bonus_action | long_rest | high | structural | DUR SPEED | Lasts 1 minute; Heavenly Wings grants a Fly Speed. Necrotic Shroud's save fits the Command |
-| species.aasimar.celestial_revelation | on_hit | self | normal | - | own_turn | high | additive | SPELLDMG | Extra damage equal to proficiency; damage from the owner's save spells is not seen |
+| species.aasimar.light_bearer | build | - | - | - | - | high | structural | LIGHT | - |
+| species.aasimar.celestial_revelation | command | - | - | celestial_revelation+bonus_action | long_rest | high | structural | DUR SPEED LIGHT | Lasts 1 minute; Heavenly Wings grants a Fly Speed. Necrotic Shroud's save fits the Command |
+| species.aasimar.celestial_revelation | on_attack_resolved | self | normal | - | own_turn | high | additive+structural | SPELLDMG FOLLOW DEALT | Extra damage equal to proficiency; damage from the owner's save spells is not seen |
 | species.aasimar.celestial_revelation | on_turn_end | self | normal | - | - | high | structural | FOLLOW #90 | Inner Radiance damages every creature within 10 ft |
-| species.dragonborn.draconic_ancestry | build | - | - | - | - | high | - | - | - |
+| species.dragonborn.draconic_ancestry | build | - | - | - | - | high | - | - | `lineage:` in a build |
 | species.dragonborn.breath_weapon | command | - | - | breath_weapon+action | - | high | structural | ACTION | Replaces one attack of the Attack action |
 | species.dragonborn.damage_resistance | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.dragonborn.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
@@ -1074,70 +1123,76 @@ The shape the pass was asked to confirm:
 | species.dwarf.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.dwarf.dwarven_resilience | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.dwarf.dwarven_resilience | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Poisoned |
-| species.dwarf.dwarven_toughness | build | - | - | - | - | high | - | - | - |
-| species.dwarf.stonecunning | command | - | - | stonecunning+bonus_action | - | medium | structural | #39 DUR | Tremorsense matters only for unseen creatures, and only on a stone surface |
+| species.dwarf.dwarven_toughness | build | - | - | - | - | high | - | - | The Builder's |
+| species.dwarf.stonecunning | command | - | - | stonecunning+bonus_action | - | medium | structural | #39 DUR TERRAIN | Tremorsense matters only for unseen creatures, and only on a stone surface |
 | species.elf.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
-| species.elf.elven_lineage | build | - | - | - | - | high | - | - | - |
+| species.elf.elven_lineage | build | - | - | - | - | high | structural | LIGHT | The Speed is the Builder's; the spells are debt #117 |
 | species.elf.fey_ancestry | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Charmed |
 | species.elf.trance | on_effect_applied | self | early | - | - | medium | - | - | magical sleep, recognised by the arriving effect; no such effect exists yet |
 | species.gnome.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.gnome.gnomish_cunning | on_saving_throw | target | normal | - | - | high | - | - | - |
-| species.gnome.gnomish_lineage | build | - | - | - | - | high | - | - | - |
-| species.goliath.giant_ancestry | on_hit | self | normal | giant_ancestry | - | high | structural | COMBATANT | Fire, Frost and Hill riders fit; Hill's Tumble needs the target's size |
-| species.goliath.giant_ancestry | command | - | - | giant_ancestry+bonus_action | - | high | - | - | - |
-| species.goliath.giant_ancestry | on_incoming_damage | target | normal | giant_ancestry+reaction | - | high | - | - | - |
-| species.goliath.giant_ancestry | on_damage_taken | target | normal | giant_ancestry+reaction | - | high | structural | FOLLOW #40 | Storm's Thunder deals 1d8 to the attacker, if within 60 ft |
+| species.gnome.gnomish_lineage | build | - | - | - | - | high | - | - | The spells are debt #117 |
+| species.goliath.giant_ancestry | build | - | - | giant_ancestry | - | high | - | - | The uses; each boon is a feature of its own |
+| species.goliath.clouds_jaunt | command | - | - | giant_ancestry+bonus_action | - | high | structural | SQUARE | - |
+| species.goliath.fires_burn | on_attack_resolved | self | normal | giant_ancestry | - | high | structural | FOLLOW DEALT | Only after a hit that dealt damage |
+| species.goliath.frosts_chill | on_attack_resolved | self | normal | giant_ancestry | - | high | structural | FOLLOW SPEED DEALT | Only after a hit that dealt damage |
+| species.goliath.hills_tumble | on_attack_resolved | self | normal | giant_ancestry | - | high | structural | COMBATANT | Needs the target's size; only after a hit that dealt damage |
+| species.goliath.stones_endurance | on_incoming_damage | target | normal | giant_ancestry+reaction | - | high | structural | ROLL | - |
+| species.goliath.storms_thunder | on_damage_taken | target | normal | giant_ancestry+reaction | - | high | structural | FOLLOW #40 | Deals 1d8 to the attacker, if within 60 ft |
 | species.goliath.large_form | command | - | - | large_form+bonus_action | long_rest | high | structural | FORM SPEED DUR | Size becomes Large and Speed rises by 10 ft |
 | species.goliath.large_form | on_ability_check | self | normal | - | - | high | - | - | - |
-| species.goliath.powerful_build | on_ability_check | self | normal | - | - | high | structural | SAVEWHY | Only checks to end Grappled |
+| species.goliath.powerful_build | on_ability_check | self | normal | - | - | high | structural | SAVEWHY WEIGHT | Only checks to end Grappled |
 | species.halfling.brave | on_saving_throw | target | normal | - | - | high | structural | SAVEWHY | Only saves to avoid or end Frightened |
-| species.halfling.halfling_nimbleness | none | - | - | - | - | high | structural | SPEED | Moving through a larger creature's space |
-| species.halfling.luck | on_attack_rolled | self | normal | - | - | high | structural | D20 | Rerolls a natural 1 |
-| species.halfling.luck | on_save_resolved | target | normal | - | - | high | structural | D20 | rerolls a natural 1 |
-| species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 | Initiative too; concentration and death saves arrive as saves |
+| species.halfling.halfling_nimbleness | build | - | - | - | - | high | structural | SPEED | An effect with the movement rule `PASSES_LARGER` |
+| species.halfling.luck | on_attack_rolled | self | normal | - | - | high | structural | D20 REROLLED | Rerolls a natural 1 |
+| species.halfling.luck | on_save_resolved | target | normal | - | - | high | structural | D20 REROLLED | rerolls a natural 1 |
+| species.halfling.luck | on_check_resolved | self | normal | - | - | high | structural | D20 REROLLED | Initiative too; concentration and death saves arrive as saves |
 | species.halfling.naturally_stealthy | none | - | - | - | - | medium | structural | #39 #90 COMBATANT HIDE | Hiding behind a larger creature: who obscures whom, and its size |
 | species.human.resourceful | on_long_rest | self | normal | - | - | high | - | - | - |
-| species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE | Heroic Inspiration rerolls any die just rolled |
+| species.human.resourceful | none | - | - | heroic_inspiration | - | high | structural | D20 DICE ANY-DIE PLAYER | Heroic Inspiration rerolls any die just rolled |
 | species.orc.adrenaline_rush | command | - | - | adrenaline_rush+bonus_action | - | high | - | - | - |
 | species.orc.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.orc.relentless_endurance | on_reduced_to_zero | target | normal | relentless_endurance | long_rest | high | - | - | - |
 | species.tiefling.darkvision | build | - | - | - | - | high | structural | #39 LIGHT | Darkvision is a build fact, but nothing reads it |
 | species.tiefling.fiendish_legacy | on_incoming_damage | target | normal | - | - | high | - | - | - |
 | species.tiefling.fiendish_legacy | build | - | - | - | - | high | - | - | - |
-| species.tiefling.otherworldly_presence | build | - | - | - | - | high | - | - | - |
+| species.tiefling.otherworldly_presence | build | - | - | - | - | high | - | - | The cantrip is debt #117 |
 
 ## Excluded
+
+A build choice names the key of `builds/schema.py` that makes it, or the
+`ROADMAP.md` row that will; level 19 is past the limit of 12.
 
 | feature_id | reason |
 |---|---|
 | barbarian.barbarian_subclass | heading |
-| barbarian.ability_score_improvement | build choice |
+| barbarian.ability_score_improvement | build choice: `feats` |
 | barbarian.subclass_feature | heading |
-| barbarian.epic_boon | build choice |
+| barbarian.epic_boon | build choice: level 19 |
 | barbarian.berserker.path_of_the_berserker | heading |
 | barbarian.wild_heart.path_of_the_wild_heart | heading |
 | barbarian.wild_heart.animal_speaker | exploration |
 | barbarian.wild_heart.nature_speaker | exploration |
 | barbarian.world_tree.path_of_the_world_tree | heading |
 | barbarian.zealot.path_of_the_zealot | heading |
-| bard.expertise | build choice |
+| bard.expertise | build choice: `expertise` |
 | bard.bard_subclass | heading |
-| bard.ability_score_improvement | build choice |
+| bard.ability_score_improvement | build choice: `feats` |
 | bard.subclass_feature | heading |
-| bard.epic_boon | build choice |
+| bard.epic_boon | build choice: level 19 |
 | bard.dance.college_of_dance | heading |
 | bard.dance.dance_virtuoso | social |
 | bard.dance.dazzling_footwork | pointer |
 | bard.glamour.college_of_glamour | heading |
 | bard.lore.college_of_lore | heading |
-| bard.lore.bonus_proficiencies | build choice |
+| bard.lore.bonus_proficiencies | build choice: `subclass_skills` |
 | bard.valor.college_of_valor | heading |
 | cleric.divine_order | pointer |
 | cleric.cleric_subclass | heading |
-| cleric.ability_score_improvement | build choice |
+| cleric.ability_score_improvement | build choice: `feats` |
 | cleric.subclass_feature | heading |
 | cleric.blessed_strikes | pointer |
-| cleric.epic_boon | build choice |
+| cleric.epic_boon | build choice: level 19 |
 | cleric.life.life_domain | heading |
 | cleric.light.light_domain | heading |
 | cleric.trickery.trickery_domain | heading |
@@ -1146,73 +1201,75 @@ The shape the pass was asked to confirm:
 | druid.druidic | exploration |
 | druid.primal_order | pointer |
 | druid.druid_subclass | heading |
-| druid.ability_score_improvement | build choice |
+| druid.ability_score_improvement | build choice: `feats` |
 | druid.subclass_feature | heading |
 | druid.elemental_fury | pointer |
-| druid.epic_boon | build choice |
+| druid.epic_boon | build choice: level 19 |
 | druid.land.circle_of_the_land | heading |
 | druid.moon.circle_of_the_moon | heading |
 | druid.sea.circle_of_the_sea | heading |
 | druid.stars.circle_of_the_stars | heading |
-| fighter.fighting_style | build choice |
+| fighter.fighting_style | build choice: `fighting_style` |
 | fighter.fighter_subclass | heading |
-| fighter.ability_score_improvement | build choice |
+| fighter.ability_score_improvement | build choice: `feats` |
 | fighter.subclass_feature | heading |
-| fighter.epic_boon | build choice |
+| fighter.epic_boon | build choice: level 19 |
 | fighter.battle_master.battle_master | heading |
 | fighter.battle_master.maneuver_options | pointer |
-| fighter.battle_master.student_of_war | build choice |
+| fighter.battle_master.student_of_war | build choice: `subclass_skills` |
 | fighter.battle_master.know_your_enemy | already known |
 | fighter.champion.champion | heading |
-| fighter.champion.additional_fighting_style | build choice |
+| fighter.champion.additional_fighting_style | build choice: `additional_fighting_style` |
 | fighter.eldritch_knight.eldritch_knight | heading |
 | fighter.psi_warrior.psi_warrior | heading |
 | fighter.psi_warrior.telekinetic_adept | pointer |
 | monk.monk_subclass | heading |
-| monk.ability_score_improvement | build choice |
+| monk.ability_score_improvement | build choice: `feats` |
 | monk.slow_fall | exploration |
 | monk.subclass_feature | heading |
 | monk.acrobatic_movement | exploration |
-| monk.epic_boon | build choice |
+| monk.epic_boon | build choice: level 19 |
 | monk.elements.warrior_of_the_elements | heading |
+| monk.elements.manipulate_elements | exploration |
 | monk.mercy.warrior_of_mercy | heading |
-| monk.mercy.implements_of_mercy | build choice |
+| monk.mercy.implements_of_mercy | build choice: `subclass` |
 | monk.open_hand.warrior_of_the_open_hand | heading |
 | monk.shadow.shadow_arts | pointer |
+| monk.shadow.shadowy_figments | exploration |
 | monk.shadow.warrior_of_shadow | heading |
-| paladin.fighting_style | build choice |
+| paladin.fighting_style | build choice: `fighting_style` |
 | paladin.divine_sense | exploration |
 | paladin.paladin_subclass | heading |
-| paladin.ability_score_improvement | build choice |
+| paladin.ability_score_improvement | build choice: `feats` |
 | paladin.subclass_feature | heading |
-| paladin.epic_boon | build choice |
+| paladin.epic_boon | build choice: level 19 |
 | paladin.ancients.oath_of_the_ancients | heading |
 | paladin.devotion.oath_of_devotion | heading |
 | paladin.glory.oath_of_glory | heading |
 | paladin.vengeance.oath_of_vengeance | heading |
-| ranger.deft_explorer | build choice |
-| ranger.fighting_style | build choice |
+| ranger.deft_explorer | build choice: `expertise` |
+| ranger.fighting_style | build choice: `fighting_style` |
 | ranger.ranger_subclass | heading |
-| ranger.ability_score_improvement | build choice |
+| ranger.ability_score_improvement | build choice: `feats` |
 | ranger.subclass_feature | heading |
-| ranger.expertise | build choice |
-| ranger.epic_boon | build choice |
+| ranger.expertise | build choice: `expertise` |
+| ranger.epic_boon | build choice: level 19 |
 | ranger.beast_master.beast_master | heading |
 | ranger.fey_wanderer.fey_wanderer | heading |
-| ranger.fey_wanderer.otherworldly_glamour | social |
+| ranger.fey_wanderer.otherworldly_glamour | build choice: `subclass_skills` |
 | ranger.gloom_stalker.gloom_stalker | heading |
 | ranger.hunter.hunter | heading |
 | ranger.hunter.hunters_lore | already known |
-| rogue.expertise | build choice |
-| rogue.thieves_cant | build choice |
+| rogue.expertise | build choice: `expertise` |
+| rogue.thieves_cant | exploration |
 | rogue.rogue_subclass | heading |
-| rogue.ability_score_improvement | build choice |
+| rogue.ability_score_improvement | build choice: `feats` |
 | rogue.subclass_feature | heading |
 | rogue.devious_strikes | pointer |
-| rogue.epic_boon | build choice |
+| rogue.epic_boon | build choice: level 19 |
 | rogue.arcane_trickster.arcane_trickster | heading |
 | rogue.assassin.assassin | heading |
-| rogue.assassin.assassins_tools | build choice |
+| rogue.assassin.assassins_tools | exploration |
 | rogue.soulknife.soulknife | heading |
 | rogue.soulknife.psychic_whispers | social |
 | rogue.soulknife.soul_blades | pointer |
@@ -1222,33 +1279,33 @@ The shape the pass was asked to confirm:
 | rogue.thief.use_magic_device | magic items |
 | sorcerer.metamagic_options | pointer |
 | sorcerer.sorcerer_subclass | heading |
-| sorcerer.ability_score_improvement | build choice |
+| sorcerer.ability_score_improvement | build choice: `feats` |
 | sorcerer.subclass_feature | heading |
-| sorcerer.epic_boon | build choice |
+| sorcerer.epic_boon | build choice: level 19 |
 | sorcerer.aberrant.aberrant_sorcery | heading |
 | sorcerer.aberrant.telepathic_speech | social |
 | sorcerer.clockwork.clockwork_sorcery | heading |
 | sorcerer.draconic.draconic_sorcery | heading |
 | sorcerer.wild_magic.wild_magic_sorcery | heading |
 | warlock.eldritch_invocation_options | pointer |
-| warlock.eldritch_invocations | build choice |
+| warlock.eldritch_invocations | build choice: `w5a` |
 | warlock.warlock_subclass | heading |
-| warlock.ability_score_improvement | build choice |
+| warlock.ability_score_improvement | build choice: `feats` |
 | warlock.subclass_feature | heading |
 | warlock.contact_patron | exploration |
-| warlock.epic_boon | build choice |
+| warlock.epic_boon | build choice: level 19 |
 | warlock.archfey.archfey_patron | heading |
 | warlock.celestial.celestial_patron | heading |
 | warlock.fiend.fiend_patron | heading |
 | warlock.great_old_one.great_old_one_patron | heading |
 | warlock.great_old_one.awakened_mind | social |
 | wizard.ritual_adept | exploration |
-| wizard.scholar | build choice |
+| wizard.scholar | build choice: `expertise` |
 | wizard.wizard_subclass | heading |
-| wizard.ability_score_improvement | build choice |
+| wizard.ability_score_improvement | build choice: `feats` |
 | wizard.memorize_spell | rest only |
 | wizard.subclass_feature | heading |
-| wizard.epic_boon | build choice |
+| wizard.epic_boon | build choice: level 19 |
 | wizard.abjurer.abjurer | heading |
 | wizard.diviner.diviner | heading |
 | wizard.evoker.evoker | heading |
@@ -1256,21 +1313,22 @@ The shape the pass was asked to confirm:
 | wizard.illusionist.illusory_reality | exploration |
 | maneuver.commanding_presence | social |
 | invocation.gift_of_the_depths | exploration |
-| invocation.lessons_of_the_first_ones | build choice |
+| invocation.lessons_of_the_first_ones | build choice: `w5a` |
 | invocation.mask_of_many_faces | social |
 | invocation.misty_visions | exploration |
 | maneuver.tactical_assessment | exploration |
 | invocation.visions_of_distant_realms | exploration |
 | invocation.whispers_of_the_grave | exploration |
-| feat.ability_score_improvement | build choice |
+| feat.ability_score_improvement | build choice: `feats` |
 | feat.actor | social |
-| feat.boon_of_skill | build choice |
+| feat.boon_of_skill | build choice: level 19 |
 | feat.crafter | exploration |
-| feat.keen_mind | exploration |
-| feat.martial_weapon_training | build choice |
-| feat.observant | exploration |
-| feat.skill_expert | build choice |
-| feat.skilled | build choice |
-| species.elf.keen_senses | build choice |
-| species.human.skillful | build choice |
-| species.human.versatile | build choice |
+| feat.keen_mind | build choice: `feats` |
+| feat.martial_weapon_training | build choice: `feats` |
+| feat.observant | build choice: `feats` |
+| feat.skill_expert | build choice: `feats` |
+| feat.skilled | build choice: `feats` |
+| feat.telepathic | exploration |
+| species.elf.keen_senses | build choice: `species_skill` |
+| species.human.skillful | build choice: `species_skill` |
+| species.human.versatile | build choice: `origin_feat` |

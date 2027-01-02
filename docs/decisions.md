@@ -3502,6 +3502,8 @@ source of fear" (declared — nothing refuses a route).
 
 ### A second source of a sourced condition is lost
 
+No longer: each application keeps its own caster since § w4i.
+
 Charmed, Frightened and Grappled are written about the creature that imposed
 them, which is `Effect.caster`; `SourcedCondition` requires it, because a
 `None` there makes the clause skip silently rather than fail. Under `REFRESH` a
@@ -3928,8 +3930,10 @@ a condition is behaviour the engine dispatches to and never a flag it branches
 on. Subclassing one is neither, so the test exempts exactly that identifier in
 exactly `engine/healing.py` and stays as strict everywhere else.
 
-**`Downed` subclasses `Unconscious` rather than applying it**, because
-`Unconscious` stacks `REFRESH`: applied to a creature that already holds one
+**`Downed` subclasses `Unconscious` rather than applying it.** Since § w4i the
+reason is `_wake()`, which ends the drop's Unconscious and not a spell's and tells
+them apart by the class. When this was written it was also that
+`Unconscious` stacked `REFRESH`: applied to a creature that already holds one
 — from a spell, say — the dying condition merged into the spell's effect, so
 the spell ending left a dying creature conscious and a heal stripped the
 spell's condition. A different class is a different stacking key
@@ -6640,7 +6644,7 @@ Grapple or Shove made as an opportunity attack is declared in
 
 ### Grapple and Shove are one save under one base
 
-The DC is `save_dc(actor, Ability.STRENGTH)`, which is 8 plus the Proficiency
+The DC is `save_dc(actor, Ability.STRENGTH)` (`unarmed_dc()` since § w4l), which is 8 plus the Proficiency
 Bonus plus the Strength modifier, the text's number exactly. The save is the
 one with the better `save_bonus()`, `max()` keeping the first of equals, so
 Strength wins a tie (`docs/questions.md` #28).
@@ -8341,20 +8345,7 @@ use not spent), so it is filed rather than fixed here — debt #93, with the
 engine change that owns it. The derivers also checked the hand-typed class
 tables (Rages, Rage Damage, Sneak Attack) against the XPHB tables: all match.
 
-<details><summary>Derivers' workings</summary>
-
-**Uncanny Dodge** — Fighter STR 18 (+4), prof +3, Greatsword 2d6+4; Rogue AC 15, 40 hp.
-1 HIT (10+4+3=17) · 2 11 (3+4+4) · 3 5 (11//2) · 4 35 · 5 True (asked on the gate) · 6 False (Reaction spent) · 7 CRITICAL_HIT · 8 8 (4d6 of 3s +4 = 16, halved whole) · 9 11 (refused) · 10 True · 11 11 (no Reaction) · 12 5 · 13 11 (one Reaction per round) · 14 24 · 15 MISS (10<15) · 16 5 (damage on a miss is not a hit) · 17 True · 18 9 (no attack roll) · 19 True · 20 11 · 21 9 · 22 True.
-
-**Rage** — the re-run, on the file blinded with the `parametrize` cases masked (numbering is the re-run's). STR 16 (+3), DEX 18 in the Dagger test; prof +2 at 1, +4 at 9; Greatsword 2d6, Dagger 1d4 Finesse; dummy AC 15, Barbarian 40 hp. Tables checked against XPHB: Rages 2,2,3,3,3,4×6,5×5,6×4; Rage Damage +2×8, +3×7, +4×5 — match.
-1 `rages` (a fresh creature has every use) · 2 2 (Rages column, level 1) · 3 3 (level 3) · 4 4 (level 6) · 5 5 (level 12) · 6 6 (level 17) · 7 6 (level 20; XPHB, not 2014's Unlimited) · 8 HIT (10+3+2=15) · 9 {WEAPON 12, RAGING 2} (4+5+3; Rage Damage +2, a Strength weapon attack) · 10 14 · 11 {WEAPON 5, RAGING 3} (level 9: 8+3+4 hits; 1+1+3; +3) · 12 8 · 13 CRITICAL_HIT · 14 {WEAPON 11, RAGING 2} (4d6 of 2s +3; Rage Damage flat, not doubled) · 15 13 · 16 HIT (Dagger off DEX +4: 9+4+2) · 17 {WEAPON 7} (3+4; not "an attack using Strength") · 18 7 · 19 {WEAPON 12} (not raging) · 20 `taken` · 21 40 − `taken` · 22 4 (Slashing resisted, 9//2) · 23 4 (Piercing) · 24 4 (Bludgeoning) · 25 9 (Fire not resisted) · 26 1 (one of two uses spent) · 27 1 (one Raging effect) · 28 1 (a Bonus Action while raging is "Take a Bonus Action to extend", no use spent — flagged thin: the quote's "on your next turn"; same deadline either way) · 29 1 (no second effect) · 30 False (the Bonus Action spent) · 31 False (no uses left) · 32 9 (Incapacitated ended it: no Resistance) · 33 [] · 34 [] (removing Incapacitated does not restore it) · 35 9.
-All 35 agree with the key.
-
-**Sneak Attack** — level 5, DEX 16, prof +3, Sneak Attack 3d6 (table matches XPHB); dummy AC 15.
-1 HIT · 2 {WEAPON 8, SNEAK 15} · 3 23 · 4 CRITICAL_HIT · 5 {WEAPON 5, SNEAK 12} (Sneak dice doubled) · 6 17 · 7 {WEAPON 8} (no Advantage) · 8 {WEAPON 8} (cancelled) · 9 HIT\* · 10 {WEAPON 4}\* · 11 HIT (Longbow, 30 ft) · 12 {WEAPON 10, SNEAK 6} · 13 (MISS, 0, {}) · 14 {WEAPON 8, SNEAK 15} · 15 {WEAPON 8} (once per turn) · 16 {WEAPON 8, SNEAK 3} (another creature's turn is a turn) · 17 {WEAPON 4}\* · 18 {WEAPON 8, SNEAK 15} (an ineligible hit does not spend it) · 19 23 · 20 11 (all Piercing, 23//2).
-\* as the engine stands; under XPHB "Heavy" 9 is MISS and 10 `{}` — debt #93.
-
-</details>
+The derivers' workings: [`docs/reviewer-pass/w3k.md`](reviewer-pass/w3k.md).
 
 The Rage deriver called one value thin, and got it right: a second Bonus
 Action while raging, on the same turn, extends and spends no use. The quote
@@ -8433,7 +8424,7 @@ rows; none is copied here.
   `on_effect_applied` is there to refuse an effect, which is what firing first
   buys; none asks what was already held.
 - **#43: accept the loss.** No feature turns on the second source of a
-  condition.
+  condition. (Since § w4i nothing is lost.)
 - **#16 moves from `w5a` to `w3f`.** Barbarian, Fighter, Monk and
   Rogue all have features that last one minute or ten (the map's `DUR` rows),
   so W4 needs it before W5 starts.
@@ -9424,8 +9415,8 @@ which switching handlers off has to go through, `engine/follow_ups.py` and
   no movement left and has its unspent feet back when it is free, so escaping a
   grapple now leaves the rest of the turn's movement. A reaction can slow a walk
   under way, so the walk asks again before each step what it can still pay for.
-- **`speed_change_ft` is signed and additive.** Halving and doubling wait for the
-  spell that needs them (Slow, Haste: `w5a`, debt #102).
+- **`speed_change_ft` is signed and additive.** Halving and doubling are
+  § w4l's.
 - **A Fly Speed is more ground and nothing else** (`docs/questions.md` #52). `pace_ft`
   is the better of the two. A crawling creature is not flying, so Prone hides it.
   **A Swim Speed is reported and moves nobody**: no field has water.
@@ -10060,7 +10051,7 @@ quote tells the two apart, so the author asks.
 
 ### Found on the way
 
-**A condition applied again can be cut short.** `REFRESH` gives the first one the second's
+**A condition applied again can be cut short** (retired by § w4i). `REFRESH` gives the first one the second's
 duration even when that ends sooner, and keeps its own repeat save: a 1-round Poisoned over
 a 1-minute one leaves the round. It is as old as `Effect`, is the engine's, and is debt #105;
 the skill tells authors not to declare it one by one.
@@ -10394,265 +10385,7 @@ the goldens and the statistical harness had all passed. It stays in the packet.
 
 Clauses neither implemented nor declared: none.
 
-<details><summary>Derivers' workings</summary>
-
-**Cunning Strike**
-
-CUNNING STRIKE: derived values. No test, feature file or forbidden file was opened or run.
-
-**Common numbers**
-- Rogue: level 5, Dex 16 (+3), PB +3. Rapier attack +6, damage 1d8+3 Piercing. Sneak Attack 3d6 (fixture table).
-- Save DC = 8 + 3 (Dex) + 3 (PB) = 14, from the Cunning Strike clause.
-- Enemy: AC 15, all abilities 10, level 1 (StatBlock default), so +0 saves and PB +2. 60 HP unless stated.
-- Scripted order: d20(s), then weapon die, then Sneak dice (the bag rolls in the order parts were added). Saves come from the world's own rng, after the damage.
-- `[2, 12, ...]` = Advantage (XPHB "Advantage"): keep 12, +6 = 18 vs AC 15, a hit. Weapon 5+3 = 8.
-- One effect costs 1d6, removed before rolling, so Sneak is 2d6: 4+5 = 9.
-
-**Values**
-1: {WEAPON: 8, SNEAK: 9} (5+3; 3d6 less 1d6 = 4+5; all five faces used)
-2: 17 (8+9, no defences)
-3: Outcome.CRITICAL_HIT (Advantage 20/1, natural 20)
-4: {WEAPON: 5, SNEAK: 8} (XPHB "Critical Hits": die removed first, then doubled. 2d8 = 1+1, +3 flat not doubled = 5; 4d6 = 2+2+2+2 = 8. Save 14 vs 14 succeeds.)
-5: {WEAPON: 8, SNEAK: 15} (no effect chosen, full 3d6 = 4+5+6)
-6: the empty frozenset, i.e. no conditions (nothing bought, no save scripted. `is` can only hold against the engine's empty-frozenset singleton; the blinder may have rewritten a `not enemy.conditions`.)
-7: {WEAPON: 8} (one d20: 12+6 = 18 hits. No Advantage and no ally near, so no Sneak Attack and no SNEAK key.)
-8: the empty frozenset (no Sneak Attack damage, so no Cunning Strike, no save)
-9: {WEAPON: 8} (Sneak Attack is once per turn and already spent. The first strike's Trip save was 14 vs 14, a success, so not Prone. Advantage comes from Unseen.)
-10: {WEAPON: 8, SNEAK: 9} ("add ONE of the following": only one die forgone; the script holds exactly two d6)
-11: exactly one condition; WHICH one is UNSETTLED by the quote, see below. Save d20 1 vs 14 fails either way. Engine order points to frozenset({Condition.POISONED}).
-12: {WEAPON: 8, SNEAK: 15} (no Cunning Strike feature, so nothing to add the effect; 3d6 = 4+5+6)
-13: the empty frozenset (no Poison, no save)
-14: True (17 damage vs 17 HP = 0; not a player character, so it dies: XPHB "Dropping to 0 Hit Points" and engine/dying.py)
-15: the empty frozenset (the effect comes after the damage and the target is dead; no save is scripted, and follow-ups skip dead targets)
-16: the parametrised `lands` (17 / 18)
-17: True (d20 13 + 0 = 13 < 14, fails, Poisoned)
-18: False (14 >= 14, succeeds)
-19: True (one repeat Con save at the end of the enemy's turn uses the one face; Poisoned adds nothing to saves, and Waits does nothing)
-20: the parametrised `stays` (21 / 22)
-21: True (13 < 14, still Poisoned)
-22: False (14 succeeds, the effect ends)
-23: True (1 minute = 10 rounds, applied in round 1 on SEAT's turn, so it ends at round 11 SEAT START; still held at round 10 FOES END)
-24: False (round 11 SEAT START is the deadline, removed before that boundary's hooks)
-25: Outcome.MISS (Poisoned = Disadvantage on attack rolls: 20/12 keeps 12; +0 ability +2 PB = 14 < AC 15)
-26: None (i.e. the profile exists)
-27: Perturbation(their_disadvantage=True, targets="target", duration=Duration.minutes(1), save=Save(Ability.CONSTITUTION, 14), repeat=SaveRepeat.TURN_END)
-   - Poisoned gives Disadvantage on attack rolls. Its ability-check half has no key. Duration, save and repeat are quoted.
-   - The `targets` spelling is the vocabulary's root for the creature hit, not rules text. max_targets, concentration and ends_on_damage stay at their defaults.
-28: {WEAPON: 8, SNEAK: 9} (both cases; the die is forgone whatever the save)
-29: the parametrised `lands` (30 / 31)
-30: True (Dex save 13 < 14, Prone)
-31: False (14 >= 14)
-32: True (Large is "Large or smaller"; 13 < 14. Footprint is still adjacent.)
-33: {WEAPON: 8, SNEAK: 15} (Huge is not eligible, so the effect is not bought. The script's third d6 confirms 3d6: 4+5+6.)
-   - The quote alone does not say whether a Rogue could waste the die on a Huge target; the script settles it.
-34: False (Huge; no save scripted)
-35: None (i.e. the profile exists)
-36: PARTLY UNSETTLED, see below. Best derivation: Perturbation(advantage_against=True, their_disadvantage=True, targets="target", duration=Duration.until_start_of_next_turn_of(SEAT), save=Save(Ability.DEXTERITY, 14))
-37: {WEAPON: 8, SNEAK: 9} (Withdraw costs 1d6)
-38: 15 (30 ft Speed all spent, then half Speed = 15 ft granted. Under the declared approximation "feet are added to the turn's movement".)
-39: 20 (feet. The 15 ft retreat goes from x=0 to x=-3; the enemy is at x=1, so 4 squares x 5 ft. Uses the same approximation.)
-40: 0 (Withdraw's movement provokes nothing, so on_leave_reach is never offered. Under the declared approximation this covers everything walked for the rest of the turn.)
-41: 0 (the no-provoke effect lasts for the turn and goes at the TimeKey(1, SEAT, END) sweep; the Rogue holds no other effect)
-42: {WEAPON: 8, SNEAK: 15} (it is the enemy's turn. The declared NEEDS_HOOK says Withdraw is not bought on another creature's turn, so no die is forgone: 4+5+6. The quoted rule alone would allow it, giving SNEAK 9 on 2d6; this value rests on the declaration and the 6-face script.)
-
-**Unsettled**
-- **11:** the choice of effect is the player's when the policy asks for two.
-  - The entry is written trip then poison. The features are attached, and their PARAMS declared, Poison then Trip then Withdraw. `compile_with()` re-orders parameters to the declared order, so the written order is lost.
-  - First in attachment or declared order gives {POISONED}. First as written would give {PRONE}.
-  - It cannot be both, and it cannot be empty, because only two d6 are scripted.
-- **36:**
-  - Settled by the rules: save DEX DC 14, no repeat save, and XPHB "Prone" (its attacks have Disadvantage; attacks from within 5 ft have Advantage).
-  - Not settled: `duration`. The quote gives Prone no end; it lasts until the target stands, on its own turn at a cost of half its Speed.
-    - The test sets `rogue.initiative = SEAT`, which suggests a deadline anchored to the Rogue.
-    - Start of the Rogue's next turn is my best reading; end of its next turn or None are possible.
-  - Also a modelling choice: whether the author set both keys or only advantage_against. The within-5-ft limit and the Disadvantage beyond it have no key. I see no basis for a `speed` value.
-- **27:** only the `targets` spelling is a convention rather than rules text.
-- **6, 8, 13, 15:** the value is "no conditions"; only the literal form is uncertain.
-
-**In the quotes, touched by no test here**
-- Sneak Attack: the ally-within-5-ft route, including the ally not being Incapacitated and the attacker having no Disadvantage; the Finesse-or-Ranged requirement; damage type matching the weapon; the once-per-turn budget coming back on another turn.
-- Poison: ability checks at Disadvantage; a repeat save on a later turn than the first; the Poisoner's Kit (declared approximated).
-- Trip: sizes below Medium. What Prone does afterwards is also unasserted (Advantage within 5 ft, its own attacks at Disadvantage).
-- Withdraw: half of a Speed other than 30, including rounding; that ordinary movement without Withdraw would provoke (test_18's Watch has no control case showing it can count above 0); that the no-provoke ends with the turn is checked only through the effect count.
-- "The effect occurs immediately after the attack's damage is dealt" is touched only by the dead-target case.
-- The save DC is tested only at Dex +3 / PB +3.
-- Cunning Strike on a crit is tested with Poison only.
-
-**Cunning Strike, the two tests the review of #141 added** (a deriver of their own)
-
-43: {WEAPON: 8, SNEAK: 9} (12 + 6 = 18 hits; 5 + 3; "add one of the following", so one die: 4 + 5)
-44: False (Huge; no save is scripted)
-45: 45, unsettled by the quote alone (30 + half of 30, if a Trip that cannot be added is passed over;
-30 if it is bought for nothing)
-46: {WEAPON: 8, SNEAK: 9} on both turns (Sneak Attack is "once per turn", and each buys its own effect)
-
-**Improved Cunning Strike**
-
-Fixture numbers used throughout:
-- **Rogue:** level 11, Dex 16 (+3), Proficiency Bonus +4 (XPHB Proficiency Bonus table, levels 9-12), Speed 30.
-- **Rapier:** 1d8 + 3, Finesse. To hit is +7 against AC 15.
-- **Sneak Attack:** 6d6 at level 11, from the fixture's class table, ceil(11/2).
-- **Advantage:** granted by `Unseen`, so each attack rolls 2d20 and Sneak Attack qualifies.
-- **Dice order in the strike script:** d20, d20, weapon dice, then Sneak Attack dice.
-- **Saves:** they come from the world's own scripted RNG. DC = 8 + 3 + 4 = 15 ("8 plus your Dexterity modifier and Proficiency Bonus"). The enemy has 10 in every ability and no save proficiency, so its save total is the die face. A save succeeds on equal or higher (XPHB "Saving Throws").
-- **Keys:** `WEAPON` = "engine.attack", `SNEAK` = "rogue.sneak_attack".
-
-Values:
-
-1: `{WEAPON: 8, SNEAK: 16}` (d20s 2 and 12, Advantage keeps 12; 12 + 7 = 19 hits AC 15. Weapon d8 = 5, + 3 = 8. Poison and Trip cost 1d6 each, "paying the die cost for each effect", so 6d6 becomes 4d6: 4 + 5 + 6 + 1 = 16. All 7 faces used.)
-
-2: `{Condition.POISONED, Condition.PRONE}` as a set (Con save 14 < 15 fails, so Poisoned. Dex save 14 < 15 fails, so Prone. The enemy is Medium, so "Large or smaller" holds.)
-
-3: `True` (two effects force exactly two saves of one d20 each, with no Advantage or Disadvantage on either: Poisoned affects attacks and ability checks, not saves. Both 14s are consumed. No end of turn is run, so there is no repeat save.)
-
-4: `{WEAPON: 5, SNEAK: 16}` (d20s 20 and 1, Advantage keeps 20, a Critical Hit. XPHB "Critical Hit" doubles the dice, not the modifier. Weapon 2d8 = 1 + 1, + 3 = 5. "You remove the die before rolling", so 6d6 - 2d6 = 4d6, doubled to 8d6, all 2s = 16. That uses exactly the 8 twos scripted.)
-
-5: the empty set, `frozenset()` (both saves are 15, equal to DC 15, so both succeed: neither Poisoned nor Prone.) The line reads `is EXPECTED_5`, so it needs whichever empty-frozenset object the engine returns. The rules content is only "no conditions".
-
-6: `{WEAPON: 8, SNEAK: 5}` (12 + 7 = 19 hits. Weapon 5 + 3 = 8. One effect costs 1d6, so 5d6 = 1 + 1 + 1 + 1 + 1 = 5.)
-
-7: `{Condition.PRONE}` (Dex save 14 < 15 fails. Poison was not chosen, so there is no Poisoned.)
-
-8: `{WEAPON: 8, SNEAK: 4}` (19 hits. Weapon 5 + 3 = 8. Three effects are requested, but "up to two" caps it, so 2d6 is forgone and 4d6 = 1 + 1 + 1 + 1 = 4. This holds whichever two are used. If all three were paid for, it would be 3d6 = 3 with a face left over.)
-
-9: 30 if the two effects used are Poison and Trip; otherwise 45. The rules alone do not settle it (see below).
-- With Withdraw excluded, movement stays at Speed 30. Nothing in the test spends movement.
-- With Withdraw as one of the two, it would be 30 + half of 30 = 45, under the declared approximation "the feet are added to the turn's movement".
-- 30 is the reading that fits the test: Poison and Trip come first both in the list passed to `fight` and in attachment order (Poison, Trip, Withdraw), and the dispatcher breaks ties by attachment order. Two save faces are also scripted, which matches Poison and Trip both resolving.
-
-Unsettled:
-- **9:** the quote says "up to two" but not which two when a policy names three. It turns on the implementation's selection order. I did not read the feature files, so I have not confirmed that order. My best value is 30, conditional on first-listed or first-attached winning.
-
-In the quote, but not touched by any test in this file:
-- **Withdraw:** no test has it take effect, so neither the half-Speed movement nor the lack of Opportunity Attacks is checked. Only its exclusion by the cap is.
-- **Withdraw paired with another effect:** not tested under Improved Cunning Strike.
-- **Cap without this feature:** no test has Cunning Strike alone with two effects requested, which should allow only one. So nothing shows that Improved Cunning Strike is what raises the limit.
-- **Poison:** the repeat save at the end of each of the target's turns, ending on a success, and the 1-minute duration.
-- **Trip:** a target larger than Large.
-- **Mixed saves:** no test has one save pass and the other fail, so nothing shows which save roll belongs to which effect, or that each effect uses the right ability (the enemy's Con and Dex are both 10).
-- **Test 4 conditions:** both saves are scripted at 15, but the enemy's conditions are not asserted, nor is the save RNG being exhausted. So the test does not directly show which two effects ran.
-- **Timing:** "the effect occurs immediately after the attack's damage is dealt" is not asserted.
-- **Sneak Attack:** once per turn, the ally-within-5-feet route, and the Disadvantage exclusion.
-- **Same effect twice:** the quote does not say whether one effect can be chosen for both slots, and no test asks.
-
-**Steady Aim**
-
-Fixture numbers used throughout:
-- Rogue: Dex 16 (+3), level 5 so PB +3. The rapier is Finesse and no training list is set, so it attacks at +6 for 1d8+3.
-- Enemy: AC 15, 60 HP, 5 ft away, no defences. Rogue Speed is the StatBlock default of 30.
-- Advantage (XPHB "Advantage") rolls 2d20 and takes the higher. The engine draws both d20s first, then damage dice. Every scripted face must be consumed.
-
-1: False ("As a Bonus Action"; XPHB "Bonus Actions" gives one per turn, `turn_started` gave 1, and it is spent)
-2: 8 ("Advantage on your next attack roll": d20s 2 and 12, take 12; 12+6 = 18 >= 15, hit; d8 = 5, 5+3 = 8 Piercing)
-3: Outcome.MISS (Advantage covered only the "next" roll and is spent; one d20 = 2; 2+6 = 8 < 15)
-4: Outcome.MISS (Advantage: d20s 2 and 8, take 8; 8+6 = 14 < 15)
-5: Outcome.MISS (the "next attack roll" was used even though it missed; one d20 = 8; 14 < 15; the one-face script also fits a single die)
-6: 0 ("after you use it, your Speed is 0")
-7: 0 ("until the end of the current turn"; the attack uses up the Advantage, not the Speed clause; script 2, 12, 5 is the same hit as value 2)
-8: 0 (XPHB "Movement"/"Speed": no movement at Speed 0; the engine's `movement_ft` returns 0 when Speed is 0)
-9: 30 (the current turn has ended, so Speed returns to the stat block's 30)
-10: 8 (Advantage was only for "the current turn", which has ended unused; one d20 = 9; 9+6 = 15 >= 15, hit since meeting AC hits; d8 = 5, 5+3 = 8)
-11: True (own turn, Bonus Action in hand, "haven't moved during this turn")
-12: False (Retreat with no `keep_ft` walks away with the turn's 30 ft, so the rogue has moved; the Bonus Action is still in hand, so movement is what bars it)
-13: True (round 2, a new turn: not moved "during this turn", Bonus Action back)
-14: True (granted movement is not movement made; the rogue still hasn't moved and has its Bonus Action)
-15: None (`BUFF_PROFILE` is `Perturbation | None`; `is not None` asserts that a profile is declared)
-16: Perturbation(advantage=True, speed=0, duration=Duration.until_end_of_current_turn()) ("Advantage on your next attack roll on the current turn" gives advantage=True; "your Speed is 0" gives speed=0; "until the end of the current turn" gives the duration; targets stays "self" and all other fields stay default)
-
-Unsettled:
-- None of the rules numbers.
-- One caveat on 16. It is a declaration, not a rules number. The quote settles its three facts, but the vocabulary has no field for "next attack roll" only, so advantage=True reads as all the creature's attack rolls. That loss belongs to the vocabulary, and APPROXIMATED is empty. Whether speed=0 belongs in a buff profile, since it is a cost to the owner, is a convention the quote does not settle. I include it because `speed` is a Perturbation key and nothing is declared as left out.
-
-In the quote but not tested:
-- `is_legal()` is never asserted False after the Bonus Action is spent. Only `can_spend` is checked (value 1).
-- "On the current turn" is tested only by clock expiry at the turn's end. No test makes an attack during another creature's turn, such as an Opportunity Attack.
-- "Haven't moved" is tested only with Retreat. Not tested: moving after a movement grant, movement that spends none of the rogue's own (forced movement), or a Dash.
-- No test attempts a move after aiming. Speed 0 and movement 0 are only read, and granted movement is not combined with Speed 0.
-- No test covers Advantage cancelling with Disadvantage on the aimed attack, or whether that attack still uses up the aim.
-
-**Cunning Action**
-
-CunningAction: all 11 values derived, blind. No scripted roll is used anywhere (every ScriptedRng is `[]`). I did not open the feature file.
-
-Setup facts from fixture and engine:
-- Rogue is at cell 0, Enemy at cell 1, 5 ft apart.
-- Speed is 30 (StatBlock default) and reach is 5 ft with no weapon.
-- `turn_started(30)` gives 1 Action, 1 Bonus Action and 30 ft.
-
-Values:
-- 1: 60 (quote: Dash as a Bonus Action. XPHB "Dash": extra movement equal to your Speed. 30 + 30)
-- 2: True (quote "as a Bonus Action": the Action is not spent)
-- 3: False (the turn's one Bonus Action paid for the Dash, 1 - 1 = 0; XPHB "Bonus Actions": one a turn)
-- 4: False (every command the feature offers costs a Bonus Action and none is left. This holds for all of them if each is priced as quoted)
-- 5: True (Disengage taken as a Bonus Action; the Action is untouched)
-- 6: False (the one Bonus Action is spent)
-- 7: 35 (feet. Disengage grants no movement, so 30 ft = 6 squares straight away from the enemy. Gap is 1 + 6 = 7 squares x 5 ft. Retreat with no `keep_ft` goes as far as its movement allows. No difficult terrain and nothing dragged)
-- 8: 0 (XPHB "Disengage": movement does not provoke Opportunity Attacks for the rest of the current turn. The engine then offers `on_leave_reach` to nobody)
-- 9: 1 (control case, no Disengage. XPHB "Opportunity Attacks": triggered by a creature you can see leaving your reach. The first step, 5 ft to 10 ft, leaves the 5 ft reach once and the route never re-enters it. Watch only counts, so the walk is not interrupted)
-- 10: True (Disengage spends the first Bonus Action and `grant` hands over another. Neither the quote nor XPHB "Disengage" bars taking it again while Disengaged. The engine's base `Disengage._permits()` is always True)
-- 11: True (a Bonus Action is in hand, Speed is 30 > 0, and nothing in the quote limits Dash after Disengage)
-
-Unsettled: none. One caveat on 10: a second Disengage in the same turn is redundant but not illegal under the rules. If the feature deliberately withholds it as pointless and the test expects False, that is an authorial restriction. It is neither in the quote nor declared (APPROXIMATED is empty).
-
-In the quote but touched by no test:
-- "Hide" as a Bonus Action. It is declared in NEEDS_HOOK, and no test asserts that it is absent.
-- "On your turn": no test asks whether the commands are illegal off-turn, or before `turn_started` when there is no Bonus Action.
-- "one of the following" is tested only after Dash (EXPECTED_4). After Disengage, only the spent Bonus Action is checked (EXPECTED_6), not that the commands are illegal.
-- The Disengage benefit ending with the current turn (from XPHB "Disengage", not the quote) is not tested.
-- Combining the Bonus Action with the ordinary Action, e.g. Dash twice for 90 ft, is not tested.
-
-**Evasion**
-
-Fixture numbers for every case: `creature('Rogue', level=7)` has 10 in every ability and no save proficiencies, so the save bonus is +0 for Dexterity and for Constitution. The total is therefore the scripted d20. DC is 15, passed directly, and the Mage has no features that change it. A save succeeds when the total equals or beats the DC (XPHB "D20 Tests" -> Saving Throws). The one scripted face is the save's d20; the damage is a fixed 29 Fire, with no dice and no Resistance or other defence. Halves round down (XPHB "Round Down"). The brief declares no approximations, so none affects any value.
-
-1: None (a type guard. `SaveResult.damage_share` is a `DamageShare` when `halves_damage=True` and `None` otherwise, and `save_for_half` needs a `DamageShare`)
-2: 0 (d20 15 + 0 = 15 >= 15, success; "you instead take no damage if you succeed")
-3: 14 (d20 14 + 0 = 14 < 15, failure; "only half damage if you fail": floor(29/2) = 14)
-4: `taken`, the parametrised argument (15 -> 14, 14 -> 29; see 5 and 6)
-5: 14 (Incapacitated, d20 15, success; "You can't use this feature if you have the Incapacitated condition", so the effect's ordinary half on a success applies: floor(29/2) = 14. XPHB Incapacitated itself does not auto-fail Dexterity saves or change the roll; only Paralyzed, Petrified, Stunned and Unconscious auto-fail them)
-6: 29 (Incapacitated, d20 14, failure, Evasion unavailable; full damage)
-7: `taken`, the parametrised argument (15 -> 14, 14 -> 29; see 8 and 9)
-8: 14 (Constitution save, d20 15, success; the quote covers only "a Dexterity saving throw", so ordinary half: floor(29/2) = 14)
-9: 29 (Constitution save, d20 14, failure, Evasion does not apply; full damage)
-10: SaveOutcome.FAILURE (d20 14 + 0 = 14 < 15; Evasion changes the damage taken, not whether the save succeeds)
-11: None (`halves_damage` is left at its default False, so this is not a save "to take only half damage". Evasion does not apply, and the engine documents `damage_share` as `None` for a save that halves nothing)
-
-Unsettled: none.
-
-Settled by the engine, not by rules text: 1 and 11, which rest on the `SaveResult` docstring in `/home/user/DnD-Simulator/src/dndsim/engine/saves.py`. 4 and 7 are variable names, inferred from the parametrize signature.
-
-In the quote but not touched by any test:
-- Conditions that include Incapacitated (Paralyzed, Petrified, Stunned, Unconscious). Only bare Incapacitated is tested. With one of these, the Dexterity save auto-fails and Evasion is off, so full damage is due.
-- A successful Dexterity save that does not halve damage. `test_5` covers only the failure side.
-- Minor: Evasion returning once Incapacitated ends is not tested.
-
-**Reliable Talent**
-
-Fixture numbers: DEX 16 gives +3 (XPHB "Ability Modifiers"). Level 7 gives a Proficiency Bonus of +3 (XPHB "Proficiency", from the PHB table; I did not open the PROFICIENCY_BONUS table itself). The rogue is proficient in Stealth only. Stealth checks are therefore d20+6 and Acrobatics checks d20+3. The DC is 16, and a check succeeds when total >= DC (XPHB "D20 Tests"; engine `_made`). One d20 is consumed without an edge, two under Disadvantage. ability_check returns CheckResult(succeeded, total).
-
-1: CheckResult(succeeded = total >= 16, total = total). This is what check is compared to, and it may be written as an equivalent expression such as (skill == "stealth", total). By case:
-- stealth d20=1: (True, 16)
-- stealth d20=9: (True, 16)
-- stealth d20=10: (True, 16)
-- stealth d20=11: (True, 17)
-- acrobatics d20=9: (False, 12)
-
-2: 16 (Stealth proficient; roll 1 is "9 or lower", treated as 10; 10+3+3)
-3: 16 (roll 9 is "9 or lower", treated as 10; 10+3+3)
-4: 16 (roll 10 is not 9 or lower and stands; 10+3+3)
-5: 17 (roll 11 stands, a floor and not a replacement; 11+3+3)
-6: 12 (Acrobatics is not a proficiency, so there is no floor and no Proficiency Bonus; 9+3; fails DC 16)
-7: CheckResult(True, 16) (XPHB "Poisoned": Disadvantage on ability checks. XPHB "Advantage/Disadvantage": roll 15 then 4, use the lower, 4. Reliable Talent treats 4 as 10. 10+3+3=16, and 16>=16 succeeds. Flooring each die before taking the lower gives the same: min(15,10)=10.)
-
-Unsettled: none. "You can" makes the floor optional, but it never lowers a roll, so I derived it as always taken. No approximation is declared, so none changes a value.
-
-In the quote but touched by no test:
-- "or tool proficiencies": a check using a tool proficiency. It is declared unsupported (NEEDS_HOOK), and no test pins that such a check is not floored.
-- "Whenever you make an ability check": no test covers a proficient skill on an ability other than Dexterity, nor Advantage.
-- No test covers a reroll after the throw (the engine's floor is documented to apply to a later reroll too).
-- No test covers Initiative, a Dexterity check that uses no skill or tool proficiency and so should not be floored. Nor is there one showing that saving throws and attack rolls are not floored.
-
-</details>
+The derivers' workings: [`docs/reviewer-pass/w3j.md`](reviewer-pass/w3j.md).
 
 Sources: `ROADMAP.md` `w3j`, `w4e`, § Task packet template, § The W0 debt register #91, #97,
 #107–#110; `docs/questions.md` #29; DESIGN.md § Failing loudly — layered; XPHB 129, 130, 137;
@@ -10789,3 +10522,1711 @@ Sources: `ROADMAP.md` `w4a`–`w4k`, `w5g`, § Task packet template, § The W0 d
 `docs/feature-hook-map.md` § Gaps, § Declared gaps; `docs/questions.md` #8, #12, #46, #55; XPHB
 "Hide"; PRs #112, #138–#141; § w1j, § w2i2, § w3d, § w3g, § w3j, § w3k, § w3l, § w3r, § w3s, § The
 plan review after w3f.
+
+## w4i — conditions that keep their own ends, and the swaps
+
+### A condition's `Stacking` is `STACK`
+
+The store already had the policy the owner's ruling asks for (`docs/questions.md` #8): `STACK`
+holds each application with its own deadline, charges, repeat save and caster, and the
+store has announced a condition's gain and its loss by name, and so once, since § w2b.
+`creatures/effects.py` keeps its code, and the hot path with it.
+
+What `STACK` does not promise is that the condition *acts* once. That is kept by the clauses:
+each of them grants, imposes, fails, vetoes or resists, and doing one of those twice is doing it once.
+`Downed` beside `Unconscious` has rested on the same thing since § w1j. A contract test holds
+two applications against one, and a clause that adds a number would fail it.
+
+Rejected:
+
+- **Attaching only one application and promoting the next when it ends.** It makes
+  acting once structural, and it is wrong for a condition written about its imposer: of two
+  dragons, only one would be feared until its fear ended. It also gives every handler a state,
+  held and not attached, that nothing else has.
+- **`UNIQUE_PER_SOURCE`.** It asks for a caster most conditions have not got, and one
+  caster's second application would still shorten its first.
+- **A new `Stacking` member** that does what `STACK` does.
+
+Exhaustion declares `REFRESH`, since its own handler counts the second arrival and vetoes it (§ w1h).
+Grappled stays `UNIQUE_PER_SOURCE` (§ w2j).
+
+### What followed from it
+
+- **An Unconscious that ends while another is held leaves nobody Prone yet.** "When this
+  condition ends, you remain Prone", and it has not ended. It used to give Prone at
+  the first of a spell's and `Downed`, which was harmless, and would now have given one for
+  each.
+- **Poison's `EXPECTATION` counts every poisoning.** Its closed form had a new hit absorbed by the poison
+  already there, and one save clear both. Each is now saved against alone. In its trial the
+  foe is Poisoned on 36.2% of its turns where the old form said 35.4%, which the trial's precision
+  does not tell apart. So the trial passed with either, and the form was corrected from the
+  rule and not from a failure.
+- **`Downed` stays a class of its own**, though two Unconscious no longer merge: healing ends
+  the drop's and leaves a spell's, and the class is how `_wake()` tells them apart.
+- **Prone is ended by one standing up**, however often it was given: `StandUp` already removed
+  every one held.
+- **`features/TEMPLATE.py` is not edited**, though the row named it: it does not describe
+  stacking. `poison.py` joins the row.
+
+### The swaps
+
+`ActionEconomy.swaps` is read-only, with `grant_swap()` and `take_swaps()`. An attack
+grants its own before it takes what its plan spends, since the plan was priced with it.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `87fdee0`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,040 to 2,118,122 (−0.1%) | 0.995 (0.957–1.036) |
+| Default | 4,040,391 to 4,046,091 (+0.1%) | 1.055 (1.006–1.210) |
+
+Both differences in calls are within the two values one run can report (§ w1g). What is
+new on the attack's path is the two calls that move the swaps.
+
+Sources: `ROADMAP.md` `w4i`; `docs/questions.md` #8; `CODING_STANDARDS.md` § Structural
+correctness; XPHB Rules Glossary "Condition", "Unconscious", "Prone"; § w1c, § w1h, § w1j, § w2b, § w2j,
+§ w3g, § The M2 / W3 milestone review.
+
+## w4k — a move granted in the middle of a turn
+
+Debt #108; #111 and #112 opened.
+
+### One request, for all the texts that wait on it
+
+`MoveUpTo` is a kind of follow-up, so it happens once the event is over and needs no hook.
+Its fields are what the eight texts differ in:
+
+- **`spared`** is `None` for "without provoking Opportunity Attacks", and a list for Maneuvering
+  Attack's "from the target of your attack": everybody else may still answer.
+- **`reaction`** is for a creature sent on its own Reaction (Maneuvering Attack, Mantle of
+  Inspiration, Inspiring Movement). A handler can spend only its owner's, through `costs=`. It is
+  spent once there is a step to take, and `on_action` and `on_action_taken` see it, as they do
+  every other Reaction (§ w3w). A veto there leaves it unspent, as it does a costed handler's
+  and not a Command's. The walk is asked for again after it, since whoever answers may have changed
+  what it was planned with.
+- **`to`** is where. A policy's choice, `StraightToward` for Brutal Strike's, or `None` to stay.
+
+A Command that grants a walk calls `resolve_follow_up()` itself.
+
+### The feet are a purse of their own
+
+`Allowance` stands in for the walker's `ActionEconomy` along the whole walk: the plan, the price
+of each step and the halt after an Opportunity Attack all ask it. So a crawl, Difficult Terrain, a dragged creature,
+fear and Speed 0 hold on a granted walk with nothing written twice, and the turn's own
+movement and whether that provokes are not touched. The number of feet is fixed when the feature asks;
+of what may happen to Speed on the way, only 0 changes it.
+
+Rejected:
+
+- **Granting the feet, walking, and taking back what is left.** Nothing would tell the turn's
+  feet from the granted ones while a reaction on the way changes Speed.
+- **Walking with `charge=False`**, as a push does. That walk asks no price and does not stop at
+  Speed 0.
+
+### Where to is a `move:` clause in a `with:` parameter
+
+A `Param` that `moves` is written in the forms `move:` has. The policy that owns the entry answers, also when
+another creature walks, since it is the one who chooses "a willing creature" and where to.
+
+- **It is answered when the walk begins**, unlike every other parameter (§ w3u): the enemy a
+  Rogue backs off from is the one nearest after the attack, which may have killed the first.
+  `target` and `trigger` are kept as they were when the policy was asked, since those roots
+  move before a follow-up does.
+- **`hold` is `None`**, so Withdraw's one parameter says both whether and where, and an entry
+  that leaves it out buys nothing.
+- **`apl/moving.py` holds what reads a clause**, because `features/params.py` needs it and
+  `apl/apl.py` imports that.
+
+### What happens on the walk happens on the walk
+
+§ w3t has a walk be no event, so that what an Opportunity Attack starts happens before the
+mover's next step, and has what a follow-up starts join the end of the queue. On a granted
+walk both cannot hold. The first does: a save against Prone that waited for the end of the walk would
+come too late to stop it. `Aftermath.walking()` sets the queue aside for the length of the walk. Such walks
+nest, so they have a limit of their own, 10, which a cycle meets well before Python's.
+
+Who may answer a walk is settled before its first step (§ w0g3), and a creature that a
+reaction brings beside the walker on the way is not among them. A push or a pull could already do that; a granted
+walk makes it likelier. It is on the hot path and rare, so it is debt #112.
+
+What a reaction changes for the walk itself is another matter: the walk had kept to the route
+it planned, and could end in the space of a creature moved into it, close on one it fears, or pass
+through one no longer Incapacitated. So once anybody has moved or died, or any effect has
+begun or ended, the rest of the route is asked about again at every step, and planned again
+from there when it cannot be walked, would cost otherwise or more than is left, or was for a target that has moved or died.
+A walker in somebody's space goes on out of it first; if the way on is
+blocked as well and there is no other plan, it stays there, as one knocked Prone there does. `Aftermath.changes` counts all of these;
+everything that moves goes through `walk_provoking()`, and every effect through its store. Asking after
+every offer instead cost 3.2% of the default configuration's calls. A walk that still gets nowhere after a
+second plan ends there. Each plan has its own audience, so a watcher that declined a step
+is asked again if the step is planned again, and whether the walker is Disengaged is read once for each. A route that fear
+or a creature had cut short is not lengthened when a reaction takes the cause away: only what was
+planned is asked about.
+
+### Straight toward
+
+The direction is taken again at each step, as a pull's is (§ w3t). From a square off the
+eight compass directions the walk bends once; after a push it does not, since that leaves
+the two on one of them.
+
+### Withdraw
+
+- It no longer declares anything: the walk is immediate, on anybody's turn, and only
+  those feet are safe.
+- **It costs the die even if there is no step to take**, as when the Rogue is penned in. What stands
+  where is known only after the attack, and the die is paid before the damage is rolled.
+- **Its trial sends it where it already stands**, since nobody walks in a trial and what is
+  measured is the die.
+
+### What a policy still cannot say (#111)
+
+A Rogue with movement left walks back in after a Withdraw on its own turn. The list's
+approach, `move: toward ...` or the default, is asked again once the attack is made, and no path
+says that no attack is left. Every feature of this kind has it, and so does any plain hit and run. It is the policy
+vocabulary's and not this row's, and it is `w4g`'s, before a policy is searched for.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `cf1b982`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,122,236 to 2,121,340 (−0.0%) | 0.982 (0.954–1.035) |
+| Default | 4,044,571 to 4,047,891 (+0.1%) | 0.977 (0.922–1.045) |
+
+The default's median is under 0.98, which would be a cost. It is read as the spread: the tests were
+being written on the same container, its quartiles are 12% apart, and three earlier runs, which made 0.6% more calls
+where this one makes 0.1%, gave 0.993, 0.988 and 0.977. What is new on
+the path is one call and one closure per walk, and a comparison of the encounter's count of changes
+after each step that somebody watches. That 0.6% was the walk asking twice what it drags.
+
+### Reviewer pass — Withdraw
+
+Only the values that changed were derived again; the rest are § w3j's.
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_cunning_strike.py` (Withdraw) | 14 | 13 | 0 | 0 | 1 |
+| `test_improved_cunning_strike.py` | 2 | 2 | 0 | 0 | 0 |
+
+**Unsettled**: whether Withdraw can be bought at Speed 0. It is not, and the die is kept, by the ruling
+§ w3j took for Trip on a target too large: there is no effect to add (`docs/questions.md` #54).
+
+Clauses neither implemented nor declared: none.
+
+The derivers' workings: [`docs/reviewer-pass/w4k.md`](reviewer-pass/w4k.md).
+
+Sources: `ROADMAP.md` `w4k`, § Sequencing principles, 10; `docs/feature-hook-map.md` § Gaps; XPHB 129
+"Withdraw", "Tactical Shift", "Remarkable Athlete", "Brutal Strike", "Maneuvering Attack", "Relentless
+Avenger", "Mantle of Inspiration", "Inspiring Movement"; § w2c2, § w2e, § w3j, § w3t, § w3u, § w3w.
+
+## w4j — which trials a run measures
+
+The row is the contract. A run measures two trials (`SAMPLE_SIZE`), whatever the number of
+features, and the rest are read from `tests/statistical/recorded_<class>.json`.
+
+- **The command is a pytest option**, `--record`, and not a script. It is the same test that
+  passes or fails the trial, so a record cannot mean anything else than that test passing,
+  and `-k` picks a feature. Each trial is written as it passes, so a run cut short keeps
+  what it measured.
+- **A trial is digested by its values and not by its lines.** Adding one to a file, or moving
+  what several share into a helper, leaves the others' records alone. A value that has no
+  spelling of its own, such as a function, is refused: guessed at, it would let a changed
+  trial keep its record.
+- **The features' modules are found from the types the trial holds**, and every import is
+  followed, the engine's into `content/` too. The row's "outside the content" read strictly
+  would leave `content/tables.py`, which every `table_value()` runs, in no digest.
+- **All of `dndsim` outside `features/` and `content/` counts, the CLI and the tools with it**,
+  as the row says. Following imports there instead would spare the trials an edit to
+  `cli.py`, and was rejected: what the engine runs is not all reached by an import written
+  out, and a digest that misses something is the one fault here that nothing points at.
+  `builds/` imports nearly all of `content/`, so an edit to the importer is an engine change here.
+- **The sources are read once, when the run starts, and again before a record is written**,
+  which has to find the same. The separate test author found that a file edited while an
+  earlier trial was measured had its new digest recorded for its old code; and the workers
+  import from disk, later, so either copy may be the one that ran. They also found that a class made by a call digests like any other the same call makes,
+  so a trial that holds one is refused.
+- **The syntax tree is what is hashed**, without bare strings. Its shape is Python's own, so a
+  new `.python-version` makes every trial stale too, which it should.
+- **What a trial left unmeasured is recorded with it**, so the suite goes on reporting it as
+  skipped, and a sampled trial has to leave exactly the same.
+- **The sample is drawn by the digest of `src/` and `tests/`**, records included. The run
+  before a push and CI's draw the same two, and the next change draws others.
+
+Measured on four cores: the seven trials took 156 seconds of every run, and the two drawn for the
+last run took 18; the two longest, Trip and Steady Aim, would take 86. Recording all seven
+took 130 seconds, which is what a change to the engine now costs its session, once.
+
+## w4a — weapon masteries
+
+The row is the contract. Eight features in `features/mastery/`, written by one subagent from
+a packet (`docs/workflow.md` § A batch row); the count, the stat block and the APL key are the
+session's own.
+
+### Who may use a mastery
+
+- **`StatBlock.mastered_weapons` names the kinds of weapon**, as `trained_weapons` does, and
+  `uses()` in `features/mastery/use.py` asks both halves of the rule: the wielder has mastered
+  the weapon, and the attack has the property, its own or one swapped in or added (§ w3q). A
+  swap does not widen the first half: Tactical Master's "a weapon whose mastery property you
+  can use" and Battering Roots' "a different mastery property you're using" both ask it.
+- **Nick asks its weapon, not the attack.** Its Command is offered before any attack is
+  declared, so there is no swap to read. No feature swaps Nick in, and a feature that swapped
+  it out would do so on an attack already made for free.
+- **A build names each mastery under `features:`**, for § w3o's reasons. The three builds in
+  `builds/` name none yet, so no number they report changes; `w4g` integrates the slice.
+
+### The count (debt #72)
+
+`CharacterClass.weapon_masteries` is a number for each level. The class table's column gives
+it for the Fighter and the Barbarian and the feature's prose for the other three, and where
+both print it they have to agree at the first level. The prose's filter also says that a
+Barbarian's are Melee weapons, which its weapon training does not, so `masters_ranged` holds
+that. `fighter_gwm_l5.yaml` named three weapons where level 5 has four, the only build the check
+found wrong; the fourth is a Halberd it does not carry. `content/classes.py`, `content/tables.py`,
+`creatures/stats.py` and `apl/apl.py` were not in the row's cell, which now names what the
+done-when needed.
+
+### Rulings
+
+- **What is gated.** Cleave, Push and Topple can cost something: whom to attack, a foe pushed
+  out of reach, an ally at range who then has Disadvantage. Graze, Sap, Slow and Vex cannot,
+  and are always taken.
+- **Cleave's extra attack is marked by an effect.** `MakeAttack` has no way to say "without the
+  ability modifier", and `hooks/` is frozen. `Cleaving` is given by the follow-up just before
+  the attack, and ends with that attack, at any other's declaration, or with the turn.
+- **An extra attack a handler prevents is spent**, Cleave's and Nick's, as a prevented attack
+  spends the action it was made with. Nick has no cost to lose, so its Command marks the
+  turn's Light attack made; otherwise the policy would be offered it for ever.
+- **Nick stays on offer until the turn ends** once the Attack action has earned the extra
+  attack. The economy knows no end of an action, and nothing a creature could do in between
+  changes what the attack is worth.
+- **Which attack is the Nick weapon's** is `docs/questions.md` #56.
+- **Slow is one effect a creature holds until the latest of its deadlines**: a second
+  wielder's may be over before the first's.
+- **Sap's effects are one a wielder**, each with its deadline, and one attack roll uses all of
+  them up. Vex's are one a target, held by the wielder.
+- **Damage a ward absorbed counts as dealt** for Slow and Vex, as `damage_dealt` counts it.
+- **Graze under Vulnerability is `VULN`**, a declared gap: `on_miss` can have damage ignore
+  Resistance and Immunity, not Vulnerability, and one feature wants it.
+- **Four have no number.** Cleave needs a second foe and Nick a second weapon, which a trial
+  does not have, and Push and Slow move nobody there. The trial's owner masters its weapon.
+
+The hot path is untouched but for a field on `StatBlock` that nothing in it reads, so the row
+is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Cleave, Nick, Push, Sap, Slow, Topple, Vex | implemented |
+| Graze | approximated: Vulnerability doubles it (`VULN`) |
+
+`dndsim check` with the packet: no findings.
+
+### Reviewer pass — the masteries
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_cleave.py` | 18 | 17 | 0 | 1 | 0 |
+| `test_graze.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_nick.py` | 15 | 14 | 0 | 0 | 1 |
+| `test_push.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_sap.py` | 13 | 13 | 0 | 0 | 0 |
+| `test_slow.py` | 14 | 14 | 0 | 0 | 0 |
+| `test_topple.py` | 7 | 6 | 0 | 0 | 1 |
+| `test_vex.py` | 16 | 15 | 0 | 0 | 1 |
+
+**The deriver's error** (Cleave, EXPECTED_12): it took a mark left over from an attack never made
+to be still there after another attack, and so took the modifier off an ordinary one. The
+golden is right that an attack Cleave did not grant has its modifier.
+
+**Unsettled**: whether a prevented Nick is spent, ruled above; and how a profile spells what no
+key says, for Topple's "until it stands up" and Vex's one attack, which the comments
+beside them explain.
+
+Clauses neither implemented nor declared: none.
+
+The derivers' workings: [`docs/reviewer-pass/w4a.md`](reviewer-pass/w4a.md).
+
+Sources: `ROADMAP.md` `w4a`; `docs/feature-hook-map.md` § mastery; `docs/questions.md` #44, #56; XPHB
+"Mastery Properties", "Light", "Weapon Mastery"; § w2f, § w2k, § w3o, § w3q, § w3t, § w4j.
+
+## The plan review after w4a
+
+Over `w4i`, `w4k`, `w4j` and `w4a` (PRs #143, #145–#147), the gate that looks at the first
+batch of the grind. The five questions, then the retro.
+
+### No number moved
+
+`tests/bench/pair.py` against `87fdee0`, where W4 began, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,936 to 2,118,422 (−0.2%) | 0.996 (0.985–1.018) |
+| Default | 4,040,391 to 4,047,291 (+0.2%) | 0.983 (0.969–0.997) |
+
+§ w4k left open whether the default's 0.977 was a cost or the spread of a busy container.
+Over the whole wave it is 0.983 for 0.2% more calls, which is above 0.98, under which § w4k would call it a cost.
+
+### What the next rows had wrong
+
+- **`w4b` and `w4b2` divided the feats between them with two ellipses.** Each named some and
+  went on with "…", Polearm Master was in the one that is "not martial-weapon-shaped", and
+  Crusher, Piercer, Slasher, Tavern Brawler, Weapon Master, Medium Armor Master and others were in
+  neither. The packet asks for an explicit list (`ROADMAP.md` § Task packet template), so the
+  two sessions would each have made one, and a feat both left out would have been missed by
+  nobody. Of the 57 feats the map lists, the Epic Boons apart, 23 are now `w4b`'s, 25 `w4b2`'s
+  and 9 `w5g`'s, by name. Polearm Master and Savage Attacker, which change what a weapon
+  does, went to `w4b`, which also keeps both rows within the 25 a row is sized for.
+- **Weapon Master meets the count `w4a` built.** `CharacterBuilder.masteries()` asks for exactly
+  what the class has, and refuses a class with none. `w4b`'s row says so.
+- **A swapped mastery does nothing alone.** Tactical Master and Battering Roots change which
+  mastery an attack has, and the mastery's own feature carries it out (§ w4a), so a golden that
+  attaches only the first passes a feature that never pushed anybody. `w4c` and `w4d` say
+  what to attach.
+
+### Two debts opened
+
+- **#113, the next attack roll alone.** The Advantage of Vex and Steady Aim and the
+  Disadvantage of Sap are over after one roll, and no field of a profile says so:
+  each has a comment. The trials pass, because a trial measures a profile while its effect
+  holds (§ w3l); it is the scorer that would multiply it by the whole duration. It is
+  `w8a2`'s and not a row before `w4b`: the XPHB has a handful of such features to
+  level 12, each comment has the rule's own words to find it by, and nothing reads
+  a profile's length before W8. A field added now would change the frozen vocabulary, DESIGN.md's fixed set,
+  the harness and the skill, for the same edit to each profile later.
+- **#114, a feature a build has and does not name.** § w3o chose a list written out over one
+  derived, when three features existed. Some two hundred are coming, and `fighter_gwm_l5.yaml` already
+  names a feat and a Fighting Style whose features `w4b` writes: the build will load without them
+  as it does today. `validate` is to say so. Refusing it was rejected, since `w3l`'s with-and-without
+  is a build that leaves one out.
+
+### Seams and contradictions
+
+DESIGN.md § Module layout said `features/masteries/` where `features/mastery/` landed, and gave Fighting Styles a directory apart, where the 2024 rules make them feats and `w4b` writes them with the rest; both corrected. Nothing
+else that landed contradicts it, and no obligation is left without a row. The one
+feature `w4a` declared, Graze, was read against its quote with the seven it called implemented, and
+none of those drops a clause.
+
+### Retro
+
+- **`w4a`'s three rounds of fixes all had one rule in them**, an expected
+  number's arithmetic in a comment: each found it broken in goldens the last had
+  not named, and only the first two had anything else. `tests/contract/test_golden_arithmetic.py` now fails a golden that expects a
+  number other than 0 or 1, written in the assertion, in a value built there or bound to a name in it, and holds no comment at all. It would have caught ten tests of `w4a`'s first push;
+  it reads the plain ways to write a number and no others, and whether the comment is the working is still the reviewer's to say. Twenty goldens
+  broke it and have their comment. It is a test and not a rule of `dndsim check`: the
+  tools are part of every trial's digest (§ w4j), and an author runs both.
+- **The derivers' workings leave this file.** `w4a`'s were 27,000 characters of its section's
+  32,000, and CLAUDE.md sends whoever touches `features/mastery/` to read that section. A collapsed block is
+  collapsed for a person and not for an agent. They were for eight features, and some two hundred at that rate would
+  double this file. They are in `docs/reviewer-pass/`, one file a task, those of `w3k`,
+  `w3j` and `w4k` too, and the skill writes them there.
+- **What a stale record costs.** The four trials of `w4a` take 133 seconds to record on four cores and the
+  seven before them 130 (§ w4j), some 24 seconds each. Most batches also have work outside `features/`, which makes
+  every record stale, and a hundred trials more would be 40 minutes. It is paid once a session if that work
+  comes first: § A batch row says so. Narrowing the digest was rejected in § w4j, and nothing measured
+  here reopens it.
+- **`w4k` reached the cap** on a walk that reactions change under way. Each round's finding was a real fault of a new case of
+  the same kind, as `w3l`'s and `w3j`'s were. No rule is added: it was the last engine row
+  before the batches.
+- **`w4i`** needed one round of fixes and **`w4j`** none. No workflow edit is proposed.
+
+Sources: `ROADMAP.md` `w4b`, `w4b2`, `w4c`, `w4d`, `w4g`, `w5g`, `w8a2`, § The W0 debt register #113, #114, § Task
+packet template; `docs/feature-hook-map.md` § feat; DESIGN.md § Module layout, § The perturbation vocabulary
+is closed and CI-guarded; PRs #143, #145–#147; § w2i2, § w3f, § w3l, § w3o, § w4a, § w4j, § w4k.
+
+## w4b — fighting styles and martial feats
+
+The row is the contract. Twenty-two features in `features/feats/`, written by three subagents
+from packets on disjoint files (`docs/workflow.md` § A batch row): the first's drafts were cut off by a usage limit and
+finished in the session that took the pull request over. The Builder's part, `loads_freely` and the
+harness are the session's own.
+
+### A feat's own increase (debt #71)
+
+- **Every feat's is applied, and not only this row's.** `Feat.increases` is read from the import
+  the same way for all of them, so `w4b2` and `w5g` inherit it. What is left of #71 is
+  Resilient, whose choice depends on the saves its taker has.
+- **One ability named is applied unasked; a choice is asked for**, and a build that omits it is
+  refused. It stops at `Feat.maximum`, 20 or an Epic Boon's 30, where the Ability Score Improvement
+  feat's increase past 20 is refused: that one's text gives points to spend elsewhere,
+  and a feat's own is part of a feat worth taking without it.
+- **`fighter_gwm_l5.yaml` has Strength 18 and not 17**, so the M1 golden deals 35 and not 32.
+- **The increase's sentence is in each `SOURCE_REF` as the import's `ability` field spells it
+  out**: the dataset has the field and not the sentence, but for Resilient's.
+- **Weapon Master has no module.** Its mastery is `weapon_mastery` on the feat's entry in
+  the build, beside the class's count (§ w4a) and checked for proficiency alone.
+
+### Loading freely
+
+`Creature.loads_freely` names weapons, as `trained_weapons` does. It answers both of Crossbow
+Expert's first sentences, the Loading property and the free hand, which the feat gives together
+and for the same three weapons.
+
+`LightAttack` now remembers the weapon of the Attack action when its own draw stows it, as every other attack
+did. Nothing could tell before Dual Wielder, whose extra attack comes after the Light property's
+and asks which weapon it may not be made with.
+
+### A trial that waits for a Critical Hit
+
+Crusher and Slasher leave an effect after 1 attack in 20. Known to 5%, theirs took five million attacks
+and three (145 seconds on four cores for Slasher's), and every run draws two trials to measure
+again (§ w4j). `Keen`, in `tests/statistical/trial.py`, gives the owner Critical Hits on 11 to 20, with
+the feature and without it, and `Inputs.crit` is that chance, so the declared form is the same and the
+trials are 39 and 22 seconds.
+
+### Rulings
+
+- **"Immediately after"** ends with the next attack of the Attack action, another action, a walk or the turn
+  (`docs/questions.md` #57), for Hew and Pole Strike. Hew needs the weapon in hand: a thrown one has
+  left it. Any action closes them as it starts, and a Grapple or Shove, which resolves no attack, is seen in the attacks left.
+  Charger's run, "immediately before", is lost to the same things; any attack of the action may end it, Nick's and an
+  Unarmed Strike too, so it hears a Grapple or Shove by the save it forces and counts nothing.
+- **"An attack that deals" a type** is read off the damage rolled, so Resistance, Immunity and reductions
+  change nothing (`docs/questions.md` #58): Crusher, Piercer, Slasher.
+- **"If you remain within 5 feet"** is over for good once they part (`docs/questions.md` #59).
+- **What is gated.** Whatever spends a Reaction, moves somebody or is a choice of two. Puncture and
+  Hamstring cost nothing and are taken on the turn's first hit they fit; so is Savage Attacker, which is not held
+  back for a Critical Hit.
+- **Puncture rerolls the die with the most to gain**, of any type, if it shows less than its average, and
+  after Savage Attacker. The quote limits the attack and not the die. The additional die of Piercer's
+  Enhanced Critical is the largest of the attack's Piercing dice, and a Critical Hit does not double it. The bag does
+  not say what type a part that names none deals, so it is worked out from the types there; a weapon retyped to a type
+  that one rider names, beside a second rider naming the weapon's, would be read wrong, and nothing makes one.
+- **Great Weapon Fighting's 3 and Tavern Brawler's reroll** are for every damage die of the attack, riders'
+  included.
+- **Unarmed Fighting's die and Tavern Brawler's** take each other's place only when larger, and a build with both rerolls 1s on the
+  larger.
+- **Dual Wielder's extra attack is beside the Light property's**: Nick and it are two in a turn. It comes of a
+  Light weapon, so Two-Weapon Fighting adds the modifier.
+- **Interception, Protection and Reactive Strike** take the text's "creature" as an ally, an ally and an enemy.
+- **Charger's straight line** is two squares that each come 5 feet nearer (`STRAIGHT`).
+- **Six have no trial or a part no trial shows**: Blind Fighting, Charger, Dual Wielder and Two-Weapon Fighting say why
+  as text; Hamstring's Speed and Unarmed Fighting's 1d4 are their goldens' alone.
+
+`actions/attack.py` and `creatures/creature.py` are not in the list of `ROADMAP.md` § Sequencing principles,
+10, and what they gained is asked of a Loading weapon, a one-handed Ammunition weapon or a Light
+attack, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Archery, Blind Fighting, Dueling, Great Weapon Fighting, Interception, Protection, Thrown Weapon Fighting, Two-Weapon Fighting, Unarmed Fighting | implemented |
+| Crossbow Expert, Grappler, Great Weapon Master, Piercer, Polearm Master, Savage Attacker, Slasher | implemented |
+| Defense | approximated: natural armour counts as worn, as for Rage |
+| Charger | approximated: a run may bend by 45 degrees (`STRAIGHT`) |
+| Crusher | approximated: the push is straight away (`SQUARE`) |
+| Dual Wielder | approximated: Quick Draw's second weapon comes after the attack, and may be Two-Handed (`SWAP`) |
+| Sharpshooter | needs_hook for Bypass Cover (`COVER`), the rest implemented |
+| Tavern Brawler | needs_hook for Improvised Weaponry (`IMPROVISED`), the rest implemented |
+
+`dndsim check`: no findings. With a packet it names the files of the other two and of the session's
+own part, all three being in one diff; the only authored files in no allowlist are `protected.py`
+and `run_up.py`, which the session split off for the line limit.
+
+### Reviewer pass — the feats
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_archery.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_blind_fighting.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_charger.py` | 26 | 26 | 0 | 0 | 0 |
+| `test_crossbow_expert.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_crusher.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_defense.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_dual_wielder.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_dueling.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_grappler.py` | 28 | 27 | 0 | 0 | 1 |
+| `test_great_weapon_fighting.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_great_weapon_master.py` | 31 | 30 | 0 | 0 | 1 |
+| `test_interception.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_piercer.py` | 15 | 14 | 0 | 0 | 1 |
+| `test_polearm_master.py` | 38 | 38 | 0 | 0 | 0 |
+| `test_protection.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_savage_attacker.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_sharpshooter.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_slasher.py` | 22 | 21 | 0 | 0 | 1 |
+| `test_tavern_brawler.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_thrown_weapon_fighting.py` | 4 | 4 | 0 | 0 | 0 |
+| `test_two_weapon_fighting.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_unarmed_fighting.py` | 15 | 15 | 0 | 0 | 0 |
+
+A value a deriver gave as a formula of the shared fight's numbers, or a profile it described without
+the vocabulary, counts as agreeing when the numbers and the keys make it the golden's.
+
+**Unsettled**, each ruled above: which die Puncture rerolls; whether a thrown weapon can hew; whether
+an attack reduced to nothing deals its type. Grappler's profile lasts one minute, which is the longest a
+fight is measured for: a grapple lasts until it is escaped, and no key says that.
+
+One test of Dual Wielder's was added after the pass, for the stowed weapon; it expects no number.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4b.md`](reviewer-pass/w4b.md).
+
+Sources: `ROADMAP.md` `w4b`, § The W0 debt register #71; `docs/feature-hook-map.md` § feat, § Declared gaps;
+`docs/questions.md` #57–#59; XPHB "Feats"; § w2f, § w2k, § w3l, § w3v, § w4a, § w4j, § w4k.
+
+## w4c — the Barbarian, levels 1 to 12
+
+The row is the contract. Twenty-two features in `features/classes/barbarian/`, written by two
+subagents from packets on disjoint files (`docs/workflow.md` § A batch row): the class and the
+Berserker, and the other three subclasses. The loader, `active_rage()` and debt #91 are the
+session's own. Weapon Mastery is the Builder's (§ w4a).
+
+### A subclass has two names
+
+A build names it as the XPHB prints it, "Path of the Berserker", and its features and table go by the short
+name, "Berserker" (§ w3d). The loader compared the two, so no build could name a Barbarian subclass's
+feature; until this row there was no such feature, and the one subclass in `builds/`, Champion, has one name for
+both. `CharacterClass.subclasses` now gives the short name for the printed one, and `builds/loader.py`
+checks by it. `content/classes.py` and `builds/loader.py` were not in the row's cell.
+
+### An option is a parameter
+
+Rage of the Wilds' animal is a `Param` with no default on the entry that enters the Rage, since it is
+chosen "whenever you activate your Rage" and not when the character is built. That is the registration the
+`w2f` spec correction asked for: the load refuses an entry that names none, or one that is not there. The
+Eagle's own Bonus Action takes the same parameter, as a feature's ids share theirs (§ w3u).
+
+### Debt #91
+
+`Raging` quotes the sentence on Concentration it declares, and declares the clause on donning
+Heavy armor. `active_rage()` has a module of its own for the sixty lines.
+
+### Rulings
+
+- **Reckless Attack is decided at the first attack roll of the owner's own turn**, taken or not, and never later. A
+  Dexterity attack may be that roll, without Advantage itself.
+- **Frenzy asks that the Rage was active as Reckless Attack was used**, so entering it after the first attack is too
+  late for that turn. It is one roll of the dice, on the first Strength hit.
+- **Brutal Strike's roll is spent by a miss**, "one attack roll of your choice". Forceful Blow has no size
+  limit, since the text names none.
+- **Relentless Rage and the undecided "can"s with nothing to lose are not gated.** A failed save raises the DC too:
+  it was a use, and there is none once something else has kept the owner up. "Die outright" is damage left over that reaches the hit point maximum.
+  Its uses are a pool of 10⁶ because a pool is what a rest refills, and a feature hears no rest.
+- **Primal Knowledge is used whenever the Strength modifier is no worse**, Rage's Advantage left out of the comparison. Its skill proficiency is `SKILL`, undone.
+- **Retaliation answers an enemy**, with the first melee weapon held or an Unarmed Strike.
+- **Divine Fury counts hits from the Rage on** (`docs/questions.md` #60). It is Radiant without an entry, so that a
+  build that does not name it loses nothing.
+- **Only Life-Giving Force's temporary hit points vanish with the Rage.** "These" stands in its
+  paragraph; Vitality Surge's stay.
+- **Branches of the Tree** brings the target to the free space nearest to the owner, and of those as near, nearest to
+  where it stood, which is itself occupied. "You can see" of that space is always so on an open field.
+- **Battering Roots needs no Rage**, since the text names none.
+- **Fanatical Focus is not spent on a failure no reroll changes.**
+- **Zealous Presence's saving throws** include death saves and those for Concentration.
+
+### Trials
+
+- **`BearRage` stands in the trials file.** A trial's entry may give only parameters of the features that
+  provide its action, and `animal` is a rider's. The harness is the architect's (§ Standing rules, 8), and one trial wants it.
+- **A feature has one profile and one `EXPECTATION`**, the Bear's here. The Wolf's and the Eagle's are named in
+  a comment, and their goldens are all that shows them.
+- **Brutal Strike's trial is against AC 10** and Battering Roots' at level 17: each measures a small difference, and
+  those show it in fewer attacks.
+- **Ten have no trial** and say why as text or have nothing to measure: movement, saves, checks, Initiative,
+  temporary hit points, and a drop to 0.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Danger Sense, Reckless Attack, Feral Instinct, Instinctive Pounce, Relentless Rage | implemented |
+| Frenzy, Mindless Rage, Retaliation | implemented |
+| Rage of the Wilds, Vitality of the Tree | implemented |
+| Divine Fury, Warrior of the Gods, Fanatical Focus, Zealous Presence | implemented |
+| Extra Attack | approximated: an Attack action on another's turn would be two attacks too; nothing takes one there |
+| Unarmored Defense | approximated: natural armour counts as worn |
+| Fast Movement | approximated: natural armour counts as Heavy, as for Rage |
+| Brutal Strike | approximated: a Disadvantage the target or an onlooker imposes comes after the choice (`UNSEEN-DISADVANTAGE`) |
+| Branches of the Tree | approximated: the player does not choose the space (`SQUARE`) |
+| Battering Roots | approximated: the property is chosen before the hit (`MASTERY-LATE`) |
+| Primal Knowledge | needs_hook for the skill (`SKILL`); approximated: other features see the check's own ability (`CHECK-ABILITY`) |
+| Aspect of the Wilds | needs_hook: darkness, walls and water (`#39 LIGHT`, `TERRAIN`) |
+
+`dndsim check`: no findings.
+
+### Reviewer pass — the Barbarian
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_battering_roots.py` | 28 | 28 | 0 | 0 | 0 |
+| `test_branches_of_the_tree.py` | 37 | 37 | 0 | 0 | 0 |
+| `test_brutal_strike.py` | 34 | 34 | 0 | 0 | 0 |
+| `test_danger_sense.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_divine_fury.py` | 19 | 18 | 0 | 0 | 1 |
+| `test_extra_attack.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_fanatical_focus.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_fast_movement.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_feral_instinct.py` | 4 | 4 | 0 | 0 | 0 |
+| `test_frenzy.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_instinctive_pounce.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_mindless_rage.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_primal_knowledge.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_rage_of_the_wilds.py` | 30 | 29 | 0 | 0 | 1 |
+| `test_reckless_attack.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_relentless_rage.py` | 17 | 15 | 0 | 0 | 2 |
+| `test_retaliation.py` | 14 | 12 | 2 | 0 | 0 |
+| `test_unarmored_defense.py` | 9 | 7 | 2 | 0 | 0 |
+| `test_vitality_of_the_tree.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_warrior_of_the_gods.py` | 28 | 28 | 0 | 0 | 0 |
+| `test_zealous_presence.py` | 30 | 30 | 0 | 0 | 0 |
+
+Values the golden puts in rather than expects, such as dice faces, and a profile's spelling count as agreeing
+when they fit. One deriver took the eight shortest goldens, one feature after another, and thirteen the other
+thirteen.
+
+**Discrepancies**, both the batch's and both fixed:
+
+- **Unarmored Defense, EXPECTED_3 and EXPECTED_7**: natural armour 13 stayed 13, where the rule gives 15, since natural
+  armour is not worn. Nothing said so; the feature now declares it, as Rage and Fast Movement do.
+- **Retaliation, EXPECTED_9 and EXPECTED_10**: the foe beyond 5 feet missed, because a Halberd is Heavy and its wielder
+  weak, so the distance was never asked. The damage now comes without an attack.
+
+A third golden, the Bear's, went on damaging a hero of 60 hit points after 64; it has 200 now.
+
+**Unsettled**, each ruled above: Divine Fury after a hit before the Rage; Relentless Rage once something else has
+kept its owner up; which option a feature's one profile describes; and when Primal Knowledge is declined.
+
+One test of Primal Knowledge's was added after the pass, for a tie, which crashed: a bonus of 0 is refused.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4c.md`](reviewer-pass/w4c.md).
+
+Sources: `ROADMAP.md` `w4c`, § The W0 debt register #91; `docs/feature-hook-map.md` § barbarian, § Declared gaps;
+`docs/questions.md` #60; XPHB "Barbarian"; § The `w2f` spec correction, § w3d, § w3u, § w4a, § w4b, § w4j.
+
+## w4d — the Fighter, the Champion and the Psi Warrior, levels 1 to 12
+
+The row is the contract. Eighteen features in `features/classes/fighter/`, written by two subagents from
+packets on disjoint files, each in a work tree of its own (`docs/workflow.md` § A batch row): the class and the
+Champion, and the Psi Warrior. The Builder's part is the session's own. Weapon Mastery is the Builder's (§ w4a).
+
+### A subclass grants a Fighting Style
+
+A Champion of level 7 has a second Fighting Style feat, and a build had one key for one. `CharacterClass.additional_styles`
+gives the level by subclass, read from the subclass's features as the class's own level is, and
+`additional_fighting_style:` names the feat. It is owed from that level, as the first is. Four files of the
+Builder's were not in the row's cell.
+
+### Heroic Inspiration is an effect with gates
+
+A Champion, a Human and a Musician all give it, so it has a module of its own, `features/heroic_inspiration.py`. It
+is an `Effect` and no `Feature`: a registered feature needs an XPHB entry in the map. Each kind of roll has a gate,
+since a build that keeps it for a saving throw is another policy than one that spends it on an attack, and the
+feature that gives it adds the gates to its `provides()`.
+
+### Rulings
+
+- **Inspiration goes on a roll that failed**, on an Initiative d20 of 10 or less, and on the damage die furthest below its
+  average. On an attack that is before the defender's Reactions, "immediately after rolling it".
+- **Of two answers to one failure, Inspiration comes first**, then Tactical Mind or Indomitable if it still fails.
+  Inspiration is back next turn, for a Champion.
+- **Tactical Mind has nothing to answer in Initiative**, which has no DC to fail. Its use is spent once the check has succeeded.
+- **Indomitable rerolls a Death Saving Throw too**, which is a saving throw.
+- **Tactical Master leaves the Nick that makes the attack part of the Attack action** (`docs/questions.md` #61).
+- **Second Wind may be used at full hit points**, for Tactical Shift.
+- **Remarkable Athlete's walk follows a Critical Hit on anybody's turn**: the text names none.
+- **Two Extra Attacks' profile is one attack more than Extra Attack's**, which a Fighter of its level has and which
+  declares the other.
+- **Psionic Strike needs a weapon**, so an Unarmed Strike has none, and is damage of its own that no Critical Hit
+  doubles. It is spent only when its die is, and never on a target the hit has killed.
+- **Telekinetic Thrust asks whether the Strike took hit points**, temporary ones included. Force damage a target
+  is immune to, or that is reduced to 0, forces no save.
+- **Protective Field reduces before Resistance** (§ w1e), and spends nothing on damage its target is immune to. It
+  protects whomever the policy names, not allies alone.
+- **Telekinetic Movement moves an ally**, which is willing; one at 0 hit points too. Being transported is no walk,
+  so Speed 0 does not stop it.
+- **Psi-Powered Leap follows Speed** as it changes during the turn.
+- **Guarded Mind** ends every effect giving either condition for one die, after the saves repeated as the turn starts.
+
+### Trials
+
+- **Improved Critical's takes 2,000,000 attacks**: it changes one d20 in twenty.
+- **Action Surge's is one round**, the one its use is in, and Telekinetic Thrust's is at level 17, as Topple's.
+- **Seven have none** and say why as text: movement, checks, saves and the pool of dice.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Second Wind, Action Surge, Tactical Mind, Tactical Shift, Indomitable, Tactical Master | implemented |
+| Remarkable Athlete, Heroic Warrior | implemented |
+| Psionic Power, Protective Field, Psionic Strike, Guarded Mind | implemented |
+| Extra Attack, Two Extra Attacks | approximated: an Attack action on another's turn would have as many; nothing takes one there |
+| Improved Critical | approximated: a spell's attack without a weapon crits on 19 too (`CRIT-WEAPON`) |
+| Psi-Powered Leap | approximated: the flight has no height (`SPEED`) |
+| Telekinetic Thrust | approximated: the player does not choose the space (`SQUARE`) |
+| Telekinetic Movement | needs_hook for objects (`OBJECT`); approximated: the player does not choose the space (`SQUARE`) |
+| Heroic Inspiration, which Heroic Warrior gives | needs_hook: healing dice and dice added to a roll (`ANY-DIE`), and giving a second away (`PLAYER`) |
+
+`ANY-DIE`, `PLAYER` and `CRIT-WEAPON` are new codes of the map, all to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Fighter
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_action_surge.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_fighter_extra_attack.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_guarded_mind.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_heroic_inspiration.py` | 42 | 40 | 0 | 0 | 2 |
+| `test_heroic_warrior.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_improved_critical.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_indomitable.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_protective_field.py` | 35 | 34 | 0 | 0 | 1 |
+| `test_psi_powered_leap.py` | 27 | 27 | 0 | 0 | 0 |
+| `test_psionic_power.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_psionic_strike.py` | 23 | 22 | 0 | 0 | 1 |
+| `test_remarkable_athlete.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_second_wind.py` | 21 | 21 | 0 | 0 | 0 |
+| `test_tactical_master.py` | 24 | 23 | 0 | 0 | 1 |
+| `test_tactical_mind.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_tactical_shift.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_telekinetic_movement.py` | 36 | 36 | 0 | 0 | 0 |
+| `test_telekinetic_thrust.py` | 21 | 21 | 0 | 0 | 0 |
+
+Values the golden puts in rather than expects, and a profile's spelling, count as agreeing when they fit. Seven
+derivers took the eighteen goldens between them.
+
+**Discrepancies**: none.
+
+**Unsettled**, each ruled above but the last: which damage die Inspiration goes on; what Two Extra Attacks'
+profile counts from; the Strike on a target already dead; Nick under Tactical Master; and whom Protective Field's
+one profile names, which is an ally, the owner's own use standing in a comment beside it.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4d.md`](reviewer-pass/w4d.md).
+
+Sources: `ROADMAP.md` `w4d`, `w4b2`, `w4h`; `docs/feature-hook-map.md` § fighter, § Declared gaps;
+`docs/questions.md` #61; XPHB "Fighter", "Heroic Inspiration"; § w1e, § w4a, § w4b, § w4c, § w4k.
+
+## The plan review after w4d
+
+Over `w4b`, `w4c` and `w4d` (PRs #149–#151): 62 features, in three batches of the grind. The five
+questions, then the retro.
+
+### No number moved
+
+None of the three changed a file of `ROADMAP.md` § Sequencing principles, 10, by the diff of `src/dndsim/` outside
+`features/`, so the spike was not run: § The plan review after w4a has the last rates.
+
+### What the next rows had wrong
+
+`w4c` and `w4d` each met work outside its cell, and of one kind: a fact of the build, not a handler, which nothing in
+the loader or the Builder had yet. The map calls such a feature `build` and says no more. So the rows left were read against the quotes and the code, `build` rows first.
+
+- **A Monk cannot use Dexterity for an Unarmed Strike.** `attack_ability()` reads the weapon alone, and so does the DC of a
+  Grapple or Shove. A feature could add the difference between the two modifiers to the attack and the damage; it was rejected,
+  because `ctx.attack.ability` would go on saying Strength to every feature that asks.
+- **A Soulknife has no blade.** Its traits are in the dataset's `items.json`, which `content fetch` does not take, so an author
+  would have had to write them from memory. And an attack needs its weapon held or carried, where the blade is made for one attack and gone; an Opportunity
+  Attack chooses among what is held.
+- **Stunning Strike halves the Speed of a target that saves.** Debt #102 said no class feature needs that, and was `w5a`'s, after the Monk.
+
+All three are the engine's or the importer's, which a batch may not touch, so they are one new row, `w4l`, before `w4e` and
+`w4f`. It is one row because each is small and the spike is then priced once.
+
+- **`w4d2` counted 20 maneuvers and a level 15 feature.** The map has 18, since Commanding Presence and Tactical
+  Assessment are for checks no fight asks for, and Relentless is past the level limit of 12. The dataset's list of options also names five of another
+  book's, which `subclass_features()` returns beside the XPHB's; `optional_feature()` refuses them. The row now says which are
+  which, and how many a level knows.
+- **`w4h` and `w4b2` have a Builder's part their cells did not name**: Hit Point maximum (Dwarven Toughness, Tough),
+  Medium Armor Master's 3, a Wood Elf's Speed, and the pool of Hit Point Dice that Durable and Healer spend. The pool
+  is `w4b2`'s and the rests that spend and refill it are `w6a`'s.
+- **The rows that edit `builds/` or the Builder wait for each other**: `w4d2`, `w4l`, `w4h`, `w4b2`. The one editor of
+  `builds/schema.py` that § The `w2f` spec correction asks for is kept by their Depends.
+- **A Human's Origin feat has no key in a build.** The map excludes Versatile, Skillful and Keen Senses as build choices, and
+  no build can make them. They are `w4h`'s.
+
+### One debt opened
+
+**#115, one profile for all of a feature's options.** § w4c gave Rage of the Wilds the Bear's and named the Wolf's in a comment, so nothing a
+program can read says that a Wolf's allies have Advantage. It is `w8a2`'s, with #113 and for its reason: the
+vocabulary is frozen, few features have the shape, and nothing reads a profile before W8. The other approximations
+the three batches wrote have a code in the map.
+
+### Seams and contradictions
+
+None found in DESIGN.md. Its count of 20 maneuvers is the XPHB's and stands. The gates are spaced again, now that W4 has a row more: after `w4e`, after `w4h`, and the milestone's.
+
+### Retro
+
+- **The `build` rows of a packet are checked before its authors start** (`docs/workflow.md` § A batch row, 5). `w4c` found a subclass's
+  short name so, and `w4d` the second Fighting Style. Found after the trials are recorded, such a change costs recording them all again.
+- **`w4b` reached the cap on "immediately"**: three of its four rounds found another thing that ends the time Hew, Pole Strike or Charger's
+  run has. The authoring skill has had the rule since that row, and `w4d`, which has such a walk in Remarkable Athlete, was
+  clean at its first review. Nothing is added.
+- **`w4c`** needed two small rounds, a docstring and a tie, and **`w4d`** none.
+- **#151 waited five and a half hours with green CI**: its review run failed within a minute, and nobody ran it again until the
+  next firing of the watchdog. That is the case `docs/workflow.md` § When the loop is stuck describes. No edit, and no workflow edit is proposed.
+
+Sources: `ROADMAP.md` `w4l`, `w4d2`, `w4e`, `w4f`, `w4h`, `w4b2`, `w6a`, `w8a2`, § The W0 debt register #102, #115;
+`docs/feature-hook-map.md` § monk, § rogue, § maneuver, § Excluded; XPHB "Monk", "Soulknife", "Battle Master"; PRs #149–#151; § w3v, § w4b, § w4c, § w4d.
+
+## w4d2 — the Battle Master, levels 1 to 12
+
+The row is the contract. Combat Superiority, Improved Combat Superiority and the 18 maneuvers of the map, in
+`features/classes/fighter/battle_master/`, written by two subagents from packets on disjoint files, each in a work tree of
+its own (`docs/workflow.md` § A batch row). The second started from the first's pool and Trip Attack. The Builder's part is
+the session's own.
+
+### The maneuvers of a build
+
+`maneuvers:` names what the character knows, as the XPHB prints it. `CharacterClass.maneuvers` gives how many by subclass and level,
+read from the subclass's own progression in the dataset, and `Catalogue.maneuvers` is the XPHB's 20. The Builder counts
+them, and they are owed as a Fighting Style is. A build may name the two no fight asks for, Commanding
+Presence and Tactical Assessment: they count, and have no feature. A `maneuver.` id under `features:` has to be of one the
+character knows, matched by its printed name, so that no feature declares its name a second time.
+
+Student of War's skill is a choice no build can make. It is `w4h`'s, with the three others of that kind.
+
+### One maneuver per attack
+
+Combat Superiority keeps whether the attack under way has had its one, and each maneuver on an attack asks it. The
+first the build names that can be used gets it. A die paid before its attack is that attack's one too: a feint's,
+a lunge's and a riposte's (`docs/questions.md` #62).
+
+### Rulings
+
+- **The save DC takes the better of Strength and Dexterity**, and so does Parry.
+- **A Critical Hit doubles a die added to the attack's damage**, and not Sweeping Attack's, which is damage of its own.
+- **A target larger than Large takes Trip's and Pushing's die**, and makes no save.
+- **Precision Attack is spent only where the die can make the attack hit**, which reads the target's Armor Class as Heroic
+  Inspiration does (§ w4d).
+- **Sweeping Attack's die is spent when the roll would miss the second creature**: it is chosen first.
+- **Disarming Attack drops a weapon**: a Shield is worn, not held (§ w2b), and nothing else is in a hand. Its owner may pick the weapon up on its own turn.
+- **An ally is willing**, and nobody else. An Unconscious one neither sees nor hears its commander.
+- **Commander's Strike is not the ally's maneuver**, so an ally that is a Battle Master may use one of its own. A pair that cannot
+  attack costs the attack given up, but neither the die nor the Reaction: the Attack action is paid before a Command reads its `with:`,
+  and one refunded would be chosen for ever.
+- **Rally's or a feint's Bonus Action is lost** the same way on a creature out of range, and the die kept. Bait and Switch,
+  which has no action to lose, is over for the turn.
+- **Parry answers damage dealt on a miss** (`docs/questions.md` #63), and spends nothing on damage its owner is immune to.
+- **Riposte waits until the attack is over**, since another feature may still turn the miss into a hit. It answers enemies, and
+  is never a throw. Its die ends with an attack that is no riposte, when that one was prevented.
+- **A lunge's move is any walk of the owner's own**, of one square or more, with nothing done between it and the hit.
+- **Bait and Switch is a move of the owner's and none of the ally's.** It costs 10 feet to one that crawls, and neither may end
+  nearer to what it fears.
+
+### Found in the session's own reading
+
+- **Ambush asked for the skill `Stealth`** where every skill is written in lower case, so half of it could never have fired.
+  Its golden wrote the same capital, so it passed: a golden that supplies the word the feature compares with cannot catch the
+  feature's being wrong. Nothing checks `skill=` against `SKILLS`.
+- **A prevented riposte left its die** for the next attack of that turn.
+- **The weapon a disarmed creature kept** moved to its main hand.
+
+### Trials
+
+- **Four have none**: Ambush, Sweeping Attack, Lunging Attack and Rally say why as text.
+- **Bait and Switch's puts the ally on its owner's square**, the one place within the owner's reach of the foe that is within 5 feet.
+  It measures the bonus to AC; the goldens have the switch.
+- **All 52 records there were are measured again**, for the Builder's change.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Combat Superiority, Improved Combat Superiority | implemented |
+| Ambush, Disarming Attack, Distracting Strike, Goading Attack, Maneuvering Attack, Menacing Attack, Precision Attack, Pushing Attack, Trip Attack | implemented |
+| Commander's Strike, Evasive Footwork, Feinting Attack, Lunging Attack, Parry, Rally, Riposte | implemented |
+| Bait and Switch | approximated: once a turn (`AGAIN`); two of different sizes trade the low corners of their spaces, or do not switch (`SQUARE`) |
+| Sweeping Attack | approximated: the second creature's Armor Class is without what is added only as it is attacked (`DECLARED-AC`) |
+
+`AGAIN` and `DECLARED-AC` are new codes of the map, both to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Battle Master
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_ambush.py` | 13 | 13 | 0 | 0 | 0 |
+| `test_bait_and_switch.py` | 47 | 40 | 0 | 0 | 7 |
+| `test_combat_superiority.py` | 34 | 34 | 0 | 0 | 0 |
+| `test_commanders_strike.py` | 44 | 42 | 2 | 0 | 0 |
+| `test_disarming_attack.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_distracting_strike.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_evasive_footwork.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_feinting_attack.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_goading_attack.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_improved_combat_superiority.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_lunging_attack.py` | 29 | 29 | 0 | 0 | 0 |
+| `test_maneuvering_attack.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_menacing_attack.py` | 14 | 14 | 0 | 0 | 0 |
+| `test_parry.py` | 32 | 32 | 0 | 0 | 0 |
+| `test_precision_attack.py` | 22 | 22 | 0 | 0 | 0 |
+| `test_pushing_attack.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_rally.py` | 24 | 22 | 0 | 0 | 2 |
+| `test_riposte.py` | 24 | 24 | 0 | 0 | 0 |
+| `test_sweeping_attack.py` | 18 | 17 | 0 | 0 | 1 |
+| `test_trip_attack.py` | 26 | 25 | 0 | 0 | 1 |
+
+Values the golden puts in rather than expects count as agreeing when they fit, and so do two spellings of one value. Five
+derivers took the twenty goldens between them. One of them saw the first lines of three profiles of `features/mastery/` in a
+search that ranged too wide, so the three profiles it derived (Distracting, Goading and Menacing) are not fully blind.
+
+**Discrepancies**: two, both of `test_commanders_strike.py` and of a ruling above that its deriver was not given. A pair that
+cannot attack costs the attack given up, where it read the Command as refused; and a Reaction refused keeps the die, where it read
+the die as spent on the order. The goldens stand on the ruling.
+
+**Unsettled**, each ruled above or declared: what a policy that names a creature too far away pays (Bait and Switch and Rally,
+five values); how two of different sizes switch (three); Sweeping Attack's die on a roll that would miss; how long Trip's Prone
+is said to last in its profile; and whom Bait and Switch's one profile names, which is the ally or the owner.
+
+Clauses neither implemented nor declared: the space two of different sizes switch to, since declared. The derivers' workings:
+[`docs/reviewer-pass/w4d2.md`](reviewer-pass/w4d2.md).
+
+Sources: `ROADMAP.md` `w4d2`, `w4h`; `docs/feature-hook-map.md` § maneuver, § Declared gaps; `docs/questions.md` #62, #63;
+XPHB "Battle Master"; § w1e, § w2b, § w4a, § w4d, § w4j.
+
+## w4l — what an attack is made with, and Speed halved
+
+Debt #102. The row is the contract; this is why the answers have the shape they do.
+
+**The row's Produces cell omitted** `creatures/character.py`, where proficiency and mastery are settled, `engine/turn.py`,
+which offers the attacks, and `features/base.py`, where a feature says what it makes. It is corrected in the same diff, with three
+features that read what changed: `strike_with()`, Grappler and Soaring, each below.
+
+### Dexterity is asked of the creature, at each attack
+
+- **`dexterous_with` is a question and not a set of names**, as `loads_freely` is (§ w4b). Martial Arts holds "while you are
+  unarmed or wielding only Monk weapons and you aren't wearing armor or wielding a Shield", and what a Monk wields changes in a fight.
+- **It cannot take a Ranged weapon's Dexterity away**, so the feature does not have to say no to one.
+- **`unarmed_dc()` asks `attack_ability()`** of the Unarmed Strike, so the DC and the attack cannot part. Grapple, Shove, the
+  Opportunity Attack's three, Grappler's Punch and Grab, and an escape from a grapple nobody's hand holds all call it.
+- **`strike_with()` took the Dexterity out again.** Dice in the place of an Unarmed Strike's damage are written "plus your Strength
+  modifier", and the Monk's rule puts Dexterity in the place of that. It now adds the modifier the creature's
+  Unarmed Strike has.
+
+Rejected: a feature that adds the difference of the two modifiers (§ The plan review after w4d).
+
+### A made weapon is in the hand for the attack alone
+
+- **`Creature.makes` lists them**, beside what is held and what is carried. `offers()` reads it, so
+  `with: weapon:` names one as it names any other.
+- **It is held while the attack is made**, since "in your free hand" is what Dueling and its like ask about, and gone before
+  what the attack started happens. Unconscious in the middle of the attack, its maker drops nothing.
+- **A made weapon is known by its name**, not by being equal: the second Psychic Blade has another die.
+- **A free hand is one with neither an item nor a grappled creature in it.** `hands_filled` on the effect tells the
+  `Creature` so, which may not import `actions/`. A weapon drawn still does not ask about a grapple, as before.
+- **The Attack action's own unequip may free the hand**, as it does for a weapon drawn (§ w3v); an Opportunity Attack has none.
+- **An Opportunity Attack takes it before the fist and after a weapon held.** No policy names the weapon of an
+  Opportunity Attack yet, and which is better between a Shortsword and a blade is nothing the engine should judge.
+- **`reach_ft` does not read it**: the one there is reaches as far as a fist, and no effect lengthens the one
+  without the other.
+- **What a feature makes at another cost is a subclass of `Attack`**, which needed nothing more.
+
+### Its traits are imported, and the build hands them over
+
+- **`items.json` is fetched for one entry.** `made_weapons()` takes each XPHB weapon in it, today the Psychic Blade.
+  They are a table of their own in the `Catalogue`, so no build can be equipped with one. Data fetched
+  before has to be fetched again, and the error says so. CI's cache is keyed by the file that lists them.
+- **A feature names what it makes in `MAKES`**, and the loader gives the Builder the weapon. The feature
+  could not look it up itself: it is handed the class tables and nothing else.
+- **Its mastery comes with it.** The dataset's entry says it "doesn't count against the number of properties you can use with Weapon
+  Mastery", so the Builder adds it beside the ones chosen. Proficiency is by category, as for any weapon.
+
+### Speed is scaled last, and rounded once
+
+- **Added first, then doubled and halved**, whichever effect began first. The text gives no order (`docs/questions.md` #64).
+- **Two flags and not a factor**, since the texts have these two and the freeze is of what they have.
+- **One rounding.** Halving twice and rounding each time comes to the same, but halving 35 and doubling it would give 34.
+- **Every special speed is halved with it** (XPHB "Speed", Changes to Your Speeds), and movement left follows, since it
+  is read from the Speed now (§ w3v).
+- **Soaring's Fly Speed is `FLIES_TIMES_SPEED`**, twice the Speed now, taken once that is settled. Written in feet, as § w4d had it, it
+  would be halved a second time, or come out one foot over twice an odd Speed's half.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `cb26a4c`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,118,422 to 2,118,422 (0.0%) | 1.008 (0.977–1.019) |
+| Default | 4,047,291 to 4,047,291 (0.0%) | 1.001 (0.993–1.018) |
+
+Of what the path runs, `attack_ability()`, `_pace_now()`, `_plan()` and `_swung()` read an attribute or two more, and `grips()` one
+property for each grapple held. The first cut made `grips()` a list comprehension, which on Python 3.11 is a call each time:
+19,491 calls on the default configuration, 0.5% of it. It is a loop again.
+
+`builds/barbarian_l2.yaml` and `builds/fighter_gwm_l5.yaml` give the same results seed by seed as `cb26a4c`, over 200 seeds;
+so does `builds/rogue_l3.yaml` with an `apl:` that attacks, without which it is refused (debt #99).
+
+Sources: `ROADMAP.md` `w4l`, `w4e`, `w4f`; `docs/questions.md` #64; XPHB "Monk", "Soulknife", "Speed", "Unarmed Strike",
+"Attack"; § w2j, § w2k, § w3v, § w4b, § The plan review after w4d.
+
+## w4e — the Assassin and the Soulknife, levels 1 to 12
+
+The row is the contract. Seven features, in `features/classes/rogue/assassin/` and `features/classes/rogue/soulknife/`, written
+by one subagent from a packet (`docs/workflow.md` § A batch row). The `build` rows of the map needed nothing new of the
+Builder: the blade is § w4l's, and the Soulknife's dice are in the imported tables. Steady Aim changed, since Roving Aim is
+a clause about it.
+
+### Rulings
+
+- **A creature has taken a turn once its first has begun** (`docs/questions.md` #65).
+- **The Assassin's extra damage goes with the Sneak Attack dealt**, also on another's turn and when Cunning Strike gave up dice.
+  It is a number, so no Critical Hit doubles it.
+- **The second blade needs a hand other than the first's, free now.** The hand that made the first is remembered, since it may
+  have taken something up. A creature grappled is taken to be in the other hand: the engine does not say which holds it.
+- **"After you attack with the blade on your turn"** is any attack with it there, an Opportunity Attack included, hit or miss.
+- **Homing Strikes and Psi-Bolstered Knack roll no die that none of its faces could make enough.** The die would be kept, so the
+  player loses nothing by it.
+- **A teleport goes as far as the roll allows.** The player throws after rolling and the policy names its feet before, so a low roll
+  lands short of them. With no free space on the line at the highest face, the Bonus Action is lost and the die kept; with one
+  only the roll fell short of, the die is expended and nobody moves.
+- **Toward a creature ends beside it**, and passes over whoever is between.
+- **A Blinded Soulknife sees as far as its Blindsight.** One that sees no space cannot throw, and keeps its Bonus Action.
+- **Steady Aim's profile gives a Rogue with Roving Aim the Speed it has**: `speed` is what the creature is left with.
+
+### A policy names the blade
+
+An `attack` row with no `with: weapon:` uses what is held (§ w2k), so a Soulknife with empty hands makes no attack by one. That is
+right for the row, and an author found it only as a trial of 0 damage: the authoring skill says it now. A trial's owner has a weapon in
+hand and no field for one it makes, so `EmptyHanded` in the trials file takes its place, as `Keen` does for Critical Hits,
+and no other trial's record went stale.
+
+### Trials
+
+- **Assassinate's is two rounds**, one with it and one without.
+- **Homing Strikes' is eight**, as long as its dice last.
+- **Four have none**: Infiltration Expertise, Psionic Power, Psi-Bolstered Knack and Psychic Teleportation say why as text.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Assassinate, Psionic Power, Psychic Blades, Homing Strikes | implemented |
+| Infiltration Expertise | needs_hook: Masterful Mimicry (`SOCIAL`); Roving Aim is implemented |
+| Psi-Bolstered Knack | needs_hook: a check with a tool (`TOOL`) |
+| Psychic Teleportation | approximated: the player does not choose the space (`SQUARE`) |
+
+`SOCIAL` is a new code of the map, to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Assassin and the Soulknife
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_assassinate.py` | 20 | 19 | 0 | 0 | 1 |
+| `test_homing_strikes.py` | 26 | 26 | 0 | 0 | 0 |
+| `test_infiltration_expertise.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_psi_bolstered_knack.py` | 18 | 18 | 0 | 0 | 0 |
+| `test_psychic_blades.py` | 32 | 32 | 0 | 0 | 0 |
+| `test_psychic_teleportation.py` | 51 | 51 | 0 | 0 | 0 |
+| `test_soulknife_psionic_power.py` | 19 | 19 | 0 | 0 | 0 |
+
+Values the golden puts in rather than expects count as agreeing when they fit. Two derivers took the seven goldens between them.
+
+**Discrepancies**: none.
+
+**Unsettled**, both a profile's spelling: whether Assassinate's extra damage is a `damage_per_hit`, which it is not, being a
+rider on a Sneak Attack (its trial's `lacks` says so); and whether Steady Aim with Roving Aim gives `speed` or leaves it out, ruled above.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4e.md`](reviewer-pass/w4e.md).
+
+Sources: `ROADMAP.md` `w4e`; `docs/feature-hook-map.md` § rogue, § Declared gaps; `docs/questions.md` #65; XPHB "Assassin",
+"Soulknife"; § w2k, § w3v, § w4d, § w4l.
+
+## The plan review after w4e
+
+Over `w4d2`, `w4l` and `w4e` (PRs #153–#155): 27 features, and the engine's part of the Monk and the Soulknife. The five
+questions, then the retro.
+
+### No number moved
+
+`w4l` is the one of the three that changed a priced file, and its ratios are 1.008 and 1.001 (§ w4l). The spike was not run again.
+
+### What the next rows had wrong
+
+The XPHB text of the Monk, of the ten species and of `w4b2`'s feats was read against the map and the code.
+
+- **`w4f` stands as it is.** What its `build` rows need is there: `dexterous_with`, `Armour.unarmoured()`, a Speed as Fast Movement has
+  it, and the class table. A Flurry is Unarmed Strikes folded into one Command.
+- **Nothing says who stands in an area of effect.** Elemental Burst (`w4f2`) and Breath Weapon (`w4h`) are the first features with
+  one. `core/geometry.py` gives the squares, and no code outside it asks for them. Two authors would each write it, and a Large creature half
+  inside is where they would differ. `w4f2`'s session writes it once, and `w4h` now waits for `w4f2`. It is in `features/` since a batch
+  may not touch `engine/`; `w5a` may move it when spells need it. Rejected: a 🔒 row of its own, for one
+  function that changes nothing the engine does.
+- **A build is not refused a feature its character does not have** (debt #116). Tried on `builds/fighter_gwm_l5.yaml` with its feat changed to an
+  Ability Score Improvement: `feat.great_weapon_master`, `feat.sharpshooter` and `feat.polearm_master` all loaded. § w3o chose a written
+  list so that a feature can be left out of a comparison, which is no reason to let one in. It is `w4h`'s, which edits the loader and brings the first
+  features of a species. #114 is the other direction, and is reported, not refused.
+- **A trait's choice has no way to the feature.** A build key for a Dragonborn's ancestry needs more than the schema and the loader:
+  `Feature` is handed its owner and the tables. `w4h` names `features/base.py` now.
+- **Savage Attacks is no trait of the XPHB's**: its Orc has Adrenaline Rush in that place. DESIGN.md and `w4h` named it, and DESIGN.md counted
+  18 traits where the map has 35.
+- **Large Form was said to fit the feature API.** Its Speed and its Advantage do. Its size does not, since a creature's footprint is its
+  stat block's. It is declared, with `FORM`.
+
+### Two debts opened
+
+**#116**, above. **#117, the combat spells a trait or a Monk's subclass gives.** `w5f` writes spells and `w5g` gives them to two subclasses and to
+feats, and no row gave a Tiefling its Fire Bolt or the Warrior of Shadow its Darkness. They are `w5g`'s.
+
+### Seams
+
+None found uncut.
+
+### Retro
+
+- **A skill's name is checked** (`tests/contract/test_skill_names.py`). § w4d2 found Ambush comparing with `Stealth`, which no skill is
+  called, and its golden had the same capital. The test reads what each feature compares with a `.skill` or `.skills`.
+- **#153 stood mergeable for two hours.** Its clean verdict came at 02:27, its CI turned green at 02:30, and it was merged at 04:34, as the
+  watchdog's next firing began. `docs/workflow.md` § When the loop is stuck and `/next-task` step 5 now say that a session which reads a
+  clean verdict while CI runs waits for the run.
+- **The reviewer found nothing in the three**, in five reviews. What was wrong in them the sessions found in their own reading, or the derivers did. No standard changes.
+- **Every claim turns `human-merge-required` red**, since its commit changes no file and the job refuses an empty diff. The next push
+  clears it. No workflow edit is proposed.
+
+Sources: `ROADMAP.md` `w4f`, `w4f2`, `w4h`, `w5g`, § The W0 debt register #114, #116, #117; `docs/feature-hook-map.md` § monk, § species,
+§ Declared gaps; DESIGN.md § Settled decisions; XPHB "Monk", "Warrior of the Elements", "Dragonborn", "Goliath", "Orc", "Tiefling"; PRs #153–#155;
+§ w1d, § w3o, § w4d2, § w4l, § w4e.
+
+## w4f — the Monk, levels 1 to 12
+
+The row is the contract. Eighteen features of the class itself, in `features/classes/monk/`, written by one subagent from a
+packet (`docs/workflow.md` § A batch row). The `build` rows of the map needed nothing new: the weapon training, the three
+columns of the class table, `dexterous_with` (§ w4l) and `Armour.unarmoured()` were there.
+
+### Rulings
+
+- **Only the three benefits of Martial Arts ask for Monk weapons, no armor and no Shield.** Flurry of Blows, Patient Defense, Step of the
+  Wind and Stunning Strike do not: their text has no such condition.
+- **Nobody walks between two strikes of a Flurry of Blows.** XPHB "Attack", Moving between Attacks, is about the attacks of the
+  Attack action, and a Flurry is a Bonus Action.
+- **A strike that can no longer be what the policy chose is a damage strike**, at the creatures it named and then at any enemy in
+  reach. The policy chose before the first one landed, and losing the strike is never what a player would do.
+- **The damage Deflect Attacks throws back is the type it deflects most of** (`docs/questions.md` #66), and **Resistance
+  does not finish the reduction for it** (#67).
+- **An ally is willing**, also at 0 hit points, as for Telekinetic Movement (§ w4d). The batch had left an Unconscious one behind, and
+  the reviewer pass changed it. A policy takes nobody along unless it names somebody.
+- **Self-Restoration ends the condition, whoever gave it**: a creature has a condition or it has not.
+- **Nothing is paid for what would do nothing**: a Stunning Strike on a creature this Monk has Stunned, a second Patient Defense while
+  both its benefits are up, a Step of the Wind at Speed 0, Uncanny Metabolism with nothing to regain, Deflect Attacks on
+  damage the Monk is immune to.
+
+### Trials
+
+- **Ten, none with `lacks=`.** Eight features have none and say why as text: nobody walks, rolls Initiative, or gives a condition in
+  a trial, and Martial Arts and Monk's Focus are what the others read.
+- **`Spared`** stands beside Stunning Strike. A trial counts an effect of the feature's on the foe as its profile holding, and a
+  successful save leaves one that is not the profile's. What a success is worth is still measured, by the `EXPECTATION`.
+- **`ThirdStrike`** hands Heightened Focus's choices to the Command it rides, as a build does.
+
+No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Bonus Unarmed Strike, Martial Arts Die, Dexterous Attacks, Monk's Focus, Patient Defense, Uncanny Metabolism, Deflect Attacks, Stunning Strike, Empowered Strikes, Evasion | implemented |
+| Martial Arts, Unarmored Movement | approximated: natural armour counts as worn |
+| Unarmored Defense | approximated: the same, and a Shield taken up or laid down in a fight, which no Command does |
+| Flurry of Blows | approximated: what each strike does is chosen before the first (`STEPS`) |
+| Extra Attack | approximated: an Attack action on another's turn, as the other classes' |
+| Heightened Focus | approximated: the companion is put down after each walk, in a space the player does not choose (`SQUARE`) |
+| Step of the Wind | needs_hook: the doubled jump (`SPEED`); the rest is implemented |
+| Self-Restoration | needs_hook: days without food (`DAYS`); the rest is implemented |
+
+`STEPS` and `DAYS` are new codes of the map, to declare. `dndsim check`: no findings.
+
+### Reviewer pass — the Monk
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_monk_bonus_unarmed_strike.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_monk_deflect_attacks.py` | 29 | 28 | 0 | 0 | 1 |
+| `test_monk_dexterous_attacks.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_monk_empowered_strikes.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_monk_evasion.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_monk_extra_attack.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_monk_flurry_of_blows.py` | 19 | 19 | 0 | 0 | 0 |
+| `test_monk_heightened_focus.py` | 17 | 16 | 0 | 0 | 1 |
+| `test_monk_martial_arts.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_monk_martial_arts_die.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_monk_monks_focus.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_monk_patient_defense.py` | 19 | 17 | 0 | 0 | 2 |
+| `test_monk_self_restoration.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_monk_step_of_the_wind.py` | 14 | 12 | 0 | 0 | 2 |
+| `test_monk_stunning_strike.py` | 25 | 25 | 0 | 0 | 0 |
+| `test_monk_unarmored_defense.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_monk_unarmored_movement.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_monk_uncanny_metabolism.py` | 8 | 8 | 0 | 0 | 0 |
+
+Three derivers took the eighteen goldens between them. A value the golden puts in, and a profile whose content the deriver gave without its
+spelling, count as agreeing when they fit.
+
+**Discrepancies**: none.
+
+**Unsettled**, each ruled above: the type thrown back of an attack with two; whether an Unconscious ally is willing, where the golden said
+no and now says yes; and the second Patient Defense and the two Steps of the Wind that would buy nothing. The deriver would have
+allowed the second Patient Defense, since the quote does not forbid it.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4f.md`](reviewer-pass/w4f.md).
+
+Sources: `ROADMAP.md` `w4f`; `docs/feature-hook-map.md` § monk, § Declared gaps; `docs/questions.md` #66, #67; XPHB "Monk", "Attack",
+"Unarmed Strike", "Dodge"; § w4d, § w4l.
+
+## w4f2 — the Monk's four subclasses, levels 1 to 12
+
+The row is the contract. Fourteen features in `features/classes/monk/`'s `mercy/`, `elements/`, `open_hand/` and `shadow/`, written by one
+subagent from a packet (`docs/workflow.md` § A batch row), after `features/areas.py`, which the session wrote.
+
+### An area of effect
+
+- **A creature is in an area that covers one of its squares.** The glossary does not say how much of a Large creature has to be inside, and one
+  square is what reach and every other distance here ask (§ w1d).
+- **All three are aimed from the nearest pair of squares.** A Sphere's centre is then within range exactly when the creature is.
+- **A Sphere holds its caster and its caster's allies**, as "each creature in the Sphere" says. A Cone and a Line leave out who makes
+  them, whose space is their point of origin.
+- **A Cone or a Line can miss the creature it points at**, since each takes one of eight directions (§ w1d).
+
+### What the map had wrong
+
+- **Manipulate Elements and Shadowy Figments are excluded.** Each is one cantrip, Elementalism and Minor Illusion, that nobody casts for
+  its effect on a fight. The map called them facts of the build, and no build holds a cantrip.
+- **Implements of Mercy is no choice**: it is proficiency in Insight and Medicine, which no build can have. It joins Student of War in `w4h`.
+- Hand of Harm asks whether the strike dealt damage, so it is at `on_attack_resolved` and not `on_hit`.
+
+### Rulings
+
+- **One use of Flurry of Healing and Harm covers all the strikes replaced in one Flurry**, beyond the one Hand of Healing replaces for nothing
+  (`docs/questions.md` #68). A free Hand of Harm takes a use of its own.
+- **A strike of a Flurry is known by the feature that makes it**: `FlurryOfBlows.striking`, asked by `of_a_flurry()`. Heightened Focus's third
+  strike is one, and an Opportunity Attack is not.
+- **The Flurry that heals is a Command of its own.** It needs no enemy within reach, and a bare `monk.flurry_of_blows` row must
+  not begin to pay for a Flurry against nobody.
+- **A Command whose `Param`s name nobody it can help is taken and does nothing**: its action is gone, its Focus Point is not. What a
+  policy chose is not known while it is asked whether it may choose (`_permits()`).
+- **Hand of Harm follows the strike** (`DEALT`). Added at `on_hit` it would be halved with the strike and roll for Concentration once, as the
+  rule has it, but would expend a point on a strike that turns out to deal nothing. The player decides after the damage.
+- **An element wins over Force** when a policy has both Elemental Strikes and Empowered Strikes.
+- **Nothing is paid for what would do nothing**: Elemental Attunement while it lasts, Wholeness of Body at full Hit Points.
+- **Shadow Step cannot be used**, since no square is in Dim Light (`LIGHT`). Improved Shadow Step removes the requirement, so the teleport
+  and the Advantage are built there. Its Advantage waits through a Grapple or a Shove, which is no attack roll.
+- **"Immediately after" a Bonus Action ends with the next attack, action, walk or turn**, as for Great Weapon Master.
+
+### Trials
+
+One `lacks=`: Improved Shadow Step's one attack with Advantage, which no profile key says, reads 30% low. Its `EXPECTATION` holds.
+Open Hand Technique's profile is Topple's.
+
+`recorded_monk.json` was measured again where `Flurry` changed. No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the
+row is not priced.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Hand of Healing, Physician's Touch, Flurry of Healing and Harm, Elemental Attunement, Open Hand Technique, Wholeness of Body | implemented |
+| Hand of Harm | approximated: its damage follows the strike's (`DEALT`) |
+| Elemental Burst | approximated: centred on a creature (`SQUARE`) |
+| Improved Shadow Step | approximated: the space is the nearest one beside a creature (`SQUARE`) |
+| Stride of the Elements | approximated: it flies along the ground (`SPEED`); needs_hook: water (`TERRAIN`) |
+| Fleet Step | needs_hook: the doubled jump (`SPEED`); the rest is implemented |
+| Darkness | needs_hook: the spell, its area and the dark (`LIGHT`, `PLACED`, debt #117) |
+| Darkvision, Shadow Step | needs_hook: `LIGHT` |
+
+`DEALT` is a new code of the map, to declare. `dndsim check`: nothing but the files the session itself changed, which are not in the
+packet's allowlist.
+
+### Reviewer pass — the Monk's subclasses
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_monk_elements_elemental_attunement.py` | 22 | 20 | 0 | 0 | 2 |
+| `test_monk_elements_elemental_burst.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_monk_elements_stride_of_the_elements.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_monk_mercy_flurry_of_healing_and_harm.py` | 14 | 13 | 0 | 0 | 1 |
+| `test_monk_mercy_hand_of_harm.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_monk_mercy_hand_of_healing.py` | 39 | 37 | 0 | 0 | 2 |
+| `test_monk_mercy_physicians_touch.py` | 24 | 23 | 0 | 0 | 1 |
+| `test_monk_open_hand_fleet_step.py` | 22 | 22 | 0 | 0 | 0 |
+| `test_monk_open_hand_technique.py` | 12 | 11 | 0 | 0 | 1 |
+| `test_monk_open_hand_wholeness_of_body.py` | 13 | 12 | 0 | 0 | 1 |
+| `test_monk_shadow_improved_shadow_step.py` | 26 | 23 | 0 | 0 | 3 |
+
+Three derivers took the eleven goldens between them. A value the golden puts in counts as agreeing when it fits.
+
+**Discrepancies**: none.
+
+**Unsettled**, each ruled above or here: a second Attunement, and Thunder against Force; how many uses three healings take, where the deriver
+counted two and the golden one (#68); the two healing Commands taken for nobody; which condition ends when the one named is not there (the
+first the creature has, in the order of the `Param`); Topple's profile, which leaves out the Disadvantage on the target's own attacks, since it stands
+up first; Wholeness of Body at full Hit Points; the creature beside which Improved Shadow Step lands when the one named is too far, which its
+`Param` now says; and its profile, without the Advantage.
+
+Clauses neither implemented nor declared: none. The derivers' workings:
+[`docs/reviewer-pass/w4f2.md`](reviewer-pass/w4f2.md).
+
+Sources: `ROADMAP.md` `w4f2`, `w4h`, § The W0 debt register #117; `docs/feature-hook-map.md` § monk, § Declared gaps; `docs/questions.md`
+#68; XPHB "Monk", Rules Glossary "Area of Effect", "Sphere", "Cone", "Line"; § w1d, § w4f.
+
+## w4h — the traits of the ten species, levels 1 to 12
+
+The row is the contract. 33 of the 35 traits are features in `features/species/`, and a Giant Ancestry's six boons are six more, written by two subagents from packets on disjoint files (`docs/workflow.md` § A batch row). Dwarven Toughness and Draconic
+Ancestry are facts of the build and have none. The Builder's part, the loader's and the import's are the session's own, and came first.
+
+### What a build chooses of its species
+
+- **`lineage:` is one key for the five choices**: a Dragonborn's dragon, an Elf's or a Gnome's lineage, a Goliath's giant, a Tiefling's legacy.
+  No species has two. Its options are imported from the versions the dataset prints a species in, so a choice is checked whether or not a feature
+  reads it, and no feature holds the list the build is held against. A `content` test holds each feature's `LINEAGES` to that list.
+- **`species_skill:`, `origin_feat:` and `subclass_skill:`** are owed as a Fighting Style is: a build without one does not load. The three
+  example builds are Human, and choose a skill and Alert. A chosen skill the character has already is refused, as the class's are.
+- **Implements of Mercy is no choice**: its two skills are granted, and a Monk may have either of them already.
+- **A Wood Elf's Speed and a Dwarf's Hit Points are imported numbers**, read by the Builder off the `Species`, and no feature's.
+- **The skills a Bard of Lore and a Fey Wanderer choose** are of the same kind, and are not read: they come with their classes.
+- **Skilled, an Origin feat a Human may now choose, gives no skill** (debt #118, `w4b2`'s). A background gives it as silently since `w2f`.
+
+### A feature its character does not have
+
+Debt #116 is closed. The loader reads the kind of a feature off its id, as it did a maneuver's: `feat.` has to be of a feat the
+character has, from its background, its species, a Fighting Style or a level, and `species.` of its species. `LINEAGES` does the rest: a Fire Giant's
+descendant is refused Cloud's Jaunt. **Each boon is a feature of its own**, and not an option of one, since each is chosen once for good, and
+so has a profile and an `EXPECTATION` that are its own (debt #115 is about features that cannot).
+
+`Feature.for_owner()` hands a feature its `lineage` only if it asks for one. Rejected: the argument for every feature, which 120 of them
+would have to pass on, and `Character.lineage`, since a golden and a trial have a bare `Creature`.
+
+### Rulings
+
+- **Stonecunning does nothing**: an open field is not said to be stone (`docs/questions.md` #69).
+- **Luck rerolls a 1 on either die of a roll with Advantage**, as "Interactions with Rerolls" lets a player choose the die.
+- **A Human starts a fight with Heroic Inspiration**, as every pool starts it full.
+- **A boon's damage is followed by no second use**: none is spent on a target the attack killed, on one already Prone, or for a jaunt that gets nowhere,
+  where the Bonus Action is gone and the use is not, as § w4f2 rules for a Command that helps nobody.
+- **Of several spaces as near, Cloud's Jaunt takes the one nearest to where it starts.**
+- **The dice of Fire's Burn and Frost's Chill double on a Critical Hit**, as Hand of Harm's do. Two chills take 10 feet between them; Slow's 10 are beside it.
+- **Storm's Thunder never answers an ally**, and a Goliath at 0 Hit Points answers nobody.
+- **Inner Radiance burns allies and leaves its owner out**, so there is a Command that ends the transformation. Necrotic Shroud is the default.
+- **Breath Weapon is used once in an Attack action** ("one of your attacks"), catches allies, and is not offered when neither shape reaches an enemy.
+- **Adrenaline Rush can be taken at Speed 0**, for the Temporary Hit Points.
+- **Relentless Endurance waits** for whatever else keeps its owner up.
+- **Hill's Tumble's profile is Topple's**: a target stands up before it attacks.
+
+### Trials
+
+None needed `lacks=`. Celestial Revelation's is Necrotic Shroud, the option its profile is of. Every record there was is measured again,
+for the change to `features/base.py` and the Builder. No file of `ROADMAP.md` § Sequencing principles, 10 changed, so the row is not priced.
+Each species, with each lineage, was also loaded against the imported content with all its features, and fought for 40 seeds.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Celestial Resistance, Healing Hands; Breath Weapon, Damage Resistance; Dwarven Resilience; Fey Ancestry; Gnomish Cunning | implemented |
+| Giant Ancestry, Hill's Tumble, Stone's Endurance, Storm's Thunder; Brave, Halfling Nimbleness; Resourceful; Adrenaline Rush, Relentless Endurance | implemented |
+| Dwarven Toughness, Draconic Ancestry | facts of the build |
+| Celestial Revelation | approximated: the extra damage follows the attack's (`DEALT`), and its wings have no height (`SPEED`); needs_hook: its light (`LIGHT`), and a save spell's extra damage (`SPELLDMG`) |
+| Draconic Flight | approximated: no height, and so nothing to retract the wings for (`SPEED`) |
+| Cloud's Jaunt | approximated: toward or away from a creature (`SQUARE`) |
+| Fire's Burn, Frost's Chill | approximated: the damage follows the attack's (`DEALT`) |
+| Luck | approximated: a 1 that another feature's reroll turns up stands (`REROLLED`) |
+| Large Form | needs_hook: the size, and ending it (`FORM`); the Speed and the Advantage are implemented |
+| Powerful Build | needs_hook: carrying capacity (`WEIGHT`); the escape is implemented |
+| Fiendish Legacy | needs_hook: its spells (#117); the Resistance is implemented |
+| Darkvision, of seven species | needs_hook: `LIGHT` |
+| Light Bearer (`LIGHT`), Elven Lineage (#117, `LIGHT`), Gnomish Lineage, Otherworldly Presence (#117), Trance (#96), Stonecunning (`TERRAIN`), Naturally Stealthy (`HIDE`) | needs_hook |
+
+`WEIGHT` and `REROLLED` are new codes of the map, both to declare. `dndsim check`: nothing but the files the session itself changed, which are not in
+a packet's allowlist.
+
+### Reviewer pass — the species
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_species_aasimar_celestial_resistance.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_species_aasimar_celestial_revelation.py` | 36 | 35 | 0 | 0 | 1 |
+| `test_species_aasimar_healing_hands.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_species_dragonborn_breath_weapon.py` | 26 | 26 | 0 | 0 | 0 |
+| `test_species_dragonborn_damage_resistance.py` | 3 | 3 | 0 | 0 | 0 |
+| `test_species_dragonborn_draconic_flight.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_species_dwarf_dwarven_resilience.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_species_elf_fey_ancestry.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_species_gnome_gnomish_cunning.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_species_goliath_clouds_jaunt.py` | 16 | 13 | 0 | 0 | 3 |
+| `test_species_goliath_fires_burn.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_species_goliath_frosts_chill.py` | 10 | 10 | 0 | 0 | 0 |
+| `test_species_goliath_giant_ancestry.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_species_goliath_hills_tumble.py` | 8 | 7 | 0 | 0 | 1 |
+| `test_species_goliath_large_form.py` | 15 | 15 | 0 | 0 | 0 |
+| `test_species_goliath_powerful_build.py` | 6 | 6 | 0 | 0 | 0 |
+| `test_species_goliath_stones_endurance.py` | 17 | 17 | 0 | 0 | 0 |
+| `test_species_goliath_storms_thunder.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_species_halfling_brave.py` | 7 | 7 | 0 | 0 | 0 |
+| `test_species_halfling_halfling_nimbleness.py` | 3 | 3 | 0 | 0 | 0 |
+| `test_species_halfling_luck.py` | 21 | 20 | 1 | 0 | 0 |
+| `test_species_human_resourceful.py` | 9 | 9 | 0 | 0 | 0 |
+| `test_species_orc_adrenaline_rush.py` | 15 | 15 | 0 | 0 | 0 |
+| `test_species_orc_relentless_endurance.py` | 15 | 14 | 0 | 0 | 1 |
+| `test_species_tiefling_fiendish_legacy.py` | 6 | 6 | 0 | 0 | 0 |
+
+Four derivers took the 25 goldens between them. A value the golden puts in counts as agreeing when it fits.
+
+**Discrepancies**: one, of the feature and its golden. Luck left alone the 1 on the die a roll with Advantage does not use, and its deriver found that
+the rule lets a Halfling roll it again. The feature, its quote and the golden are changed, which now has that reroll turn a miss into a hit.
+
+**Unsettled**, each ruled above: whether Inner Radiance burns its owner; where Cloud's Jaunt lands among spaces as near (two values), and a jaunt to nowhere,
+which is taken and does nothing where the deriver read it as refused; the Disadvantage of a Prone target in Hill's Tumble's profile; and whether Relentless
+Endurance is spent where something else keeps its owner up.
+
+Clauses neither implemented nor declared: none. The derivers' workings: [`docs/reviewer-pass/w4h.md`](reviewer-pass/w4h.md).
+
+Sources: `ROADMAP.md` `w4h`, `w4b2`, § The W0 debt register #115, #116, #117, #118; `docs/feature-hook-map.md` § species, § Declared gaps;
+`docs/questions.md` #69; XPHB "Character Origins", "Advantage/Disadvantage", "Battle Master", "Warrior of Mercy"; § w2f, § w3o, § w4d2, § w4f2.
+
+## The plan review after w4h
+
+Over `w4f`, `w4f2` and `w4h` (PRs #157–#159): 71 features, and what a build chooses of its species. The five questions, then the
+retro.
+
+### No number moved
+
+None of the three changed a file of `ROADMAP.md` § Sequencing principles, 10, so the spike was not run.
+
+### What the next row had wrong
+
+The XPHB text of `w4b2`'s 25 feats was read against the map and the code. Four of them, and a part of the Builder, need what a batch may not
+touch:
+
+- **No build has Expertise.** `check_bonus()` adds the Proficiency Bonus once, and no key names a skill for it. The map excludes it as a
+  build choice and DESIGN.md says it needs no code, so a Rogue has been without it since `w3j`. In a fight it is the check that escapes a grapple and
+  the one that stabilises. Skill Expert, Keen Mind and Observant lose their skill the way Skilled does, which is all that debt #118 named.
+- **A feat does not know which ability its taker raised.** Poisoner's and Telekinetic's DCs and Inspiring Leader's Temporary Hit Points are
+  worked out from it. `Character` keeps the name of a feat alone, and `Feature` is handed the tables and a lineage.
+- **Sentinel's Opportunity Attack is none.** `MakeAttack` is a plain attack: a Speedy creature would not impose its
+  Disadvantage on it, Sentinel's own Halt would not know it, and the policy could not Grapple or Shove with it. `OpportunityAttacks` answers a creature
+  that leaves a reach, and nothing else. An attack made to look like one from inside the feat was rejected, for the reason `w4l` gives for Dexterity: every other
+  feature that reads `ctx.attack.opportunity` would be told something false.
+- **Nobody has Hit Point Dice**, as § The plan review after w4d had found.
+
+These are one new row, `w4m`, before `w4b2`, as `w4l` was before the Monk. All of the Builder's part goes with them (Tough, Medium Armor Master,
+Resilient, Skilled), so that `w4b2` changes nothing outside `features/`, and the trials are measured again once for the code they share.
+`w4m` imports the Expertise of every class, and the skills of a Bard of Lore and a Fey Wanderer, which § w4h left to their classes: no
+row of W5 said so, and `w5d` may not edit the schema.
+
+- **`w4b2` is 18 features and not 25.** The three that give armor training have been the Builder's since `w2f`, three more are now `w4m`'s, and
+  Telepathic is excluded: speech without a voice, and Detect Thoughts.
+- **Three of the 18 act when a rest ends**, and nothing rests before `w6a`. `w4b2` rules what of theirs a single fight starts with. § w4h has
+  the Human's case: a fight starts as after a Long Rest.
+
+### Debts
+
+None opened. #71 and #118 are `w4m`'s now. #118 names every skill and Expertise that the XPHB's classes, subclasses and feats let a
+character choose and no key makes, from a search of their text. Primal Knowledge's is among them, which `w4c` had declared as `SKILL`; that gap is `w4m`'s too. #116, which `w4h` closed, was missing from the
+register's list of those retired.
+
+### Seams and contradictions
+
+No seam found uncut. DESIGN.md now says that an Ability Score Improvement and Expertise, which need no handler, are still a build's choices.
+
+### Retro
+
+- **A build choice says what makes it** (`docs/feature-hook-map.md` § Excluded, `tests/contract/test_feature_hook_map.py`). "Build choice" has
+  hidden something no build could choose three times: a Human's feat and skill (§ The plan review after w4d), Implements of Mercy
+  (§ w4f2), and now Expertise. Each such row names a key of the schema, or a row of the queue that is still to come, and the test
+  fails when that row is done and the map still names it. Keen Mind and Observant, filed as exploration, are build choices.
+- **The reviewer found nothing in the three.** The one wrong number, in Luck, was a deriver's find. No standard changes.
+- **The red runs of #158 and #159 are not waste**: a draft pushed before its trials are measured again fails on the stale records, as § w4j means it
+  to, and a draft gets no review.
+
+Sources: `ROADMAP.md` `w4m`, `w4b2`, `w4g`, `w6a`, § The W0 debt register #71, #116, #118; `docs/feature-hook-map.md` § feat, § Excluded; XPHB
+"Feats", "Rogue", "Bard", "Ranger", "Wizard", "Playing the Game" (Expertise); PRs #157–#159; § w2f, § w3t, § w4j, § w4l, § w4h.
+
+## w4m — what the feats ask of the engine and the Builder
+
+Debts #71 and #118, and the map's `SKILL`. The row is the contract; this is why the answers have the shape they do.
+
+**The row's Produces cell omitted** `creatures/resources.py`, where a pool is described, `api.py`, whose `inspect` names what a
+character is proficient in, `hooks/definitions.py` and `apl/namespace.py`, which describe the offer of an Opportunity Attack, and the trial harness, which hands a
+feature what a build would. It is corrected in the same diff.
+
+### A skill is had from a level
+
+- **The Builder keeps the level of each proficiency**, because Expertise is given in "your skill proficiencies" at the time: a Rogue's first two
+  may not be in a skill a feat gives at level 4, and the two of level 6 may. The levels of the class's Expertise are imported, and `expertise:` is one
+  list in the order they give it.
+- **Each choice has the key of what gives it**: `background_feat_skills`, `origin_feat_skills`, `subclass_skills`, `extra_skill`, and
+  `skills` and `expertise` on a feat. One list for all would leave the Builder to guess which choice a wrong name was for.
+  `subclass_skill` became a list, since a Bard of Lore chooses three.
+- **Keen Mind and Observant turn a skill already known into Expertise**, and may be taken for one that has it already, which gives nothing: their
+  text asks for proficiency alone. Every other source is refused a skill that has Expertise.
+- **Skilled names three skills.** It may be taken for tools as well, and no build has a tool (`TOOL`). A build that names fewer is refused, so that none
+  loads and lacks a proficiency without a word.
+- **The background's feat is handed to the Builder as a record.** It was a name, so what Tough and Skilled give could be had from a
+  Human's feat and not from a background's.
+
+### What the import reads in the prose
+
+Tough's 2, Medium Armor Master's 3, "you gain Expertise in it" and the class levels of Expertise are in no field of the dataset. Each is read by a pattern,
+and a class feature that names Expertise and fits none is a `ContentError`.
+
+**Medium Armor Master's 3 is a cap**, as the 2 is. "If you have a Dexterity score of 16 or higher" is when the modifier reaches it.
+
+### The ability a feat raised
+
+- **`Feature.RAISED_BY` names the feat**, and `raised` is the ability, so a feature asks for it as it does for a lineage. Asked of one that was given none, it
+  raises: a DC worked out from a default would be wrong and look right.
+- **By the feat's name**, and not by the feature's id: a feat may have several features, and `w5g`'s spells read the same one.
+
+### Hit Point Dice are a pool of the `Character`
+
+A pool has a die already, so no field was needed. A `Creature` without a class has none: a monster's are for `w7`, if anything there asks.
+
+### An Opportunity Attack is the one there is, offered once more
+
+- **`MakeOpportunityAttack` makes the offer a step out of reach makes**, with origin and destination the square
+  the target stands on. The Reaction, the gate, `on_action`, the options and the announcement are then the dispatcher's and
+  `OpportunityAttacks`', and cannot differ from those of any other Opportunity Attack.
+- **Everything that listens to `on_leave_reach` is asked.** What keeps a creature from making Opportunity Attacks is a veto there (`Addled`), and the first
+  cut, which asked the one rule alone because nothing has left, went past it. The price is that a feature about a creature that does leave, as
+  `w5g`'s War Caster is, compares the two squares.
+- **The handler has neither `costs=` nor `gate=`.** With both there, the Reaction would be gone before the attack asked for it.
+- **Sight is the handler's to ask.** A step asks it because the rule for leaving a reach does; Sentinel's sentence says "within 5 feet of you" and no more.
+- **A kind of its own, and not a flag on `MakeAttack`**, whose weapon the policy may not choose here and which costs nothing.
+
+### Trials
+
+The owner of a trial now carries an opportunity attack, as every armed character does, or Sentinel's could not be measured. Nobody walks in one, so it
+changes no other trial. Every record was measured again, for the change to `features/base.py` and the engine.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `91c65f8`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,340 to 2,118,422 (−0.1%) | 1.002 (0.990–1.011) |
+| Default | 4,047,291 to 4,047,291 (0.0%) | 1.000 (0.992–1.008) |
+
+The three builds of `builds/` give the same results seed by seed as `91c65f8`, over 200 seeds, `rogue_l3.yaml` with an `apl:` that attacks, as in
+§ w4l.
+
+Sources: `ROADMAP.md` `w4m`, `w4b2`, `w5g`, `w6a`, § The W0 debt register #71, #118; `docs/feature-hook-map.md` § feat, § Gaps, § Excluded; XPHB "Feats",
+"Barbarian", "Bard", "Ranger", "Rogue", "Wizard", "Opportunity Attacks", "Long Rest"; § w1b, § w3m, § w3t, § w4h, § w4j, § The plan review after w4h.
+
+## w4b2 — the general and origin feats of a fight
+
+The row is the contract. 17 of the 18 feats are features in `features/feats/` and Mounted Combatant is declared whole, written by two subagents
+from packets on disjoint files (`docs/workflow.md` § A batch row). Nothing in `src/dndsim/` outside `features/` changed, as § w4m meant it,
+so the row is not priced, and no older trial was measured again.
+
+### What a rest gives
+
+- **A fight starts as after a Long Rest**, as § w4h has it: Chef's treats, Poisoner's doses and Lucky's points are pools that start full.
+- **Inspiring Leader and Musician give theirs as the next fight starts, and not as the rest ends.** A rest's context names who rests and nobody
+  else. Each keeps whether its last performance has been given: true at first, spent at `on_encounter_start`, set again by either rest. So a second
+  fight with no rest between gives nothing, and `w6a` has only to dispatch the rests. The distance was the rest's: every ally seated witnessed it.
+- **Musician never gives to itself**, whose text says "allies" where Inspiring Leader's "can include yourself". It passes over who has Heroic
+  Inspiration already, which the giver would know at the table, and two Musicians do not give to the same ally.
+- **An ally cannot spend what Musician gave it** unless its own build has a feature that gives Heroic Inspiration (debt #124).
+
+### Rulings
+
+- **A Reaction or a use that would change nothing is kept.** Defensive Duelist's is taken against a hit the bonus turns into a miss, unless the policy says
+  `regardless`, for the Armor Class it leaves; Interpose Shield's never beside Evasion; a Luck Point never for an edge the roll has already; a treat
+  never for no more Temporary Hit Points; Shield Bash never on a target its hit killed. A Luck Point can still be spent before the target of the attack, or an
+  onlooker, gives the roll the same edge (`UNSEEN-DISADVANTAGE`), and on a check that Blinded or Deafened fails.
+- **Lucky has a gate for each kind of roll**, as Heroic Inspiration does, or its points would go on the first rolls of any kind.
+- **Guardian asks for an enemy the owner can see**: it is an Opportunity Attack, and those are made against a creature one can see. An ally that
+  Disengages is not answered.
+- **Concentration Breaker looks at whose damage was the last**, and so covers a spell's and a follow-up's, where the map had an effect left by a hit.
+- **The 2d8 of a poison is not doubled by a Critical Hit**: a failed save deals it, and not the attack. A shot that misses takes its poison with it.
+- **Battle Medic may tend to its own healer**, who is "within 5 feet of yourself", and goes to an ally at 0 Hit Points first.
+  The policy orders its patients and cannot rule one out, so that the action is never paid for nobody; an entry that is not to heal says so in its `if:`.
+- **Heavy Armor Master reduces a hit once**, whatever of the three types it deals.
+- **Telekinetic Shove takes the nearest chosen creature it can**, and is offered while an enemy is one. Offered for any creature, as it was first, a policy that
+  names enemies paid the Bonus Action for an ally standing near.
+- **`Poisoner` hands an attack to one dose**, and the doses have no handler: of two Shortswords with a dose each, both would answer one hit, since an effect that
+  is used up is gone before the next one is asked.
+
+### What the next author meets
+
+- A trial's owner has no Hit Point Dice, so `Hardy` stands beside what spends them (the authoring skill, § 4).
+- Shield Bash, which needs the owner's Shield and an enemy that stands, is measured at level 17, as Defensive Duelist is: at 5 what they change is too small to decide.
+
+### The owner's answers
+
+`docs/questions.md` #24 to #31, answered 2027-01-02 in issues #162–#169.
+
+- **Confirmed**: the monsters after the Druid (#24), fixed Hit Points (#26), 22,000 held at the milestone reviews (#27), and standing up by default (#29).
+- **Overturned**: untrained armour and Shields are allowed at the rules' price (#25, debt #119), the target of a Grapple or Shove counts Advantage (#28, debt #120),
+  and a dragged creature is carried along to where the grappler puts it (#31, debt #121).
+- **More asked**: a creature chooses the order of two things at one moment if it ever matters (#30, debt #122), and staying Prone is a learned policy's to
+  choose (#29, debt #123). `stand_up` is an offered action already; what is missing is that a list with no `move:` stands before it is read.
+
+**They are a row of their own, `w4n`, before `w4g`**: four of the five are in the engine or the Builder, which a batch may not touch, and `w4g` reviews the slice
+as it will be. What armour does to spells is `w5a`'s, and that `w8c` offers `stand_up` is in its row.
+
+### Disposition
+
+| Feature | Disposition |
+|---|---|
+| Defensive Duelist, Durable, Mage Slayer, Sentinel, Shield Master, Speedy | implemented |
+| Alert | needs_hook: Initiative Swap (`SEAT-SWAP`) |
+| Athlete | needs_hook: its Climb Speed (`TERRAIN`) and jumping (`SPEED`); standing up is implemented |
+| Chef | needs_hook: Replenishing Meal (#125), and a treat another creature eats (`GRANT`); approximated: the utensils (`TOOL`), and how long treats take and keep (`DAYS`) |
+| Healer | approximated: the kit (`TOOL`), and no kind of action is Utilize (`OBJECT`) |
+| Heavy Armor Master | approximated: natural armour reads as Heavy armor, as for Rage |
+| Inspiring Leader | approximated: nobody chooses between more than six (`UNASKED`), and when and to whom it is given |
+| Lucky | approximated: a point is spent before the target or an onlooker gives the same edge (`UNSEEN-DISADVANTAGE`) |
+| Mounted Combatant | needs_hook: whole (`COMPANION`) |
+| Musician | needs_hook: an ally's policy (#124); approximated: the instrument (`TOOL`), and when and to whom it is given |
+| Poisoner | needs_hook: a damage roll of its own that is no attack's and no spell's (`OWN-ROLL`); approximated: the kit (`TOOL`), its hour of work, and which weapon a dose goes on |
+| Skulker | needs_hook: Sniper (`HIDE`); approximated: every Stealth check has Fog of War's Advantage (`HIDE`) |
+| Telekinetic | needs_hook: Mage Hand (#117); approximated: whom it is for is asked after it is offered, which is while an enemy could be shoved (`UNASKED`) |
+
+`UNASKED` and `OWN-ROLL` are new codes of the map, both to declare. `dndsim check`: nothing but the files the session itself changed, which are not in a
+packet's allowlist. Each of the 18 was also loaded by a level 5 Fighter's build against the imported content, and fought for 40 seeds.
+
+### Reviewer pass — the feats
+
+| Golden | Values | Agree | Discrepancies | Deriver errors | Unsettled |
+|---|---|---|---|---|---|
+| `test_alert.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_athlete.py` | 5 | 5 | 0 | 0 | 0 |
+| `test_chef.py` | 15 | 13 | 0 | 0 | 2 |
+| `test_defensive_duelist.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_durable.py` | 11 | 11 | 0 | 0 | 0 |
+| `test_healer.py` | 23 | 23 | 0 | 0 | 0 |
+| `test_heavy_armor_master.py` | 14 | 13 | 0 | 1 | 0 |
+| `test_inspiring_leader.py` | 13 | 12 | 1 | 0 | 0 |
+| `test_lucky.py` | 30 | 29 | 0 | 0 | 1 |
+| `test_mage_slayer.py` | 16 | 16 | 0 | 0 | 0 |
+| `test_musician.py` | 12 | 10 | 0 | 0 | 2 |
+| `test_poisoner.py` | 47 | 38 | 0 | 0 | 9 |
+| `test_sentinel.py` | 20 | 20 | 0 | 0 | 0 |
+| `test_shield_master.py` | 29 | 29 | 0 | 0 | 0 |
+| `test_skulker.py` | 8 | 8 | 0 | 0 | 0 |
+| `test_speedy.py` | 12 | 12 | 0 | 0 | 0 |
+| `test_telekinetic.py` | 26 | 26 | 0 | 0 | 0 |
+
+Three derivers took the 17 goldens between them, and three more the tests the reviews of #170 added or changed. A value the golden puts in counts as agreeing when it fits, and a profile when it says what its deriver says the
+quote does, since a deriver may not read the profile's keys.
+
+**Discrepancies**: one, of a declaration. Inspiring Leader gives nothing as the rest itself ends, and did not say so, nor that it takes every ally to be within 30
+feet. Both are declared now.
+
+**Unsettled**, each ruled above or declared: a treat that gives nothing (two values), a Luck Point that changes nothing, an ally Musician passes over (two), and
+which weapon a dose goes on, and whether a second goes on the same (nine values from two choices). That last was declared by nobody, and is now.
+
+Clauses neither implemented nor declared: none. An Ability Score Increase and a proficiency are the Builder's (§ w4m). The derivers' workings:
+[`docs/reviewer-pass/w4b2.md`](reviewer-pass/w4b2.md).
+
+Sources: `ROADMAP.md` `w4b2`, `w4n`, `w4g`, `w5a`, `w6a`, `w8c`, § The W0 debt register #117, #119–#125; `docs/feature-hook-map.md` § feat, § Declared gaps;
+`docs/questions.md` #24–#31; XPHB "Feats", "Heroic Inspiration", "Opportunity Attacks", "Armor Training"; § w4b, § w4h, § w4m, § The plan review after w4h.

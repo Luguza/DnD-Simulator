@@ -13,23 +13,40 @@ import pytest
 
 from dndsim.builds.loader import Catalogue, load_party
 from dndsim.content.backgrounds import Background, backgrounds
-from dndsim.content.classes import CharacterClass, classes
+from dndsim.content.classes import CharacterClass, SkillChoice, classes
 from dndsim.content.feats import Feat, FeatCategory, feats
 from dndsim.content.fetch import PINNED
 from dndsim.content.loader import SOURCE, Dataset, plain
-from dndsim.content.refs import class_features, class_files, subclass_features
+from dndsim.content.refs import (
+    class_features,
+    class_files,
+    maneuvers,
+    subclass_features,
+)
 from dndsim.content.species import Species, species
 from dndsim.content.tables import class_tables, table_value
-from dndsim.content.weapons import NOT_IMPORTED, armour, masteries, weapons
+from dndsim.content.weapons import (
+    NOT_IMPORTED,
+    armour,
+    made_weapons,
+    masteries,
+    weapons,
+)
 from dndsim.core.dice import Dice
 from dndsim.core.geometry import Cell
 from dndsim.creatures.stats import Armour, Weapon
+from dndsim.features.base import import_features
 from dndsim.rules.enums import Mastery
 from origin_fixtures import (
     ABILITY_SCORE_IMPROVEMENT,
+    ALERT,
     BARBARIAN,
     BARBARIAN_TABLE,
     BLESSED_WARRIOR,
+    DEFENSE,
+    DRAGONBORN,
+    DWARF,
+    ELF,
     FIGHTER,
     GOLIATH,
     GREAT_WEAPON_FIGHTING,
@@ -37,13 +54,22 @@ from origin_fixtures import (
     HEAVILY_ARMORED,
     HEAVY_ARMOR_MASTER,
     HUMAN,
+    KEEN_MIND,
     LIGHTLY_ARMORED,
+    MANEUVERS,
     MARTIAL_WEAPON_TRAINING,
+    MEDIUM_ARMOR_MASTER,
     MODERATELY_ARMORED,
+    OBSERVANT,
+    RESILIENT,
     ROGUE,
     SAVAGE_ATTACKER,
+    SKILL_EXPERT,
+    SKILLED,
     SOLDIER,
+    TOUGH,
     WAR_CASTER,
+    WEAPON_MASTER,
 )
 from weapon_fixtures import (
     BLOWGUN,
@@ -59,6 +85,7 @@ from weapon_fixtures import (
     LONGSWORD,
     MAUL,
     PLATE_ARMOR,
+    PSYCHIC_BLADE,
     RAPIER,
     SHORTSWORD,
 )
@@ -84,6 +111,11 @@ CLASSES = (
     "Warlock",
     "Wizard",
 )
+
+
+def slug(name: str) -> str:
+    name = re.sub(r"\s*\(Cost: .*\)$", "", plain(name))
+    return re.sub(r"[^a-z0-9]+", "_", re.sub("['’]", "", name.lower())).strip("_")
 
 
 @pytest.fixture(scope="module")
@@ -145,6 +177,11 @@ def test_each_armour_fixture_is_its_imported_entry(
     data: Dataset, fixture: Armour
 ) -> None:
     assert armour(data)[fixture.name] == fixture
+
+
+def test_the_psychic_blade_is_the_one_weapon_off_the_table(data: Dataset) -> None:
+    assert dict(made_weapons(data)) == {"Psychic Blade": PSYCHIC_BLADE}
+    assert "Psychic Blade" not in weapons(data)
 
 
 def test_heavy_armour_carries_the_printed_strength(data: Dataset) -> None:
@@ -209,7 +246,56 @@ def test_every_class_imports_its_facts(data: Dataset) -> None:
     assert table["Barbarian"].hit_die == Dice(1, 12)
     assert table["Paladin"].fighting_style_level == 2
     assert table["Monk"].weapon_mastery_level is None
+    assert table["Monk"].weapon_masteries == ()
+    assert table["Paladin"].weapon_masteries == (2,) * 20
+    assert [c.name for c in table.values() if not c.masters_ranged] == ["Barbarian"]
     assert table["Bard"].skills.options is None
+
+
+def test_the_subclasses_that_add_skills(data: Dataset) -> None:
+    """XPHB "Battle Master" (Student of War), "College of Lore" (Bonus
+    Proficiencies), "Fey Wanderer" (Otherworldly Glamour) and "Warrior of Mercy"
+    (Implements of Mercy)."""
+    table = classes(data)
+    chosen = {
+        subclass: choice
+        for each in table.values()
+        for subclass, choice in each.subclass_skill_choices.items()
+    }
+    assert chosen == {
+        "Battle Master": SkillChoice(1, table["Fighter"].skills.options),
+        "College of Lore": SkillChoice(3, None),
+        "Fey Wanderer": SkillChoice(
+            1, frozenset({"deception", "performance", "persuasion"})
+        ),
+    }
+    taught = {n: c.subclass_skills for n, c in table.items() if c.subclass_skills}
+    assert taught == {"Monk": {"Warrior of Mercy": frozenset({"insight", "medicine"})}}
+    extra = {n: c.extra_skill_level for n, c in table.items() if c.extra_skill_level}
+    assert extra == {"Barbarian": 3}
+
+
+def test_the_expertise_each_class_gives(data: Dataset) -> None:
+    """XPHB "Bard", "Ranger" and "Rogue" (Expertise, Deft Explorer), and "Wizard"
+    (Scholar)."""
+    given = {n: c.expertise for n, c in classes(data).items() if c.expertise}
+    one, two = SkillChoice(1, None), SkillChoice(2, None)
+    scholar = frozenset(
+        {"arcana", "history", "investigation", "medicine", "nature", "religion"}
+    )
+    assert given == {
+        "Bard": ((2, two), (9, two)),
+        "Ranger": ((2, one), (9, two)),
+        "Rogue": ((1, two), (6, two)),
+        "Wizard": ((2, SkillChoice(1, scholar)),),
+    }
+
+
+def test_each_lineage_a_feature_is_for_is_one_of_its_species(data: Dataset) -> None:
+    offered = {slug(s.name): s.lineages for s in species(data).values()}
+    asked = [f for f in import_features().values() if f.LINEAGES]
+    for feature in asked:
+        assert set(feature.LINEAGES) <= set(offered[feature.ID.split(".")[1]])
 
 
 def test_class_weapon_training_reads_the_filter(data: Dataset) -> None:
@@ -252,17 +338,30 @@ def test_the_feats_import_by_category(data: Dataset) -> None:
         FIGHTER,
         ROGUE,
         SOLDIER,
+        ALERT,
         SAVAGE_ATTACKER,
+        DEFENSE,
         GREAT_WEAPON_FIGHTING,
         GREAT_WEAPON_MASTER,
         ABILITY_SCORE_IMPROVEMENT,
         HEAVY_ARMOR_MASTER,
         WAR_CASTER,
+        WEAPON_MASTER,
         BLESSED_WARRIOR,
         LIGHTLY_ARMORED,
         MODERATELY_ARMORED,
         HEAVILY_ARMORED,
         MARTIAL_WEAPON_TRAINING,
+        KEEN_MIND,
+        MEDIUM_ARMOR_MASTER,
+        OBSERVANT,
+        RESILIENT,
+        SKILLED,
+        SKILL_EXPERT,
+        TOUGH,
+        DRAGONBORN,
+        DWARF,
+        ELF,
         HUMAN,
         GOLIATH,
     ],
@@ -283,6 +382,11 @@ def test_each_origin_fixture_is_its_imported_entry(
         assert feats(data)[fixture.name] == fixture
 
 
+def test_the_maneuver_fixture_is_the_imported_twenty(data: Dataset) -> None:
+    """The five of another book are not among them (`docs/decisions.md` § w4d2)."""
+    assert maneuvers(data) == MANEUVERS
+
+
 def test_the_example_builds_load_against_the_import(data: Dataset) -> None:
     """The AC falls out of the imported equipment (`docs/decisions.md` § w2f):
     Chain Mail 16; Leather Armor 11 + Dexterity 17's +3."""
@@ -295,10 +399,6 @@ def test_the_example_builds_load_against_the_import(data: Dataset) -> None:
 
 def _feature_ids(data: Dataset) -> set[str]:
     """The id `docs/feature-hook-map.md` gives each XPHB entry it covers."""
-
-    def slug(name: str) -> str:
-        name = re.sub(r"\s*\(Cost: .*\)$", "", plain(name))
-        return re.sub(r"[^a-z0-9]+", "_", re.sub("['’]", "", name.lower())).strip("_")
 
     def xphb(file: Any, key: str) -> list[Any]:
         return [entry for entry in file.get(key, []) if entry.get("source") == SOURCE]
@@ -317,6 +417,13 @@ def _feature_ids(data: Dataset) -> set[str]:
     ids.update(f"mastery.{mastery.value}" for mastery in masteries(data))
     for one in species(data).values():
         ids.update(f"species.{slug(one.name)}.{slug(t.name)}" for t in one.traits)
+    boons = [
+        boon
+        for trait in species(data)["Goliath"].traits
+        for boon in re.findall(r"^(.+) \(\w+ Giant\)\.", trait.text, re.MULTILINE)
+    ]
+    assert len(boons) == 6
+    ids.update(f"species.goliath.{slug(boon)}" for boon in boons)
     return ids
 
 

@@ -4,9 +4,11 @@ they asked it in is over.
 An event is whatever runs between `begin()` and `end()`. Events nest, and what
 is asked in any of them waits for the outermost to end; then every follow-up is
 resolved once, in the order asked, and one asked while they resolve joins the
-end of the queue. It also answers what a handler or an event asks of the whole
-encounter: a saving throw rolled now, whether an action is allowed, and who
-observes. `docs/decisions.md` § w3t, § w3w.
+end of the queue, except on a granted walk, where what an event on the way
+starts is resolved as that event ends (`walking()`). It also answers what a
+handler or an event asks of the whole encounter: a saving throw rolled now,
+whether an action is allowed, and who observes. `docs/decisions.md` § w3t,
+§ w3w, § w4k.
 """
 
 from collections import deque
@@ -28,7 +30,7 @@ from dndsim.rules.enums import Ability, ActionCost, SaveOutcome
 if TYPE_CHECKING:
     from dndsim.engine.world import World
 
-__all__ = ["HANDLER_ROLL", "MAX_FOLLOW_UPS", "Aftermath"]
+__all__ = ["HANDLER_ROLL", "MAX_FOLLOW_UPS", "MAX_WALKS", "Aftermath"]
 
 HANDLER_ROLL: Final = "handler_roll"
 """`(HANDLER_ROLL, source, dice, total)`, at `FULL`: a die a handler asked for
@@ -37,8 +39,12 @@ and read."""
 _INITIATIVE: Final = attrgetter("initiative")
 
 MAX_FOLLOW_UPS: Final = 100
-"""How many follow-ups one event may lead to before the engine calls it a
-cycle."""
+"""How many follow-ups one event, or one on a granted walk, may lead to
+before the engine calls it a cycle."""
+
+MAX_WALKS: Final = 10
+"""How many granted walks may be under way inside one another before the engine
+calls it a cycle."""
 
 
 class Aftermath:
@@ -48,7 +54,7 @@ class Aftermath:
     context manager: `with aftermath:` is one event.
     """
 
-    __slots__ = ("_asked", "_depth", "_world", "observed", "rng")
+    __slots__ = ("_asked", "_depth", "_walks", "_world", "changes", "observed", "rng")
 
     observed: dict[HookSpec, int]
     """How many seated creatures listen to each observed hook, by hook; one
@@ -59,6 +65,8 @@ class Aftermath:
         self.rng = rng
         self._asked: deque[tuple[str, FollowUp]] = deque()
         self._depth = 0
+        self._walks = 0
+        self.changes = 0
         self.observed = {}
 
     def begin(self) -> None:
@@ -163,6 +171,27 @@ class Aftermath:
             yield
         finally:
             self._depth -= 1
+
+    @contextmanager
+    def walking(self, source: str) -> Iterator[None]:
+        """Hold what is asked for already while a walk `source` granted goes
+        on, and resolve what each event on the way starts as that event ends
+        (`docs/decisions.md` § w4k)."""
+        if self._walks == MAX_WALKS:
+            raise FeatureContractError(
+                f"{source} granted a walk inside {MAX_WALKS} others. Walks that "
+                "start one another without end are a cycle; a feature that answers "
+                "its own kind of event declares a once_per or a cost."
+            )
+        asked, depth = self._asked, self._depth
+        self._asked, self._depth = deque(), 0
+        self._walks += 1
+        try:
+            yield
+            self.settle()
+        finally:
+            self._asked, self._depth = asked, depth
+            self._walks -= 1
 
     def observers(self, spec: HookSpec) -> list[Creature]:
         """The seated creatures above 0 hit points that could answer `spec`

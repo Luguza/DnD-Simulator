@@ -195,7 +195,7 @@ def test_a_healed_creature_that_drops_again_starts_its_saves_afresh() -> None:
 def test_a_heal_ends_the_drops_unconscious_and_not_a_spells() -> None:
     """Regaining hit points ends the Unconscious dropping to 0 gave; one a
     spell gave ends on the spell's terms, so the creature is still out cold.
-    The Prone the drop's Unconscious leaves behind is beside it."""
+    Prone waits for the last of the two to end."""
     patient = pc()
     spell = patient.effects.apply(Unconscious(patient))
     resolve_damage(patient, {SLASHING: MAX_HP}, rng=no_dice())
@@ -203,7 +203,7 @@ def test_a_heal_ends_the_drops_unconscious_and_not_a_spells() -> None:
     assert patient.hp == 3
     assert spell in list(patient.effects)
     assert Downed not in held(patient)
-    assert held(patient) == [Unconscious, Prone]
+    assert held(patient) == [Unconscious]
 
 
 # --- Temporary hit points ----------------------------------------------------
