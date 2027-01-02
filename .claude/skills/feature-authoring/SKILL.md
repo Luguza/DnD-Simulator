@@ -50,6 +50,11 @@ What a character chose of its species (a dragon, a giant, a legacy) is `self.lin
 a feature that names in `LINEAGES` the choices it is for, as the XPHB prints them; one of
 any other is refused it. A golden passes `lineage="Red"` to the feature, a trial to its `Trial`.
 
+"The ability increased by this feat" is `self.raised`, for a feature whose `RAISED_BY` is
+the feat's name as the XPHB prints it: `save_dc(self.creature, self.raised)`. A golden
+passes `raised=Ability.WISDOM` to the feature, a trial `raised={"Telekinetic": Ability.WISDOM}`.
+The increase itself, and every proficiency, Expertise and Hit Point maximum a feat gives, is the Builder's.
+
 ## 2. Pick the hook, not the `if`
 
 The hook's **scope** decides who `self.owner` is, so a feature never compares
@@ -66,6 +71,7 @@ something, `R.SKIPPED` if its conditions were not met.
 | leave a state on someone | `ctx.apply_effect(target, effect)` |
 | start something else (damage, a save, a push, an attack) | `ctx.follow_up(...)`, after the event |
 | let a creature move "up to half its Speed" at once | `ctx.follow_up(MoveUpTo(...))`, as `rogue/withdraw.py`; from a Command, `resolve_follow_up(self.world, self.ID, MoveUpTo(...))` (`engine/follow_ups.py`) |
+| make an Opportunity Attack at a creature that stays in reach, as Sentinel | `ctx.follow_up(MakeOpportunityAttack(self.owner, foe))`, with neither `costs=` nor `gate=` on the handler: the attack takes the Reaction and asks the policy's `opportunity_attack` entry itself. Who is near enough, and seen, is yours to ask |
 | spend a use | `self.creature.resources.can_spend(key)`, then `.spend(key)` |
 
 `self.owner` answers questions; `self.creature` is the same creature with its `resources`,
@@ -223,7 +229,9 @@ A limited use is a pool the feature adds in `__init__`, keyed by its own `ID`, w
 rest that refills it written out: `ResourceSpec(self.ID, "Label", 1,
 (Recovery(RecoveryTrigger.LONG_REST, ALL),))`. Another feature's pool is keyed by *its*
 `ID`. With a wrong key `can_spend()` just says no and your feature never fires, so have
-the golden see it spend.
+the golden see it spend. Hit Point Dice are a character's own pool, `HIT_POINT_DICE` of
+`creatures/resources.py`, whose `spec.die` is the die; a creature without them has no such
+pool. In a golden add `hit_point_dice(Dice(1, 10))` to its `resources`.
 
 ## 5. The profile
 

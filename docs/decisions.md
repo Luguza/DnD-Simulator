@@ -12047,3 +12047,72 @@ No seam found uncut. DESIGN.md now says that an Ability Score Improvement and Ex
 
 Sources: `ROADMAP.md` `w4m`, `w4b2`, `w4g`, `w6a`, § The W0 debt register #71, #116, #118; `docs/feature-hook-map.md` § feat, § Excluded; XPHB
 "Feats", "Rogue", "Bard", "Ranger", "Wizard", "Playing the Game" (Expertise); PRs #157–#159; § w2f, § w3t, § w4j, § w4l, § w4h.
+
+## w4m — what the feats ask of the engine and the Builder
+
+Debts #71 and #118, and the map's `SKILL`. The row is the contract; this is why the answers have the shape they do.
+
+**The row's Produces cell omitted** `creatures/resources.py`, where a pool is described, `api.py`, whose `inspect` names what a
+character is proficient in, and the trial harness, which hands a feature what a build would. It is corrected in the same diff.
+
+### A skill is had from a level
+
+- **The Builder keeps the level of each proficiency**, because Expertise is given in "your skill proficiencies" at the time: a Rogue's first two
+  may not be in a skill a feat gives at level 4, and the two of level 6 may. The levels of the class's Expertise are imported, and `expertise:` is one
+  list in the order they give it.
+- **Each choice has the key of what gives it**: `background_feat_skills`, `origin_feat_skills`, `subclass_skills`, `extra_skill`, and
+  `skills` and `expertise` on a feat. One list for all would leave the Builder to guess which choice a wrong name was for.
+  `subclass_skill` became a list, since a Bard of Lore chooses three.
+- **Keen Mind and Observant turn a skill already known into Expertise**, and may be taken for one that has it already, which gives nothing: their
+  text asks for proficiency alone. Every other source is refused a skill that has Expertise.
+- **Skilled names three skills.** It may be taken for tools as well, and no build has a tool (`TOOL`). A build that names fewer is refused, so that none
+  loads and lacks a proficiency without a word.
+- **The background's feat is handed to the Builder as a record.** It was a name, so what Tough and Skilled give could be had from a
+  Human's feat and not from a background's.
+
+### What the import reads in the prose
+
+Tough's 2, Medium Armor Master's 3, "you gain Expertise in it" and the class levels of Expertise are in no field of the dataset. Each is read by a pattern,
+and a class feature that names Expertise and fits none is a `ContentError`.
+
+**Medium Armor Master's 3 is a cap**, as the 2 is. "If you have a Dexterity score of 16 or higher" is when the modifier reaches it.
+
+### The ability a feat raised
+
+- **`Feature.RAISED_BY` names the feat**, and `raised` is the ability, so a feature asks for it as it does for a lineage. Asked of one that was given none, it
+  raises: a DC worked out from a default would be wrong and look right.
+- **By the feat's name**, and not by the feature's id: a feat may have several features, and `w5g`'s spells read the same one.
+
+### Hit Point Dice are a pool of the `Character`
+
+A pool has a die already, so no field was needed. A `Creature` without a class has none: a monster's are for `w7`, if anything there asks.
+
+### An Opportunity Attack is the one there is, offered once more
+
+- **`MakeOpportunityAttack` has the creature's own rule answer the offer a step out of reach makes**, with origin and destination the square
+  the target stands on. The Reaction, the gate, `on_action`, the options and the announcement are then the dispatcher's and that rule's, and cannot
+  differ from those of any other Opportunity Attack.
+- **Only the rule is asked**, not everything that listens to `on_leave_reach`: nothing has left.
+- **The handler has neither `costs=` nor `gate=`.** With both there, the Reaction would be gone before the attack asked for it.
+- **Sight is the handler's to ask.** A step asks it because the rule for leaving a reach does; Sentinel's sentence says "within 5 feet of you" and no more.
+- **A kind of its own, and not a flag on `MakeAttack`**, whose weapon the policy may not choose here and which costs nothing.
+
+### Trials
+
+The owner of a trial now carries an opportunity attack, as every armed character does, or Sentinel's could not be measured. Nobody walks in one, so it
+changes no other trial. Every record was measured again, for the change to `features/base.py` and the engine.
+
+### What it cost the benchmark
+
+`tests/bench/pair.py` against `91c65f8`, sixteen launches, the same fight:
+
+| Configuration | Calls | Rate (quartiles) |
+|---|---|---|
+| `--no-provoking` | 2,121,340 to 2,118,422 (−0.1%) | 1.002 (0.990–1.011) |
+| Default | 4,047,291 to 4,047,291 (0.0%) | 1.000 (0.992–1.008) |
+
+The three builds of `builds/` give the same results seed by seed as `91c65f8`, over 200 seeds, `rogue_l3.yaml` with an `apl:` that attacks, as in
+§ w4l.
+
+Sources: `ROADMAP.md` `w4m`, `w4b2`, `w5g`, `w6a`, § The W0 debt register #71, #118; `docs/feature-hook-map.md` § feat, § Gaps, § Excluded; XPHB "Feats",
+"Barbarian", "Bard", "Ranger", "Rogue", "Wizard", "Opportunity Attacks", "Long Rest"; § w1b, § w3m, § w3t, § w4h, § w4j, § The plan review after w4h.

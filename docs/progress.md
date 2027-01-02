@@ -106,8 +106,8 @@ Statuses: `done` · `next` · `queued` · `held` (blocked, see the PR).
 | 65 | w4f2 — Monk subclasses 🚀 | done | #158 |
 | 66 | w4h — species traits 🚀 | done | #159 |
 | — | ⏸ plan review | done | #160 |
-| 67 | w4m — what the feats ask of the engine and the Builder 🔒 | next | |
-| 68 | w4b2 — general combat feats 🚀 | queued | |
+| 67 | w4m — what the feats ask of the engine and the Builder 🔒 | done | #161 |
+| 68 | w4b2 — general combat feats 🚀 | next | |
 | 69 | w4g — slice integration, the triage of what was declared 🔒 | queued | |
 | — | ⏸ **M3 / W4 milestone review** | queued | |
 
