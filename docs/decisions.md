@@ -12027,7 +12027,8 @@ row of W5 said so, and `w5d` may not edit the schema.
 
 ### Debts
 
-None opened. #71 and #118 are `w4m`'s now, and #118 names all of the skills. #116, which `w4h` closed, was missing from the
+None opened. #71 and #118 are `w4m`'s now. #118 names every skill and Expertise that the XPHB's classes, subclasses and feats let a
+character choose and no key makes, from a search of their text. Primal Knowledge's is among them, which `w4c` had declared as `SKILL`; that gap is `w4m`'s too. #116, which `w4h` closed, was missing from the
 register's list of those retired.
 
 ### Seams and contradictions

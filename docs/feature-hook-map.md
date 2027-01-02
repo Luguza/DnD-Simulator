@@ -102,7 +102,7 @@ its reason. 172 of the 539 need nothing that is missing; 367 have at least one g
 | STRAIGHT | structural | 1 | declare | a straight line off the eight directions of the grid | - |
 | SWAP | structural | 1 | declare | a weapon drawn or stowed that says which weapons it is for | - |
 | MASTERY-LATE | structural | 1 | declare | a mastery property added once the attack has hit | - |
-| SKILL | structural | 1 | declare | a skill proficiency that a feature lets its owner choose | - |
+| SKILL | structural | 1 | w4m | a skill proficiency that a feature lets its owner choose | - |
 | TERRAIN | structural | 3 | declare | a wall to climb, water to swim in and stone to stand on | - |
 | UNSEEN-DISADVANTAGE | structural | 1 | declare | the attacker's side of a declaration that knows the Disadvantage the target or an onlooker is about to impose | - |
 | ANY-DIE | structural | 3 | declare | a die just thrown that no hook hands out: of healing, of Temporary Hit Points, of a reduction, or added to a D20 Test | - |
@@ -153,7 +153,6 @@ section says why.
 | STRAIGHT | one feature, Charger; each of the last two squares has to come 5 feet nearer, and may bend by 45 degrees |
 | SWAP | one clause, Dual Wielder's; the economy counts swaps, and a second comes after each attack that allows one |
 | MASTERY-LATE | one feature, Battering Roots; the property is chosen before the roll, and does nothing on a miss |
-| SKILL | one feature, Primal Knowledge, and a fight seldom asks for a skill check |
 | TERRAIN | three features, Aspect of the Wilds, Stride of the Elements and Stonecunning; the field is open and dry, and not said to be stone (`docs/questions.md` #69) |
 | ANY-DIE | three features, all through Heroic Inspiration, which goes on a missed attack or a failed save before it goes on one of these |
 | PLAYER | the same three; a second Heroic Inspiration is lost instead of given to an ally |
@@ -1248,7 +1247,7 @@ A build choice names the key of `builds/schema.py` that makes it, or the
 | ranger.epic_boon | build choice: level 19 |
 | ranger.beast_master.beast_master | heading |
 | ranger.fey_wanderer.fey_wanderer | heading |
-| ranger.fey_wanderer.otherworldly_glamour | social |
+| ranger.fey_wanderer.otherworldly_glamour | build choice: `w4m` |
 | ranger.gloom_stalker.gloom_stalker | heading |
 | ranger.hunter.hunter | heading |
 | ranger.hunter.hunters_lore | already known |
